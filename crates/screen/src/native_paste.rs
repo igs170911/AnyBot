@@ -41,8 +41,7 @@ const TERMINALS: &[&str] = &[
 /// Whether `text`, typed into the program `program`, is pasted rather than typed key by key.
 pub(crate) fn pastes(text: &str, program: &str) -> bool {
     let p = program.to_ascii_lowercase();
-    if TERMINALS.iter().any(|t| p.contains(t)) || text.contains('\n') {
-        // a line break pasted into a field that sends on Enter would not send; typed, it does what Enter does
+    if TERMINALS.iter().any(|t| p.contains(t)) {
         return false;
     }
     text.chars().count() >= LONG || !text.is_ascii()
@@ -57,9 +56,13 @@ fn text_of(read: &Value) -> Option<String> {
 }
 
 impl Native {
-    /// When `text`, typed into the program in front, is to be pasted (see [`pastes`]): put it on the clipboard and
-    /// give what to put back afterwards (the person's clipboard text, if any); `None` when it is typed key by key.
-    pub(crate) async fn fill_clipboard(&self, text: &str) -> Option<Option<String>> {
+    /// When `full`, typed into the program in front, is to be pasted (see [`pastes`]): save the person's clipboard
+    /// text, put `first_line` on the clipboard (if non-empty) and return what to restore afterwards.
+    pub(crate) async fn fill_clipboard_line(
+        &self,
+        full: &str,
+        first_line: &str,
+    ) -> Option<Option<String>> {
         if !cfg!(target_os = "linux") {
             return None;
         }
@@ -68,7 +71,7 @@ impl Native {
             .await
             .map(|a| a.program)
             .unwrap_or_default();
-        if !pastes(text, &front) {
+        if !pastes(full, &front) {
             return None;
         }
         let before = self
@@ -77,31 +80,64 @@ impl Native {
             .await
             .ok()
             .and_then(|r| text_of(&r.data));
+        if first_line.is_empty() {
+            return Some(before);
+        }
         self.cua
-            .call("clipboard_write", json!({"text": text}))
+            .call("clipboard_write", json!({"text": first_line}))
             .await
             .ok()
             .map(|_| before)
     }
 
-    /// Paste what [`Native::fill_clipboard`] put on the clipboard, then put the person's text `old` back.
-    pub(crate) async fn paste_and_restore(
+    /// Paste `text` (splitting on `\n` so each line break still sends Return), then put `old` back.
+    pub(crate) async fn paste_lines_and_restore(
         &self,
         input: &Arc<dyn Input>,
+        text: &str,
         old: Option<String>,
     ) -> Result<()> {
         let paste =
             parse_combo("ctrl+v").ok_or_else(|| Error::Failed("unknown key: ctrl+v".into()))?;
-        let i = input.clone();
-        let pasted = tokio::task::spawn_blocking(move || i.key(paste.mods, paste.keysym))
-            .await
-            .map_err(|e| Error::Failed(e.to_string()))
-            .and_then(|r| r);
-        tokio::time::sleep(TAKE).await;
+        let enter =
+            parse_combo("Return").ok_or_else(|| Error::Failed("unknown key: Return".into()))?;
+        let mut lines = text.split('\n').peekable();
+        let mut first = true;
+        let mut result = Ok(());
+        while let Some(line) = lines.next() {
+            if !line.is_empty() {
+                if !first {
+                    let _ = self
+                        .cua
+                        .call("clipboard_write", json!({"text": line}))
+                        .await;
+                }
+                let i = input.clone();
+                result = tokio::task::spawn_blocking(move || i.key(paste.mods, paste.keysym))
+                    .await
+                    .map_err(|e| Error::Failed(e.to_string()))
+                    .and_then(|r| r);
+                if result.is_err() {
+                    break;
+                }
+                tokio::time::sleep(TAKE).await;
+            }
+            first = false;
+            if lines.peek().is_some() {
+                let i = input.clone();
+                result = tokio::task::spawn_blocking(move || i.key(enter.mods, enter.keysym))
+                    .await
+                    .map_err(|e| Error::Failed(e.to_string()))
+                    .and_then(|r| r);
+                if result.is_err() {
+                    break;
+                }
+            }
+        }
         if let Some(old) = old {
             let _ = self.cua.call("clipboard_write", json!({"text": old})).await;
         }
-        pasted
+        result
     }
 }
 
@@ -116,8 +152,8 @@ mod tests {
         assert!(pastes(&"a".repeat(LONG), "soffice"));
         assert!(!pastes("你好", "Gnome-terminal"));
         assert!(!pastes(&"a".repeat(80), "kitty"));
-        // a line break is typed, so Enter does what it does there
-        assert!(!pastes("第一行\n第二行", "Google-chrome"));
+        // multiline non-ASCII text is pasted line by line with Return between lines
+        assert!(pastes("第一行\n第二行", "Google-chrome"));
     }
 
     #[test]

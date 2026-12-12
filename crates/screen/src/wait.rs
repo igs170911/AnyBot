@@ -48,7 +48,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     };
     // told like an action, from the look after it, against what the Bot knew before the wait
     let (o, seen) = s.after(ctx, what, &Value::Null).await?;
-    let mut out = crate::observe::answer(ctx, o, &seen).await;
+    let mut out = crate::observe::answer(s, ctx, o, &seen).await;
     out.is_error = !found;
     Ok(out)
 }

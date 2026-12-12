@@ -12,12 +12,12 @@ pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：網頁上的事一律用 browser，不要用它看截圖點網頁；能用指令或程式自己的介面做的事也不要用它。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼和多了／不見了／變了哪些元件，看得到圖的模型另附新截圖和編號清單：照它接著做，不用再 screenshot 確認。有字的按鈕用 name，沒字的用 id，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。動作後會回報變化與新截圖（紅白準星是上次落點，沒反應可依準星微調），不用再 screenshot。有字的按鈕用 name，沒字的用 id，清單沒有或圖示直接看圖用座標。type 預設整格換掉（append 才接續）。選單用 menu，等字用 wait。";
 pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完：填表單把每一格的 type 放進同一個 batch，打不進去的那格會停下；送出可以放最後一步。不要重新整理填到一半的表單，哪一格錯了只重打那一格。expect 寫做完畫面上應該出現的字，沒看到、失敗或換了程式就停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼，系統的權限、密碼詢問框也不要替他按。";
 pub const NOTE_OPEN: &str = "開程式或用程式打開檔案一律用 open_app，不要用 shell 開有視窗的程式（會被沙盒擋）。不確定程式名就寫一般名稱（計算機、檔案管理員），會開這台裝的那個。";
-pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域。";
+pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（圖上刻度即原圖座標）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
@@ -218,6 +218,10 @@ pub fn header(app: &str, title: &str, w: u32, h: u32) -> String {
     }
 }
 
+pub fn open_windows(items: &[String]) -> String {
+    format!("開啟中的視窗：{}", items.join("｜"))
+}
+
 pub fn list_added(names: &[String]) -> String {
     format!("多了：{}", names.join("、"))
 }
@@ -332,8 +336,14 @@ pub fn pressed(combo: &str, app: &str) -> String {
     format!("對 {app} 按了 {combo}")
 }
 
-pub fn scrolled(up: bool, n: i64) -> String {
-    format!("往{}捲了 {n} 格", if up { "上" } else { "下" })
+pub fn scrolled(dir: &str, n: i64) -> String {
+    let way = match dir {
+        "up" => "上",
+        "left" => "左",
+        "right" => "右",
+        _ => "下",
+    };
+    format!("往{way}捲了 {n} 格")
 }
 
 pub fn cursor_at(x: i64, y: i64) -> String {

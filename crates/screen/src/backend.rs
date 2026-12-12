@@ -54,6 +54,14 @@ pub struct App {
     pub title: String,
 }
 
+/// One open window on the screen, for telling the model what else is open.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct WindowInfo {
+    pub app: String,
+    pub title: String,
+    pub active: bool,
+}
+
 /// Something on the screen the user could press or fill in.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Element {
@@ -69,6 +77,8 @@ pub struct Element {
     pub rect: Rect,
     /// The program it belongs to.
     pub app: String,
+    /// Relevant accessibility states (`focused`, `checked`, `selected`, `expanded`).
+    pub states: Vec<String>,
 }
 
 /// What the screen looks like at one moment, in its own pixels.
@@ -106,6 +116,11 @@ pub enum Act {
     Scroll {
         at: (i32, i32),
         /// Lines; negative is up.
+        lines: i32,
+    },
+    ScrollHorizontal {
+        at: (i32, i32),
+        /// Lines; negative is left, positive is right.
         lines: i32,
     },
     Drag {
@@ -216,6 +231,10 @@ pub trait Backend: Send + Sync {
     /// Check again whether it works, trying to get ready first (a download, a permission).
     fn recheck(&self) -> BoxFuture<'_, Status> {
         self.status()
+    }
+    /// Open windows on the screen (active window first), when the backend can list them.
+    fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
+        Box::pin(async { Vec::new() })
     }
 }
 

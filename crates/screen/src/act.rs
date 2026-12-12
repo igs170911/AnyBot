@@ -41,12 +41,12 @@ impl Hit {
     }
 }
 
-fn native(seen: &Seen, v: i64) -> i32 {
-    (v as f64 * seen.scale).round() as i32
+fn native(scale: f64, v: i64) -> i32 {
+    (v as f64 * scale).round() as i32
 }
 
 /// The element or point the arguments name, with `prefix` (`` or `to_`) in front of `id`, `name`, `x`, `y`.
-pub(crate) fn pick(seen: &Seen, args: &Value, prefix: &str) -> Result<Hit, String> {
+pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Result<Hit, String> {
     let key = |k: &str| format!("{prefix}{k}");
     if let Some(n) = int(args, &key("id")) {
         let found = u32::try_from(n).ok().and_then(|n| seen.view.by_number(n));
@@ -75,7 +75,7 @@ pub(crate) fn pick(seen: &Seen, args: &Value, prefix: &str) -> Result<Hit, Strin
     }
     match (int(args, &key("x")), int(args, &key("y"))) {
         (Some(x), Some(y)) => {
-            let at = (native(seen, x), native(seen, y));
+            let at = (native(scale, x), native(scale, y));
             let (w, h) = (seen.shot.frame.w, seen.shot.frame.h);
             if at.0 < 0
                 || at.1 < 0
@@ -123,10 +123,12 @@ pub(crate) async fn aim(
     {
         return Err(words::NO_LOOK_YET.to_owned());
     }
+    let bot_scale = s.shown_scale(ctx.bot_id);
     let both = |seen: &Seen| -> Result<(Hit, Option<Hit>), String> {
-        let hit = pick(seen, args, "")?;
+        let scale = bot_scale.unwrap_or(seen.scale);
+        let hit = pick(seen, scale, args, "")?;
         let to = if two {
-            Some(pick(seen, args, "to_")?)
+            Some(pick(seen, scale, args, "to_")?)
         } else {
             None
         };
@@ -247,6 +249,7 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
     );
     crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
     let what = hit.describe();
+    s.note_click(ctx.bot_id, hit.at);
     send(
         s,
         Act::Click {
@@ -302,6 +305,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
             return Err(words::CAPTCHA_NO_TYPE.to_owned());
         }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+        s.note_click(ctx.bot_id, hit.at);
         let what = hit.describe();
         s.posting().draft(ctx.bot_id, &typed);
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
@@ -413,10 +417,27 @@ async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, S
     };
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let amount = int(args, "amount").unwrap_or(3).clamp(1, MAX_SCROLL);
-    let up = text(args, "direction") == Some("up");
-    let lines = i32::try_from(if up { -amount } else { amount }).unwrap_or(0);
-    send(s, Act::Scroll { at: hit.at, lines }).await?;
-    Ok(words::done(&words::scrolled(up, amount)))
+    let dir = text(args, "direction").unwrap_or("down");
+    let act = match dir {
+        "up" => Act::Scroll {
+            at: hit.at,
+            lines: i32::try_from(-amount).unwrap_or(0),
+        },
+        "left" => Act::ScrollHorizontal {
+            at: hit.at,
+            lines: i32::try_from(-amount).unwrap_or(0),
+        },
+        "right" => Act::ScrollHorizontal {
+            at: hit.at,
+            lines: i32::try_from(amount).unwrap_or(0),
+        },
+        _ => Act::Scroll {
+            at: hit.at,
+            lines: i32::try_from(amount).unwrap_or(0),
+        },
+    };
+    send(s, act).await?;
+    Ok(words::done(&words::scrolled(dir, amount)))
 }
 
 async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
@@ -424,6 +445,7 @@ async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Str
     let to = to.ok_or(words::NEED_TARGET)?;
     s.ask(ctx, "operate", &facts(&seen, &from)).await?;
     let what = words::dragged(&from.describe(), &to.describe());
+    s.note_click(ctx.bot_id, to.at);
     send(
         s,
         Act::Drag {

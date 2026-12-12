@@ -176,6 +176,21 @@ prop_compose! {
     }
 }
 
+#[test]
+fn interactive_controls_beat_static_labels_when_capping_at_max_elements() {
+    let mut els = Vec::new();
+    for i in 0..MAX_ELEMENTS {
+        els.push(el("label", &format!("txt{i}"), 10, i as i32 * 2, 40, 10));
+    }
+    els.push(el("push button", "Submit", 200, 900, 80, 30));
+    let (out, _) = gather(&[Read {
+        window: win(1, 0, 0, 1280, 1000, Some(1)),
+        elements: els,
+    }]);
+    assert_eq!(out.len(), MAX_ELEMENTS);
+    assert!(out.iter().any(|e| e.name == "Submit"));
+}
+
 proptest! {
     // INV-screen-1
     #[test]

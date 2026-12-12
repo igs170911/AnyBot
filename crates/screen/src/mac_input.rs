@@ -263,6 +263,16 @@ impl Input for MacInput {
         Ok(())
     }
 
+    fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        let p = self.point(at);
+        self.mouse(CGEventType::MouseMoved, p, CGMouseButton::Left, 0, 0)?;
+        let e = CGEvent::new_scroll_event(source()?, ScrollEventUnit::LINE, 2, 0, -lines, 0)
+            .map_err(|()| failed("scroll"))?;
+        e.set_location(p);
+        e.post(CGEventTapLocation::HID);
+        Ok(())
+    }
+
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
         let p = self.point(at);
         let mut held = crate::native::lock(&self.held);

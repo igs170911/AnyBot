@@ -142,6 +142,7 @@ mod tests {
                 h: 20,
             },
             app: app.to_owned(),
+            states: Vec::new(),
         }
     }
 

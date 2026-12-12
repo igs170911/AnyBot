@@ -294,6 +294,22 @@ impl Wlr {
     fn screen(&self) -> (i32, i32) {
         *lock(&self.screen)
     }
+
+    fn scroll_axis(&self, at: (i32, i32), axis: Axis, lines: i32) -> Result<()> {
+        let screen = self.screen();
+        let mut s = lock(&self.session);
+        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it
+        s.move_to((at.0 - 2, at.1), screen);
+        std::thread::sleep(STEP);
+        s.move_to(at, screen);
+        s.flush()?;
+        std::thread::sleep(ENTER);
+        s.pointer.axis_source(AxisSource::Wheel);
+        s.pointer
+            .axis_discrete(s.now(), axis, f64::from(lines) * 10.0, lines);
+        s.pointer.frame();
+        s.flush()
+    }
 }
 
 impl Input for Wlr {
@@ -382,24 +398,11 @@ impl Input for Wlr {
     }
 
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
-        let screen = self.screen();
-        let mut s = lock(&self.session);
-        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it
-        // (#514): come in beside the point, land on it, and give it a moment
-        s.move_to((at.0 - 2, at.1), screen);
-        std::thread::sleep(STEP);
-        s.move_to(at, screen);
-        s.flush()?;
-        std::thread::sleep(ENTER);
-        s.pointer.axis_source(AxisSource::Wheel);
-        s.pointer.axis_discrete(
-            s.now(),
-            Axis::VerticalScroll,
-            f64::from(lines) * 10.0,
-            lines,
-        );
-        s.pointer.frame();
-        s.flush()
+        self.scroll_axis(at, Axis::VerticalScroll, lines)
+    }
+
+    fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        self.scroll_axis(at, Axis::HorizontalScroll, lines)
     }
 
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {

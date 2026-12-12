@@ -17,7 +17,7 @@ async fn a_card_number_and_a_code_are_covered_in_the_text_and_in_the_picture() {
     );
     assert!(out.text.contains("████"), "{}", out.text);
     assert!(out.text.contains("驗證碼"), "{}", out.text);
-    // the number's box (20,20,400,30) and the code's (130,80,100,30), shown at 1024 of 1280
+    // the number's box (20,20,400,30) and the code's (130,80,100,30), shown at 1280 of 1280
     let (pw, _, px) = decode(&file_of(&w, &out).await);
     // (the picture with its numbers drawn may be a JPEG: black is "nearly black")
     let dark = |x: usize, y: usize| {
@@ -25,8 +25,8 @@ async fn a_card_number_and_a_code_are_covered_in_the_text_and_in_the_picture() {
             .iter()
             .all(|c| *c < 16)
     };
-    assert!(dark(100, 20));
-    assert!(dark(150, 70));
+    assert!(dark(100, 30));
+    assert!(dark(160, 90));
     assert!(!dark(500, 300));
 }
 
@@ -38,11 +38,8 @@ async fn a_zoom_covers_them_too() {
     let out = w
         .call(json!({"action": "zoom", "x": 0, "y": 0, "w": 400, "h": 100, "scale": 1}))
         .await;
-    let (_, _, px) = decode(&file_of(&w, &out).await);
-    assert_eq!(
-        &px[(20 * 500 + 100) * 4..(20 * 500 + 100) * 4 + 3],
-        [0, 0, 0]
-    );
+    let (zw, _, px) = decode(&file_of(&w, &out).await);
+    assert_eq!(&px[(25 * zw + 120) * 4..(25 * zw + 120) * 4 + 3], [0, 0, 0]);
 }
 
 // FR-scr-10

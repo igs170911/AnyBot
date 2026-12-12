@@ -108,7 +108,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     let mut out = ToolOutput::ok(lines.join("\n"));
     out.is_error = stopped;
     // the picture after the last step done, for a model that sees (#697)
-    Ok(match crate::observe::picture(ctx, &seen).await {
+    Ok(match crate::observe::picture(s, ctx, &seen).await {
         Some(d) => out.with_detail(d),
         None => out,
     })

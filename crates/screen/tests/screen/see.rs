@@ -19,11 +19,11 @@ async fn a_screenshot_lists_the_elements_with_numbers_and_comes_with_a_picture()
         out.detail.as_ref().map(|d| d["kind"].clone()),
         Some(json!("file"))
     );
-    // the long side is 1024 and the file is small
+    // the long side is 1280 and the file is small
     let png = file_of(&w, &out).await;
     assert!(png.len() < 1024 * 1024);
     let (pw, ph, _) = decode(&png);
-    assert_eq!((pw, ph), (1024, 576));
+    assert_eq!((pw, ph), (1280, 720));
 }
 
 // FR-scr-1

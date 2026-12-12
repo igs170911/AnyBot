@@ -38,6 +38,7 @@ mod native_act;
 mod native_paste;
 mod observe;
 mod outcome;
+mod overlay;
 mod own;
 #[cfg(target_os = "linux")]
 mod portal;

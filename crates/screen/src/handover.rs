@@ -130,7 +130,7 @@ impl HandOver {
         match self.screen.look(&ctx).await {
             Ok(seen) => {
                 let cursor = self.screen.backend.cursor();
-                report(&ctx, &seen, &[line], false, cursor, false).await
+                report(&self.screen, &ctx, &seen, &[line], false, cursor, false).await
             }
             Err(_) => ToolOutput::ok(line),
         }

@@ -13,9 +13,8 @@ use crate::cua::Cua;
 use crate::frame::Frame;
 use crate::gather::{Read, Window, gather, unpiled};
 
-/// The most elements one read of the window in front walks, and the most milliseconds it may take: every action reads
-/// it once, and a page's whole tree takes over a second (#533).
-const WALK_ELEMENTS: u32 = 250;
+/// The most elements one read of the window in front walks, and the most milliseconds it may take.
+const WALK_ELEMENTS: u32 = 400;
 const WALK_MS: u32 = 3000;
 /// The windows behind it: how many are read, and a smaller budget each, so a look does not take much longer.
 const OTHERS: usize = 3;

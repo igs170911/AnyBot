@@ -7,8 +7,8 @@ use anybot_tools::{ToolContext, ToolOutput, save_picture};
 use serde_json::Value;
 
 use crate::frame::shown_small;
-use crate::marks::marked;
-use crate::screen::Seen;
+use crate::marks::{Focus, marked};
+use crate::screen::{Screen, Seen};
 use crate::table::{MAX_ELEMENTS, listed, shown_rect};
 use crate::words;
 
@@ -128,6 +128,9 @@ fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
             format!("「{}」", e.el.name)
         };
         let _ = write!(out, "\n[{}] {}{name} ({cx},{cy})", e.n, e.el.role);
+        if !e.el.states.is_empty() {
+            let _ = write!(out, " [{}]", e.el.states.join(","));
+        }
         if !e.el.value.is_empty() {
             let _ = write!(out, "{}「{}」", words::FIELD_VALUE, e.el.value);
         }
@@ -137,6 +140,7 @@ fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
 
 /// The result of an action or a look: `lines` first, then what changed, the front program and the elements, with the picture attached.
 pub(crate) async fn report(
+    s: &Screen,
     ctx: &ToolContext,
     seen: &Seen,
     lines: &[String],
@@ -145,15 +149,43 @@ pub(crate) async fn report(
     shown: bool,
 ) -> ToolOutput {
     // the model's picture has the numbers of the list drawn on it (#555)
-    let picture = marked(&seen.shot.frame, &seen.view.0, seen.scale);
+    let focus = Focus {
+        clicked: None,
+        cursor,
+    };
+    let picture = marked(&seen.shot.frame, &seen.view.0, seen.scale, focus);
     let (png, ext, w, h) = shown_small(&picture);
+    if w > 0 {
+        s.set_shown_scale(ctx.bot_id, f64::from(seen.shot.frame.w) / f64::from(w));
+    }
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));
     let front = &seen.shot.front;
     text.push(words::header(&front.program, &front.title, w, h));
+    let wins = s.backend.windows().await;
+    if wins.len() > 1 {
+        let items: Vec<String> = wins
+            .iter()
+            .take(6)
+            .map(|win| {
+                let mark = if win.active { "*" } else { "" };
+                if win.title.is_empty() {
+                    format!("{mark}{}", win.app)
+                } else {
+                    format!("{mark}{}「{}」", win.app, win.title)
+                }
+            })
+            .collect();
+        text.push(words::open_windows(&items));
+    }
     // where the pointer is, in the same pixels as the picture the model is shown
-    if let Some((x, y)) = cursor.filter(|_| seen.scale > 0.0) {
-        let shown = |v: i32| (f64::from(v) / seen.scale).round() as i64;
+    let scale = if w > 0 {
+        f64::from(seen.shot.frame.w) / f64::from(w)
+    } else {
+        seen.scale
+    };
+    if let Some((x, y)) = cursor.filter(|_| scale > 0.0) {
+        let shown = |v: i32| (f64::from(v) / scale).round() as i64;
         text.push(words::cursor_at(shown(x), shown(y)));
     }
     text.push(element_lines(seen));
