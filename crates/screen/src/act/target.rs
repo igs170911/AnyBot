@@ -9,10 +9,11 @@ use crate::screen::{Facts, Screen, Seen};
 use crate::table::Numbered;
 use crate::words;
 
-/// Where an action lands: the element there, and the point in screen pixels.
+/// Where an action lands: the element there, the point in screen pixels (`at`), and the point in screenshot pixels (`shown`).
 pub(crate) struct Hit {
     pub el: Option<Numbered>,
     pub at: (i32, i32),
+    pub shown: (i32, i32),
 }
 
 impl Hit {
@@ -20,7 +21,7 @@ impl Hit {
         match &self.el {
             Some(e) if !e.el.name.is_empty() => format!("「{}」[{}]", e.el.name, e.n),
             Some(e) => format!("[{}]", e.n),
-            None => format!("({}, {})", self.at.0, self.at.1),
+            None => format!("({}, {})", self.shown.0, self.shown.1),
         }
     }
 }
@@ -29,14 +30,24 @@ fn native(scale: f64, v: i64) -> i32 {
     (v as f64 * scale).round() as i32
 }
 
+fn from_native(scale: f64, p: (i32, i32)) -> (i32, i32) {
+    let s = if scale > 0.0 { scale } else { 1.0 };
+    (
+        (p.0 as f64 / s).round() as i32,
+        (p.1 as f64 / s).round() as i32,
+    )
+}
+
 /// The element or point the arguments name, with `prefix` (`` or `to_`) in front of `id`, `name`, `x`, `y`.
 pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Result<Hit, String> {
     let key = |k: &str| format!("{prefix}{k}");
     if let Some(n) = int(args, &key("id")) {
         let found = u32::try_from(n).ok().and_then(|n| seen.view.by_number(n));
         let e = found.ok_or_else(|| words::no_such_number(u32::try_from(n).unwrap_or(0)))?;
+        let at = e.el.rect.center();
         return Ok(Hit {
-            at: e.el.rect.center(),
+            at,
+            shown: from_native(scale, at),
             el: Some(e.clone()),
         });
     }
@@ -44,10 +55,14 @@ pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Resul
         let found = seen.view.by_name(name);
         return match found.as_slice() {
             [] => Err(words::no_such_name(name)),
-            [one] => Ok(Hit {
-                at: one.el.rect.center(),
-                el: Some((*one).clone()),
-            }),
+            [one] => {
+                let at = one.el.rect.center();
+                Ok(Hit {
+                    at,
+                    shown: from_native(scale, at),
+                    el: Some((*one).clone()),
+                })
+            }
             many => {
                 let names: Vec<String> = many
                     .iter()
@@ -71,6 +86,7 @@ pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Resul
             Ok(Hit {
                 el: seen.view.at(at.0, at.1).cloned(),
                 at,
+                shown: (i32::try_from(x).unwrap_or(0), i32::try_from(y).unwrap_or(0)),
             })
         }
         _ => Err(words::NEED_TARGET.to_owned()),

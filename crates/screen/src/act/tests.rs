@@ -35,6 +35,7 @@ fn a_kept_look_holds_for_an_element_only_while_its_box_looks_the_same() {
     let hit = Hit {
         el: Some(button()),
         at: (30, 20),
+        shown: (30, 20),
     };
     let mut now = kept.frame.clone();
     // something changed elsewhere on the screen: the button is still the button
@@ -63,6 +64,7 @@ fn a_kept_look_holds_for_an_element_only_while_its_box_looks_the_same() {
     let point = Hit {
         el: None,
         at: (140, 30),
+        shown: (140, 30),
     };
     assert!(!unchanged(&kept, &now, &point));
     assert!(unchanged(&kept, &kept.frame, &point));
@@ -72,7 +74,11 @@ fn a_kept_look_holds_for_an_element_only_while_its_box_looks_the_same() {
 fn where_an_action_lands_is_told_by_name_and_number_or_by_the_point() {
     let mut named = button();
     named.el.name = "Save".into();
-    let hit = |el| Hit { el, at: (30, 20) };
+    let hit = |el| Hit {
+        el,
+        at: (45, 30),
+        shown: (30, 20),
+    };
     let said = hit(Some(named)).describe();
     assert!(said.contains("Save") && said.contains("[1]"), "{said}");
     assert_eq!(hit(Some(button())).describe(), "[1]");

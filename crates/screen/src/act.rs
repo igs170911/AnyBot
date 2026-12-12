@@ -223,16 +223,20 @@ async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String
     {
         let seen = s.see(ctx, kept.clone()).await;
         let at = scroll_spot(&seen);
-        let hit = Hit { el: None, at };
+        let hit = Hit {
+            el: None,
+            at,
+            shown: at,
+        };
         if unchanged(&kept, &now, &hit) {
             let el = seen.view.at(at.0, at.1).cloned();
-            return Ok((seen, Hit { el, at }));
+            return Ok((seen, Hit { el, at, shown: at }));
         }
     }
     let seen = s.look(ctx).await?;
     let at = scroll_spot(&seen);
     let el = seen.view.at(at.0, at.1).cloned();
-    Ok((seen, Hit { el, at }))
+    Ok((seen, Hit { el, at, shown: at }))
 }
 
 async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {

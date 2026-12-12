@@ -63,10 +63,14 @@ pub(crate) fn item(seen: &Seen, label: &str) -> Result<Hit, Vec<String>> {
         }
     });
     match found {
-        Some(e) => Ok(Hit {
-            at: e.el.rect.center(),
-            el: Some(e),
-        }),
+        Some(e) => {
+            let at = e.el.rect.center();
+            Ok(Hit {
+                at,
+                shown: at,
+                el: Some(e),
+            })
+        }
         None => {
             let menus: Vec<&Numbered> = seen.view.0.iter().filter(|e| is_menu(e)).collect();
             let from = if menus.is_empty() {
