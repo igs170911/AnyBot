@@ -67,14 +67,16 @@ fn overlaps(a: Rect, b: Rect) -> bool {
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 }
 
-/// Pick a label position for element `r` that avoids overlapping `placed` when possible.
+/// Pick a label position for element `r` that prefers sitting just outside the top edge (so text
+/// inside inputs, buttons, and address bars stays unobstructed) and avoids overlapping `placed`.
 fn place_label(r: Rect, (lw, lh): (i32, i32), bounds: (i32, i32), placed: &[Rect]) -> Rect {
     let candidates = [
+        (r.x, r.y - lh),
+        (r.x + r.w - lw, r.y - lh),
         (r.x, r.y),
         (r.x + r.w - lw, r.y),
-        (r.x, r.y - lh),
-        (r.x, r.y + r.h - lh),
         (r.x, r.y + r.h),
+        (r.x, r.y + r.h - lh),
     ];
     let in_bounds =
         |c: Rect| c.x >= 0 && c.y >= 0 && c.x + c.w <= bounds.0 && c.y + c.h <= bounds.1;
@@ -90,6 +92,36 @@ fn place_label(r: Rect, (lw, lh): (i32, i32), bounds: (i32, i32), placed: &[Rect
         w: lw,
         h: lh,
     }
+}
+
+/// Compute a 4x4 cell mask of regions that have no listed interactive elements (ignoring giant
+/// full-window containers). Returns `Some(mask)` when enough of the screen is empty to warrant
+/// drawing a partial coordinate grid.
+fn empty_cells(rects: &[Rect], (w, h): (i32, i32)) -> Option<Vec<bool>> {
+    const COLS: usize = 4;
+    const ROWS: usize = 4;
+    const MIN_EMPTY: usize = 6;
+    if w < 200 || h < 200 {
+        return None;
+    }
+    let screen_area = i64::from(w) * i64::from(h);
+    let mut empty = vec![true; COLS * ROWS];
+    for r in rects {
+        // ignore oversized containers covering > 40% of the screen (e.g. split pane / scroll area)
+        if i64::from(r.w) * i64::from(r.h) * 10 > screen_area * 4 {
+            continue;
+        }
+        let x0 = (r.x.max(0) as usize * COLS / (w as usize)).min(COLS - 1);
+        let x1 = ((r.x + r.w - 1).clamp(0, w - 1) as usize * COLS / (w as usize)).min(COLS - 1);
+        let y0 = (r.y.max(0) as usize * ROWS / (h as usize)).min(ROWS - 1);
+        let y1 = ((r.y + r.h - 1).clamp(0, h - 1) as usize * ROWS / (h as usize)).min(ROWS - 1);
+        for cy in y0..=y1 {
+            for cx in x0..=x1 {
+                empty[cy * COLS + cx] = false;
+            }
+        }
+    }
+    (empty.iter().filter(|e| **e).count() >= MIN_EMPTY).then_some(empty)
 }
 
 fn to_shown(pt: (i32, i32), scale: f64) -> (i32, i32) {
@@ -114,17 +146,22 @@ pub(crate) fn marked(frame: &Frame, elements: &[Numbered], scale: f64, focus: Fo
         .take(MAX_ELEMENTS)
         .filter(|e| listed(&e.el))
         .collect();
-    if listed_els.len() < SPARSE_ELEMENTS && shot.w >= 200 && shot.h >= 200 {
-        overlay::draw_grid(&mut shot, GRID_STEP);
-    }
     let bounds = (
         i32::try_from(shot.w).unwrap_or(0),
         i32::try_from(shot.h).unwrap_or(0),
     );
+    let shown_rects: Vec<Rect> = listed_els
+        .iter()
+        .map(|e| shown_rect(e.el.rect, scale))
+        .collect();
+    if listed_els.len() < SPARSE_ELEMENTS && shot.w >= 200 && shot.h >= 200 {
+        overlay::draw_grid(&mut shot, GRID_STEP);
+    } else if let Some(mask) = empty_cells(&shown_rects, bounds) {
+        overlay::draw_grid_cells(&mut shot, GRID_STEP, 4, 4, &mask);
+    }
     let mut placed: Vec<Rect> = Vec::with_capacity(listed_els.len());
-    for (i, e) in listed_els.iter().enumerate() {
+    for (i, (e, &r)) in listed_els.iter().zip(shown_rects.iter()).enumerate() {
         let c = COLOURS[i % COLOURS.len()];
-        let r = shown_rect(e.el.rect, scale);
         outline(&mut shot, r, c);
         let box_rect = place_label(r, label_size(e.n), bounds, &placed);
         overlay::draw_number(&mut shot, i64::from(e.n), box_rect.x, box_rect.y, c, DOT);
@@ -231,5 +268,25 @@ mod tests {
         assert_ne!(px(&sparse, 100, 150), [255, 255, 255, 255]);
         // click crosshair at (50, 50)
         assert_eq!(px(&sparse, 50, 50), [235, 45, 45, 255]);
+    }
+
+    #[test]
+    fn labels_prefer_outside_top_edge_and_empty_regions_get_partial_grid() {
+        let screen = Frame::new(400, 400, [255, 255, 255, 255]);
+        // 4 buttons clustered in the top-left corner: enough elements to skip full-screen sparse grid,
+        // yet most of the screen is empty (like a file manager or canvas)
+        let els = [
+            el(1, "button", 10, 40),
+            el(2, "button", 60, 40),
+            el(3, "button", 10, 70),
+            el(4, "button", 60, 70),
+        ];
+        // label for button at y=40 sits outside above it (y = 40 - 12 = 28)
+        let p = place_label(els[0].el.rect, label_size(1), (400, 400), &[]);
+        assert_eq!(p.y, 40 - label_size(1).1);
+
+        let out = marked(&screen, &els, 1.0, Focus::default());
+        // empty bottom-right area at x=300 gets a coordinate grid line
+        assert_ne!(px(&out, 300, 350), [255, 255, 255, 255]);
     }
 }

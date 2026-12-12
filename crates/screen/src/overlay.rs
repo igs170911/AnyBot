@@ -210,6 +210,53 @@ pub(crate) fn draw_grid(f: &mut Frame, step: i32) {
     }
 }
 
+/// Draw coordinate grid lines only inside cells marked `true` in a `cols × rows` mask,
+/// keeping dense UI regions uncluttered while giving coordinate references on empty work areas
+/// (such as a file manager's icon view or a canvas).
+pub(crate) fn draw_grid_cells(f: &mut Frame, step: i32, cols: usize, rows: usize, empty: &[bool]) {
+    let step = step.max(20);
+    let (w, h) = (
+        i32::try_from(f.w).unwrap_or(0),
+        i32::try_from(f.h).unwrap_or(0),
+    );
+    if w <= 0 || h <= 0 || cols == 0 || rows == 0 || empty.len() != cols * rows {
+        return;
+    }
+    let is_empty = |x: i32, y: i32| {
+        let cx = ((x as usize) * cols / (w as usize)).min(cols - 1);
+        let cy = ((y as usize) * rows / (h as usize)).min(rows - 1);
+        empty[cy * cols + cx]
+    };
+    let mut x = step;
+    while x < w {
+        let mut labeled = false;
+        for y in 0..h {
+            if is_empty(x, y) {
+                blend_px(f, x, y, GRID_COLOR, GRID_ALPHA);
+                if !labeled {
+                    draw_number(f, i64::from(x), x + 2, y + 2, DARK_BG, 1);
+                    labeled = true;
+                }
+            }
+        }
+        x += step;
+    }
+    let mut y = step;
+    while y < h {
+        let mut labeled = false;
+        for x in 0..w {
+            if is_empty(x, y) {
+                blend_px(f, x, y, GRID_COLOR, GRID_ALPHA);
+                if !labeled {
+                    draw_number(f, i64::from(y), x + 2, y + 2, DARK_BG, 1);
+                    labeled = true;
+                }
+            }
+        }
+        y += step;
+    }
+}
+
 /// Coordinate grid and labels in original screenshot pixels on a zoomed crop starting at `(origin_x, origin_y)`.
 pub(crate) fn draw_zoom_ruler(f: &mut Frame, origin_x: i64, origin_y: i64, times: f64) {
     if times <= 0.0 {
