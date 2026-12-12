@@ -47,13 +47,19 @@ pub fn write_pages(e: &Eval) {
     let _ = std::fs::write(e.dir.join("two.html"), TWO);
 }
 
-/// What the clipboard holds now (read with `wl-paste`, only to check the result).
+/// What the clipboard holds now (read with `wl-paste` on Wayland or `xclip` on X11, only to check the result).
 pub fn clipboard() -> String {
-    crate::harness::on_desktop("wl-paste")
-        .arg("--no-newline")
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default()
+    for (cmd, args) in [
+        ("wl-paste", vec!["--no-newline"]),
+        ("xclip", vec!["-o", "-selection", "clipboard"]),
+    ] {
+        if let Ok(o) = crate::harness::on_desktop(cmd).args(&args).output()
+            && o.status.success()
+        {
+            return String::from_utf8_lossy(&o.stdout).into_owned();
+        }
+    }
+    String::new()
 }
 
 /// Open the browser on a page, follow a link, go to an address by typing it, fill a field, scroll, select by dragging and copy.

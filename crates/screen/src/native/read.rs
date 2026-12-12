@@ -169,7 +169,56 @@ pub(crate) fn named_in(
     list
 }
 
+/// Whether `app` is a Chromium-family browser whose Blink accessibility on X11 double-applies
+/// `_GTK_FRAME_EXTENTS` to `in_web_content` elements.
+pub(crate) fn is_chromium(app: &str) -> bool {
+    let lower = app.to_ascii_lowercase();
+    ["chrome", "chromium", "brave", "edge", "vivaldi", "opera"]
+        .iter()
+        .any(|b| lower.contains(b))
+}
+
+/// Shift `in_web_content: true` elements in `state` by `(-dx, -dy)` to undo Chromium's double-applied
+/// X11 `_GTK_FRAME_EXTENTS` shadow offset while keeping browser chrome (tabs, toolbar, address bar) intact.
+pub(crate) fn shift_web_content(state: &mut Value, (dx, dy): (i32, i32)) {
+    if dx == 0 && dy == 0 {
+        return;
+    }
+    let Some(list) = state.get_mut("elements").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for e in list {
+        if e.get("in_web_content").and_then(Value::as_bool) != Some(true) {
+            continue;
+        }
+        let Some(frame) = e.get_mut("frame").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        if let Some(x) = frame.get("x").and_then(Value::as_f64) {
+            frame.insert("x".to_owned(), json!(x - f64::from(dx)));
+        }
+        if let Some(y) = frame.get("y").and_then(Value::as_f64) {
+            frame.insert("y".to_owned(), json!(y - f64::from(dy)));
+        }
+    }
+}
+
 impl Native {
+    async fn web_offset(&self, w: &Window, app: &str) -> (i32, i32) {
+        if !is_chromium(app) && !is_chromium(&w.app) {
+            return (0, 0);
+        }
+        let Some(input) = self.input.clone() else {
+            return (0, 0);
+        };
+        let id = w.id;
+        tokio::task::spawn_blocking(move || input.gtk_frame_extents(id))
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or((0, 0))
+    }
+
     async fn read_window(
         &self,
         cua: &Cua,
@@ -186,9 +235,11 @@ impl Native {
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
         let args = json!({"pid": w.pid, "window_id": w.id, "tree_format": "elements",
             "include_screenshot": false, "max_elements": most, "timeout_ms": ms});
-        let Ok(state) = cua.call("get_window_state", args).await else {
+        let Ok(mut state) = cua.call("get_window_state", args).await else {
             return Vec::new();
         };
+        let offset = self.web_offset(w, app).await;
+        shift_web_content(&mut state.data, offset);
         let mut list = unpiled(elements_of(&state.data, app, screen));
         for e in &mut list {
             e.key = format!("{}#{}", w.id, e.key);
@@ -298,9 +349,11 @@ impl Native {
         };
         let args = json!({"pid": top.pid, "window_id": top.id, "tree_format": "elements",
             "include_screenshot": false, "query": name, "max_elements": FIND_ELEMENTS, "timeout_ms": FIND_MS});
-        let Ok(state) = self.cua.call("get_window_state", args).await else {
+        let Ok(mut state) = self.cua.call("get_window_state", args).await else {
             return Vec::new();
         };
+        let offset = self.web_offset(&top, &front.program).await;
+        shift_web_content(&mut state.data, offset);
         // before the first look the screen's size is not known: nothing is left out for being past it
         let screen = match *lock(&self.screen) {
             (0, _) | (_, 0) => (i32::MAX, i32::MAX),

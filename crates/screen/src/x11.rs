@@ -393,14 +393,17 @@ impl Input for X11 {
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         let _g = guard(&self.lock);
         self.move_to(from)?;
+        self.sync()?;
         self.fake(BUTTON_PRESS, 1, 0, 0)?;
-        for i in 1..=8 {
+        self.sync()?;
+        std::thread::sleep(STEP.saturating_mul(2));
+        for i in 1..=10 {
+            self.move_to((
+                from.0 + (to.0 - from.0) * i / 10,
+                from.1 + (to.1 - from.1) * i / 10,
+            ))?;
             self.sync()?;
             std::thread::sleep(STEP);
-            self.move_to((
-                from.0 + (to.0 - from.0) * i / 8,
-                from.1 + (to.1 - from.1) * i / 8,
-            ))?;
         }
         self.fake(BUTTON_RELEASE, 1, 0, 0)?;
         self.sync()
@@ -409,6 +412,12 @@ impl Input for X11 {
     fn cursor(&self) -> Option<(i32, i32)> {
         let r = self.conn.query_pointer(self.root).ok()?.reply().ok()?;
         Some((i32::from(r.root_x), i32::from(r.root_y)))
+    }
+
+    fn gtk_frame_extents(&self, window_id: i64) -> Option<(i32, i32)> {
+        let w = u32::try_from(window_id).ok()?;
+        let raw = self.property(w, "_GTK_FRAME_EXTENTS", AtomEnum::CARDINAL)?;
+        parse_extents(&raw)
     }
 
     fn front(&self) -> Option<App> {
@@ -432,6 +441,15 @@ impl Input for X11 {
     }
 }
 
+fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
+    if raw.len() < 16 {
+        return None;
+    }
+    let left = i32::try_from(u32::from_ne_bytes(raw[0..4].try_into().ok()?)).ok()?;
+    let top = i32::try_from(u32::from_ne_bytes(raw[8..12].try_into().ok()?)).ok()?;
+    (left > 0 || top > 0).then_some((left, top))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,5 +468,16 @@ mod tests {
         assert_eq!(find(&m, 8, 0x61), Some((8, false)));
         assert_eq!(find(&m, 8, 0x42), Some((9, true)));
         assert_eq!(find(&m, 8, 0x63), None);
+    }
+
+    #[test]
+    fn gtk_frame_extents_reads_left_and_top_margins() {
+        let mut raw = Vec::new();
+        for n in [16u32, 16, 10, 32] {
+            raw.extend_from_slice(&n.to_ne_bytes());
+        }
+        assert_eq!(parse_extents(&raw), Some((16, 10)));
+        assert_eq!(parse_extents(&[0; 16]), None);
+        assert_eq!(parse_extents(&[1; 8]), None);
     }
 }

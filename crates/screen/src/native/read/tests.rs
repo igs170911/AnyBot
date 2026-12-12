@@ -189,3 +189,33 @@ async fn a_look_switches_the_accessibility_tree_on_before_any_field_is_read() {
         .await;
     assert!(native.a11y.lock().await.tried);
 }
+
+proptest::proptest! {
+    #[test]
+    fn shift_web_content_only_moves_web_elements_by_negative_extents(
+        wx in 50i32..1500,
+        wy in 50i32..900,
+        dx in 0i32..40,
+        dy in 0i32..40,
+    ) {
+        let mut state = json!({"elements": [
+            {"role": "push button", "label": "Close", "frame": {"x": wx, "y": wy, "w": 30, "h": 30}},
+            {"role": "link", "label": "Go", "in_web_content": true, "frame": {"x": wx, "y": wy, "w": 80, "h": 20}},
+        ]});
+        shift_web_content(&mut state, (dx, dy));
+        let els = state["elements"].as_array().unwrap();
+        assert_eq!(els[0]["frame"]["x"].as_f64().unwrap() as i32, wx);
+        assert_eq!(els[0]["frame"]["y"].as_f64().unwrap() as i32, wy);
+        assert_eq!(els[1]["frame"]["x"].as_f64().unwrap() as i32, wx - dx);
+        assert_eq!(els[1]["frame"]["y"].as_f64().unwrap() as i32, wy - dy);
+    }
+}
+
+#[test]
+fn chromium_detection_matches_chromium_browsers_only() {
+    assert!(is_chromium("Google-chrome"));
+    assert!(is_chromium("chromium"));
+    assert!(is_chromium("Brave-browser"));
+    assert!(!is_chromium("firefox"));
+    assert!(!is_chromium("Thunar"));
+}

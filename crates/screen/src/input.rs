@@ -43,4 +43,9 @@ pub trait Input: Send + Sync {
     fn front_pid(&self) -> Option<u32> {
         None
     }
+    /// Client-side decoration frame extents `(left, top)` of an X11 window (`_GTK_FRAME_EXTENTS`),
+    /// used to correct Chromium's double-applied X11 web-content accessibility offset.
+    fn gtk_frame_extents(&self, _window_id: i64) -> Option<(i32, i32)> {
+        None
+    }
 }
