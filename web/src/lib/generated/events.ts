@@ -178,6 +178,8 @@ export type MemoryNotedBody = { items: { note_id: number; title: string; action:
 export type TestBody = { text: string };
 /** `flow.changed` (v1): a workflow was made, saved, restored to a version or deleted */
 export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?: boolean | null; restored?: number | null; touched?: number[] | null };
+/** `page.changed` (v1): an interactive page was made, updated, restored or deleted */
+export type PageChangedBody = { page_id: string; title?: string | null; version?: number | null; deleted?: boolean | null };
 /** `flow.run` (v1): a run of a workflow changed state; the first one of a run (no run_id) starts it, and its seq is the run's id */
 export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null; unchanged?: boolean | null };
 /** `flow.notice` (v1): an output card told the person (a push notification with its words) */
@@ -280,6 +282,7 @@ export type EventBodies = {
   "memory.noted": MemoryNotedBody;
   "test": TestBody;
   "flow.changed": FlowChangedBody;
+  "page.changed": PageChangedBody;
   "flow.run": FlowRunBody;
   "flow.notice": FlowNoticeBody;
   "push.notice": PushNoticeBody;
@@ -380,6 +383,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "memory.noted": 1,
   "test": 1,
   "flow.changed": 1,
+  "page.changed": 1,
   "flow.run": 1,
   "flow.notice": 1,
   "push.notice": 1,

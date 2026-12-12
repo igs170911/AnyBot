@@ -16,6 +16,8 @@ export type Route =
       memoryMap?: number[];
       /** The workflow of `#/automation/<id>`. */
       flow?: number;
+      /** The page id of `#/pages/<id>`. */
+      pageId?: string;
       /** The conversation beside the canvas: `#/automation/<id>/chat/<bot>/<thread>` (FR-wf-22). */
       beside?: { bot: number; thread: number };
       /** `#/live/<thread>/<source>`: one picture of a conversation in a window of its own. */
@@ -87,6 +89,12 @@ export function parseRoute(hash: string): Route {
     return beside
       ? { page: "chat", view: "automation", flow, beside }
       : { page: "chat", view: "automation", flow };
+  }
+  if (parts[0] === "pages") {
+    const pageId = parts[1] ? unescaped(parts[1]) : undefined;
+    return pageId
+      ? { page: "chat", view: "pages", pageId }
+      : { page: "chat", view: "pages" };
   }
   return { page: "chat", view: parts[0] ?? "" };
 }

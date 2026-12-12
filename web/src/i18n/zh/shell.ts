@@ -30,6 +30,7 @@ export const shell = {
   createFailed: "建不起來",
   views: {
     memory: "記憶",
+    pages: "頁面",
     outputs: "檔案",
     automation: "自動化",
     activity: "任務",

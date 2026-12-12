@@ -110,4 +110,22 @@ describe("turnParts while the turn runs", () => {
     );
     expect(p.said).toBe(1);
   });
+
+  it("never hides substantial multi-paragraph or fenced-code content when a trailing tool like remember runs", () => {
+    const draft =
+      "頁面先不動。這版給你改字：\n\n```\n老闆是我，上班的是 AI。\n```\n\n你直接改這三行回我。";
+    const tail = "草稿在上面那三行。你改完貼回來就好。";
+    const text = `${draft}${tail}`;
+    const p = turnParts({
+      text,
+      steps: [step("mem", draft.length)],
+      status: "done",
+    });
+    expect(p.answer).toContain("老闆是我，上班的是 AI。");
+    expect(p.answer).toContain(tail);
+    expect(p.said).toBe(0);
+    expect(p.trail.map((x) => (x.kind === "say" ? x.text : x.step.id))).toEqual(
+      ["mem"],
+    );
+  });
 });
