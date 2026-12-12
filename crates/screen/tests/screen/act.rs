@@ -176,6 +176,9 @@ async fn a_region_is_enlarged_and_asked_about_as_looking() {
         .call(json!({"action": "zoom", "x": 0, "y": 0, "w": 100, "h": 50, "scale": 99}))
         .await;
     assert_eq!(decode(&file_of(&w, &big).await).0, 400);
+    // omitting w/h falls back to a default 320x240 crop starting at (x, y)
+    let def = w.call(json!({"action": "zoom", "x": 10, "y": 10})).await;
+    assert!(!def.is_error, "{}", def.text);
     assert!(w.call(json!({"action": "zoom", "x": 0})).await.is_error);
     assert!(
         w.call(json!({"action": "zoom", "x": 5000, "y": 5000, "w": 10, "h": 10}))

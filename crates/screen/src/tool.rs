@@ -144,9 +144,11 @@ async fn screenshot(s: &Screen, ctx: &ToolContext, shown: bool) -> Result<ToolOu
 /// A region of the screen, enlarged to read small text.
 async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
     let n = |k: &str| args.get(k).and_then(Value::as_i64);
-    let (Some(x), Some(y), Some(w), Some(h)) = (n("x"), n("y"), n("w"), n("h")) else {
+    let (Some(x), Some(y)) = (n("x"), n("y")) else {
         return Err(words::NEED_REGION.to_owned());
     };
+    let w = n("w").unwrap_or(320);
+    let h = n("h").unwrap_or(240);
     let front = s.front().await?;
     let f = Facts {
         app: front.program,
