@@ -82,6 +82,9 @@ fn where_an_action_lands_is_told_by_name_and_number_or_by_the_point() {
     let said = hit(Some(named)).describe();
     assert!(said.contains("Save") && said.contains("[1]"), "{said}");
     assert_eq!(hit(Some(button())).describe(), "[1]");
+    let mut pane = button();
+    pane.el.role = "split pane".into();
+    assert_eq!(hit(Some(pane)).describe(), "(30, 20)");
     assert_eq!(hit(None).describe(), "(30, 20)");
 }
 

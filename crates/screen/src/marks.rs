@@ -94,34 +94,35 @@ fn place_label(r: Rect, (lw, lh): (i32, i32), bounds: (i32, i32), placed: &[Rect
     }
 }
 
-/// Compute a 4x4 cell mask of regions that have no listed interactive elements (ignoring giant
-/// full-window containers). Returns `Some(mask)` when enough of the screen is empty to warrant
-/// drawing a partial coordinate grid.
-fn empty_cells(rects: &[Rect], (w, h): (i32, i32)) -> Option<Vec<bool>> {
-    const COLS: usize = 4;
-    const ROWS: usize = 4;
-    const MIN_EMPTY: usize = 6;
+/// Compute a `GRID_STEP`-aligned cell mask of regions that have no listed interactive elements
+/// (ignoring giant full-window containers). Returns `Some((cols, rows, mask))` when at least 40%
+/// of cells are empty so element-less panes (file managers, canvases) get coordinate grid lines.
+fn empty_cells(rects: &[Rect], (w, h): (i32, i32)) -> Option<(usize, usize, Vec<bool>)> {
     if w < 200 || h < 200 {
         return None;
     }
+    let step = GRID_STEP.max(1);
+    let cols = usize::try_from((w + step - 1) / step).unwrap_or(1).max(1);
+    let rows = usize::try_from((h + step - 1) / step).unwrap_or(1).max(1);
     let screen_area = i64::from(w) * i64::from(h);
-    let mut empty = vec![true; COLS * ROWS];
+    let mut empty = vec![true; cols * rows];
     for r in rects {
-        // ignore oversized containers covering > 40% of the screen (e.g. split pane / scroll area)
+        // ignore oversized containers covering > 40% of the screen (e.g. scroll area)
         if i64::from(r.w) * i64::from(r.h) * 10 > screen_area * 4 {
             continue;
         }
-        let x0 = (r.x.max(0) as usize * COLS / (w as usize)).min(COLS - 1);
-        let x1 = ((r.x + r.w - 1).clamp(0, w - 1) as usize * COLS / (w as usize)).min(COLS - 1);
-        let y0 = (r.y.max(0) as usize * ROWS / (h as usize)).min(ROWS - 1);
-        let y1 = ((r.y + r.h - 1).clamp(0, h - 1) as usize * ROWS / (h as usize)).min(ROWS - 1);
+        let x0 = (r.x.max(0) as usize * cols / (w as usize)).min(cols - 1);
+        let x1 = ((r.x + r.w - 1).clamp(0, w - 1) as usize * cols / (w as usize)).min(cols - 1);
+        let y0 = (r.y.max(0) as usize * rows / (h as usize)).min(rows - 1);
+        let y1 = ((r.y + r.h - 1).clamp(0, h - 1) as usize * rows / (h as usize)).min(rows - 1);
         for cy in y0..=y1 {
             for cx in x0..=x1 {
-                empty[cy * COLS + cx] = false;
+                empty[cy * cols + cx] = false;
             }
         }
     }
-    (empty.iter().filter(|e| **e).count() >= MIN_EMPTY).then_some(empty)
+    let free = empty.iter().filter(|e| **e).count();
+    (free * 5 >= empty.len() * 2).then_some((cols, rows, empty))
 }
 
 fn to_shown(pt: (i32, i32), scale: f64) -> (i32, i32) {
@@ -156,8 +157,8 @@ pub(crate) fn marked(frame: &Frame, elements: &[Numbered], scale: f64, focus: Fo
         .collect();
     if listed_els.len() < SPARSE_ELEMENTS && shot.w >= 200 && shot.h >= 200 {
         overlay::draw_grid(&mut shot, GRID_STEP);
-    } else if let Some(mask) = empty_cells(&shown_rects, bounds) {
-        overlay::draw_grid_cells(&mut shot, GRID_STEP, 4, 4, &mask);
+    } else if let Some((cols, rows, mask)) = empty_cells(&shown_rects, bounds) {
+        overlay::draw_grid_cells(&mut shot, GRID_STEP, cols, rows, &mask);
     }
     let mut placed: Vec<Rect> = Vec::with_capacity(listed_els.len());
     for (i, (e, &r)) in listed_els.iter().zip(shown_rects.iter()).enumerate() {

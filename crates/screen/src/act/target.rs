@@ -20,8 +20,8 @@ impl Hit {
     pub(crate) fn describe(&self) -> String {
         match &self.el {
             Some(e) if !e.el.name.is_empty() => format!("「{}」[{}]", e.el.name, e.n),
-            Some(e) => format!("[{}]", e.n),
-            None => format!("({}, {})", self.shown.0, self.shown.1),
+            Some(e) if crate::table::listed(&e.el) => format!("[{}]", e.n),
+            _ => format!("({}, {})", self.shown.0, self.shown.1),
         }
     }
 }

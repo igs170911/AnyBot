@@ -34,7 +34,7 @@ impl View {
             .iter()
             .filter(|e| e.el.name.to_lowercase() == want)
             .collect();
-        if exact.len() == 1 {
+        if !exact.is_empty() {
             return exact;
         }
         self.0
@@ -88,6 +88,7 @@ const HOLDERS: &[&str] = &[
     "grouping",
     "group",
     "scroll pane",
+    "split pane",
     "layered pane",
     "root pane",
     "window",
@@ -145,7 +146,7 @@ fn blank(text: &str) -> bool {
 pub fn listed(e: &Element) -> bool {
     let role = e.role.to_lowercase();
     let holder = HOLDERS.iter().any(|h| role.contains(h)) || EXACT_HOLDERS.contains(&role.as_str());
-    let whole = role.contains("frame") || role.contains("document");
+    let whole = role.contains("frame") || role.contains("document") || role.contains("split pane");
     let says = !blank(&e.name) || !blank(&e.value);
     let picture = role.contains("canvas") || role.contains("image");
     !whole && (says || (!holder && !role.is_empty()) || picture)
@@ -421,6 +422,36 @@ mod tests {
         assert_eq!(t.view().at(110, 15).map(|e| e.el.key.as_str()), Some("b"));
         assert_eq!(t.view().at(300, 200).map(|e| e.el.key.as_str()), Some("bg"));
         assert!(t.view().at(500, 500).is_none());
+    }
+
+    #[test]
+    fn split_panes_are_not_listed_and_multiple_exact_names_exclude_substrings() {
+        let mut t = Table::default();
+        let pane = Element {
+            key: "sp".into(),
+            role: "split pane".into(),
+            value: "170.0".into(),
+            rect: Rect {
+                x: 0,
+                y: 0,
+                w: 300,
+                h: 200,
+            },
+            ..Element::default()
+        };
+        assert!(!listed(&pane));
+        t.update(&shot(
+            vec![
+                el("f1", "File", 10),
+                el("f2", "File", 80),
+                el("f3", "File System", 160),
+            ],
+            1,
+            "a",
+        ));
+        let found = t.view().by_name("File");
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|e| e.el.name == "File"));
     }
 
     #[test]
