@@ -341,7 +341,7 @@ async fn a_changed_model_leaves_a_note_beside_the_next_answer() {
     );
     // the note is not part of what the model is sent
     let sent = format!("{:?}", s.fake.calls().last().unwrap().1.messages);
-    assert!(!sent.contains("改用"), "{sent}");
+    assert!(!sent.contains("note_model_switched"), "{sent}");
     // a third answer with the same model has no new note
     say(&s, "c3", "第三個").await;
     wait_for(&s.db, s.thread, "turn.ended", 3).await;

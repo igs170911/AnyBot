@@ -27,6 +27,7 @@ fn pointer_after(act: &Act) -> Option<(i32, i32)> {
     match act {
         Act::Click { at, .. }
         | Act::Scroll { at, .. }
+        | Act::ScrollHorizontal { at, .. }
         | Act::Move { at }
         | Act::Press { at, .. } => Some(*at),
         Act::Drag { to, .. } => Some(*to),
@@ -194,6 +195,9 @@ impl Native {
                 on_input(input, move |i| i.key(c.mods, c.keysym)).await
             }
             Act::Scroll { at, lines } => on_input(input, move |i| i.scroll(at, lines)).await,
+            Act::ScrollHorizontal { at, lines } => {
+                on_input(input, move |i| i.scroll_horizontal(at, lines)).await
+            }
             Act::Drag { from, to } => on_input(input, move |i| i.drag(from, to)).await,
             Act::Move { at } => on_input(input, move |i| i.pointer(at, None, 0)).await,
             Act::Press {
@@ -220,8 +224,9 @@ impl Native {
         // into a named field the text may be pasted: the clipboard is filled before the field is clicked and
         // selected (filling it can drop a selection made before); typed into whatever has the focus, it is not,
         // as that may be a selection made by the step before (the address after ctrl+l)
+        let first_line = text.split('\n').next().unwrap_or(&text);
         let restore = match &into {
-            Some(_) => self.fill_clipboard(&text).await,
+            Some(_) => self.fill_clipboard_line(&text, first_line).await,
             None => None,
         };
         if let Err(e) = Self::focus_field(input, into, replace).await {
@@ -232,7 +237,7 @@ impl Native {
             return Err(e);
         }
         if let Some(old) = restore {
-            return self.paste_and_restore(input, old).await;
+            return self.paste_lines_and_restore(input, &text, old).await;
         }
         let ime = self.ime;
         on_input(input, move |i| {
@@ -406,6 +411,12 @@ impl Native {
             Act::Scroll { at, lines } => {
                 let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
                     "direction": if lines < 0 { "up" } else { "down" },
+                    "amount": lines.unsigned_abs().clamp(1, 50)});
+                self.call_act("scroll", args).await
+            }
+            Act::ScrollHorizontal { at, lines } => {
+                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
+                    "direction": if lines < 0 { "left" } else { "right" },
                     "amount": lines.unsigned_abs().clamp(1, 50)});
                 self.call_act("scroll", args).await
             }

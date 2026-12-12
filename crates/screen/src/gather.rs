@@ -98,8 +98,8 @@ pub(crate) fn reading_order(list: &mut [Element]) {
 }
 
 /// Every window's elements as one list (`list` has the window in front first, then the others from the front back),
-/// and how many elements another window covers. At most [`MAX_ELEMENTS`] are kept: the ones the model is told of
-/// first, the window in front before the others.
+/// and how many elements another window covers. At most [`MAX_ELEMENTS`] are kept: the ones a person can press or type
+/// into first, then the rest of what the model is told of, then the others; the window in front before the others.
 pub(crate) fn gather(list: &[Read]) -> (Vec<Element>, usize) {
     let mut hidden = 0;
     let mut windows: Vec<Vec<Element>> = Vec::new();

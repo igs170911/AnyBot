@@ -70,7 +70,11 @@ async fn run(
                     HostCall::Tool { name, reply, .. } => {
                         seen.push(("tool".to_owned(), name.clone()));
                         let text = format!("ran {name}");
-                        let _ = reply.send(ToolReply { text, is_error: !yes });
+                        let _ = reply.send(ToolReply {
+                            text,
+                            is_error: !yes,
+                            image: None,
+                        });
                     }
                     HostCall::Permission { ask, reply } => {
                         seen.push((format!("permission:{}", ask.tool), ask.args.to_string()));

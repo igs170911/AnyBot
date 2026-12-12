@@ -19,6 +19,7 @@ const HOLD: (i64, i64, i64) = (600, 200, 5000);
 pub(crate) async fn hover(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let (seen, hit, _) = aim(s, ctx, args, false).await?;
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+    s.note_click(ctx.bot_id, hit.at);
     send(s, Act::Move { at: hit.at }).await?;
     Ok(words::done(&words::hovered(&hit.describe())))
 }
@@ -31,6 +32,7 @@ pub(crate) async fn long_press(
 ) -> Result<String, String> {
     let (seen, hit, _) = aim(s, ctx, args, false).await?;
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+    s.note_click(ctx.bot_id, hit.at);
     let ms = int(args, "ms").unwrap_or(HOLD.0).clamp(HOLD.1, HOLD.2);
     let right = text(args, "button") == Some("right");
     let press = |down| Act::Press {

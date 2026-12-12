@@ -265,6 +265,7 @@ impl State {
                     .unwrap_or_else(|| e.value.clone()),
                 rect: rect(e.rect),
                 app: screen.program.clone(),
+                states: Vec::new(),
             })
             .collect();
         for e in &elements {
@@ -329,7 +330,7 @@ impl State {
                 *field = format!("{head}{text}{tail}");
                 Ok(())
             }
-            Act::Scroll { lines, .. } => {
+            Act::Scroll { lines, .. } | Act::ScrollHorizontal { lines, .. } => {
                 self.scroll += lines;
                 Ok(())
             }

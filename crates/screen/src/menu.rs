@@ -127,6 +127,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<S
         let hit = item(&seen, label).map_err(|names| words::menu_missing(label, &done, &names))?;
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
+        s.note_click(ctx.bot_id, hit.at);
         send(
             s,
             Act::Click {

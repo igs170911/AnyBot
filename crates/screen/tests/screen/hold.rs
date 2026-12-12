@@ -69,8 +69,8 @@ async fn a_long_press_is_held_between_200ms_and_5s() {
 async fn the_report_says_where_the_pointer_is_in_the_pictures_pixels() {
     let w = open_world("screen-cursor").await;
     assert!(!w.shot().await.text.contains("游標在"));
-    // the 1280 wide screen is shown at 1024: (640, 400) is (512, 320) in the picture
+    // the 1280 wide screen is shown at 1280 (scale 1.0): (640, 400) stays (640, 400) in the picture
     w.fake.set_cursor(Some((640, 400)));
     let out = w.shot().await;
-    assert!(out.text.contains("游標在 (512, 320)"), "{}", out.text);
+    assert!(out.text.contains("游標在 (640, 400)"), "{}", out.text);
 }

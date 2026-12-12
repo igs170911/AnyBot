@@ -9,7 +9,7 @@ use flate2::write::ZlibEncoder;
 use crate::backend::Rect;
 
 /// The longest side of a screenshot the model gets (FR-scr-1).
-pub const LONG_EDGE: u32 = 1024;
+pub const LONG_EDGE: u32 = 1280;
 /// A screenshot file stays under this many bytes.
 pub const MAX_BYTES: usize = 1024 * 1024;
 /// Quality of the JPEG copy of a screenshot (1 to 100).
@@ -76,16 +76,77 @@ impl Frame {
         })
     }
 
-    /// The same picture at `w`×`h`, each new pixel taken from the nearest old one.
+    /// The same picture at `w`×`h`: area-averaged when shrinking so thin text strokes stay readable,
+    /// and bilinearly interpolated when enlarging.
     pub fn resized(&self, w: u32, h: u32) -> Self {
         let (w, h) = (w.max(1), h.max(1));
+        if w == self.w && h == self.h {
+            return self.clone();
+        }
+        if w <= self.w && h <= self.h {
+            self.downsample(w, h)
+        } else {
+            self.bilinear(w, h)
+        }
+    }
+
+    fn downsample(&self, w: u32, h: u32) -> Self {
         let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+        let sw = self.w as usize;
         for y in 0..h {
-            let sy = (u64::from(y) * u64::from(self.h) / u64::from(h)) as usize;
+            let sy0 = (u64::from(y) * u64::from(self.h) / u64::from(h)) as usize;
+            let sy1 = ((u64::from(y + 1) * u64::from(self.h)).div_ceil(u64::from(h)) as usize)
+                .min(self.h as usize)
+                .max(sy0 + 1);
             for x in 0..w {
-                let sx = (u64::from(x) * u64::from(self.w) / u64::from(w)) as usize;
-                let i = (sy * self.w as usize + sx) * 4;
-                rgba.extend_from_slice(&self.rgba[i..i + 4]);
+                let sx0 = (u64::from(x) * u64::from(self.w) / u64::from(w)) as usize;
+                let sx1 = ((u64::from(x + 1) * u64::from(self.w)).div_ceil(u64::from(w)) as usize)
+                    .min(sw)
+                    .max(sx0 + 1);
+                let mut sum = [0u64; 4];
+                let count = ((sy1 - sy0) * (sx1 - sx0)) as u64;
+                for sy in sy0..sy1 {
+                    let row = sy * sw;
+                    for sx in sx0..sx1 {
+                        let i = (row + sx) * 4;
+                        for (s, &b) in sum.iter_mut().zip(&self.rgba[i..i + 4]) {
+                            *s += u64::from(b);
+                        }
+                    }
+                }
+                rgba.extend_from_slice(&[
+                    ((sum[0] + count / 2) / count) as u8,
+                    ((sum[1] + count / 2) / count) as u8,
+                    ((sum[2] + count / 2) / count) as u8,
+                    ((sum[3] + count / 2) / count) as u8,
+                ]);
+            }
+        }
+        Self { w, h, rgba }
+    }
+
+    fn bilinear(&self, w: u32, h: u32) -> Self {
+        let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+        let (sw, sh) = (self.w as usize, self.h as usize);
+        let max_x = sw.saturating_sub(1);
+        let max_y = sh.saturating_sub(1);
+        for y in 0..h {
+            let fy = (f64::from(y) + 0.5) * f64::from(self.h) / f64::from(h) - 0.5;
+            let y0 = (fy.floor().max(0.0) as usize).min(max_y);
+            let y1 = (y0 + 1).min(max_y);
+            let wy = (fy - y0 as f64).clamp(0.0, 1.0);
+            for x in 0..w {
+                let fx = (f64::from(x) + 0.5) * f64::from(self.w) / f64::from(w) - 0.5;
+                let x0 = (fx.floor().max(0.0) as usize).min(max_x);
+                let x1 = (x0 + 1).min(max_x);
+                let wx = (fx - x0 as f64).clamp(0.0, 1.0);
+                let p =
+                    |px: usize, py: usize, c: usize| f64::from(self.rgba[(py * sw + px) * 4 + c]);
+                for c in 0..4 {
+                    let top = p(x0, y0, c) * (1.0 - wx) + p(x1, y0, c) * wx;
+                    let bot = p(x0, y1, c) * (1.0 - wx) + p(x1, y1, c) * wx;
+                    rgba.push((top * (1.0 - wy) + bot * wy).round().clamp(0.0, 255.0) as u8);
+                }
             }
         }
         Self { w, h, rgba }
@@ -200,32 +261,35 @@ pub fn fit(w: u32, h: u32) -> (u32, u32, f64) {
     (shrink(w), shrink(h), scale)
 }
 
-/// `frame` at the size the model gets (shrunk until the file is small enough), written as whichever of PNG and JPEG is smaller; the second
-/// value is the file extension. Keeps the chat's copy of a screenshot small.
+/// `frame` at the size the model gets (shrunk only when both PNG and JPEG exceed [`MAX_BYTES`]), written as whichever
+/// of PNG and JPEG is smaller; the second value is the file extension.
 pub fn shown_small(frame: &Frame) -> (Vec<u8>, &'static str, u32, u32) {
-    // the JPEG of the first size is made beside the PNGs: each takes tens of milliseconds, and a picture that has to
-    // shrink for the PNG is rare (#538)
     let (w, h, _) = fit(frame.w, frame.h);
     let first = if (w, h) == (frame.w, frame.h) {
         frame.clone()
     } else {
         frame.resized(w, h)
     };
-    let (shot, png, jpeg) = std::thread::scope(|scope| {
-        let jpeg = scope.spawn(|| first.to_jpeg());
-        let (shot, png) = shrunk(&first);
-        (shot, png, jpeg.join().ok().flatten())
-    });
-    let jpeg = if (shot.w, shot.h) == (w, h) {
-        jpeg
-    } else {
-        shot.to_jpeg()
-    };
-    let (bytes, ext) = match jpeg {
-        Some(j) if j.len() < png.len() => (j, "jpg"),
-        _ => (png, "png"),
-    };
-    (bytes, ext, shot.w, shot.h)
+    let (mut cur_w, mut cur_h) = (first.w, first.h);
+    loop {
+        let shot = if (cur_w, cur_h) == (first.w, first.h) {
+            first.clone()
+        } else {
+            first.resized(cur_w, cur_h)
+        };
+        let (png, jpeg) = std::thread::scope(|scope| {
+            let j = scope.spawn(|| shot.to_jpeg());
+            (shot.to_png(), j.join().ok().flatten())
+        });
+        let (bytes, ext) = match jpeg {
+            Some(j) if j.len() < png.len() => (j, "jpg"),
+            _ => (png, "png"),
+        };
+        if bytes.len() <= MAX_BYTES || cur_w <= 64 {
+            return (bytes, ext, shot.w, shot.h);
+        }
+        (cur_w, cur_h) = (cur_w * 3 / 4, cur_h * 3 / 4);
+    }
 }
 
 /// `shot` as the smaller of its PNG (given) and a JPEG of quality
@@ -237,35 +301,9 @@ pub fn smaller(shot: &Frame, png: Vec<u8>) -> (Vec<u8>, &'static str) {
     }
 }
 
-/// `frame` (already at most [`LONG_EDGE`]) and its PNG, made smaller until the PNG is under [`MAX_BYTES`].
-fn shrunk(frame: &Frame) -> (Frame, Vec<u8>) {
-    let (mut w, mut h) = (frame.w, frame.h);
-    loop {
-        let shot = if (w, h) == (frame.w, frame.h) {
-            frame.clone()
-        } else {
-            frame.resized(w, h)
-        };
-        let png = shot.to_png();
-        if png.len() <= MAX_BYTES || w <= 64 {
-            return (shot, png);
-        }
-        (w, h) = (w * 3 / 4, h * 3 / 4);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
-        let (w, h, _) = fit(frame.w, frame.h);
-        let (shot, png) = shrunk(&frame.resized(w, h));
-        let (small, _, sw, sh) = shown_small(frame);
-        assert_eq!((sw, sh), (shot.w, shot.h));
-        assert!(small.len() <= png.len());
-        (png, shot.w, shot.h)
-    }
 
     fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
         Rect { x, y, w, h }
@@ -287,7 +325,7 @@ mod tests {
         assert_eq!((w, h), (320, 200));
         assert_eq!(ext, "jpg");
         assert_eq!(&small[..2], &[0xff, 0xd8]);
-        assert!(small.len() < shown(&f).0.len());
+        assert!(small.len() < f.to_png().len());
     }
 
     #[test]
@@ -350,15 +388,28 @@ mod tests {
 
     // FR-scr-1
     #[test]
-    fn a_big_screen_is_shown_with_its_long_side_at_1024() {
+    fn a_big_screen_is_shown_with_its_long_side_at_1280() {
         assert_eq!(fit(800, 600), (800, 600, 1.0));
         let (w, h, s) = fit(2560, 1440);
-        assert_eq!((w, h), (1024, 576));
-        assert!((s - 2.5).abs() < 1e-9);
-        assert_eq!(fit(1000, 4000).1, 1024);
-        let (png, w, _) = shown(&Frame::new(2560, 1440, [30, 30, 30, 255]));
-        assert_eq!(w, 1024);
-        assert!(png.len() < MAX_BYTES);
+        assert_eq!((w, h), (1280, 720));
+        assert!((s - 2.0).abs() < 1e-9);
+        assert_eq!(fit(1000, 4000).1, 1280);
+        let (bytes, _, w, _) = shown_small(&Frame::new(2560, 1440, [30, 30, 30, 255]));
+        assert_eq!(w, 1280);
+        assert!(bytes.len() < MAX_BYTES);
+    }
+
+    #[test]
+    fn downsampling_averages_thin_strokes_instead_of_dropping_them() {
+        // 1px black line on white background at odd column 1: nearest-neighbor at 2x shrink drops it completely
+        let mut f = Frame::new(4, 2, [255, 255, 255, 255]);
+        f.fill(r(1, 0, 1, 2), [0, 0, 0, 255]);
+        let small = f.resized(2, 1);
+        assert_eq!((small.w, small.h), (2, 1));
+        // left pixel averages column 0 (white) and column 1 (black) -> ~128 grey, not lost
+        assert!(small.rgba[0] < 160 && small.rgba[0] > 100);
+        // right pixel averages columns 2 and 3 (both white) -> 255
+        assert_eq!(small.rgba[4], 255);
     }
 
     #[test]
@@ -370,16 +421,15 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_too_heavy_for_one_megabyte_is_shrunk_until_it_fits() {
-        // noise does not compress: 1024x768 of it is over the limit at full size
-        let mut f = Frame::new(1024, 768, [0; 4]);
+    fn a_noisy_picture_stays_under_one_megabyte() {
+        let mut f = Frame::new(1280, 720, [0; 4]);
         let mut x: u32 = 12345;
         for b in &mut f.rgba {
             x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             *b = (x >> 24) as u8;
         }
-        let (png, w, _) = shown(&f);
-        assert!(png.len() <= MAX_BYTES);
-        assert!(w < 1024);
+        let (bytes, _, w, _) = shown_small(&f);
+        assert!(bytes.len() <= MAX_BYTES);
+        assert!(w >= 64);
     }
 }

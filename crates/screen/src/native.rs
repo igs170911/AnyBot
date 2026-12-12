@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
 
-use crate::backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
+use crate::backend::{
+    Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
+};
 use crate::cua::Cua;
 use crate::frame::Frame;
 use crate::input::Input;
@@ -126,6 +128,12 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
         if name.is_empty() {
             name = text("description");
         }
+        let mut states = Vec::new();
+        for flag in ["focused", "checked", "selected", "expanded"] {
+            if e.get(flag).and_then(Value::as_bool) == Some(true) {
+                states.push(flag.to_owned());
+            }
+        }
         let base = format!("{app}|{role}|{name}");
         let n = seen.entry(base.clone()).or_insert(0);
         *n += 1;
@@ -136,6 +144,7 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
             value: text("value"),
             rect,
             app: app.to_owned(),
+            states,
         });
     }
     out
@@ -448,6 +457,31 @@ impl Backend for Native {
                 crate::mac_access::show(&why.params);
             }
             status
+        })
+    }
+
+    fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
+        Box::pin(async move {
+            let Ok(listed) = self.windows().await else {
+                return Vec::new();
+            };
+            let front = self.front_app().await.ok();
+            let mut wins = read::windows_of(&listed);
+            wins.sort_by_key(|w| std::cmp::Reverse(w.z));
+            wins.into_iter()
+                .filter(|w| !w.app.is_empty() || !w.title.is_empty())
+                .take(8)
+                .map(|w| {
+                    let active = front.as_ref().is_some_and(|f| {
+                        f.program == w.app && (f.title.is_empty() || f.title == w.title)
+                    });
+                    WindowInfo {
+                        app: w.app,
+                        title: w.title,
+                        active,
+                    }
+                })
+                .collect()
         })
     }
 }

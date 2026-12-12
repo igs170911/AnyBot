@@ -6,27 +6,40 @@ use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::Value;
 
 use crate::frame::shown_small;
-use crate::marks::marked;
+use crate::marks::{Focus, marked};
 use crate::outcome::Outcome;
 use crate::report::{element_lines, save_png};
-use crate::screen::Seen;
+use crate::screen::{Screen, Seen};
 
 /// The tag in the name of the picture after a step: the chat never asks another model to describe it.
 pub(crate) const TAG: &str = "act";
 
 /// The picture of `seen` with its numbers drawn on, stored as a file of this call, for a model that sees; else none.
-pub(crate) async fn picture(ctx: &ToolContext, seen: &Seen) -> Option<Value> {
+pub(crate) async fn picture(s: &Screen, ctx: &ToolContext, seen: &Seen) -> Option<Value> {
+    let clicked = s.take_click(ctx.bot_id);
     if !ctx.sees {
         return None;
     }
-    let drawn = marked(&seen.shot.frame, &seen.view.0, seen.scale);
-    let (bytes, ext, _, _) = shown_small(&drawn);
+    let focus = Focus {
+        clicked,
+        cursor: s.backend.cursor(),
+    };
+    let drawn = marked(&seen.shot.frame, &seen.view.0, seen.scale, focus);
+    let (bytes, ext, w, _) = shown_small(&drawn);
+    if w > 0 {
+        s.set_shown_scale(ctx.bot_id, f64::from(seen.shot.frame.w) / f64::from(w));
+    }
     save_png(ctx, &bytes, ext, TAG, false).await.ok()
 }
 
 /// The answer of one step from what it did (`o`) and the look after it.
-pub(crate) async fn answer(ctx: &ToolContext, mut o: Outcome, seen: &Seen) -> ToolOutput {
-    let detail = picture(ctx, seen).await;
+pub(crate) async fn answer(
+    s: &Screen,
+    ctx: &ToolContext,
+    mut o: Outcome,
+    seen: &Seen,
+) -> ToolOutput {
+    let detail = picture(s, ctx, seen).await;
     if detail.is_some() {
         // the picture shows the numbers; the list says what each one is
         o.list = Some(element_lines(seen));

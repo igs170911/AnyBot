@@ -130,7 +130,11 @@ async fn turn_with(acp: &Acp, r: &Real, text: &str, tools: Vec<Tool>) -> Turn {
                     } else {
                         (format!("no {name}"), true)
                     };
-                    let _ = reply.send(ToolReply { text, is_error });
+                    let _ = reply.send(ToolReply {
+                        text,
+                        is_error,
+                        image: None,
+                    });
                 }
             },
             e = rx.recv() => match e {

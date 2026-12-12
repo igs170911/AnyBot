@@ -45,7 +45,7 @@ fn properties() -> Map<String, Value> {
         "text": { "type": "string", "description": "type: replaces the field's text (with id or name); wait: text to wait for" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
         "ms": { "type": "integer", "description": "long_press: how long the button is held, 200-5000 ms (default 600)" },
-        "direction": { "type": "string", "enum": ["down", "up"] },
+        "direction": { "type": "string", "enum": ["down", "up", "left", "right"] },
         "amount": { "type": "integer", "description": "scroll notches 1-20 (default 3)" },
         "to_id": { "type": "integer", "description": "drag: drop on this element (or to_name, to_x/to_y)" },
         "to_name": { "type": "string" },
@@ -138,7 +138,7 @@ async fn screenshot(s: &Screen, ctx: &ToolContext, shown: bool) -> Result<ToolOu
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(ctx, &seen, &[], false, s.backend.cursor(), shown).await)
+    Ok(report(s, ctx, &seen, &[], false, s.backend.cursor(), shown).await)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -155,7 +155,8 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    let at = |v: i64| (v as f64 * seen.scale).round() as i32;
+    let scale = s.shown_scale(ctx.bot_id).unwrap_or(seen.scale);
+    let at = |v: i64| (v as f64 * scale).round() as i32;
     let region = crate::backend::Rect {
         x: at(x),
         y: at(y),
@@ -168,10 +169,11 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
         .and_then(Value::as_f64)
         .unwrap_or(2.0)
         .clamp(1.0, MAX_ZOOM);
-    let big = crop.resized(
+    let mut big = crop.resized(
         (f64::from(crop.w) * times) as u32,
         (f64::from(crop.h) * times) as u32,
     );
+    crate::overlay::draw_zoom_ruler(&mut big, x, y, times * scale);
     let (bytes, ext) = smaller(&big, big.to_png());
     let detail = save_png(ctx, &bytes, ext, "zoom", false).await?;
     // a model that cannot see the enlarged picture still gets what is in that region, as words
@@ -218,7 +220,7 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         _ => {
             let what = step(s, ctx, action, args).await?;
             let (o, seen) = s.after(ctx, what, args).await?;
-            Ok(crate::observe::answer(ctx, o, &seen).await)
+            Ok(crate::observe::answer(s, ctx, o, &seen).await)
         }
     }
 }

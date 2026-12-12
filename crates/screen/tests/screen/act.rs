@@ -13,8 +13,8 @@ async fn a_click_by_number_by_name_and_by_point_lands_on_the_same_element() {
     let one = num(&first.text, "1");
     w.call(json!({"action": "click", "id": one})).await;
     w.call(json!({"action": "click", "name": "1"})).await;
-    // b1 is at (20,80) 60x40 on a 1280 wide screen shown at 1024: its middle is (40,80)
-    w.call(json!({"action": "click", "x": 40, "y": 80})).await;
+    // b1 is at (20,80) 60x40 on a 1280 wide screen shown at 1280 (scale 1.0): its middle is (50,100)
+    w.call(json!({"action": "click", "x": 50, "y": 100})).await;
     let acts = w.fake.acts();
     assert_eq!(acts.len(), 3);
     for a in &acts {
@@ -168,14 +168,14 @@ async fn a_region_is_enlarged_and_asked_about_as_looking() {
         .call(json!({"action": "zoom", "x": 0, "y": 0, "w": 100, "h": 50, "scale": 3}))
         .await;
     assert!(!out.is_error, "{}", out.text);
-    // 100x50 shown pixels are 125x63 of the screen, three times larger
+    // 100x50 shown pixels on a 1280-wide screen (scale 1.0), three times larger
     let (zw, zh, _) = decode(&file_of(&w, &out).await);
-    assert_eq!((zw, zh), (375, 189));
+    assert_eq!((zw, zh), (300, 150));
     assert_eq!(w.judge.args()[0]["action"], "look");
     let big = w
         .call(json!({"action": "zoom", "x": 0, "y": 0, "w": 100, "h": 50, "scale": 99}))
         .await;
-    assert_eq!(decode(&file_of(&w, &big).await).0, 500);
+    assert_eq!(decode(&file_of(&w, &big).await).0, 400);
     assert!(w.call(json!({"action": "zoom", "x": 0})).await.is_error);
     assert!(
         w.call(json!({"action": "zoom", "x": 5000, "y": 5000, "w": 10, "h": 10}))
@@ -420,4 +420,28 @@ async fn a_zoom_also_tells_a_model_without_eyes_what_is_in_the_region() {
         "{}",
         empty.text
     );
+}
+
+#[tokio::test]
+async fn scroll_supports_left_and_right_horizontal_directions() {
+    let w = open_world("screen-scroll-horiz").await;
+    let left = w
+        .call(json!({"action": "scroll", "direction": "left", "amount": 4}))
+        .await;
+    assert!(
+        !left.is_error && left.text.contains("往左捲了 4 格"),
+        "{}",
+        left.text
+    );
+    let right = w
+        .call(json!({"action": "scroll", "direction": "right", "amount": 2}))
+        .await;
+    assert!(
+        !right.is_error && right.text.contains("往右捲了 2 格"),
+        "{}",
+        right.text
+    );
+    let acts = w.fake.acts();
+    assert!(matches!(acts[0], Act::ScrollHorizontal { lines: -4, .. }));
+    assert!(matches!(acts[1], Act::ScrollHorizontal { lines: 2, .. }));
 }

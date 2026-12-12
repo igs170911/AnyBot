@@ -18,7 +18,7 @@ use crate::table::{Delta, Table, View};
 use crate::words;
 
 /// How long to wait for a picture to stop changing (FR-scr-5).
-pub const SETTLE_MAX: Duration = Duration::from_secs(1);
+pub const SETTLE_MAX: Duration = Duration::from_millis(2200);
 
 /// How long "the backend works" is believed without asking again (#533: asking costs a driver call per action).
 const READY_FOR: Duration = Duration::from_secs(5);
@@ -45,6 +45,10 @@ struct Shared {
     typed: Mutex<Option<crate::typed::Typed>>,
     /// Sends in flight and the words typed for them, per Bot (#685).
     posting: crate::posting::Posting,
+    /// Last click/drag target in screen pixels per Bot, drawn as a crosshair on the next picture.
+    last_click: Mutex<HashMap<i64, (i32, i32)>>,
+    /// Effective screen-to-shown scale of the last picture sent to each Bot.
+    shown_scale: Mutex<HashMap<i64, f64>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -119,7 +123,7 @@ impl Screen {
             backend,
             gate,
             shared: Arc::default(),
-            settle: Duration::from_millis(20),
+            settle: Duration::from_millis(80),
             fills: None,
             desks: None,
         }
@@ -286,9 +290,17 @@ impl Screen {
         let mut within = lock(&self.shared.looked)
             .as_ref()
             .and_then(|l| region(&l.shot));
-        // what an action does shows a moment later: the first picture is not taken at once
-        tokio::time::sleep(self.settle).await;
+        // what an action does shows a moment later: give the UI a brief beat before the first glance
+        let before_act = lock(&self.shared.seen_last).clone();
+        tokio::time::sleep(self.settle.saturating_mul(2)).await;
         let mut prev = self.glance().await.ok();
+        // if nothing changed yet right after the action, give slow toolkits one more beat before concluding unchanged
+        if !self.settle.is_zero()
+            && matches!((&before_act, &prev), (Some(a), Some(b)) if a.nearly_in(b, within))
+        {
+            tokio::time::sleep(self.settle).await;
+            prev = self.glance().await.ok();
+        }
         // a window with no elements at all (a terminal) stays so: only one more reading is given to it
         let mut empty_again = true;
         loop {
@@ -376,6 +388,28 @@ impl Screen {
         (self.settle * chars / 20).min(self.settle * 6)
     }
 
+    /// Remember where an action clicked/dragged so the next screenshot marks the hit point.
+    pub(crate) fn note_click(&self, bot: i64, at: (i32, i32)) {
+        lock(&self.shared.last_click).insert(bot, at);
+    }
+
+    /// Take the last click/drag point for `bot`, if any.
+    pub(crate) fn take_click(&self, bot: i64) -> Option<(i32, i32)> {
+        lock(&self.shared.last_click).remove(&bot)
+    }
+
+    /// Record the actual screen-to-picture scale of the image sent to `bot`.
+    pub(crate) fn set_shown_scale(&self, bot: i64, scale: f64) {
+        if scale > 0.0 {
+            lock(&self.shared.shown_scale).insert(bot, scale);
+        }
+    }
+
+    /// Actual screen-to-picture scale of the last image sent to `bot`.
+    pub(crate) fn shown_scale(&self, bot: i64) -> Option<f64> {
+        lock(&self.shared.shown_scale).get(&bot).copied()
+    }
+
     /// The numbered elements this Bot was last given.
     pub(crate) fn numbers(&self, bot: i64) -> View {
         lock(&self.shared.tables)
@@ -391,51 +425,49 @@ impl Screen {
             .and_then(|t| t.front().cloned())
     }
 
-    /// Ask the permission gate about one action on the screen, `kind` being `look` or `operate`.
+    async fn check_gate(
+        &self,
+        ctx: &ToolContext,
+        tool: &str,
+        category: Option<&str>,
+        args: serde_json::Value,
+    ) -> Result<(), String> {
+        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
+        let call = GateCall {
+            bot_id: ctx.bot_id,
+            thread_id: ctx.thread_id,
+            turn_id: ctx.turn_id,
+            step: ctx.step,
+            call_id: format!("{}~scr{n}", ctx.call_id),
+            tool: tool.to_owned(),
+            category: category.map(str::to_owned),
+            args,
+            stop: ctx.stop.clone(),
+        };
+        match self.gate.check(&call).await {
+            Verdict::Allow(_) => Ok(()),
+            Verdict::Deny(why) => Err(why),
+        }
+    }
+
     /// Ask the gate whether the Bot may read the file `path`, the way the read tool is asked.
     pub(crate) async fn ask_read(&self, ctx: &ToolContext, path: &str) -> Result<(), String> {
-        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
-        let call = GateCall {
-            bot_id: ctx.bot_id,
-            thread_id: ctx.thread_id,
-            turn_id: ctx.turn_id,
-            step: ctx.step,
-            call_id: format!("{}~scr{n}", ctx.call_id),
-            tool: "read_file".to_owned(),
-            category: None,
-            args: json!({ "path": path }),
-            stop: ctx.stop.clone(),
-        };
-        match self.gate.check(&call).await {
-            Verdict::Allow(_) => Ok(()),
-            Verdict::Deny(why) => Err(words::blocked(&why)),
-        }
+        self.check_gate(ctx, "read_file", None, json!({ "path": path }))
+            .await
+            .map_err(|why| words::blocked(&why))
     }
 
+    /// Ask the permission gate about one action on the screen, `kind` being `look` or `operate`.
     pub(crate) async fn ask(&self, ctx: &ToolContext, kind: &str, f: &Facts) -> Result<(), String> {
-        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
-        let call = GateCall {
-            bot_id: ctx.bot_id,
-            thread_id: ctx.thread_id,
-            turn_id: ctx.turn_id,
-            step: ctx.step,
-            call_id: format!("{}~scr{n}", ctx.call_id),
-            tool: "computer".to_owned(),
-            category: Some("screen".to_owned()),
-            args: json!({
-                "action": kind, "judged": true,
-                "app": f.app, "title": f.title, "text": f.text,
-            }),
-            stop: ctx.stop.clone(),
-        };
-        match self.gate.check(&call).await {
-            Verdict::Allow(_) => Ok(()),
-            Verdict::Deny(why) => Err(words::blocked(&why)),
-        }
+        let args = json!({
+            "action": kind, "judged": true,
+            "app": f.app, "title": f.title, "text": f.text,
+        });
+        self.check_gate(ctx, "computer", Some("screen"), args)
+            .await
+            .map_err(|why| words::blocked(&why))
     }
-}
 
-impl Screen {
     /// Ask the gate whether secret `id` of `kind` may be typed where the screen shows `address` (empty when it
     /// cannot be read); `listed` is whether a login lists that site (FR-sec-13 to FR-sec-15).
     pub(crate) async fn ask_fill(
@@ -446,22 +478,10 @@ impl Screen {
         listed: bool,
         address: &str,
     ) -> Result<(), String> {
-        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
-        let call = GateCall {
-            bot_id: ctx.bot_id,
-            thread_id: ctx.thread_id,
-            turn_id: ctx.turn_id,
-            step: ctx.step,
-            call_id: format!("{}~scr{n}", ctx.call_id),
-            tool: "computer".to_owned(),
-            category: Some("secret".to_owned()),
-            args: json!({ "action": "fill", "url": address, "secret": id, "kind": kind, "listed": listed }),
-            stop: ctx.stop.clone(),
-        };
-        match self.gate.check(&call).await {
-            Verdict::Allow(_) => Ok(()),
-            Verdict::Deny(why) => Err(words::fill_refused(&why)),
-        }
+        let args = json!({ "action": "fill", "url": address, "secret": id, "kind": kind, "listed": listed });
+        self.check_gate(ctx, "computer", Some("secret"), args)
+            .await
+            .map_err(|why| words::fill_refused(&why))
     }
 }
 
