@@ -6,6 +6,7 @@ use crate::frame::Frame;
 use crate::test_support::FakeScreen;
 use anybot_tools::BoxFuture;
 use anybot_tools::test_support::AllowAll;
+use serde_json::json;
 
 #[test]
 fn typed_text_is_given_time_to_catch_up_in_proportion_and_other_actions_none() {
@@ -233,4 +234,16 @@ async fn a_look_asked_again_on_the_same_picture_reads_the_elements_again() {
 fn a_screen_prints_as_its_name_only() {
     let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll));
     assert_eq!(format!("{s:?}"), "Screen");
+}
+
+#[tokio::test]
+async fn settled_stops_early_once_a_fast_paint_stabilizes() {
+    let b = Script::new(vec![dialog()], vec![dialog(), dialog(), dialog()]);
+    let backend: Arc<dyn Backend> = b.clone();
+    let s = Screen::new(backend, Arc::new(AllowAll)).with_settle(Duration::from_millis(10));
+    // seed seen_last with the frame before the action
+    *lock(&s.shared.seen_last) = Some(plain());
+    let shot = s.settled().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 1);
+    assert_eq!(shot.frame, dialog());
 }

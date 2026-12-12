@@ -43,13 +43,22 @@ pub fn keysym_of_name(name: &str) -> Option<u32> {
         "pagedown" | "page_down" | "next" => 0xff56,
         "end" => 0xff57,
         "space" => 0x20,
+        "plus" => '+' as u32,
+        "minus" => '-' as u32,
+        "equal" | "equals" => '=' as u32,
+        "slash" => '/' as u32,
+        "backslash" => '\\' as u32,
+        "comma" => ',' as u32,
+        "period" => '.' as u32,
+        "semicolon" => ';' as u32,
+        "super" | "meta" | "win" | "cmd" | "command" => 0xffeb,
         _ => 0,
     };
     if named != 0 {
         return Some(named);
     }
     if let Some(n) = lower.strip_prefix('f').and_then(|n| n.parse::<u32>().ok())
-        && (1..=12).contains(&n)
+        && (1..=24).contains(&n)
     {
         return Some(0xffbd + n);
     }
@@ -72,13 +81,31 @@ fn modifier_of(word: &str) -> Option<u32> {
 
 /// `ctrl+shift+Tab` as a combo, or `None` when a part is not a key we know.
 pub fn parse_combo(text: &str) -> Option<Combo> {
-    let mut mods = 0;
-    let parts: Vec<&str> = text.split('+').map(str::trim).collect();
-    let (last, held) = parts.split_last()?;
-    for m in held {
-        mods |= modifier_of(m)?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
     }
-    // a lone modifier name ("shift") is a key on its own only for the keys that have a keysym
+    if trimmed == "+" {
+        return Some(Combo {
+            mods: 0,
+            keysym: '+' as u32,
+        });
+    }
+    let (held_part, last) = if let Some(rest) = trimmed.strip_suffix('+') {
+        // trailing '+' means the key itself is '+' (e.g. "ctrl++", "ctrl+shift++")
+        let before = rest.trim_end().strip_suffix('+')?;
+        (before.trim(), "+")
+    } else if let Some((before, key)) = trimmed.rsplit_once('+') {
+        (before.trim(), key.trim())
+    } else {
+        ("", trimmed)
+    };
+    let mut mods = 0;
+    if !held_part.is_empty() {
+        for m in held_part.split('+').map(str::trim) {
+            mods |= modifier_of(m)?;
+        }
+    }
     let keysym = keysym_of_name(last)?;
     Some(Combo { mods, keysym })
 }
@@ -131,5 +158,106 @@ mod tests {
     fn modifier_names_make_a_mask() {
         let m = ["ctrl".to_owned(), "alt".to_owned(), "x".to_owned()];
         assert_eq!(mods_of(&m), CTRL | ALT);
+    }
+
+    #[test]
+    fn plus_punctuation_and_super_combos_parse() {
+        assert_eq!(
+            parse_combo("+"),
+            Some(Combo {
+                mods: 0,
+                keysym: '+' as u32
+            })
+        );
+        assert_eq!(
+            parse_combo("ctrl++"),
+            Some(Combo {
+                mods: CTRL,
+                keysym: '+' as u32
+            })
+        );
+        assert_eq!(
+            parse_combo("ctrl+shift++"),
+            Some(Combo {
+                mods: CTRL | SHIFT,
+                keysym: '+' as u32
+            })
+        );
+        assert_eq!(
+            parse_combo("ctrl+plus"),
+            Some(Combo {
+                mods: CTRL,
+                keysym: '+' as u32
+            })
+        );
+        assert_eq!(
+            parse_combo("ctrl+minus"),
+            Some(Combo {
+                mods: CTRL,
+                keysym: '-' as u32
+            })
+        );
+        assert_eq!(
+            parse_combo("super"),
+            Some(Combo {
+                mods: 0,
+                keysym: 0xffeb
+            })
+        );
+        assert_eq!(parse_combo("f24").map(|c| c.keysym), Some(0xffd5));
+        assert_eq!(parse_combo("ctrl+"), None);
+        assert_eq!(parse_combo(""), None);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn any_printable_non_space_ascii_and_modifier_subset_parses(
+            c in 0x21u8..=0x7eu8,
+            shift in proptest::bool::ANY,
+            ctrl in proptest::bool::ANY,
+            alt in proptest::bool::ANY,
+            sup in proptest::bool::ANY,
+        ) {
+            let ch = char::from(c);
+            let mut parts = Vec::new();
+            let mut expected = 0u32;
+            if shift {
+                parts.push("shift");
+                expected |= SHIFT;
+            }
+            if ctrl {
+                parts.push("ctrl");
+                expected |= CTRL;
+            }
+            if alt {
+                parts.push("alt");
+                expected |= ALT;
+            }
+            if sup {
+                parts.push("super");
+                expected |= SUPER;
+            }
+            let key = ch.to_string();
+            parts.push(&key);
+            let combo = parts.join("+");
+            proptest::prop_assert_eq!(
+                parse_combo(&combo),
+                Some(Combo {
+                    mods: expected,
+                    keysym: u32::from(c),
+                })
+            );
+        }
+
+        #[test]
+        fn function_keys_f1_through_f24_are_contiguous_keysyms(n in 1u32..=24u32) {
+            proptest::prop_assert_eq!(
+                parse_combo(&format!("f{n}")),
+                Some(Combo {
+                    mods: 0,
+                    keysym: 0xffbd + n,
+                })
+            );
+        }
     }
 }

@@ -8,14 +8,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anybot_store::ViewCtx;
-use anybot_tools::{Fills, Gate, GateCall, ToolContext, Verdict};
-use serde_json::json;
+use anybot_tools::{Fills, Gate, ToolContext};
 
 use crate::backend::{App, Backend, Error, Shot, Status};
 use crate::frame::{Frame, fit};
 use crate::redact;
 use crate::table::{Delta, Table, View};
 use crate::words;
+
+mod gate;
+pub(crate) use gate::Facts;
 
 /// How long to wait for a picture to stop changing (FR-scr-5).
 pub const SETTLE_MAX: Duration = Duration::from_millis(2200);
@@ -71,15 +73,6 @@ pub(crate) struct Seen {
     pub scale: f64,
     /// A code only a person may read is on the screen (its picture covered): the number of its field, if any (#585).
     pub captcha: Option<Option<u32>>,
-}
-
-/// What the gate is told about an action on the screen (FR-scr-10).
-pub(crate) struct Facts {
-    /// The program, not the window title.
-    pub app: String,
-    pub title: String,
-    /// The text on the button or field.
-    pub text: String,
 }
 
 /// Where the elements of a look are (the window they belong to): only a change there makes them untrue; `None` when the
@@ -279,6 +272,28 @@ impl Screen {
         self.read(glance).await
     }
 
+    /// Wait briefly after an action for the UI to start painting; returns `(frame, already_stable)`.
+    async fn first_glance(&self, within: Option<crate::backend::Rect>) -> (Option<Frame>, bool) {
+        let before_act = lock(&self.shared.seen_last).clone();
+        tokio::time::sleep(self.settle).await;
+        let mut prev = self.glance().await.ok();
+        let mut stable = false;
+        if !self.settle.is_zero() {
+            for _ in 0..2 {
+                let same_as_before =
+                    matches!((&before_act, &prev), (Some(a), Some(b)) if a.nearly_in(b, within));
+                if !same_as_before {
+                    break;
+                }
+                tokio::time::sleep(self.settle).await;
+                let cur = self.glance().await.ok();
+                stable = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
+                prev = cur;
+            }
+        }
+        (prev, stable)
+    }
+
     /// The look after an action, once the picture has stopped changing, for at most a second (FR-scr-5). The quick
     /// pictures, which cost almost nothing, are compared until two in a row are (nearly) the same in the window looked at
     /// last; then the elements are read once, and a quick picture afterwards that is (nearly) the one the read began with
@@ -290,21 +305,11 @@ impl Screen {
         let mut within = lock(&self.shared.looked)
             .as_ref()
             .and_then(|l| region(&l.shot));
-        // what an action does shows a moment later: give the UI a brief beat before the first glance
-        let before_act = lock(&self.shared.seen_last).clone();
-        tokio::time::sleep(self.settle.saturating_mul(2)).await;
-        let mut prev = self.glance().await.ok();
-        // if nothing changed yet right after the action, give slow toolkits one more beat before concluding unchanged
-        if !self.settle.is_zero()
-            && matches!((&before_act, &prev), (Some(a), Some(b)) if a.nearly_in(b, within))
-        {
-            tokio::time::sleep(self.settle).await;
-            prev = self.glance().await.ok();
-        }
+        let (mut prev, mut stable) = self.first_glance(within).await;
         // a window with no elements at all (a terminal) stays so: only one more reading is given to it
         let mut empty_again = true;
         loop {
-            while Instant::now() < end {
+            while !stable && Instant::now() < end {
                 tokio::time::sleep(self.settle).await;
                 let cur = self.glance().await.ok();
                 let same = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
@@ -313,6 +318,7 @@ impl Screen {
                     break;
                 }
             }
+            stable = false;
             let shot = self.read(prev.take()).await?;
             prev = self.glance().await.ok();
             let waits = shot.elements.is_empty() && std::mem::take(&mut empty_again);
@@ -423,65 +429,6 @@ impl Screen {
         lock(&self.shared.tables)
             .get(&bot)
             .and_then(|t| t.front().cloned())
-    }
-
-    async fn check_gate(
-        &self,
-        ctx: &ToolContext,
-        tool: &str,
-        category: Option<&str>,
-        args: serde_json::Value,
-    ) -> Result<(), String> {
-        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
-        let call = GateCall {
-            bot_id: ctx.bot_id,
-            thread_id: ctx.thread_id,
-            turn_id: ctx.turn_id,
-            step: ctx.step,
-            call_id: format!("{}~scr{n}", ctx.call_id),
-            tool: tool.to_owned(),
-            category: category.map(str::to_owned),
-            args,
-            stop: ctx.stop.clone(),
-        };
-        match self.gate.check(&call).await {
-            Verdict::Allow(_) => Ok(()),
-            Verdict::Deny(why) => Err(why),
-        }
-    }
-
-    /// Ask the gate whether the Bot may read the file `path`, the way the read tool is asked.
-    pub(crate) async fn ask_read(&self, ctx: &ToolContext, path: &str) -> Result<(), String> {
-        self.check_gate(ctx, "read_file", None, json!({ "path": path }))
-            .await
-            .map_err(|why| words::blocked(&why))
-    }
-
-    /// Ask the permission gate about one action on the screen, `kind` being `look` or `operate`.
-    pub(crate) async fn ask(&self, ctx: &ToolContext, kind: &str, f: &Facts) -> Result<(), String> {
-        let args = json!({
-            "action": kind, "judged": true,
-            "app": f.app, "title": f.title, "text": f.text,
-        });
-        self.check_gate(ctx, "computer", Some("screen"), args)
-            .await
-            .map_err(|why| words::blocked(&why))
-    }
-
-    /// Ask the gate whether secret `id` of `kind` may be typed where the screen shows `address` (empty when it
-    /// cannot be read); `listed` is whether a login lists that site (FR-sec-13 to FR-sec-15).
-    pub(crate) async fn ask_fill(
-        &self,
-        ctx: &ToolContext,
-        id: i64,
-        kind: &str,
-        listed: bool,
-        address: &str,
-    ) -> Result<(), String> {
-        let args = json!({ "action": "fill", "url": address, "secret": id, "kind": kind, "listed": listed });
-        self.check_gate(ctx, "computer", Some("secret"), args)
-            .await
-            .map_err(|why| words::fill_refused(&why))
     }
 }
 
