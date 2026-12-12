@@ -250,6 +250,7 @@ impl Native {
     /// The elements of the windows on the screen in `now`: the one in front first (named by the program `front` says),
     /// then the others, read at the same time; what another window covers gets no number.
     pub(crate) async fn elements(&self, front: &App, now: &Frame) -> Vec<Element> {
+        self.ready_accessibility().await;
         let screen = (now.w as i32, now.h as i32);
         let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
             return Vec::new();
@@ -279,6 +280,7 @@ impl Native {
     /// The elements whose text holds `name` in the window in front, the driver walking its whole tree for them alone
     /// (a look walks [`WALK_ELEMENTS`] from the start, 12-12 Gmail's composer was past them), keyed as a look keys them.
     pub(crate) async fn find_named(&self, name: &str) -> Vec<Element> {
+        self.ready_accessibility().await;
         let Ok(front) = self.front_app().await else {
             return Vec::new();
         };
@@ -307,12 +309,13 @@ impl Native {
         named_in(&state.data, &front.program, &top, name, screen)
     }
 
-    /// The text of the fields of one window, read from the desktop's accessibility tree (Linux; the first time, the
-    /// desktop is asked to have programs publish their trees).
+    /// The accessibility bus of the desktop, found and switched on the first time it is asked for: a program started while
+    /// the tree is off publishes none, so this is asked before the first look and the first action, not only when a
+    /// window already shows a field (then nothing ever switched it on, 12-12).
     #[cfg(target_os = "linux")]
-    async fn field_texts(&self, pid: i64, title: &str) -> Vec<crate::values::Field> {
+    pub(crate) async fn accessibility_bus(&self) -> Option<zbus::Connection> {
         if !self.fields {
-            return Vec::new();
+            return None;
         }
         let mut a11y = self.a11y.lock().await;
         if !a11y.tried {
@@ -323,10 +326,24 @@ impl Native {
             let given = self.cua.env_value("AT_SPI_BUS_ADDRESS");
             a11y.bus = crate::atspi::bus(given.as_deref(), session.as_deref()).await;
         }
-        let (Some(bus), Ok(pid)) = (a11y.bus.clone(), u32::try_from(pid)) else {
+        a11y.bus.clone()
+    }
+
+    /// Switch the desktop's accessibility tree on before a look or an action (Linux; elsewhere the driver needs nothing).
+    #[cfg(target_os = "linux")]
+    pub(crate) async fn ready_accessibility(&self) {
+        let _ = self.accessibility_bus().await;
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub(crate) async fn ready_accessibility(&self) {}
+
+    /// The text of the fields of one window, read from the desktop's accessibility tree (Linux).
+    #[cfg(target_os = "linux")]
+    async fn field_texts(&self, pid: i64, title: &str) -> Vec<crate::values::Field> {
+        let (Some(bus), Ok(pid)) = (self.accessibility_bus().await, u32::try_from(pid)) else {
             return Vec::new();
         };
-        drop(a11y);
         crate::atspi::fields(&bus, pid, title).await
     }
 

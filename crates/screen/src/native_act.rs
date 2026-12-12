@@ -133,6 +133,7 @@ impl Native {
     }
 
     pub(crate) async fn do_act(&self, act: Act) -> Result<()> {
+        self.ready_accessibility().await;
         if !matches!(act, Act::OpenApp { .. }) && self.own_in_front().await {
             return Err(Error::NotReady(NotReady::new("own_window")));
         }

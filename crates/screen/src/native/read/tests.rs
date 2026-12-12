@@ -171,3 +171,21 @@ fn an_element_running_past_its_window_is_pressed_in_the_part_that_shows() {
         }
     );
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_look_switches_the_accessibility_tree_on_before_any_field_is_read() {
+    let cua = Cua::new(std::path::PathBuf::from("/nonexistent/cua-driver")).with_env(vec![(
+        "DBUS_SESSION_BUS_ADDRESS".to_owned(),
+        "unix:path=/nonexistent/bus".to_owned(),
+    )]);
+    let native = Native::new(cua, None, std::env::temp_dir()).reading_fields();
+    let front = App {
+        program: "Thunar".to_owned(),
+        title: "scratch".to_owned(),
+    };
+    let _ = native
+        .elements(&front, &Frame::new(4, 4, [0, 0, 0, 255]))
+        .await;
+    assert!(native.a11y.lock().await.tried);
+}
