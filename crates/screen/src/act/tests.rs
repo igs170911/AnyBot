@@ -197,3 +197,33 @@ fn popup_covering_detects_autofill_dropdown_over_target_field() {
     far.shot.elements[1].rect.y = 400;
     assert!(!popup_covering(&far, &hit));
 }
+
+#[test]
+fn missing_name_error_lists_visible_elements() {
+    let mut s = shot();
+    s.elements = vec![Element {
+        key: "b1".into(),
+        role: "push button".into(),
+        name: "Submit".into(),
+        rect: Rect {
+            x: 10,
+            y: 10,
+            w: 80,
+            h: 30,
+        },
+        ..Element::default()
+    }];
+    let mut table = crate::table::Table::default();
+    let delta = table.update(&s);
+    let seen = crate::screen::Seen {
+        shot: s,
+        delta,
+        view: table.view().clone(),
+        scale: 1.0,
+        captcha: None,
+    };
+    let err = target::pick(&seen, 1.0, &serde_json::json!({ "name": "Missing" }), "")
+        .err()
+        .unwrap_or_default();
+    assert!(err.contains("[1]Submit"), "got: {err}");
+}
