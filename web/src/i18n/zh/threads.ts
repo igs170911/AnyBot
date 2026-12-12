@@ -15,6 +15,12 @@ export const threads = {
     week: "近 7 天",
     older: "更早",
   },
+  filter: {
+    label: "篩選對話類型",
+    all: "全部",
+    chats: "一般",
+    flows: "工作流",
+  },
   search: {
     button: "搜尋",
     label: "搜尋對話",

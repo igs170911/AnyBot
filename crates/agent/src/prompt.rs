@@ -318,6 +318,47 @@ fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
         .collect()
 }
 
+/// Replace bulky ```widget HTML blocks in past assistant replies with a one-line
+/// summary when replaying history to the model, keeping context compact while the
+/// UI still renders the full interactive widget from stored events.
+pub(crate) fn compact_widgets(text: &str) -> String {
+    if !text.contains("```widget") {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("```widget") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + "```widget".len()..];
+        let Some(nl) = after.find('\n') else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let body_and_rest = &after[nl + 1..];
+        let Some(end) = body_and_rest.find("\n```") else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let body = &body_and_rest[..end];
+        let title = widget_title(body);
+        match title {
+            Some(t) => out.push_str(&format!("[interactive widget: {t}]")),
+            None => out.push_str("[interactive widget shown]"),
+        }
+        rest = &body_and_rest[end + "\n```".len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn widget_title(html: &str) -> Option<&str> {
+    let idx = html.find("title=\"")?;
+    let after = &html[idx + "title=\"".len()..];
+    let end = after.find('"')?;
+    let t = after[..end].trim();
+    (!t.is_empty()).then_some(t)
+}
+
 /// The last step's words when the turn had steps (the earlier ones are in
 /// their own events), else all of the turn's text.
 fn final_text_of(e: &Event) -> Option<String> {
@@ -326,7 +367,7 @@ fn final_text_of(e: &Event) -> Option<String> {
         .get("final")
         .and_then(Value::as_str)
         .or_else(|| v.get("text")?.as_str())?;
-    (!t.trim().is_empty()).then(|| t.to_owned())
+    (!t.trim().is_empty()).then(|| compact_widgets(t))
 }
 
 /// The date line for a user message: with the first one, and when the day

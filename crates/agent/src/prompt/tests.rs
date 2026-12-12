@@ -228,3 +228,13 @@ fn the_render_note_names_every_part_of_the_widget_kit() {
         assert!(defined.contains(&tag.as_str()), "{tag} is not in the kit");
     }
 }
+
+#[test]
+fn compact_widgets_replaces_html_blocks_with_one_line_summary() {
+    let raw = "Here is the board:\n\n```widget\n<ab-card title=\"Q4 KPI\">\n  <ab-stat label=\"Users\" value=\"42\"></ab-stat>\n</ab-card>\n```\n\nDone.";
+    let out = super::compact_widgets(raw);
+    assert!(out.contains("[interactive widget: Q4 KPI]"), "{out}");
+    assert!(!out.contains("<ab-stat"), "{out}");
+    assert!(out.contains("Here is the board:"));
+    assert!(out.contains("Done."));
+}
