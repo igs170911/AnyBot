@@ -27,13 +27,29 @@ async fn readable_file(s: &Screen, ctx: &ToolContext, raw: &str) -> Result<Strin
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Infer `"browser"` when `app` is omitted but `file` is clearly a web URL or HTML file.
+fn infer_app(file: Option<&str>) -> Option<&'static str> {
+    let raw = file?.trim();
+    let lower = raw.to_ascii_lowercase();
+    let is_web = lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("file://")
+        || lower.ends_with(".html")
+        || lower.ends_with(".htm");
+    is_web.then_some("browser")
+}
+
 pub(super) async fn open_app(
     s: &Screen,
     ctx: &ToolContext,
     args: &Value,
 ) -> Result<String, String> {
-    let name = text(args, "app").ok_or(words::NEED_APP)?.to_owned();
-    let file = match text(args, "file") {
+    let raw_file = text(args, "file");
+    let name = text(args, "app")
+        .or_else(|| infer_app(raw_file))
+        .ok_or(words::NEED_APP)?
+        .to_owned();
+    let file = match raw_file {
         Some(raw) => Some(readable_file(s, ctx, raw).await?),
         None => None,
     };
@@ -70,5 +86,20 @@ pub(super) async fn open_app(
             return Ok(words::opened_not_front(&name, &front.program));
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::infer_app;
+
+    #[test]
+    fn infer_app_picks_browser_for_urls_and_html_only() {
+        assert_eq!(infer_app(Some("https://example.com")), Some("browser"));
+        assert_eq!(infer_app(Some("http://127.0.0.1:8080/")), Some("browser"));
+        assert_eq!(infer_app(Some("file:///tmp/signup.html")), Some("browser"));
+        assert_eq!(infer_app(Some("/work/index.HTML")), Some("browser"));
+        assert_eq!(infer_app(Some("/work/notes.txt")), None);
+        assert_eq!(infer_app(None), None);
     }
 }

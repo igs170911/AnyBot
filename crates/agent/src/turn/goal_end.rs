@@ -19,6 +19,8 @@ use crate::goal_words;
 
 /// How many times one turn runs the check before the person is asked.
 pub(super) const MAX_CHECKS: u32 = 5;
+/// How many times a non-/goal turn that already used tools is pushed to pivot instead of bailing out.
+pub(super) const MAX_BAIL_PIVOT: u32 = 2;
 
 /// What a turn keeps about its goal.
 #[derive(Debug, Default)]
@@ -36,6 +38,8 @@ pub(super) struct GoalRun {
     pub gaps: Vec<String>,
     /// The next nudge first tells it to think why it is stuck and change the method.
     pub change: bool,
+    /// How many times a regular turn was nudged to pivot after trying to bail out.
+    pub bail_pivots: u32,
 }
 
 impl GoalRun {
@@ -79,6 +83,15 @@ impl Turn<'_> {
             && let Some(said) = unfinished(notes.as_deref(), &self.step_text)
         {
             return self.say_go_on(said).await;
+        }
+        if self.go_on < MAX_GO_ON
+            && self.goal.bail_pivots < MAX_BAIL_PIVOT
+            && crate::goal::bail::bails(&self.step_text)
+        {
+            self.goal.bail_pivots += 1;
+            return self
+                .say_go_on(crate::words::GO_ON_BAIL_PIVOT.to_owned())
+                .await;
         }
         Ok(Phase::End(End::Done))
     }

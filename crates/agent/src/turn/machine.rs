@@ -199,10 +199,10 @@ impl Turn<'_> {
         // going round in circles: a reminder first, the stuck card after (#292)
         // stuck: change the way first, ask the person only when that does not help (#564)
         let stuck = match self.tracker.verdict() {
-            Some(crate::looping::Stuck::Change(_)) => {
-                let said = crate::words::STUCK_CHANGE;
+            Some(crate::looping::Stuck::Change(why)) => {
+                let said = self.tracker.change_hint(why);
                 self.emit("loop.hint", json!({ "text": said })).await?;
-                results.push(Part::Text(said.to_owned()));
+                results.push(Part::Text(said));
                 None
             }
             Some(crate::looping::Stuck::Ask(why)) => Some(why),

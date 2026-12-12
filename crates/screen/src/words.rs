@@ -238,12 +238,17 @@ pub fn no_such_number(n: u32) -> String {
     format!("畫面上沒有編號 {n}，它可能已經不在了；先 screenshot 再選")
 }
 
-pub fn no_such_name(name: &str) -> String {
+pub fn no_such_name(name: &str, shown: &[String]) -> String {
     // the button may be below the bottom of a small window (the webmail's 寄出 under a tall text box): Grok then
     // clicked guessed points for 40 steps instead of scrolling (12-11)
     // 12-12 Gmail: the 「Send」 was plain in the screenshot and the model stopped to ask the person instead of pressing it
+    let hint = if shown.is_empty() {
+        String::new()
+    } else {
+        format!("。目前看得到的可操作元件：{}", shown.join("、"))
+    };
     format!(
-        "整個視窗都找過了，找不到字是「{name}」的元件（清單用的是畫面上的字，英文介面和中文介面不同）；可能在視窗外面，先在那個視窗 scroll 再找。截圖上看得到它的話，先 zoom 看清楚位置，再用 x、y 點它，不要停下來問使用者，也不要憑印象猜座標"
+        "整個視窗都找過了，找不到字是「{name}」的元件（清單用的是畫面上的字，英文介面和中文介面不同）{hint}；可能在視窗外面，先在那個視窗 scroll 再找。截圖上看得到它的話，先 zoom 看清楚位置，再用 x、y 點它，不要停下來問使用者，也不要憑印象猜座標"
     )
 }
 

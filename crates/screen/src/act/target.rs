@@ -63,7 +63,17 @@ pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Resul
                     el: Some((*one).clone()),
                 });
             }
-            [] if !has_point => return Err(words::no_such_name(name)),
+            [] if !has_point => {
+                let shown: Vec<String> = seen
+                    .view
+                    .0
+                    .iter()
+                    .filter(|e| !e.el.name.is_empty() && crate::table::listed(&e.el))
+                    .take(8)
+                    .map(|e| format!("[{}]{}", e.n, e.el.name))
+                    .collect();
+                return Err(words::no_such_name(name, &shown));
+            }
             many if !has_point => {
                 let names: Vec<String> = many
                     .iter()

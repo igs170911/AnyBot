@@ -339,6 +339,9 @@ export const err: Messages["err"] = {
   stuck_same_call:
     "the same tool was called again and again with the same arguments",
   stuck_same_error: "the same kind of error came back again and again",
+  stuck_oscillating:
+    "went back and forth between the same two calls without progress",
+  stuck_consecutive_errors: "several calls failed in a row",
   stuck_no_analysis:
     "Stuck, and the model could not be asked to sum it up ({why})",
   note_handoff_limit: "Too many hand-offs; stopping here",
