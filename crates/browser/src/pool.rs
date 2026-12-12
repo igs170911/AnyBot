@@ -74,6 +74,8 @@ pub(crate) struct Inner {
     pub(crate) pin: StdMutex<Option<crate::chrome::Pin>>,
     finder: StdMutex<Option<Finder>>,
     watching: AtomicBool,
+    /// A person's desktop is here: web pages are done in their own browser on it, this one is not offered.
+    pub(crate) desktop_first: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
     display: StdMutex<Option<Display>>,
@@ -127,6 +129,7 @@ impl Browser {
                 pin: StdMutex::new(None),
                 finder: StdMutex::new(None),
                 watching: AtomicBool::new(false),
+                desktop_first: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
                 display: StdMutex::new(None),

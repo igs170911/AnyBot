@@ -80,10 +80,11 @@ fn prompt_has_instructions_and_history() {
         "不提工具、函式、參數的名字",
         // every web task, logins included, is done in the Bot's own browser by numbers;
         // the first login is handed to the person in that tab (#696)
-        "網頁上的事（查資料、登入、註冊、下單、發文、填表）一律用 browser",
+        "網頁上的事（查資料、登入、註冊、下單、發文、填表）有 browser 就用它",
+        "沒有就在使用者桌面的瀏覽器做",
         "不要看截圖猜座標",
         "where 寫 browser",
-        "只用在桌面程式",
+        "用在桌面程式和沒有 browser 時的網頁",
         // the way of working, after ab2 (#700): plan and the success check first, one route,
         // read errors, change after two failures, check once, environment failures go to the screen
         "先想好步驟和怎樣算做成",

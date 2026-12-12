@@ -83,6 +83,26 @@ struct BrowserTool {
     browser: Browser,
 }
 
+impl Browser {
+    /// A person's desktop is on this computer: web pages are done in the browser on it, where their logins are, and the
+    /// `browser` tool is not offered while this computer is the only one (12-12 the user: 「都用桌面的就好」, two
+    /// browsers meant logging in twice). Its search and fetch stay.
+    #[must_use]
+    pub fn on_a_desktop(self, yes: bool) -> Self {
+        self.inner
+            .desktop_first
+            .store(yes, std::sync::atomic::Ordering::Relaxed);
+        self
+    }
+
+    /// Whether web pages are done on the person's desktop instead.
+    pub(crate) fn desktop_first(&self) -> bool {
+        self.inner
+            .desktop_first
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
 const NOTES: &[Note] = &[
     Note::plain(words::NOTE_READ),
     Note::plain(words::NOTE_REREAD),
@@ -112,7 +132,7 @@ impl Tool for BrowserTool {
     }
     /// Without a browser installed the tool is not offered (FR-set-35).
     fn ready(&self) -> bool {
-        self.browser.could_get()
+        self.browser.could_get() && !self.browser.desktop_first()
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {

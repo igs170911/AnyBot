@@ -14,13 +14,15 @@ fn the_notes_teach_the_bot_to_ask_the_person_to_take_over_with_a_question_card()
     assert!(NOTE_KEYS.contains("ctrl+w") && NOTE_KEYS.contains("最前面"));
 }
 
-// #696: web pages go through the browser tool, never the desktop browser by screenshots
+// #696 sent web pages to the browser tool; 12-12 the user: with a desktop, only the person's own browser on it (one
+// place to log in), the browser tool only where there is none. Never by guessed points of a screenshot.
 #[test]
-fn the_screen_is_for_desktop_programs_and_web_pages_go_to_the_browser() {
-    assert!(DESC.contains("網頁上的事一律用 browser"));
-    for text in [DESC, NOTE_OPEN, HAND_DESC] {
+fn web_pages_go_to_the_browser_tool_when_there_is_one_else_to_the_persons_own_browser() {
+    assert!(DESC.contains("有 browser 工具時網頁上的事用 browser"));
+    assert!(DESC.contains("用使用者自己的瀏覽器做"));
+    assert!(DESC.contains("不要看截圖猜座標"));
+    for text in [NOTE_OPEN, HAND_DESC] {
         assert!(!text.contains("使用者平常的瀏覽器"), "{text}");
-        assert!(!text.contains("使用者自己的瀏覽器"), "{text}");
     }
 }
 

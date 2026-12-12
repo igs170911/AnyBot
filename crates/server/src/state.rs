@@ -76,6 +76,21 @@ pub struct AppState {
     mcp: anybot_mcp::Mcp,
 }
 
+/// AnyBot's own browser on this computer.
+fn host_browser(db: &Db, gate: &PermissionGate, vault: &Vault) -> Browser {
+    // with a person's desktop here, web pages are done in their own browser on it (12-12); the end-to-end build's
+    // fake screen and these tests keep AnyBot's
+    let desktop = crate::hand::has_screen() && !cfg!(any(test, feature = "fake-screen"));
+    let browser = Browser::new(db.clone(), Arc::new(gate.clone()))
+        .with_vault(vault.clone())
+        .on_a_desktop(desktop);
+    // a browser ends with AnyBot, even when AnyBot is killed (NFR-files-5)
+    match (cfg!(test), std::env::current_exe()) {
+        (false, Ok(me)) => browser.with_watchdog(me),
+        _ => browser,
+    }
+}
+
 impl AppState {
     /// State on top of an opened database and the vault for its secrets.
     pub fn new(db: Db, vault: Vault) -> Self {
@@ -91,12 +106,7 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let mut browser =
-            Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
-        // a browser ends with AnyBot, even when AnyBot is killed (NFR-files-5)
-        if let (false, Ok(me)) = (cfg!(test), std::env::current_exe()) {
-            browser = browser.with_watchdog(me);
-        }
+        let browser = host_browser(&db, &gate, &vault);
         let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default())
             .with_gate(Arc::new(gate.clone()))
             .with_closed(Arc::new(gate.clone()))
