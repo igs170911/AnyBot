@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 56] = [
+pub(super) const ADMIN: [EventDef; 57] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -328,6 +328,16 @@ pub(super) const ADMIN: [EventDef; 56] = [
             opt("deleted", Bool),
             opt("restored", Int),
             opt("touched", Ts("number[]")),
+        ],
+    ),
+    ev(
+        "page.changed",
+        "an interactive page was made, updated, restored or deleted",
+        &[
+            f("page_id", Str),
+            opt("title", Str),
+            opt("version", Int),
+            opt("deleted", Bool),
         ],
     ),
     ev(

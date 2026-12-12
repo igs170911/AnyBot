@@ -31,6 +31,7 @@ mod machines;
 mod mcp;
 mod memory;
 mod pack;
+mod pages;
 #[cfg(test)]
 mod perf_fixture_tests;
 mod plan_usage;
@@ -94,6 +95,7 @@ pub use memory::{
     ChunkHit, ChunkIn, ChunkVec, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats,
     MemVersion, NoteLink, Origin, ToEmbed, title_key,
 };
+pub use pages::{PAGE_VERSIONS_KEPT, Page, PageFilter, PageSummary, PageVersion, SavePage};
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};

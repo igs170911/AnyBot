@@ -20,15 +20,15 @@ export type TurnParts = {
 /** Longest text after the last call that still counts as a line said on the way while the turn runs. */
 export const LIVE_MAX = 160;
 
-/** Whether text written after the last call, while the turn runs, may still be a line said on the way. */
+/** Whether text written on the way is a short transitional line rather than substantial answer content. */
 const tentative = (text: string) =>
-  text.length <= LIVE_MAX && !text.includes("\n\n");
+  text.length <= LIVE_MAX && !text.includes("\n\n") && !text.includes("```");
 
 /**
- * Split a turn's text at its tool calls: the text written before a call is what the Bot said on
- * the way and goes in the trail next to the calls; the text after the last call is the answer.
- * A finished turn with nothing after its last call, a turn whose text the rules rewrote (`original`), or whose steps do not know where they were
- * called, keeps all its text as the answer.
+ * Split a turn's text at its tool calls: a short transitional line written before a call goes
+ * in the trail next to the calls; substantial content (multi-paragraph, fenced code, or longer
+ * than LIVE_MAX) always stays in the answer so it never appears and then disappears into 「看過程」
+ * when a later tool such as `remember` runs.
  */
 export function turnParts(
   item: Pick<BotItem, "text" | "steps" | "original"> & {
@@ -43,22 +43,38 @@ export function turnParts(
   if (!steps.length) return running ? held(whole) : whole;
   if (steps.some((s) => typeof s.at !== "number")) return whole;
   const trail: TrailPart[] = [];
+  const kept: string[] = [];
   let from = 0;
   let said = 0;
   for (const s of steps) {
     const to = Math.min(Math.max(s.at ?? 0, from), text.length);
     const say = text.slice(from, to).trim();
     if (say) {
-      trail.push({ kind: "say", text: say, key: `say${s.id}` });
-      said++;
+      if (tentative(say)) {
+        trail.push({ kind: "say", text: say, key: `say${s.id}` });
+        said++;
+      } else {
+        kept.push(say);
+      }
     }
     trail.push(stepPart(s));
     from = to;
   }
-  const answer = text.slice(from).trim();
-  if (running) return held({ trail, answer, said, live: "" });
-  // a finished turn that said nothing after its last call: the last thing it said is its answer; what it
-  // said before stays in the trail (moving all of it out made folded lines jump back into the chat)
+  const tail = text.slice(from).trim();
+  if (running) {
+    if (!kept.length) return held({ trail, answer: tail, said, live: "" });
+    const answer = kept.join("\n\n");
+    return tentative(tail)
+      ? { trail, answer, said, live: tail }
+      : {
+          trail,
+          answer: tail ? `${answer}\n\n${tail}` : answer,
+          said,
+          live: "",
+        };
+  }
+  const answer = tail ? [...kept, tail].join("\n\n") : kept.join("\n\n");
+  // a finished turn that said nothing substantial: the last thing it said is its answer
   if (!answer) return lastSayAnswers({ trail, answer, said, live: "" }, whole);
   return { trail, answer, said, live: "" };
 }

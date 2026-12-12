@@ -1,4 +1,9 @@
-import { FolderOpen, MonitorPlay, SquarePen } from "lucide-react";
+import {
+  FolderOpen,
+  LayoutTemplate,
+  MonitorPlay,
+  SquarePen,
+} from "lucide-react";
 import {
   type ComponentType,
   lazy,
@@ -17,6 +22,7 @@ import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { LiveDrawer } from "./features/live/LiveDrawer";
 import { LiveWindow } from "./features/live/LiveWindow";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
+import { PageDrawer } from "./features/pages/PageDrawer";
 import { Palette } from "./features/palette/Palette";
 import { SetupFlow } from "./features/setup/SetupFlow";
 import { OfflineScreen } from "./features/shell/OfflineScreen";
@@ -29,6 +35,7 @@ import { Tips } from "./features/tips/Tips";
 import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
 import { openLive } from "./lib/liveStore";
+import { openPageDrawer } from "./lib/pageDrawerStore";
 import { go, useRoute } from "./lib/router";
 import { openThreadFiles } from "./lib/threadFilesStore";
 import { IconButton } from "./ui/IconButton";
@@ -51,6 +58,9 @@ const FaceGallery = later(() =>
 );
 const FilesPage = later(() =>
   import("./features/files/FilesPage").then((m) => m.FilesPage),
+);
+const PagesPage = later(() =>
+  import("./features/pages/PagesPage").then((m) => m.PagesPage),
 );
 const ManageShell = later(() =>
   import("./features/manage/ManageShell").then((m) => m.ManageShell),
@@ -180,6 +190,11 @@ function AppBody() {
                         onClick={openThreadFiles}
                       />
                       <IconButton
+                        icon={LayoutTemplate}
+                        label={t("pages.openDrawer")}
+                        onClick={() => openPageDrawer()}
+                      />
+                      <IconButton
                         icon={MonitorPlay}
                         label={t("threads.live.open")}
                         onClick={openLive}
@@ -196,6 +211,7 @@ function AppBody() {
             {thread === undefined ? null : (
               <ThreadFilesDrawer bot={bot} threadId={thread} />
             )}
+            <PageDrawer threadId={thread} />
             <LiveDrawer threadId={thread} />
             <BotDrawer
               bot={bot}
@@ -219,6 +235,13 @@ function AppBody() {
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;
+          if (view === "pages")
+            return (
+              <PagesPage
+                pageId={route.page === "chat" ? route.pageId : undefined}
+                bots={bots}
+              />
+            );
           if (view === "automation")
             return (
               <FlowsRoute

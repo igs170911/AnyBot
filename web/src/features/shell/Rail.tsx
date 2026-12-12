@@ -3,6 +3,7 @@ import {
   Brain,
   FolderOpen,
   FolderPlus,
+  LayoutTemplate,
   ListChecks,
   Plus,
   Settings,
@@ -49,6 +50,12 @@ export const VIEWS: {
   also?: string[];
 }[] = [
   { id: "memory", label: "shell.views.memory", Icon: Brain, ready: true },
+  {
+    id: "pages",
+    label: "shell.views.pages",
+    Icon: LayoutTemplate,
+    ready: true,
+  },
   {
     id: "outputs",
     label: "shell.views.outputs",

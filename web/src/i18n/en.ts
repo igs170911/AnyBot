@@ -16,6 +16,7 @@ import { models } from "./en/models";
 import { notify } from "./en/notify";
 import { oldImport } from "./en/oldImport";
 import { outputs } from "./en/outputs";
+import { pages } from "./en/pages";
 import { palette } from "./en/palette";
 import { pwa } from "./en/pwa";
 import { schedule } from "./en/schedule";
@@ -39,6 +40,7 @@ export const en: Messages = {
   palette,
   notify,
   outputs,
+  pages,
   flows,
   pwa,
   setup,

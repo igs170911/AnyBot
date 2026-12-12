@@ -17,6 +17,7 @@ import { models } from "./zh/models";
 import { notify } from "./zh/notify";
 import { oldImport } from "./zh/oldImport";
 import { outputs } from "./zh/outputs";
+import { pages } from "./zh/pages";
 import { palette } from "./zh/palette";
 import { pwa } from "./zh/pwa";
 import { schedule } from "./zh/schedule";
@@ -41,6 +42,7 @@ export const zhTW = {
   palette,
   notify,
   outputs,
+  pages,
   flows,
   pwa,
   setup,

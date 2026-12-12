@@ -19,6 +19,7 @@ mod manage;
 mod mcp_vault;
 mod memory_embed;
 mod needs_here;
+mod page_tool;
 mod push;
 mod reach;
 mod runtime;

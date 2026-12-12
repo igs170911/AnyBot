@@ -32,6 +32,7 @@ export const shell: Messages["shell"] = {
   createFailed: "Couldn't create it",
   views: {
     memory: "Memory",
+    pages: "Pages",
     outputs: "Files",
     automation: "Automation",
     activity: "Tasks",

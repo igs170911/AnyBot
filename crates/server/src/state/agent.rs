@@ -121,6 +121,7 @@ pub(super) fn make_agent(
             Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
             Arc::new(workflow.clone()) as Arc<dyn anybot_tools::Tool>,
             Arc::new(manage.clone()) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(crate::page_tool::PageTool) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
