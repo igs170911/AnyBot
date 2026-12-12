@@ -17,6 +17,7 @@ fn button() -> Numbered {
     Numbered {
         n: 1,
         el: Element {
+            role: "button".into(),
             rect: Rect {
                 x: 10,
                 y: 10,
