@@ -12,6 +12,8 @@ pub(crate) struct Tracker {
     /// only reads.
     calls: Vec<(String, bool)>,
     errors: Vec<String>,
+    /// Consecutive failed calls regardless of whether their error messages match.
+    any_errors: usize,
     /// The model was already told about the repeats going on now.
     nudged: bool,
     /// The model was already told to change its way for the repeats going on now (#564).
@@ -62,6 +64,7 @@ impl Tracker {
             n: n.max(2),
             calls: Vec::new(),
             errors: Vec::new(),
+            any_errors: 0,
             nudged: false,
             changed: false,
         }
@@ -91,35 +94,73 @@ impl Tracker {
         Some(Stuck::Change(why))
     }
 
+    /// Specific pivot guidance for the detected stuck condition.
+    pub(crate) fn change_hint(&self, why: &'static str) -> String {
+        match why {
+            "stuck_oscillating" => crate::words::STUCK_OSCILLATING.to_owned(),
+            "stuck_consecutive_errors" if !self.errors.is_empty() => {
+                crate::words::stuck_errors_change(&self.errors)
+            }
+            _ => crate::words::STUCK_CHANGE.to_owned(),
+        }
+    }
+
     /// One call and what came of it: `error` is the failure text, if it
     /// failed; `read` says the tool only reads (files, a search).
     pub(crate) fn record(&mut self, name: &str, args: &str, error: Option<&str>, read: bool) {
         self.calls
             .push((format!("{name}\u{0}{}", canonical(args)), read));
         match error {
-            Some(e) => self.errors.push(format!("{name}: {}", first_line(e))),
-            None => self.errors.clear(),
+            Some(e) => {
+                self.errors.push(format!("{name}: {}", first_line(e)));
+                self.any_errors += 1;
+            }
+            None => {
+                self.errors.clear();
+                self.any_errors = 0;
+            }
         }
-        let keep = self.n;
-        if self.calls.len() > keep {
+        let keep_calls = self.n.max(4);
+        if self.calls.len() > keep_calls {
             self.calls.remove(0);
         }
-        if self.errors.len() > keep {
+        let keep_errors = self.n.saturating_add(1);
+        if self.errors.len() > keep_errors {
             self.errors.remove(0);
         }
-        if run(&self.calls) < 2 && run(&self.errors) < 2 {
+        if run(&self.calls) < 2 && !self.oscillating() && self.any_errors < 2 {
             self.nudged = false;
             self.changed = false;
         }
     }
 
+    /// Whether the newest four calls alternate between the exact same two calls (A, B, A, B).
+    fn oscillating(&self) -> bool {
+        let len = self.calls.len();
+        if len < 4 {
+            return false;
+        }
+        let (a1, b1, a2, b2) = (
+            &self.calls[len - 4].0,
+            &self.calls[len - 3].0,
+            &self.calls[len - 2].0,
+            &self.calls[len - 1].0,
+        );
+        a1 == a2 && b1 == b2 && a2 != b2
+    }
+
     /// Why it counts as stuck, if it does: the same call `n` times in a row,
-    /// or the same kind of error `n` times in a row.
+    /// alternating between the same two calls, the same error `n` times in a row,
+    /// or `n + 1` consecutive errors even when their messages differ.
     pub(crate) fn stuck(&self) -> Option<&'static str> {
         if run(&self.calls) >= self.n {
             Some("stuck_same_call")
+        } else if self.oscillating() {
+            Some("stuck_oscillating")
         } else if run(&self.errors) >= self.n {
             Some("stuck_same_error")
+        } else if self.any_errors >= self.n.saturating_add(1) {
+            Some("stuck_consecutive_errors")
         } else {
             None
         }
@@ -149,6 +190,7 @@ impl Tracker {
     pub(crate) fn reset(&mut self) {
         self.calls.clear();
         self.errors.clear();
+        self.any_errors = 0;
         self.nudged = false;
         self.changed = false;
     }
@@ -308,5 +350,47 @@ mod tests {
             t.record("shell", "{}", None, false);
         }
         assert_eq!(t.verdict(), Some(Stuck::Change("stuck_same_call")));
+    }
+
+    // FR-loop-9
+    #[test]
+    fn consecutive_different_errors_trigger_change_before_asking_the_person() {
+        let mut t = Tracker::new(3);
+        t.record("computer", r#"{"name":"A"}"#, Some("not found: A"), false);
+        t.record("computer", r#"{"name":"B"}"#, Some("not found: B"), false);
+        t.record("computer", r#"{"name":"C"}"#, Some("not found: C"), false);
+        assert_eq!(t.verdict(), None);
+        t.record("computer", r#"{"name":"D"}"#, Some("not found: D"), false);
+        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_consecutive_errors")));
+        let hint = t.change_hint("stuck_consecutive_errors");
+        assert!(hint.contains("not found: A") && hint.contains("not found: D"));
+        // another error without recovery asks the person
+        t.record("computer", r#"{"name":"E"}"#, Some("not found: E"), false);
+        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_consecutive_errors")));
+        // a successful call resets consecutive error tracking
+        t.record("computer", r#"{"action":"key","key":"F2"}"#, None, false);
+        assert_eq!(t.verdict(), None);
+    }
+
+    // FR-loop-9
+    #[test]
+    fn oscillating_between_two_calls_triggers_change_before_asking() {
+        let mut t = Tracker::new(3);
+        t.record("computer", r#"{"name":"Back"}"#, None, false);
+        t.record("computer", r#"{"name":"Reload"}"#, None, false);
+        t.record("computer", r#"{"name":"Back"}"#, None, false);
+        assert_eq!(t.verdict(), None);
+        t.record("computer", r#"{"name":"Reload"}"#, None, false);
+        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_oscillating")));
+        assert_eq!(
+            t.change_hint("stuck_oscillating"),
+            crate::words::STUCK_OSCILLATING
+        );
+        // continuing the cycle asks the person
+        t.record("computer", r#"{"name":"Back"}"#, None, false);
+        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_oscillating")));
+        // breaking out of the cycle resets
+        t.record("shell", r#"{"cmd":"ls"}"#, None, false);
+        assert_eq!(t.verdict(), None);
     }
 }

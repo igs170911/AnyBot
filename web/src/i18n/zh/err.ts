@@ -303,6 +303,8 @@ export const err = {
   stuck_goal_person: "驗收說接下來要你來做（登入、驗證碼、付款或要你決定）",
   stuck_same_call: "連續呼叫同一個工具、參數也一樣",
   stuck_same_error: "連續得到同一種錯誤",
+  stuck_oscillating: "在兩個動作之間來回打轉卻沒有進展",
+  stuck_consecutive_errors: "連續多次操作都失敗",
   stuck_no_analysis: "卡住了，但沒能請模型整理（{why}）",
   note_handoff_limit: "交棒太多次，先停在這裡",
   job_ended_wake: "背景指令 #{id} 結束了（exit {exit}），Bot 來看結果",

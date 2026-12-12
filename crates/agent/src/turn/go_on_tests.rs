@@ -78,6 +78,47 @@ mod in_a_loop {
         assert_eq!(l.gw.steps().len(), 2 + super::super::MAX_GO_ON as usize);
     }
 
+    // a regular turn that gives up after calling tools is pushed to pivot and finish
+    #[tokio::test]
+    async fn a_regular_turn_that_bails_after_using_tools_is_nudged_to_pivot() {
+        let rule = |r: &Request| {
+            if all_text(r, Role::User).contains("【先換方法再試】") {
+                return Reply::text("換用另一個方法已經成功完成了。");
+            }
+            match results_in(r) {
+                0 => Reply::calls(&[("c1", "act", json!({}))]),
+                _ => Reply::text("剛才失敗了。\n\n我沒辦法處理這件事，先到這裡。"),
+            }
+        };
+        let l = lp("go-on-bail-pivot", vec![Probe::ok("act")], None, rule).await;
+        l.say("c1", "幫我做完").await;
+        l.wait("turn.ended", 1).await;
+        assert_eq!(l.ended().await["reason"], "done");
+        assert_eq!(l.gw.steps().len(), 3, "tool call, bail, pivoted finish");
+        assert!(
+            l.bodies("loop.hint").await[0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("【先換方法再試】")
+        );
+    }
+
+    // bail pivot is capped so a model that refuses to try again does not spin forever
+    #[tokio::test]
+    async fn bail_pivot_stops_after_its_cap() {
+        let rule = |r: &Request| match results_in(r) {
+            0 => Reply::calls(&[("c1", "act", json!({}))]),
+            _ => Reply::text("我沒辦法處理，請你幫我做。"),
+        };
+        let l = lp("go-on-bail-cap", vec![Probe::ok("act")], None, rule).await;
+        l.say("c1", "做").await;
+        l.wait("turn.ended", 1).await;
+        assert_eq!(
+            l.gw.steps().len(),
+            2 + super::super::super::goal_end::MAX_BAIL_PIVOT as usize
+        );
+    }
+
     fn notes_tool() -> std::sync::Arc<dyn anybot_tools::Tool> {
         anybot_tools::builtin_tools()
             .into_iter()
