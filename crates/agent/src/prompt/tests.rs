@@ -68,7 +68,12 @@ fn prompt_has_instructions_and_history() {
         "上一步成不成功",
         "附上證據",
         // only four things are handed to the person (#562)
-        "送出後收不回的事才找使用者",
+        "他沒叫你做又收不回的事才找使用者",
+        // what the person asked for is already allowed; values and checks the Bot can do itself it does (12-12:
+        // asked 「幫我寄出」, it asked again, handed a password it was given back, asked the person to read a field)
+        "他已經允許了",
+        "自己取一個合理的",
+        "不要叫使用者幫你看",
         // the right picture opens for the person, the Bot never stops silently or talks in tool names (#670)
         "打開那一頁或那個畫面",
         "不要默默停下來",
