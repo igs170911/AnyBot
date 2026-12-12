@@ -39,8 +39,9 @@
 .pinned-grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--s1) / 2);
+  grid-template-columns: repeat(2, minmax(0, 112px));
+  justify-content: center;
+  gap: var(--s1);
 }
 
 .pinned-grid li {
@@ -51,19 +52,27 @@
 .pinned-grid li:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   justify-self: center;
-  width: calc((100% - 4px) / 2);
+  width: min(100%, 112px);
 }
 
 .pinned-grid a {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
   gap: calc(var(--s1) / 2);
-  padding: var(--s1) calc(var(--s1) / 2) var(--s1);
+  padding: var(--s1);
   border-radius: var(--r2);
   color: var(--ink);
   text-decoration: none;
   transition: background 120ms ease;
+}
+
+.pinned-grid a svg {
+  max-width: 100%;
+  height: auto;
 }
 
 .pinned-grid a:hover {
@@ -297,15 +306,17 @@
 
 .me-dot {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--line);
   color: var(--ink);
   font-style: normal;
   font-size: var(--fs-caption);
+  font-weight: 600;
 }
 
 .rail-foot .manage-link {
@@ -327,8 +338,9 @@
 }
 
 button.me {
-  padding: 2px var(--s1) 2px 0;
-  border-radius: var(--r1);
+  padding: calc(var(--s1) / 2) var(--s2) calc(var(--s1) / 2) calc(var(--s1) / 2);
+  gap: var(--s1);
+  border-radius: var(--rpill);
   color: var(--ink);
 }
 

@@ -24,6 +24,10 @@ export const shell: Messages["shell"] = {
   diskFull: "Disk space is low. The Bots are paused.",
   you: {
     name: "You",
+    rename: "Change name",
+    renameTitle: "Change display name",
+    renamePlaceholder: "Enter your name (leave blank for “You”)",
+    save: "Save",
     notify: "Notifications",
     install: "Install as app",
     logout: "Log out of this device",
