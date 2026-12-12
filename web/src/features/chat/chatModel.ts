@@ -56,6 +56,8 @@ export type ChatState = {
   nextBefore: number | null;
   /** Seq of the first answer that arrived after this device last left the thread; fixed at open. */
   unreadSeq: number | null;
+  /** Latest work notes Markdown from `work.notes` events (used for /plan and /goal UI). */
+  workNotes: string;
 };
 
 export const emptyChat: ChatState = {
@@ -70,6 +72,7 @@ export const emptyChat: ChatState = {
   hasMore: false,
   nextBefore: null,
   unreadSeq: null,
+  workNotes: "",
 };
 
 export function fromPage(p: MessagesPage): ChatState {
@@ -85,6 +88,7 @@ export function fromPage(p: MessagesPage): ChatState {
     hasMore: p.has_more,
     nextBefore: p.next_before,
     unreadSeq: firstUnread(p.items, p.read_seq),
+    workNotes: "",
   };
 }
 

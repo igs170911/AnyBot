@@ -16,22 +16,44 @@ impl Turn<'_> {
             .then(|| goal_words::plan_refused(name))
     }
 
-    /// At the start of the turn that approves a plan: its 「計畫目標：」 becomes the goal, and the model is told
-    /// to work through the notes to the end.
+    /// At the start of a turn: prepare `/plan`, `/goal`, plan approval, or plan abandonment.
     pub(super) async fn start_approved(&mut self) -> Result<()> {
-        if self.mode != Mode::Approved {
-            return Ok(());
-        }
-        let Some(notes) = self.agent.work_notes(self.thread.id).await? else {
-            return Ok(());
-        };
-        let notes = match crate::goal::notes::approve_plan(&notes) {
-            Some(approved) => {
-                self.emit("work.notes", json!({ "text": approved })).await?;
-                approved
+        match self.mode {
+            Mode::Approved => {
+                let Some(notes) = self.agent.work_notes(self.thread.id).await? else {
+                    return Ok(());
+                };
+                let notes = match crate::goal::notes::approve_plan(&notes) {
+                    Some(approved) => {
+                        self.emit("work.notes", json!({ "text": approved })).await?;
+                        approved
+                    }
+                    None => notes,
+                };
+                self.add_hint(goal_words::plan_approved(&notes)).await
             }
-            None => notes,
-        };
-        self.add_hint(goal_words::plan_approved(&notes)).await
+            Mode::Abandoned => {
+                self.emit("work.notes", json!({ "text": "" })).await?;
+                self.add_hint(goal_words::PLAN_ABANDONED.to_owned()).await
+            }
+            Mode::Goal => {
+                let obj = crate::goal::mode::slash_arg(&self.replies.user, "goal").unwrap_or("");
+                if obj.is_empty() {
+                    return Ok(());
+                }
+                let notes = self
+                    .agent
+                    .work_notes(self.thread.id)
+                    .await?
+                    .unwrap_or_default();
+                let has_open_goal = crate::goal::notes::goal(&notes).is_some_and(|g| !g.ticked);
+                if !has_open_goal {
+                    let seeded = goal_words::seed_goal(obj);
+                    self.emit("work.notes", json!({ "text": seeded })).await?;
+                }
+                Ok(())
+            }
+            Mode::Plain | Mode::Plan | Mode::Check => Ok(()),
+        }
     }
 }

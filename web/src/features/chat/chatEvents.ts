@@ -50,6 +50,8 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           },
         ],
       };
+    case "work.notes":
+      return { ...next, workNotes: str(b.text) };
     case "memory.carried":
       return {
         ...next,

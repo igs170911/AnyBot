@@ -22,6 +22,10 @@ export const shell = {
   diskFull: "磁碟空間不足，Bot 已暫停",
   you: {
     name: "你",
+    rename: "修改名稱",
+    renameTitle: "修改顯示名稱",
+    renamePlaceholder: "輸入你的名字（留空顯示「你」）",
+    save: "儲存",
     notify: "通知",
     install: "安裝成 App",
     logout: "登出這台裝置",
