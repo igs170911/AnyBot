@@ -107,16 +107,24 @@ pub(crate) fn send_key(combo: &str) -> bool {
 }
 
 /// The words waiting to be sent, and the field that holds them: the longest value of a box in front, else what the
-/// Bot typed last.
-fn words_in(seen: &Seen, typed: Option<String>) -> Option<(String, Option<String>)> {
-    let front = &seen.shot.front.program;
-    seen.shot
-        .elements
+/// Bot typed last (only when the front window has an editable box or exposes no elements at all, so clicking "Reply" on
+/// an inbox page with no input box is not mistaken for sending an earlier draft).
+fn words_in(
+    shot: &crate::backend::Shot,
+    typed: Option<String>,
+) -> Option<(String, Option<String>)> {
+    let front = &shot.front.program;
+    let front_els: Vec<&Element> = shot.elements.iter().filter(|e| e.app == *front).collect();
+    if let Some(e) = front_els
         .iter()
-        .filter(|e| editable(e) && !e.value.trim().is_empty() && e.app == *front)
+        .copied()
+        .filter(|e| editable(e) && !e.value.trim().is_empty())
         .max_by_key(|e| e.value.chars().count())
-        .map(|e| (e.value.clone(), Some(e.key.clone())))
-        .or_else(|| typed.map(|t| (t, None)))
+    {
+        return Some((e.value.clone(), Some(e.key.clone())));
+    }
+    let can_have_draft = front_els.is_empty() || front_els.iter().any(|e| editable(e));
+    can_have_draft.then_some(typed).flatten().map(|t| (t, None))
 }
 
 fn tracking(name: &str) -> bool {
@@ -181,7 +189,7 @@ pub(crate) async fn before(
     sends: bool,
 ) -> Result<(), String> {
     let typed = lock(&s.posting().drafts).get(&ctx.bot_id).cloned();
-    let Some((text, field)) = sends.then(|| words_in(seen, typed)).flatten() else {
+    let Some((text, field)) = sends.then(|| words_in(&seen.shot, typed)).flatten() else {
         return Ok(());
     };
     let shown = address(&seen.shot);
@@ -345,39 +353,4 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // FR-br-16
-    #[test]
-    fn a_send_is_a_send_word_or_ctrl_enter() {
-        for w in ["送出", " Reply ", "POST", "發布", "張貼"] {
-            assert!(send_word(w), "{w}");
-        }
-        for w in ["Reply all", "取消", "", "Cancel"] {
-            assert!(!send_word(w), "{w}");
-        }
-        for k in ["ctrl+Enter", "Ctrl+Return", "cmd+enter", "ctrl+shift+Enter"] {
-            assert!(send_key(k), "{k}");
-        }
-        for k in ["Enter", "ctrl+s", "shift+Enter", "ctrl+a"] {
-            assert!(!send_key(k), "{k}");
-        }
-    }
-
-    // FR-br-17
-    #[test]
-    fn the_address_bar_becomes_the_key_the_browser_log_uses() {
-        assert_eq!(
-            post_key("https://www.Threads.net/@a/post/X1/?utm_source=q#c"),
-            "threads.net/@a/post/X1"
-        );
-        assert_eq!(post_key("threads.net/@a/post/X1"), "threads.net/@a/post/X1");
-        assert_eq!(
-            post_key("localhost:8080/p?b=2&a=1&fbclid=z"),
-            "localhost:8080/p?a=1&b=2"
-        );
-        assert_eq!(post_key("search words"), "");
-        assert_eq!(post_key(""), "");
-    }
-}
+mod tests;
