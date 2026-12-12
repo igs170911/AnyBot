@@ -130,7 +130,7 @@ pub async fn join(
     let vault = Vault::for_data_dir(dir);
     let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
     let screen = crate::screen_here::backend_in(dir);
-    let caps = crate::screen_here::caps_now(engine.available(), screen.as_ref()).await;
+    let caps = crate::screen_here::caps_after_retry(engine.available(), screen.as_ref()).await;
     let saved = paired_or_saved(dir, host, caps.clone(), (&db, &vault)).await?;
     let key = vault
         .reveal_for_request(&db, saved.key_secret_id)

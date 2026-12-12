@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anybot_tools::BoxFuture;
 use tokio::sync::Mutex;
@@ -12,6 +13,14 @@ use tokio::sync::Mutex;
 use crate::backend::{Act, App, Backend, Element, Error, NotReady, Result, Shot, Status};
 use crate::frame::Frame;
 use crate::provision::Provision;
+
+/// How long a failed preparation is cached before the next call tries again on its own.
+const RETRY_COOLDOWN: Duration = Duration::from_secs(5);
+
+enum Slot {
+    Ready(Arc<dyn Backend>),
+    Failed(NotReady, Instant),
+}
 
 /// Opens the backend that talks to the driver at a path.
 pub type Opener =
@@ -22,7 +31,8 @@ pub struct Prepared {
     provision: Provision,
     opener: Option<Opener>,
     desktop: bool,
-    state: Mutex<Option<std::result::Result<Arc<dyn Backend>, NotReady>>>,
+    retry_cooldown: Duration,
+    state: Mutex<Option<Slot>>,
 }
 
 impl Prepared {
@@ -32,8 +42,16 @@ impl Prepared {
             provision,
             opener,
             desktop,
+            retry_cooldown: RETRY_COOLDOWN,
             state: Mutex::new(None),
         }
+    }
+
+    /// Override how long a failed preparation is cached before retrying automatically.
+    #[must_use]
+    pub fn with_retry_cooldown(mut self, cooldown: Duration) -> Self {
+        self.retry_cooldown = cooldown;
+        self
     }
 
     async fn make(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
@@ -50,12 +68,22 @@ impl Prepared {
 
     async fn get(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
         let mut state = self.state.lock().await;
-        if state.is_none() {
-            *state = Some(self.make().await);
+        let retry = match state.as_ref() {
+            None => true,
+            Some(Slot::Ready(_)) => false,
+            Some(Slot::Failed(_, at)) => at.elapsed() >= self.retry_cooldown,
+        };
+        if retry {
+            *state = Some(match self.make().await {
+                Ok(b) => Slot::Ready(b),
+                Err(n) => Slot::Failed(n, Instant::now()),
+            });
         }
-        state
-            .clone()
-            .unwrap_or_else(|| Err(NotReady::new("no_driver")))
+        match state.as_ref() {
+            Some(Slot::Ready(b)) => Ok(b.clone()),
+            Some(Slot::Failed(n, _)) => Err(n.clone()),
+            None => Err(NotReady::new("no_driver")),
+        }
     }
 }
 
@@ -85,7 +113,7 @@ impl Backend for Prepared {
         // only a desktop that is ready, and only when nobody is getting it ready now
         let state = self.state.try_lock().ok()?;
         match state.as_ref() {
-            Some(Ok(b)) => b.cursor(),
+            Some(Slot::Ready(b)) => b.cursor(),
             _ => None,
         }
     }
@@ -120,12 +148,18 @@ impl Backend for Prepared {
 
     fn peek(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
-            let state = self.state.lock().await.clone();
-            match state {
-                Some(Ok(b)) => b.status().await,
-                Some(Err(n)) => Status::NotReady(n),
-                None if !self.desktop => Status::NotReady(NotReady::new("no_desktop")),
-                None => Status::NotReady(NotReady::new("not_checked")),
+            let ready = {
+                let state = self.state.lock().await;
+                match state.as_ref() {
+                    Some(Slot::Ready(b)) => Ok(b.clone()),
+                    Some(Slot::Failed(n, _)) => Err(Status::NotReady(n.clone())),
+                    None if !self.desktop => Err(Status::NotReady(NotReady::new("no_desktop"))),
+                    None => Err(Status::NotReady(NotReady::new("not_checked"))),
+                }
+            };
+            match ready {
+                Ok(b) => b.status().await,
+                Err(s) => s,
             }
         })
     }

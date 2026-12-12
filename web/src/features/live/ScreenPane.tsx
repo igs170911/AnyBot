@@ -1,6 +1,7 @@
-import { Monitor } from "lucide-react";
-import type { ReactNode } from "react";
+import { Monitor, RotateCw, ShieldCheck } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useT } from "../../i18n";
+import { machinesApi } from "../../lib/machinesApi";
 import {
   type ScreenState,
   screenLiveApi,
@@ -9,7 +10,9 @@ import {
 import { screenWhy } from "../../lib/screenWhy";
 import { useLiveView } from "../../lib/useLiveView";
 import { useScreenVideo } from "../../lib/useScreenVideo";
+import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
+import { saving } from "../../ui/toastStore";
 import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
@@ -34,6 +37,7 @@ export function ScreenPane({
   standalone?: boolean;
 }) {
   const t = useT();
+  const [retrying, setRetrying] = useState(false);
   // the socket carries the state and the person's input; the picture is the video
   const { state, send } = useLiveView<ScreenState>(
     screenLivePath(machine, thread),
@@ -42,6 +46,14 @@ export function ScreenPane({
   const shown = state?.machine || name;
   const usable = state?.screen === true && state.ready === true;
   const video = useScreenVideo(machine, usable, thread);
+  const macSwitch = state?.code === "mac_permission";
+  const retryScreen = () => {
+    setRetrying(true);
+    void saving(
+      () => machinesApi.screenRetry(machine),
+      t(macSwitch ? "machines.screenOpenedSettings" : "machines.screenRetried"),
+    ).finally(() => setRetrying(false));
+  };
   let body: ReactNode;
   if (!state) {
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
@@ -54,6 +66,16 @@ export function ScreenPane({
         text={t("machines.screenNot", {
           why: screenWhy(state.code ?? "", state.params),
         })}
+        action={
+          <Button size="sm" disabled={retrying} onClick={retryScreen}>
+            {macSwitch ? <ShieldCheck size={16} /> : <RotateCw size={16} />}
+            {t(
+              macSwitch
+                ? "machines.screenOpenSettings"
+                : "machines.screenRetry",
+            )}
+          </Button>
+        }
       />
     );
   } else {
