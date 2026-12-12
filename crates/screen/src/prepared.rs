@@ -9,7 +9,7 @@ use std::sync::Arc;
 use anybot_tools::BoxFuture;
 use tokio::sync::Mutex;
 
-use crate::backend::{Act, App, Backend, Error, NotReady, Result, Shot, Status};
+use crate::backend::{Act, App, Backend, Element, Error, NotReady, Result, Shot, Status};
 use crate::frame::Frame;
 use crate::provision::Provision;
 
@@ -97,6 +97,16 @@ impl Backend for Prepared {
                 .map_err(Error::NotReady)?
                 .act_by_person(act)
                 .await
+        })
+    }
+
+    fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
+        let name = name.to_owned();
+        Box::pin(async move {
+            match self.get().await {
+                Ok(b) => b.find(&name).await,
+                Err(_) => Vec::new(),
+            }
         })
     }
 

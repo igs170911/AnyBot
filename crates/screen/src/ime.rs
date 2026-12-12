@@ -6,6 +6,9 @@
 /// Runs a program of the desktop and gives what it printed, `None` when it could not be run.
 pub(crate) type Run<'a> = &'a dyn Fn(&str, &[&str]) -> Option<String>;
 
+/// A program of the desktop run as [`desktop`] runs it (a test gives its own).
+pub type Runner = fn(&str, &[&str]) -> Option<String>;
+
 /// What to switch back to after the typing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Restore {

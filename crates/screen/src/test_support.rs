@@ -97,6 +97,8 @@ struct State {
     deaf: bool,
     /// Where the pointer is, when this screen can tell.
     cursor: Option<(i32, i32)>,
+    /// Elements a look does not reach (the end of a big page's tree), found only by looking for their name.
+    deep: Vec<Element>,
 }
 
 /// The fake screen. Cloning shares the same screen.
@@ -127,6 +129,7 @@ impl FakeScreen {
                 looks: 0,
                 deaf: false,
                 cursor: None,
+                deep: Vec::new(),
             })),
         }
     }
@@ -177,6 +180,11 @@ impl FakeScreen {
     /// Let typed text reach its field, or not.
     pub fn set_cursor(&self, at: Option<(i32, i32)>) {
         self.with(|s| s.cursor = at);
+    }
+
+    /// Elements past what a look reads, found only by [`Backend::find`].
+    pub fn set_deep(&self, deep: Vec<Element>) {
+        self.with(|s| s.deep = deep);
     }
 
     pub fn set_deaf(&self, deaf: bool) {
@@ -368,6 +376,19 @@ impl Backend for FakeScreen {
 
     fn front(&self) -> BoxFuture<'_, Result<App>> {
         Box::pin(async move { self.with(|s| s.shot().map(|x| x.front)) })
+    }
+
+    fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
+        let want = name.to_lowercase();
+        Box::pin(async move {
+            self.with(|s| {
+                s.deep
+                    .iter()
+                    .filter(|e| e.name.to_lowercase().contains(&want))
+                    .cloned()
+                    .collect()
+            })
+        })
     }
 
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {

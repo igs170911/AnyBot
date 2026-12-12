@@ -161,6 +161,7 @@ pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, 
     let scratch = home.join("shots");
     Ok(Native::new(Cua::new(exe).with_env(env), input, scratch)
         .reading_fields()
+        .minding_input_method()
         .with_shooter(shooter)
         .checking_permissions(cfg!(target_os = "macos")))
 }

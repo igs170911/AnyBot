@@ -21,6 +21,9 @@ const WALK_MS: u32 = 3000;
 const OTHERS: usize = 3;
 const OTHER_ELEMENTS: u32 = 120;
 const OTHER_MS: u32 = 800;
+/// Looking for one name walks the whole tree of the window in front, up to this many nodes and milliseconds.
+const FIND_ELEMENTS: u32 = 6000;
+const FIND_MS: u32 = 4000;
 /// A window behind that gave no elements is not read again for this long (each read of one costs half a second).
 const BARREN: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -146,6 +149,27 @@ fn frame_name(state: &Value, title: &str) -> String {
         .to_owned()
 }
 
+/// The elements of a driver's answer for `window` whose text holds `name` (it gives their holders too), keyed and cut to
+/// the window as a look does.
+pub(crate) fn named_in(
+    state: &Value,
+    app: &str,
+    window: &Window,
+    name: &str,
+    screen: (i32, i32),
+) -> Vec<Element> {
+    let want = name.trim().to_lowercase();
+    let mut list: Vec<Element> = elements_of(state, app, screen)
+        .into_iter()
+        .filter(|e| !want.is_empty() && e.name.to_lowercase().contains(&want))
+        .collect();
+    for e in &mut list {
+        e.key = format!("{}#{}", window.id, e.key);
+    }
+    clip(&mut list, window.rect);
+    list
+}
+
 impl Native {
     async fn read_window(
         &self,
@@ -251,6 +275,37 @@ impl Native {
             .collect();
         lock(&self.behind).remember(now.clone(), &reads);
         gather(&reads).0
+    }
+
+    /// The elements whose text holds `name` in the window in front, the driver walking its whole tree for them alone
+    /// (a look walks [`WALK_ELEMENTS`] from the start, 12-12 Gmail's composer was past them), keyed as a look keys them.
+    pub(crate) async fn find_named(&self, name: &str) -> Vec<Element> {
+        let Ok(front) = self.front_app().await else {
+            return Vec::new();
+        };
+        let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
+            return Vec::new();
+        };
+        let Some(picked) = pick_window(&listed.data, &front) else {
+            return Vec::new();
+        };
+        let Some(top) = stacking(windows_of(&listed.data), picked)
+            .into_iter()
+            .next()
+        else {
+            return Vec::new();
+        };
+        let args = json!({"pid": top.pid, "window_id": top.id, "tree_format": "elements",
+            "include_screenshot": false, "query": name, "max_elements": FIND_ELEMENTS, "timeout_ms": FIND_MS});
+        let Ok(state) = self.cua.call("get_window_state", args).await else {
+            return Vec::new();
+        };
+        // before the first look the screen's size is not known: nothing is left out for being past it
+        let screen = match *lock(&self.screen) {
+            (0, _) | (_, 0) => (i32::MAX, i32::MAX),
+            known => known,
+        };
+        named_in(&state.data, &front.program, &top, name, screen)
     }
 
     /// The text of the fields of one window, read from the desktop's accessibility tree (Linux; the first time, the

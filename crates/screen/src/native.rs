@@ -35,6 +35,8 @@ pub struct Native {
     pub(crate) own: Vec<u32>,
     /// Whether fields' text is read from the desktop's accessibility tree (a real desktop; not a test's fake driver).
     fields: bool,
+    /// How the person's input method is put aside while typing key by key ([`crate::ime`]); `None`: it is not.
+    pub(crate) ime: Option<crate::ime::Runner>,
     a11y: tokio::sync::Mutex<read::A11y>,
     /// What was read of the windows behind the one in front, used again while their part of the screen is unchanged.
     behind: Mutex<read::Behind>,
@@ -178,6 +180,7 @@ impl Native {
             left_at: Mutex::new(None),
             own: crate::own::ours(),
             fields: false,
+            ime: None,
             a11y: tokio::sync::Mutex::default(),
             behind: Mutex::default(),
         }
@@ -187,6 +190,21 @@ impl Native {
     #[must_use]
     pub fn reading_fields(mut self) -> Self {
         self.fields = true;
+        self
+    }
+
+    /// Put the person's input method aside while typing key by key (their own desktop; a Bot's own has none, and a test
+    /// must not switch the developer's).
+    #[must_use]
+    pub fn minding_input_method(self) -> Self {
+        self.input_method_by(crate::ime::desktop)
+    }
+
+    /// The same, running the desktop's programs (`ibus`, `fcitx5-remote`) with `run` (a test's stand-in).
+    #[must_use]
+    #[doc(hidden)]
+    pub fn input_method_by(mut self, run: crate::ime::Runner) -> Self {
+        self.ime = cfg!(target_os = "linux").then_some(run);
         self
     }
 
@@ -402,6 +420,11 @@ impl Backend for Native {
 
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(self.do_act_now(act))
+    }
+
+    fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
+        let name = name.to_owned();
+        Box::pin(async move { self.find_named(&name).await })
     }
 
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {

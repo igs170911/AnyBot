@@ -234,16 +234,13 @@ impl Native {
         if let Some(old) = restore {
             return self.paste_and_restore(input, old).await;
         }
+        let ime = self.ime;
         on_input(input, move |i| {
             // keys typed one by one go past the person's input method (注音 would turn the letters into other words)
-            let restore = if cfg!(target_os = "linux") {
-                crate::ime::off(&crate::ime::desktop)
-            } else {
-                None
-            };
+            let restore = ime.and_then(|run| crate::ime::off(&run).map(|r| (run, r)));
             let typed = i.type_text(&text);
-            if let Some(r) = restore {
-                crate::ime::back(&crate::ime::desktop, r);
+            if let Some((run, r)) = restore {
+                crate::ime::back(&run, r);
             }
             typed
         })

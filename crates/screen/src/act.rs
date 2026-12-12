@@ -146,8 +146,43 @@ pub(crate) async fn aim(
     let before = s.numbers(ctx.bot_id);
     let seen = s.look_again(ctx).await?;
     crate::stale::check(&before, &seen, args)?;
-    let (hit, to) = both(&seen)?;
-    Ok((seen, hit, to))
+    match both(&seen) {
+        Ok((hit, to)) => Ok((seen, hit, to)),
+        Err(why) => {
+            let seen = deeper(s, ctx, seen, args, two).await.ok_or(why)?;
+            let (hit, to) = both(&seen)?;
+            Ok((seen, hit, to))
+        }
+    }
+}
+
+/// The look with the elements a name the arguments give is found as through the window's whole tree, put first so they
+/// are numbered: a look reads only the start of a big page's tree (12-12 Gmail: the composer's 「Send」, plain on the
+/// screen, was "not on the screen", and the model stopped to ask the person). `None` when nothing more is found.
+async fn deeper(
+    s: &Screen,
+    ctx: &ToolContext,
+    seen: Seen,
+    args: &Value,
+    two: bool,
+) -> Option<Seen> {
+    let keys: &[&str] = if two { &["name", "to_name"] } else { &["name"] };
+    let mut found = Vec::new();
+    for key in keys {
+        if let Some(name) = text(args, key)
+            && seen.view.by_name(name).is_empty()
+        {
+            found.extend(s.backend.find(name).await);
+        }
+    }
+    let mut shot = seen.shot;
+    found.retain(|e| !shot.elements.iter().any(|o| o.key == e.key));
+    if found.is_empty() {
+        return None;
+    }
+    found.append(&mut shot.elements);
+    shot.elements = found;
+    Some(s.see(ctx, shot).await)
 }
 
 /// Whether `e` is a field whose whole text `type` replaces, as a person selects it all first (#699: the file manager's
