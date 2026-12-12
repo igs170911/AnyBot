@@ -10,6 +10,16 @@ pub const PLAN_GOAL_PREFIX: [&str; 2] = ["計畫目標：", "計畫目標:"];
 pub const PLAN_APPROVE: &str = "照這個計畫做";
 /// The message the 「要改」 card starts with: the plan is written again, still only looking.
 pub const PLAN_CHANGE: &str = "計畫要改";
+/// The message the 「放棄計畫」 action sends: leave plan mode without approving.
+pub const PLAN_ABANDON: &str = "放棄計畫";
+
+/// Seed an open goal item in `work_notes` when `/goal <objective>` starts.
+pub fn seed_goal(objective: &str) -> String {
+    format!("- [ ] 目標：{objective}")
+}
+
+/// Told when the person abandons the proposed plan.
+pub const PLAN_ABANDONED: &str = "【已放棄計畫】使用者取消了這份計畫並退出規劃模式。不需要執行計畫中的步驟，等待使用者的新指示。";
 
 /// The result of a call refused while a plan is written.
 pub fn plan_refused(name: &str) -> String {

@@ -14,6 +14,7 @@ import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
+import { GoalPlanBar } from "./GoalPlanBar";
 import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
@@ -365,6 +366,18 @@ export function ChatView({
           ))}
           {chat.threadId !== null ? (
             <MachineBar threadId={chat.threadId} />
+          ) : null}
+          {!isGroup ? (
+            <GoalPlanBar
+              workNotes={state.workNotes}
+              running={state.running || state.queued}
+              onSend={(text) => chat.send(text, "queue", [])}
+              onRevise={(prefix) =>
+                draft.set((prev) =>
+                  prev.startsWith(prefix) ? prev : `${prefix}${prev}`,
+                )
+              }
+            />
           ) : null}
           <Composer
             botName={bot.name}
