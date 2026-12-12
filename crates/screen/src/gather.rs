@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::backend::{Element, Rect};
-use crate::table::{MAX_ELEMENTS, listed};
+use crate::table::{MAX_ELEMENTS, listed, operable};
 
 /// A window the driver lists, as far as putting the elements together needs it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -97,34 +97,9 @@ pub(crate) fn reading_order(list: &mut [Element]) {
     list.sort_by_key(|e| (e.rect.y.div_euclid(ROW), e.rect.x));
 }
 
-/// Roles a person directly clicks or types into, kept ahead of static text and containers when capping at [`MAX_ELEMENTS`].
-const INTERACTIVE_ROLES: &[&str] = &[
-    "button",
-    "link",
-    "entry",
-    "text",
-    "edit",
-    "password",
-    "search",
-    "check",
-    "radio",
-    "menu item",
-    "tab",
-    "combo",
-    "slider",
-    "spin",
-    "switch",
-    "toggle",
-];
-
-fn interactive(e: &Element) -> bool {
-    let role = e.role.to_lowercase();
-    INTERACTIVE_ROLES.iter().any(|r| role.contains(r))
-}
-
 /// Every window's elements as one list (`list` has the window in front first, then the others from the front back),
-/// and how many elements another window covers. At most [`MAX_ELEMENTS`] are kept: interactive controls first,
-/// then other listed elements, then containers; the window in front before the others.
+/// and how many elements another window covers. At most [`MAX_ELEMENTS`] are kept: the ones a person can press or type
+/// into first, then the rest of what the model is told of, then the others; the window in front before the others.
 pub(crate) fn gather(list: &[Read]) -> (Vec<Element>, usize) {
     let mut hidden = 0;
     let mut windows: Vec<Vec<Element>> = Vec::new();
@@ -139,17 +114,15 @@ pub(crate) fn gather(list: &[Read]) -> (Vec<Element>, usize) {
         .enumerate()
         .flat_map(|(w, l)| l.iter().map(move |e| (w, e)))
         .collect();
-    let tier = |e: &Element| -> u8 {
-        if listed(e) && interactive(e) {
-            0
-        } else if listed(e) {
-            1
-        } else {
-            2
-        }
+    // what a person can press or type into first, then the rest of what the model is told of, then the others: on a
+    // full page (a mailbox, its composer over it) the composer's 「Send」 must not be left out for the page's headings
+    let tier = |e: &Element| match (listed(e), operable(e)) {
+        (true, true) => 0,
+        (true, false) => 1,
+        _ => 2,
     };
     let mut chosen: HashSet<usize> = HashSet::new();
-    for pass in 0u8..=2 {
+    for pass in 0..3 {
         for (k, (_, e)) in all.iter().enumerate() {
             if chosen.len() < MAX_ELEMENTS && tier(e) == pass {
                 chosen.insert(k);

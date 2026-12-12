@@ -94,6 +94,46 @@ const HOLDERS: &[&str] = &[
     "application",
 ];
 
+/// Roles that hold other elements, named only by their exact role (`list` would also be a `list box`): listed only with
+/// text of their own. A web page gives a `list item`, `landmark` or `header` with only placeholders for each part of
+/// it, and 12-12 those filled the list while the 「Send」 of Proton's composer was left out.
+const EXACT_HOLDERS: &[&str] = &[
+    "list",
+    "list item",
+    "landmark",
+    "header",
+    "footer",
+    "page tab list",
+    "notification",
+    "article",
+    "description list",
+];
+
+/// Roles a person does something with (press, type into, pick, tick): kept first when there are too many to list.
+const OPERABLE: &[&str] = &[
+    "button",
+    "entry",
+    "text",
+    "link",
+    "check",
+    "radio",
+    "combo",
+    "menu item",
+    "tab",
+    "slider",
+    "spin",
+    "switch",
+    "password",
+    "list box",
+    "option",
+];
+
+/// Whether `e` is something a person does something with (a button, a field, a link…), not only text or a holder.
+pub fn operable(e: &Element) -> bool {
+    let role = e.role.to_lowercase();
+    OPERABLE.iter().any(|o| role.contains(o)) && role != "page tab list"
+}
+
 /// Whether `text` says nothing: empty, or only the placeholders a desktop puts for its children (`￼`).
 fn blank(text: &str) -> bool {
     text.chars().all(|c| c == '\u{fffc}' || c.is_whitespace())
@@ -104,7 +144,7 @@ fn blank(text: &str) -> bool {
 /// whose only text is placeholders. Everything is still numbered and found by name, number or point.
 pub fn listed(e: &Element) -> bool {
     let role = e.role.to_lowercase();
-    let holder = HOLDERS.iter().any(|h| role.contains(h));
+    let holder = HOLDERS.iter().any(|h| role.contains(h)) || EXACT_HOLDERS.contains(&role.as_str());
     let whole = role.contains("frame") || role.contains("document");
     let says = !blank(&e.name) || !blank(&e.value);
     let picture = role.contains("canvas") || role.contains("image");

@@ -3,6 +3,7 @@
 use super::*;
 use crate::backend::{Element, Rect, Shot};
 use crate::frame::Frame;
+use crate::table::Numbered;
 
 fn shot() -> Shot {
     Shot {

@@ -224,6 +224,12 @@ pub trait Backend: Send + Sync {
     fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
         Box::pin(async { None })
     }
+    /// The elements whose text holds `name` in the window in front, looked for through its whole tree: a look walks only
+    /// the start of a big page's tree, and 12-12 Gmail's labels used it up before the composer's 「Send」 at its end.
+    /// Nothing where a look already holds every element.
+    fn find(&self, _name: &str) -> BoxFuture<'_, Vec<Element>> {
+        Box::pin(async { Vec::new() })
+    }
     /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     fn peek(&self) -> BoxFuture<'_, Status> {
         self.status()

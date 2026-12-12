@@ -11,11 +11,11 @@ pub const OTP_CN: &str = "验证码";
 pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
-pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：網頁上的事一律用 browser，不要用它看截圖點網頁；能用指令或程式自己的介面做的事也不要用它。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。動作後會回報變化與新截圖（紅白準星是上次落點，沒反應可依準星微調），不用再 screenshot。有字的按鈕用 name，沒字的用 id，清單沒有或圖示直接看圖用座標。type 預設整格換掉（append 才接續）。選單用 menu，等字用 wait。";
+pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式和桌面上的瀏覽器。它最慢：有 browser 工具時網頁上的事用 browser；沒有時網頁就在這裡用使用者自己的瀏覽器做（他的登入都在），照編號或名字點，不要看截圖猜座標；能用指令或程式自己的介面做的事不要用它。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼和多了／不見了／變了哪些元件，看得到圖的模型另附新截圖和編號清單（紅白準星是上次落點，沒反應可依準星微調）：照它接著做，不用再 screenshot 確認。有字的按鈕用 name，沒字的用 id，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
 pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完：填表單把每一格的 type 放進同一個 batch，打不進去的那格會停下；送出可以放最後一步。不要重新整理填到一半的表單，哪一格錯了只重打那一格。expect 寫做完畫面上應該出現的字，沒看到、失敗或換了程式就停下。batch 裡不能切換程式。";
-pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼，系統的權限、密碼詢問框也不要替他按。";
+pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、他沒叫你做又收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。他在對話裡給的帳密、密碼箱裡有的照用；他沒給的密碼不要猜，系統的權限、密碼詢問框（sudo、鑰匙圈）不要替他按。";
 pub const NOTE_OPEN: &str = "開程式或用程式打開檔案一律用 open_app，不要用 shell 開有視窗的程式（會被沙盒擋）。不確定程式名就寫一般名稱（計算機、檔案管理員），會開這台裝的那個。";
 pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（圖上刻度即原圖座標）。";
 
@@ -241,8 +241,9 @@ pub fn no_such_number(n: u32) -> String {
 pub fn no_such_name(name: &str) -> String {
     // the button may be below the bottom of a small window (the webmail's 寄出 under a tall text box): Grok then
     // clicked guessed points for 40 steps instead of scrolling (12-11)
+    // 12-12 Gmail: the 「Send」 was plain in the screenshot and the model stopped to ask the person instead of pressing it
     format!(
-        "畫面上找不到字是「{name}」的元件；可能在視窗外面，先在那個視窗 scroll 再找（清單用的是畫面上的字，英文介面和中文介面不同），不要猜座標點"
+        "整個視窗都找過了，找不到字是「{name}」的元件（清單用的是畫面上的字，英文介面和中文介面不同）；可能在視窗外面，先在那個視窗 scroll 再找。截圖上看得到它的話，先 zoom 看清楚位置，再用 x、y 點它，不要停下來問使用者，也不要憑印象猜座標"
     )
 }
 
@@ -377,7 +378,7 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面，where 寫 browser；在桌面的程式，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、他沒叫你做又收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面，where 寫 browser；在桌面的程式，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
 pub const HAND_INSTRUCTION: &str =
     "要使用者做什麼，一句白話，不提工具名稱（例如：搜尋網站跳出驗證，請在右邊打開的頁面完成驗證）";
 pub const HAND_WHERE: &str =

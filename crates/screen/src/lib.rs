@@ -19,6 +19,7 @@ mod frame;
 mod gather;
 mod handover;
 mod hold;
+mod ime;
 mod input;
 pub mod keys;
 mod live;

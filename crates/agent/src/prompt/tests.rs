@@ -68,17 +68,23 @@ fn prompt_has_instructions_and_history() {
         "上一步成不成功",
         "附上證據",
         // only four things are handed to the person (#562)
-        "送出後收不回的事才找使用者",
+        "他沒叫你做又收不回的事才找使用者",
+        // what the person asked for is already allowed; values and checks the Bot can do itself it does (12-12:
+        // asked 「幫我寄出」, it asked again, handed a password it was given back, asked the person to read a field)
+        "他已經允許了",
+        "自己取一個合理的",
+        "不要叫使用者幫你看",
         // the right picture opens for the person, the Bot never stops silently or talks in tool names (#670)
         "打開那一頁或那個畫面",
         "不要默默停下來",
         "不提工具、函式、參數的名字",
         // every web task, logins included, is done in the Bot's own browser by numbers;
         // the first login is handed to the person in that tab (#696)
-        "網頁上的事（查資料、登入、註冊、下單、發文、填表）一律用 browser",
+        "網頁上的事（查資料、登入、註冊、下單、發文、填表）有 browser 就用它",
+        "沒有就在使用者桌面的瀏覽器做",
         "不要看截圖猜座標",
         "where 寫 browser",
-        "只用在桌面程式",
+        "用在桌面程式和沒有 browser 時的網頁",
         // the way of working, after ab2 (#700): plan and the success check first, one route,
         // read errors, change after two failures, check once, environment failures go to the screen
         "先想好步驟和怎樣算做成",
