@@ -308,6 +308,7 @@ impl Screen {
         let (mut prev, mut stable) = self.first_glance(within).await;
         // a window with no elements at all (a terminal) stays so: only one more reading is given to it
         let mut empty_again = true;
+        let mut first = true;
         loop {
             while !stable && Instant::now() < end {
                 tokio::time::sleep(self.settle).await;
@@ -317,6 +318,11 @@ impl Screen {
                 if same || prev.is_none() {
                     break;
                 }
+            }
+            if std::mem::take(&mut first)
+                && let Some(shot) = self.kept_for(prev.as_ref()).await
+            {
+                return Ok(shot);
             }
             stable = false;
             let shot = self.read(prev.take()).await?;
@@ -328,6 +334,20 @@ impl Screen {
             }
             within = region(&shot);
         }
+    }
+
+    /// The last full look, when the picture now is (nearly) the one it was made of in the same program and window: what
+    /// the action did moved nothing, so the elements of that look are still true and are not read again.
+    async fn kept_for(&self, now: Option<&Frame>) -> Option<Shot> {
+        let now = now?;
+        let shot = {
+            let looked = lock(&self.shared.looked);
+            let l = looked.as_ref()?;
+            (!l.shot.elements.is_empty() && l.at.elapsed() < SEEN_FOR && still(&l.shot, now))
+                .then(|| l.shot.clone())?
+        };
+        let front = self.backend.front().await.ok()?;
+        (front == shot.front).then_some(shot)
     }
 
     pub(crate) async fn front(&self) -> Result<App, String> {
