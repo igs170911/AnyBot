@@ -31,7 +31,10 @@ function OpenSurfaces({ threadId }: { threadId: number }) {
         });
     };
     const unsubscribe = onServerEvent((e) => {
-      if (e.thread_id === threadId && e.kind.startsWith("ui.surface."))
+      if (
+        e.thread_id === threadId &&
+        (e.kind.startsWith("ui.surface.") || e.kind === "ui.action.recorded")
+      )
         refresh();
     });
     refresh();
@@ -48,6 +51,7 @@ function OpenSurfaces({ threadId }: { threadId: number }) {
         <UiSurfaceView
           key={`${item.surface.surface_id}-v${item.surface.revision}`}
           spec={item.surface}
+          selection={item.state?.value}
           fallbackText={item.surface.fallback_text}
           onAction={(actionId, payload) => {
             const client_action_id = freshId();

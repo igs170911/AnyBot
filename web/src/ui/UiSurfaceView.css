@@ -188,3 +188,25 @@
   margin: 0;
   line-height: 1.6;
 }
+
+.chat-col:has(> .ui-surf-stack) > .empty-chat {
+  display: none;
+}
+.ui-surf .md .md-table {
+  margin: 0;
+  border-radius: var(--r1);
+}
+.ui-surf .md th .btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 0;
+  height: auto;
+  color: var(--ink);
+  font-weight: 600;
+}
+.ui-surf-table-tools button[aria-pressed="true"] {
+  border-color: var(--acc);
+  color: var(--ink);
+  background: var(--acc-soft);
+}

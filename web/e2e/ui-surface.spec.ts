@@ -109,6 +109,9 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
     );
     await surface.getByRole("button", { name: "Plan A" }).click();
     await actionWait;
+    const selected = surface.getByRole("button", { name: "Plan A" });
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".empty-chat")).toBeHidden();
 
     const screensDir = path.resolve("../target/screens");
     fs.mkdirSync(screensDir, { recursive: true });
@@ -116,6 +119,15 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
 
     // Snapshot parity across full page reload.
     await page.reload();
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(surface).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    await page.screenshot({
+      path: path.join(screensDir, "ui-surface-phone.png"),
+    });
     await expect(page.getByTestId("ui-surface-e2e-plans")).toBeVisible();
   } finally {
     await context.request.delete(`/api/bots/${bot.id}`);

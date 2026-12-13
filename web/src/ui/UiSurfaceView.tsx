@@ -16,6 +16,7 @@ import "./UiSurfaceView.css";
 export interface UiSurfaceViewProps {
   spec: unknown;
   fallbackText?: string;
+  selection?: unknown;
   onAction?: (actionId: string, payload: Record<string, unknown>) => void;
 }
 
@@ -76,7 +77,7 @@ function LocalTable({
   };
 
   return (
-    <div className="ui-surf-stack">
+    <div className="md ui-surf-stack">
       <div className="ui-surf-table-tools">
         <input
           type="search"
@@ -221,13 +222,16 @@ function renderNode(
   node: UiNodeSpec,
   byId: Map<string, UiNodeSpec>,
   surface: UiSurfaceSpec,
+  selection: unknown,
   onAction?: (actionId: string, payload: Record<string, unknown>) => void,
 ): ReactNode {
   const children = (node.children ?? [])
     .map((id) => byId.get(id))
     .filter((n): n is UiNodeSpec => n !== undefined)
     .map((child) => (
-      <div key={child.id}>{renderNode(child, byId, surface, onAction)}</div>
+      <div key={child.id}>
+        {renderNode(child, byId, surface, selection, onAction)}
+      </div>
     ));
 
   switch (node.type) {
@@ -280,6 +284,7 @@ function renderNode(
           {options.map((opt) => (
             <Button
               key={opt}
+              aria-pressed={selection === opt}
               variant="ghost"
               onClick={() => onAction?.(actionId, { value: opt })}
             >
@@ -349,6 +354,7 @@ function renderNode(
 export function UiSurfaceView({
   spec,
   fallbackText,
+  selection,
   onAction,
 }: UiSurfaceViewProps) {
   const valid = useMemo(() => validateSurfaceClient(spec), [spec]);
@@ -374,7 +380,7 @@ export function UiSurfaceView({
         <h3 className="ui-surf-title">{valid.title}</h3>
         <span className="ui-surf-badge">v{valid.revision}</span>
       </header>
-      {renderNode(root, byId, valid, onAction)}
+      {renderNode(root, byId, valid, selection, onAction)}
     </section>
   );
 }
