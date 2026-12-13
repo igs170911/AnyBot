@@ -34,19 +34,21 @@ const build = (t: { text: string; cuts: number[]; running: boolean }) => ({
 });
 
 const squash = (s: string) => s.replace(/\s+/g, "");
+// the same characters, in any order: a split answer may move a short line, but no word is lost or repeated
+const bag = (s: string) => [...squash(s)].sort().join("");
 
 describe("turnParts properties", () => {
   // bug: 58ecf6a8
-  it("never loses or repeats a word, and never shows the answer and the live line together", () => {
+  it("never loses or repeats a word, and never shows the live line as the answer", () => {
     fc.assert(
       fc.property(turn, (t) => {
         const item = build(t);
         const p = turnParts(item);
         const said = p.trail.flatMap((x) => (x.kind === "say" ? [x.text] : []));
-        const back = squash([...said, p.answer, p.live].join(""));
+        const back = bag([...said, p.answer, p.live].join(""));
         return (
-          back === squash(item.text) &&
-          !(p.answer !== "" && p.live !== "") &&
+          back === bag(item.text) &&
+          !(p.live !== "" && p.answer.endsWith(p.live)) &&
           p.said === said.length
         );
       }),
@@ -63,8 +65,12 @@ describe("turnParts properties", () => {
         const after = item.text
           .slice(item.steps[item.steps.length - 1]?.at ?? 0)
           .trim();
-        const short = after.length <= LIVE_MAX && !after.includes("\n\n");
-        return short ? p.answer === "" : p.live === "";
+        const short =
+          after.length <= LIVE_MAX &&
+          !after.includes("\n\n") &&
+          !after.includes("```");
+        if (!short) return p.live === "";
+        return p.live === after && !(after !== "" && p.answer.endsWith(after));
       }),
     );
   });

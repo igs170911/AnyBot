@@ -22,7 +22,7 @@
 
 | commit | 壞了什麼 | 類別 | 測試 | 修前失敗？ |
 |---|---|---|---|---|
-| `58ecf6a8` | Bot 做事途中說的短句不再先當成回答顯示、再跳進「看過程」 | logic | web/src/features/chat/turnParts.bug.test.ts | 是：reverse-apply turnParts.ts |
+| `58ecf6a8` | Bot 做事途中說的短句不再先當成回答顯示、再跳進「看過程」 | logic | web/src/features/chat/turnParts.bug.test.ts | 是：throwaway: held() 改成不做事（修前的行為），held 屬性失敗。2026-12-12 改寫：「不丟字」改成字的多重集合比較（不要求順序），「短句不當回答」改成 live 等於短尾巴、回答不以它結尾；設計是 PR #6 的，見 PR 說明 |
 | `cad8e2a6` | 「改了沒確認」規則不再讓回答整段憋到最後才出現 | logic | crates/core/src/rules/verify/bug_props_tests.rs | 是：reverse-apply verify.rs |
 | `9c249666` | 多個視窗時讀到背景視窗 | logic | crates/screen/src/native/bug_props_tests.rs | 是：reverse-apply |
 | `f3517ad4` | 標題像 AnyBot 工具但帶指令或路徑的呼叫照樣要過權限閘 | logic | crates/provider/src/acp/permission/bug_props_tests.rs | 是：reverse-apply |
