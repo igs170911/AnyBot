@@ -1,5 +1,6 @@
 //! Domain types and the settings list.
 
+pub mod ag_ui;
 mod agents;
 mod bots;
 pub mod budget;
@@ -12,9 +13,11 @@ mod face;
 mod gate;
 mod looks;
 pub mod needs;
+pub mod note_export;
 pub mod op_state;
 pub mod presentation;
 pub mod risk;
+pub mod rule_ablation;
 mod rules;
 mod sandbox;
 mod settings;
