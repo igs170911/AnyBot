@@ -40,16 +40,22 @@ pub(crate) fn runs_of(events: &[Event]) -> Vec<Run> {
                     action: text("action"),
                     ok: body.get("outcome").and_then(Value::as_str) == Some("done"),
                     unseen: body.get("outcome").and_then(Value::as_str) == Some("unknown"),
+                    no_effect: detail.and_then(|d| d.get("effect")).and_then(Value::as_str)
+                        == Some("none"),
                     pictured: detail.is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
                     path: text("path"),
                     command: text("command"),
                     seq: Some(e.seq),
                     call_id: Some(id.to_owned()),
                     machine: text("machine"),
-                    truncated: detail
-                        .and_then(|d| d.get("truncated"))
+                    truncated: body
+                        .get("truncated")
                         .and_then(Value::as_bool)
-                        .unwrap_or(false),
+                        .unwrap_or(false)
+                        || detail
+                            .and_then(|d| d.get("truncated"))
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
                 });
             }
             _ => {}
@@ -167,6 +173,34 @@ mod tests {
         let shuffled_dups = runs_of(&[e4, e2.clone(), e3, e1, e2]);
         assert_eq!(ordered, shuffled_dups);
         assert_eq!(ordered.len(), 2);
+    }
+
+    // INV-tool-4
+    #[test]
+    fn a_result_the_executor_cut_is_truncated_for_the_check() {
+        let runs = runs_of(&[
+            call(1, "c1", "read_file", &json!({ "path": "a.txt" })),
+            event_at(
+                2,
+                "tool.finished",
+                &json!({ "id": "c1", "name": "read_file", "outcome": "done", "text": "...", "truncated": true }),
+            ),
+        ]);
+        assert!(runs[0].truncated);
+    }
+
+    // INV-tool-5
+    #[test]
+    fn a_browser_step_with_no_effect_is_marked_so() {
+        let runs = runs_of(&[
+            call(1, "c1", "browser", &json!({ "action": "click" })),
+            event_at(
+                2,
+                "tool.finished",
+                &json!({ "id": "c1", "name": "browser", "outcome": "done", "text": "", "detail": { "effect": "none" } }),
+            ),
+        ]);
+        assert!(runs[0].no_effect);
     }
 
     // INV-rule-2

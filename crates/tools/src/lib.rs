@@ -63,6 +63,6 @@ pub use post_check::{NoPostCheck, PostCheck};
 pub use prompt_context::{Carried, MANUAL_MARK, NoContext, PromptContext, split_manual};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use source::{MCP_PREFIX, MCP_READ_ONLY, ToolSource, gate_category};
-pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
+pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip, clipped};
 pub use toolbox::Toolbox;
 pub use zone::{TIMEZONE, host_zone, zone};

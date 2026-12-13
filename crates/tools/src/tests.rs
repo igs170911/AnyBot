@@ -123,6 +123,14 @@ async fn wait_stops_when_the_user_stops() {
     assert!(out.is_error && out.text.contains("停止"));
 }
 
+// INV-tool-4
+#[test]
+fn a_result_the_executor_cut_says_so() {
+    assert!(clipped(&"字".repeat(MAX_RESULT_CHARS + 500)));
+    assert!(!clipped(&"字".repeat(MAX_RESULT_CHARS)));
+    assert!(!clipped("短"));
+}
+
 #[test]
 fn clip_marks_long_results() {
     let long = "字".repeat(MAX_RESULT_CHARS + 500);

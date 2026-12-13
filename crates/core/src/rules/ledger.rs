@@ -297,6 +297,7 @@ mod tests {
             machine: machine.map(str::to_owned),
             truncated: false,
             unseen: false,
+            no_effect: false,
         }
     }
 
@@ -356,6 +357,7 @@ mod tests {
             machine: None,
             truncated: false,
             unseen: false,
+            no_effect: false,
         };
         let ledger = Ledger::from_runs(&[edit, unknown]);
         assert_eq!(ledger.open.len(), 1);
