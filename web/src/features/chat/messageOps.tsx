@@ -1,4 +1,5 @@
 import {
+  BookmarkPlus,
   CalendarPlus,
   ClipboardType,
   Copy,
@@ -9,7 +10,9 @@ import {
 import { t } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 import type { Decision } from "../../lib/loopApi";
+import { memoryApi } from "../../lib/memoryApi";
 import { plainLines } from "../../lib/plainText";
+import { saving } from "../../ui/toastStore";
 import type { ErrorEnv } from "./ErrorCard";
 import type { MenuItem } from "./MessageMenu";
 import { splitQuote } from "./quote";
@@ -104,4 +107,19 @@ export function scheduleItems(ops: MessageOps, text: string): MenuItem[] {
       run: () => go(plainLines(text)),
     },
   ];
+}
+
+/** 「⋯ › 存成記憶筆記」: turns a reply into a searchable memory note. */
+export function saveNoteItem(text: string, botId?: number): MenuItem {
+  const plain = plainLines(text).trim();
+  const first = plain.split("\n")[0]?.trim() || "Note";
+  const title = first.length > 48 ? `${first.slice(0, 48)}…` : first;
+  return {
+    key: "saveNote",
+    label: t("chat.menu.saveNote"),
+    icon: BookmarkPlus,
+    run: () => {
+      void saving(() => memoryApi.create(title, text.trim(), botId));
+    },
+  };
 }

@@ -5,8 +5,8 @@
  */
 import type { KitWindow } from "./base";
 
-/** The chart's data once read: one name and one list of values per series. */
-type Series = { name: string; values: number[] };
+/** The chart's data once read: one name, one list of values, and its stable colour index. */
+type Series = { name: string; values: number[]; idx: number };
 
 export function kitChart(win: Window): void {
   const kit = (win as KitWindow).abKit;
@@ -28,8 +28,9 @@ export function kitChart(win: Window): void {
       ? d.series.map((s, i) => ({
           name: String(s.name ?? i + 1),
           values: nums(s.values),
+          idx: i,
         }))
-      : [{ name: "", values: nums(d.values) }];
+      : [{ name: "", values: nums(d.values), idx: 0 }];
     return { labels: (d.labels ?? []).map(String), series };
   };
 
@@ -95,7 +96,7 @@ export function kitChart(win: Window): void {
           width: Math.max(w - 2, 1),
           height: bh,
         });
-        r.setAttribute("style", `fill:${color(si)}`);
+        r.setAttribute("style", `fill:${color(s.idx)}`);
         root.append(
           tip(r, `${s.name ? `${s.name} ` : ""}${labels[i] ?? ""}: ${num(v)}`),
         );
@@ -107,7 +108,7 @@ export function kitChart(win: Window): void {
     const max = top(Math.max(0, ...series.flatMap((s) => s.values)));
     const step = axes(root, max, labels);
     const inner = H - PAD.t - PAD.b;
-    series.forEach((s, si) => {
+    series.forEach((s) => {
       const pts = s.values.map((v, i) => [
         PAD.l + step * (i + 0.5),
         H - PAD.b - (inner * v) / max,
@@ -116,11 +117,11 @@ export function kitChart(win: Window): void {
         points: pts.map((p) => p.join(",")).join(" "),
         class: "ab-chart-line",
       });
-      path.setAttribute("style", `stroke:${color(si)}`);
+      path.setAttribute("style", `stroke:${color(s.idx)}`);
       root.append(path);
       pts.forEach(([x, y], i) => {
         const dot = svg("circle", { cx: x ?? 0, cy: y ?? 0, r: 4 });
-        dot.setAttribute("style", `fill:${color(si)}`);
+        dot.setAttribute("style", `fill:${color(s.idx)}`);
         root.append(
           tip(
             dot,
@@ -182,23 +183,79 @@ export function kitChart(win: Window): void {
   define("ab-chart", (el) => {
     const { labels, series } = read(kit.data(el));
     const type = el.getAttribute("type") ?? "bar";
-    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     const title = el.getAttribute("title") ?? "";
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     root.setAttribute("aria-label", title);
-    if (type === "pie" || type === "donut")
-      pie(root, labels, series[0]?.values ?? [], type === "donut");
-    else if (type === "line") lines(root, labels, series);
-    else bars(root, labels, series);
+    const hidden = new Set<number>();
+    const active = () => series.filter((s) => !hidden.has(s.idx));
+    const draw = () => {
+      root.replaceChildren();
+      const vis = active();
+      if (type === "pie" || type === "donut")
+        pie(root, labels, series[0]?.values ?? [], type === "donut");
+      else if (!vis.length) axes(root, 1, labels);
+      else if (type === "line") lines(root, labels, vis);
+      else bars(root, labels, vis);
+    };
+    draw();
     const kids: Node[] = [];
-    if (title) kids.push(h("div", { class: "ab-card-title" }, [title]));
+    const hasExport = el.hasAttribute("export");
+    if (title || hasExport) {
+      const head = h("div", { class: "ab-chart-head" });
+      if (title) head.append(h("div", { class: "ab-card-title" }, [title]));
+      if (hasExport) {
+        const btn = h("button", { type: "button", class: "ab-chart-export" }, [
+          "CSV",
+        ]);
+        btn.addEventListener("click", () => {
+          const vis = active();
+          const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
+          const header = ["Label", ...vis.map((s) => s.name || "Value")].map(
+            esc,
+          );
+          const rows = labels.map((l, i) =>
+            [l, ...vis.map((s) => String(s.values[i] ?? ""))]
+              .map(esc)
+              .join(","),
+          );
+          const csv = `\uFEFF${[header.join(","), ...rows].join("\n")}`;
+          const url = URL.createObjectURL(
+            new Blob([csv], { type: "text/csv;charset=utf-8" }),
+          );
+          const a = h("a", {
+            href: url,
+            download: "chart.csv",
+          }) as HTMLAnchorElement;
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+        head.append(btn);
+      }
+      kids.push(head);
+    }
     kids.push(root);
     const named = series.filter((s) => s.name).length;
     if (named > 1 && type !== "pie" && type !== "donut") {
-      // a key per series, in the colour its bars or line have
+      // interactive legend: click a series to toggle it without calling the model
       const keys = series.map((s, i) => {
         const key = h("i");
         key.style.background = color(i);
-        return h("span", {}, [key, s.name]);
+        const btn = h(
+          "button",
+          {
+            type: "button",
+            class: "ab-chart-key",
+            "aria-pressed": "true",
+          },
+          [h("span", {}, [key, s.name])],
+        );
+        btn.addEventListener("click", () => {
+          if (hidden.has(s.idx)) hidden.delete(s.idx);
+          else hidden.add(s.idx);
+          btn.setAttribute("aria-pressed", String(!hidden.has(s.idx)));
+          draw();
+        });
+        return btn;
       });
       kids.push(h("div", { class: "ab-chart-legend" }, keys));
     }

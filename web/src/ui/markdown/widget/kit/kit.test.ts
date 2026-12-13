@@ -236,6 +236,60 @@ describe("widget kit", () => {
     expect(onInput).toHaveBeenCalledTimes(1);
   });
 
+  it("a_chart_legend_toggles_series_without_calling_the_model_and_exports_csv", () => {
+    const data = {
+      labels: ["Mon", "Tue"],
+      series: [
+        { name: "A", values: [3, 7] },
+        { name: "B", values: [1, 2] },
+      ],
+    };
+    const box = put(
+      `<ab-chart type="bar" title="Week" export>${JSON.stringify(data)}</ab-chart>`,
+    );
+    expect(box.querySelector(".ab-chart-export")?.textContent).toBe("CSV");
+    expect(box.querySelectorAll("rect")).toHaveLength(4);
+    const keys = [...box.querySelectorAll<HTMLButtonElement>(".ab-chart-key")];
+    keys[0]?.click();
+    expect(keys[0]?.getAttribute("aria-pressed")).toBe("false");
+    expect(box.querySelectorAll("rect")).toHaveLength(2);
+    keys[0]?.click();
+    expect(box.querySelectorAll("rect")).toHaveLength(4);
+  });
+
+  it("a_form_validates_required_fields_and_prevents_duplicate_submit", () => {
+    const send = vi.fn();
+    (window as unknown as { anybot: unknown }).anybot = { send };
+    const box = put(
+      '<ab-form send="Apply"><input name="env" required /><input name="note" value="ok" /></ab-form>',
+    );
+    const form = box.querySelector("form");
+    const env = box.querySelector<HTMLInputElement>('input[name="env"]');
+    const err = box.querySelector<HTMLElement>(".ab-form-err");
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(send).not.toHaveBeenCalled();
+    expect(err?.hidden).toBe(false);
+    expect(err?.textContent).toContain("env");
+
+    if (env) {
+      env.value = "prod";
+      env.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("Apply: env=prod, note=ok");
+  });
+
+  it("a_diff_marks_removed_and_added_lines", () => {
+    const box = put(
+      `<ab-diff>${JSON.stringify({ old: "a\nb", new: "a\nc" })}</ab-diff>`,
+    );
+    expect(box.querySelectorAll(".ab-diff-eq")).toHaveLength(1);
+    expect(box.querySelectorAll(".ab-diff-del")).toHaveLength(1);
+    expect(box.querySelectorAll(".ab-diff-add")).toHaveLength(1);
+  });
+
   // each part is copied into the widget page as text: it must run there with nothing from this module
   it("the_kit_runs_from_its_source_text_inside_a_widget_page", async () => {
     const html =

@@ -12,6 +12,7 @@ import {
   type MessageOps,
   plainItem,
   quoteItem,
+  saveNoteItem,
   scheduleItems,
   selectItem,
 } from "./messageOps";
@@ -58,6 +59,7 @@ export function BotRow(props: {
         selectItem(ops, answer),
         quoteItem(ops, answer, props.who?.name),
         plainItem(answer),
+        saveNoteItem(answer, props.who?.id),
         ...scheduleItems(ops, answer),
       );
     if (can)
