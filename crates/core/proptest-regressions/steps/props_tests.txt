@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1d51d6ef31af3c3c750ab5167dc4f7e76db65010c697312de0c3b8a700ca963a # shrinks to calls = [("send_file", "a.txt")]

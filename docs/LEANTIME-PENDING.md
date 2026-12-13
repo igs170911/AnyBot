@@ -155,3 +155,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前：`every_call_says_whether_it_only_looks_or_acts` 失敗（`step` 為空，紅燈）。修之後：該測試通過；`a_call_is_an_observation_when_it_only_looks_and_an_act_otherwise` 通過；`cargo test -p anybot-agent` 439 通過、7 忽略；`cargo test -p anybot-core` 98 通過；`make check-fast` 通過（invariants 63 條）。</p>
 <p><b>未做</b>：`host.rs` 與 `exec.rs` 另外兩處 `tool.call` 的發出點（遠端與 ask 路徑）還沒寫 `step`；`criterion_ids` 等欄位。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-intent-30d5）</p>
+
+## 待搬：Master Plan M1 (S-6，第三步) — StepIntent 完整欄位與 verify／deliver
+
+**狀態**：S-6 的 StepIntent 完成：每個 `tool.call`（包括被拒絕、被取消、ask 路徑的呼叫）都帶 `step`，欄位是 `id`、`kind`（observe／act／verify／deliver）、`target`、`depends_on`、`criterion_ids`、`evidence_refs`，全部由工具名、參數和之前真的跑過的步驟推導，模型不用寫，也不多一次模型呼叫。`budget_ref` 與 `target_refs`（資源參照）留到 S-7／S-9：目前只有路徑或網址，沒有統一的資源參照格式。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/steps.rs`（新增：`Kind`、`Ran`、`Intent`、`intent`）、`crates/core/src/steps/props_tests.rs`（屬性：verify 和 deliver 只指向同一目標最近的一次 act）、`crates/core/src/looks.rs`（移除 `step_kind`，由 `steps::intent` 取代）、`crates/core/src/lib.rs`（`pub mod steps`）、`crates/agent/src/turn/step_log.rs`（新增：`StepLog`，`plan_step` 在呼叫前推導，`end_step` 在結束時記錄真的跑過的呼叫）、`crates/agent/src/turn.rs`（欄位 `steps`，模組宣告）、`crates/agent/src/turn/start.rs`（初始化）、`crates/agent/src/turn/exec.rs`（`admit` 寫 step；`finished_with` 多一個 `ran` 參數，只有執行過的呼叫才記錄；`finished_ran`；`cancelled` 也帶 step）、`crates/agent/src/turn/host.rs`（ask 路徑的 `show_call` 帶 step；`report_outcome`、`close_unseen` 用 `finished_ran`）、`crates/agent/src/turn/exec_tests.rs`（verify 回合測試；取消呼叫的 step 斷言）、`docs/INVARIANTS.md`（INV-step-2 更新、INV-step-3 新增）。</p>
+<p><b>決定</b>：(1) 只有真的跑過的呼叫才會成為 verify 的依據；被拒絕、被取消的 act 不算，否則 verify 會指向一次從未發生的改動。(2) `criterion_ids` 目前是工作筆記裡所有驗收條件（`c1`…`cn`）的全部，不區分哪一條與這一步有關：判斷哪一條相關需要語意，這一版不做。(3) `depends_on` 只指向最近的同目標 act，不是完整依賴圖。(4) `criterion_ids` 每次呼叫都讀一次工作筆記（資料庫一次查詢，不呼叫模型）。(5) `turn.rs` 加上欄位後剛好 500 行（限制是 500），之後再加東西要先拆 `turn.rs`。</p>
+<p><b>舊版對照</b>：無（主計畫 S-6）。</p>
+<p><b>驗證</b>：`every_call_says_whether_it_only_looks_or_acts` 通過（kind observe／act）；`a_read_of_what_an_act_changed_is_a_verify_that_points_at_the_act` 通過（kind verify，depends_on 是 c1，evidence_refs 是 act 的 tool.finished 事件 seq）；`a_refused_call_is_denied_and_the_rest_of_the_step_is_cancelled_unrun` 通過（被取消的 tool.call 帶 step）；core `steps` 測試 5 條通過（含屬性）；`cargo test -p anybot-agent` 440 通過、7 忽略；`cargo test -p anybot-core` 102 通過；`make check-fast` 通過（invariants 64 條，loop core 500 行）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-rest-30d5）</p>

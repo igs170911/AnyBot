@@ -101,6 +101,40 @@ async fn every_call_says_whether_it_only_looks_or_acts() {
     );
 }
 
+// INV-step-3
+#[tokio::test]
+async fn a_read_of_what_an_act_changed_is_a_verify_that_points_at_the_act() {
+    let (edit, read) = (Probe::ok("edit_file"), Probe::ok("read_file"));
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c1", "edit_file", json!({ "path": "a.txt" }))]),
+        1 => Reply::calls(&[("c2", "read_file", json!({ "path": "a.txt" }))]),
+        _ => Reply::text("好"),
+    };
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![edit.clone(), read.clone()];
+    let l = lp("exec-verify", tools, None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let calls = l.bodies("tool.call").await;
+    let act_end = l
+        .events()
+        .await
+        .into_iter()
+        .find(|e| {
+            e.data.kind == "tool.finished"
+                && serde_json::from_str::<Value>(&e.data.body).unwrap()["id"] == "c1"
+        })
+        .map(|e| e.seq)
+        .unwrap();
+    let second = finished(&calls, "c2");
+    assert_eq!(second["step"]["kind"], "verify");
+    assert_eq!(second["step"]["depends_on"], json!(["c1"]));
+    assert_eq!(
+        second["step"]["evidence_refs"],
+        json!([format!("event:{act_end}")])
+    );
+    assert_eq!(finished(&calls, "c1")["step"]["kind"], "act");
+}
+
 fn finished(bodies: &[Value], id: &str) -> Value {
     bodies.iter().find(|b| b["id"] == id).cloned().unwrap()
 }
@@ -342,6 +376,11 @@ async fn a_refused_call_is_denied_and_the_rest_of_the_step_is_cancelled_unrun() 
     assert_eq!(second["outcome"], "stopped");
     assert_eq!(second["cancelled"], true);
     assert_eq!(second["text"], words::CANCELLED_AFTER_DENY);
+    let shown = finished(&l.bodies("tool.call").await, "c2");
+    assert_eq!(
+        (shown["step"]["id"].as_str(), shown["step"]["kind"].as_str()),
+        (Some("c2"), Some("act"))
+    );
     assert_eq!((act.count(), other.count()), (0, 0));
     let told = results(&l.gw.steps()[1]);
     assert_eq!(told.len(), 2, "no call is left without a result");

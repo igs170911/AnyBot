@@ -13,6 +13,7 @@ pub mod needs;
 mod rules;
 mod sandbox;
 mod settings;
+pub mod steps;
 mod zone;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
@@ -32,7 +33,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
-pub use looks::{can_look, only_looks, plan_allows, step_kind};
+pub use looks::{can_look, only_looks, plan_allows};
 pub use rules::{
     Applied, CONDITIONS, CheckRecord, CheckStatus, Ctx, EffectKind, EffectRecord, EvidenceRef,
     FIXABLE, HOWS, Hit, Ledger, MAX_MODEL_ASKS, MAX_RETRIES, ObservationStatus, OpenChange, PHASES,
