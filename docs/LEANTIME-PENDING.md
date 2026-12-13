@@ -366,3 +366,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：AG-UI 端點直接投影 AnyBot 事件表（不改動原生 SSE、非 done 的 `turn.ended` 絕不輸出 `RUN_FINISHED`）；筆記版本以 `memory_versions` 長度為基準檢查 `expected_revision`，衝突一律 409 不靜默覆蓋。</p>
 <p><b>舊版對照</b>：無（主計畫 M5 U-7、W-2、W-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-server api::ag_ui` 1 通過；`cargo test -p anybot-server api::memory::tests::note_update_enforces_expected_revision_and_exports_portable_markdown` 1 通過；`make check-fast` 通過（87 invariants）。</p>
+
+## 待搬：Master Plan M6 (R-8 / R-9) — 證據彙總與規則消融評估 API 接線
+
+**狀態**：將 M6 的證據驅動反思彙總與規則消融評估接進真實 HTTP API 並完成端對端測試（`INV-ablation-2`）。
+
+<p><b>改了</b>：`crates/server/src/api/ablation.rs`（新，`POST /api/governance/ablation/evaluate` 與 `GET /api/governance/evidence/summary?thread={id}`）與 `ablation/tests.rs`（新，2 個端對端測試）、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-ablation-2`）。</p>
+<p><b>決定</b>：`hard` 規則一律回 403 拒絕停用；`soft`/`observe` 規則依真實證據樣本與關鍵回歸數判定並標記 `requires_review: true`（不自動發布）；證據彙總直接讀取事件表中的回合、工具、權限風險與呈現事件。</p>
+<p><b>舊版對照</b>：無（主計畫 M6 R-8、R-9）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::ablation` 2 通過；`make check-fast` 通過（88 invariants）。</p>
