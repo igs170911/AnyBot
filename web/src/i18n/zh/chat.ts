@@ -6,6 +6,7 @@ export const chat = {
     plain: "複製成純文字",
     select: "選取文字",
     schedule: "排程這則",
+    saveNote: "存成記憶筆記",
     fork: "從這裡開新對話",
   },
   context: {

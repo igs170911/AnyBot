@@ -361,4 +361,103 @@ export function kitParts(win: Window): void {
     );
     show();
   });
+
+  // interactive form: validates required fields, supports reset, prevents duplicate submits, sends via anybot.send
+  define("ab-form", (el) => {
+    const form = h("form", { class: "ab-form", novalidate: "" });
+    while (el.firstChild) form.append(el.firstChild);
+    const err = h("div", { class: "ab-form-err", role: "alert" });
+    err.hidden = true;
+    const submitBtn = h("button", { type: "submit", class: "primary" }, [
+      el.getAttribute("submit") || "Submit",
+    ]) as HTMLButtonElement;
+    const resetBtn = h("button", { type: "reset" }, [
+      el.getAttribute("reset") || "Reset",
+    ]);
+    const actions = h("div", { class: "ab-form-actions" }, [
+      submitBtn,
+      resetBtn,
+    ]);
+    form.append(err, actions);
+    let sent = false;
+    form.addEventListener("input", () => {
+      sent = false;
+      submitBtn.disabled = false;
+      err.hidden = true;
+    });
+    form.addEventListener("reset", () => {
+      sent = false;
+      submitBtn.disabled = false;
+      err.hidden = true;
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (sent) return;
+      const fields = [
+        ...form.querySelectorAll<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >("input[name],select[name],textarea[name]"),
+      ];
+      const missing: string[] = [];
+      const data: Record<string, string> = {};
+      for (const f of fields) {
+        const val =
+          f instanceof HTMLInputElement && f.type === "checkbox"
+            ? f.checked
+              ? "true"
+              : ""
+            : f.value.trim();
+        if (f.hasAttribute("required") && !val) missing.push(f.name);
+        else data[f.name] = val;
+      }
+      if (missing.length) {
+        err.textContent = `Required: ${missing.join(", ")}`;
+        err.hidden = false;
+        return;
+      }
+      sent = true;
+      submitBtn.disabled = true;
+      const prefix = el.getAttribute("send") ?? "";
+      const summary = Object.entries(data)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", ");
+      const bridge = (
+        win as unknown as { anybot?: { send: (s: string) => void } }
+      ).anybot;
+      bridge?.send(prefix ? `${prefix}: ${summary}` : summary);
+    });
+    el.append(form);
+  });
+
+  // line diff viewer: compares old and new text from JSON {"old","new"}
+  define("ab-diff", (el) => {
+    const raw = (kit.data(el) ?? {}) as { old?: unknown; new?: unknown };
+    const a = String(raw.old ?? "").split("\n");
+    const b = String(raw.new ?? "").split("\n");
+    const out = h("div", { class: "ab-diff-box" });
+    let i = 0;
+    let j = 0;
+    const row = (op: string, cls: string, line: string) =>
+      h("div", { class: `ab-diff-line ${cls}` }, [
+        h("span", { class: "ab-diff-op" }, [op]),
+        h("span", {}, [line]),
+      ]);
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        out.append(row(" ", "ab-diff-eq", a[i] ?? ""));
+        i++;
+        j++;
+      } else if (j < b.length && !a.slice(i).includes(b[j] ?? "")) {
+        out.append(row("+", "ab-diff-add", b[j] ?? ""));
+        j++;
+      } else if (i < a.length) {
+        out.append(row("-", "ab-diff-del", a[i] ?? ""));
+        i++;
+      } else {
+        out.append(row("+", "ab-diff-add", b[j] ?? ""));
+        j++;
+      }
+    }
+    el.replaceChildren(out);
+  });
 }

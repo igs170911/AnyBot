@@ -98,7 +98,23 @@ const PARTS =
   ".ab-slider-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--s1)}" +
   ".ab-slider-label{font-size:var(--fs-caption);color:var(--sub)}" +
   ".ab-slider-val{font-weight:600;font-variant-numeric:tabular-nums}" +
-  ".ab-slider-range{width:100%;accent-color:var(--acc);cursor:pointer;padding:0;border:0;background:transparent}";
+  ".ab-slider-range{width:100%;accent-color:var(--acc);cursor:pointer;padding:0;border:0;background:transparent}" +
+  ".ab-chart-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);margin:0 0 var(--s1)}" +
+  ".ab-chart-head .ab-card-title{margin:0}" +
+  ".ab-chart-export{font-size:var(--fs-caption)}" +
+  ".ab-chart-key{border:1px solid transparent;background:transparent;padding:0 var(--s1);font-size:var(--fs-caption);color:var(--sub)}" +
+  ".ab-chart-key[aria-pressed=false]{opacity:.4;text-decoration:line-through}" +
+  "ab-form{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
+  "padding:var(--s2);margin:0 0 var(--s1)}" +
+  ".ab-form{display:flex;flex-direction:column;gap:var(--s1)}" +
+  ".ab-form-err{color:var(--st-error);background:var(--st-error-bg);padding:var(--s1) var(--s2);border-radius:var(--r1);font-size:var(--fs-caption)}" +
+  ".ab-form-actions{display:flex;gap:var(--s1);margin-top:var(--s1)}" +
+  "ab-diff{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
+  "margin:0 0 var(--s1);overflow-x:auto;font-family:var(--mono);font-size:var(--fs-caption)}" +
+  ".ab-diff-line{display:flex;gap:var(--s1);padding:0 var(--s2);white-space:pre}" +
+  ".ab-diff-op{width:var(--s2);flex:none;color:var(--sub)}" +
+  ".ab-diff-add{background:var(--st-ok-bg);color:var(--st-ok)}" +
+  ".ab-diff-del{background:var(--st-error-bg);color:var(--st-error)}";
 
 /** Everything the widget page is styled with. */
 export const KIT_CSS = PLAIN + PARTS;
