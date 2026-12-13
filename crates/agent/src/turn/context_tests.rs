@@ -12,7 +12,10 @@ use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary
 use anybot_tools::ToolOutput;
 
 /// The small window of these tests (the system prompt alone is a good part of it).
-const WINDOW: u64 = 5800;
+/// The fixed prompt has shrunk since 5800 was picked: at 5800 the summary lands
+/// above the 85% stop, and the 5100–6000 range fails. 6600 is the middle of the
+/// passing band (6200–7100, swept on the current prompt).
+const WINDOW: u64 = 6600;
 
 const MARK: &str = "較早的對話已整理成摘要";
 
