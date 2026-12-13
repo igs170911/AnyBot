@@ -34,6 +34,10 @@ fn run() -> impl Strategy<Value = Run> {
             pictured: pictured && name == "computer",
             path: path.map(str::to_owned),
             command: command.map(str::to_owned),
+            seq: None,
+            call_id: None,
+            machine: None,
+            truncated: false,
         })
 }
 
@@ -90,7 +94,7 @@ proptest! {
     fn commands_alone_never_count_as_changing_anything(n in 0usize..5, terminal in any::<bool>(), ok in any::<bool>()) {
         let name = if terminal { "terminal" } else { "shell" };
         let runs: Vec<Run> = (0..n)
-            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false, path: None, command: Some("cat a.txt".to_owned()) })
+            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false, path: None, command: Some("cat a.txt".to_owned()), seq: None, call_id: None, machine: None, truncated: false })
             .collect();
         prop_assert!(!unverified(&runs, "done"));
     }

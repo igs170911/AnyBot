@@ -2,14 +2,18 @@
 //! gate's rules are the moment "before the Bot acts"; these are the others. Data, not code.
 
 mod cond;
+mod ledger;
 mod shield;
 mod stream;
 mod verify;
 mod words;
 
 pub use cond::{CONDITIONS, FIXABLE, wants_simplified};
+pub use ledger::{
+    CheckRecord, CheckStatus, EffectKind, EffectRecord, EvidenceRef, Ledger, ObservationStatus,
+};
 pub use stream::Stream;
-pub use verify::{Run, unverified};
+pub use verify::{OpenChange, Run, open_changes, unverified};
 pub use words::{VERIFY_HINT, model_question, model_says_yes, rewrite as rewrite_hint};
 
 /// The moments a rule can run at: the user's message arrives, the Bot is about to act (the
