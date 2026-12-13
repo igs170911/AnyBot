@@ -402,3 +402,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：付費模型測試依 AGENTS.md 命名為 `paid_xai_presentation_eval_60` 並標 `#[ignore]`，平常 `cargo test` 跑離線 manifest + `PresentationPolicy` 檢查。</p>
 <p><b>舊版對照</b>：無（主計畫 U-3 / U-10）。</p>
 <p><b>驗證</b>：離線測試通過；真實 Grok 60 題對照：Baseline A（被動 prompt）0 errors、UI emitted 0/33；Guided B（Rich prompt + schema_version: 1）0 errors、UI emitted 13、Schema valid 12/13（92.3%，1 筆自動降級 fallback）、text_preference 違規 0/6、missing_data 違規 1/6（印證需保留確定性後端 policy）。`make check-fast` 通過。</p>
+
+## 待搬：Master Plan M6 (R-9) — 離線規則消融 A/B 重播引擎與 API
+
+**狀態**：完成確定性離線 A/B 重播引擎 `replay_ablation` 與 `POST /api/governance/ablation/replay`（`INV-ablation-3`）：固定 fixture 可重複重播、不執行外部副作用、保護 `hard` 規則（403）、任何 holdout/baseline 回歸即保留規則。
+
+<p><b>改了</b>：`crates/core/src/rule_ablation/replay.rs`（新）、`crates/core/src/rule_ablation.rs`、`crates/server/src/api/ablation.rs`（新增 `/governance/ablation/replay`）、`crates/server/src/api/ablation/tests.rs`、`docs/INVARIANTS.md`（新增 `INV-ablation-3`）。</p>
+<p><b>決定</b>：離線重播只消費脫敏的固定 fixture 結果，不碰外部副作用、不用真秘密、不預設打付費模型；產生 `removal_candidate` 一律帶 `requires_review: true`，不自動停用規則。</p>
+<p><b>舊版對照</b>：無（主計畫 R-9）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core rule_ablation` 4 通過；`cargo test -p anybot-server api::ablation` 3 通過；`make check-fast` 通過（91 invariants）。</p>
