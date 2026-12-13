@@ -79,7 +79,7 @@ const CHAT: [EventDef; 7] = [
     ),
 ];
 
-const TURN: [EventDef; 16] = [
+const TURN: [EventDef; 17] = [
     ev(
         "turn.started",
         "a turn of the Bot begins",
@@ -171,6 +171,15 @@ const TURN: [EventDef; 16] = [
             f("kind", Str),
             f("revision", Int),
             opt("payload", Any),
+        ],
+    ),
+    ev(
+        "op.reconciled",
+        "a human reconciled an unfinished operation after crash/interruption (R-D)",
+        &[
+            f("id", Str),
+            f("resolution", Ts("\"observed\" | \"not_run\"")),
+            opt("note", Str),
         ],
     ),
     ev(

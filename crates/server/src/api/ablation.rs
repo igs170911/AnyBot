@@ -2,7 +2,8 @@
 //! offline rule ablation evaluation with hard-rule protection (M6 R-9, INV-ablation-2).
 
 use anybot_core::rule_ablation::{
-    AblationEvidence, AblationVerdict, MIN_ABLATION_SAMPLES, RuleTier, evaluate_ablation,
+    AblationEvidence, AblationVerdict, MIN_ABLATION_SAMPLES, ReplayCase, ReplayPlan, RuleTier,
+    evaluate_ablation, replay_ablation,
 };
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -17,6 +18,7 @@ use crate::state::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/governance/ablation/evaluate", post(evaluate))
+        .route("/governance/ablation/replay", post(replay))
         .route("/governance/evidence/summary", get(evidence_summary))
 }
 
@@ -65,6 +67,66 @@ async fn evaluate(Json(body): Json<EvalBody>) -> Result<Json<Value>, ApiError> {
         "verdict": label,
         "min_samples": MIN_ABLATION_SAMPLES,
         "requires_review": true,
+    })))
+}
+
+#[derive(Deserialize)]
+struct ReplayCaseBody {
+    case_id: String,
+    baseline_verified: bool,
+    variant_verified: bool,
+    #[serde(default)]
+    critical_regression: bool,
+    #[serde(default)]
+    baseline_tokens: u64,
+    #[serde(default)]
+    variant_tokens: u64,
+    #[serde(default)]
+    holdout: bool,
+}
+
+#[derive(Deserialize)]
+struct ReplayBody {
+    rule_id: u64,
+    tier: String,
+    cases: Vec<ReplayCaseBody>,
+}
+
+async fn replay(Json(body): Json<ReplayBody>) -> Result<Json<Value>, ApiError> {
+    let tier = parse_tier(&body.tier)?;
+    let plan = ReplayPlan {
+        rule_id: body.rule_id,
+        tier,
+        cases: body
+            .cases
+            .into_iter()
+            .map(|c| ReplayCase {
+                case_id: c.case_id,
+                baseline_verified: c.baseline_verified,
+                variant_verified: c.variant_verified,
+                critical_regression: c.critical_regression,
+                baseline_tokens: c.baseline_tokens,
+                variant_tokens: c.variant_tokens,
+                holdout: c.holdout,
+            })
+            .collect(),
+    };
+    let rep = replay_ablation(&plan)
+        .map_err(|err| ApiError::new(StatusCode::FORBIDDEN, err.to_string()))?;
+    let verdict = match rep.verdict {
+        AblationVerdict::RemovalCandidate => "removal_candidate",
+        AblationVerdict::Keep => "keep",
+    };
+    Ok(Json(json!({
+        "rule_id": rep.rule_id,
+        "sample_size": rep.sample_size,
+        "holdout_size": rep.holdout_size,
+        "critical_regressions": rep.critical_regressions,
+        "verified_baseline": rep.verified_baseline,
+        "verified_without_rule": rep.verified_without_rule,
+        "token_delta": rep.token_delta,
+        "verdict": verdict,
+        "requires_review": rep.requires_review,
     })))
 }
 

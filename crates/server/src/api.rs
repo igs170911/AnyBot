@@ -28,6 +28,7 @@ mod memory_embed;
 mod memory_map;
 mod memory_probe;
 mod needs;
+mod ops;
 mod pages;
 mod providers;
 mod push;
@@ -97,6 +98,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(update::routes())
         .merge(machine_update::routes())
         .merge(needs::routes())
+        .merge(ops::routes())
         .merge(pages::routes())
         .merge(try_it::routes())
         .merge(threads::routes())

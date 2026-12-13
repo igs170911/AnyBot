@@ -375,3 +375,47 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：`hard` 規則一律回 403 拒絕停用；`soft`/`observe` 規則依真實證據樣本與關鍵回歸數判定並標記 `requires_review: true`（不自動發布）；證據彙總直接讀取事件表中的回合、工具、權限風險與呈現事件。</p>
 <p><b>舊版對照</b>：無（主計畫 M6 R-8、R-9）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-server api::ablation` 2 通過；`make check-fast` 通過（88 invariants）。</p>
+
+## 待搬：Master Plan M3 (R-D) — 人工 Reconcile 解除鎖定流程
+
+**狀態**：補齊 R-D 未完成操作的人工 reconcile 流程：新增 `op.reconciled` 事件、`GET /api/threads/{id}/ops/unresolved` 與 `POST /api/threads/{id}/ops/reconcile`，並在 `crates/agent/src/turn/exec/unresolved.rs` 讀取 `op.reconciled` 以在人工確認後安全解除重試鎖定（`INV-op-5`）。
+
+<p><b>改了</b>：`crates/core/src/events/kinds.rs` + `web/src/lib/generated/events.ts`（`op.reconciled`）、`crates/agent/src/turn/exec/unresolved.rs` + `tests.rs`、`crates/server/src/api/ops.rs`（新）+ `ops/tests.rs`（新）、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-op-5`）。</p>
+<p><b>決定</b>：reconcile 支援 `observed` 與 `not_run` 兩種狀態，驗證該 call id 必須確實處於未解決清單才寫入 `op.reconciled`，重複 reconcile 回 404。</p>
+<p><b>舊版對照</b>：無（主計畫 R-D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 4 通過；`cargo test -p anybot-server api::ops` 1 通過；`make check-fast` 通過（89 invariants）。</p>
+
+## 待搬：Master Plan M4 (U-3/U-5) — 對話頁掛載 UiSurfaceView 與自動呈現閉環
+
+**狀態**：回答完成時，若回答含 ```anybot-ui 區塊，後端以零額外模型呼叫驗證並寫入 `ui.surface.created` 與 `presentation.rendered`，非法 spec 降級為 `presentation.fallback` 不擋回答（`INV-ui-5`）；對話頁 `ChatView` 掛載 `ThreadSurfaces`，從 `/api/threads/{id}/surfaces` 投影渲染並把動作回寫 `ui.action.recorded`。
+
+<p><b>改了</b>：`crates/agent/src/turn/reply/presentation.rs`（`extract_ui_block` 與閉環）、`crates/agent/src/turn/reply/presentation/tests.rs`（3 個測試）、`web/src/features/chat/ThreadSurfaces.tsx`（新）與 `ThreadSurfaces.test.tsx`（新）、`web/src/features/chat/ChatView.tsx`（掛載，以 `key` 依 thread 與 lastSeq 重抓）、`docs/INVARIANTS.md`（新增 `INV-ui-5`）。</p>
+<p><b>決定</b>：閉環只看回答中明確的 `anybot-ui` 區塊，不另外請模型生成 UI，符合「不額外呼叫模型」；自動 surface 目前不做 revision 衝突比對（每次回答都是新 surface_id 或由模型指定）。</p>
+<p><b>舊版對照</b>：無（主計畫 U-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::reply::presentation` 3 通過；`vitest run ThreadSurfaces.test.tsx ChatView.test.tsx` 15 通過；`make check-fast` 通過（90 invariants）。</p>
+
+## 待搬：Master Plan M4 (U-3/U-10) — 60 題自然提問評測與真實 Grok 對照報告
+
+**狀態**：完成 60 題自然提問評測題庫（11 類，每類 ≥ 5 題，分 tuning/holdout）並在使用者授權下以 `grok-4.20-0309-non-reasoning` 完成真實兩組對照評測（報告在 `target/ui-eval/`）。
+
+<p><b>改了</b>：`crates/agent/tests/presentation_eval.rs`、`crates/agent/tests/presentation_eval/cases.rs`、`cases_a.rs`、`cases_b.rs`。</p>
+<p><b>決定</b>：付費模型測試依 AGENTS.md 命名為 `paid_xai_presentation_eval_60` 並標 `#[ignore]`，平常 `cargo test` 跑離線 manifest + `PresentationPolicy` 檢查。</p>
+<p><b>舊版對照</b>：無（主計畫 U-3 / U-10）。</p>
+<p><b>驗證</b>：離線測試通過；真實 Grok 60 題對照：Baseline A（被動 prompt）0 errors、UI emitted 0/33；Guided B（Rich prompt + schema_version: 1）0 errors、UI emitted 13、Schema valid 12/13（92.3%，1 筆自動降級 fallback）、text_preference 違規 0/6、missing_data 違規 1/6（印證需保留確定性後端 policy）。`make check-fast` 通過。</p>
+
+## 待搬：Master Plan M6 (R-9) — 離線規則消融 A/B 重播引擎與 API
+
+**狀態**：完成確定性離線 A/B 重播引擎 `replay_ablation` 與 `POST /api/governance/ablation/replay`（`INV-ablation-3`）：固定 fixture 可重複重播、不執行外部副作用、保護 `hard` 規則（403）、任何 holdout/baseline 回歸即保留規則。
+
+<p><b>改了</b>：`crates/core/src/rule_ablation/replay.rs`（新）、`crates/core/src/rule_ablation.rs`、`crates/server/src/api/ablation.rs`（新增 `/governance/ablation/replay`）、`crates/server/src/api/ablation/tests.rs`、`docs/INVARIANTS.md`（新增 `INV-ablation-3`）。</p>
+<p><b>決定</b>：離線重播只消費脫敏的固定 fixture 結果，不碰外部副作用、不用真秘密、不預設打付費模型；產生 `removal_candidate` 一律帶 `requires_review: true`，不自動停用規則。</p>
+<p><b>舊版對照</b>：無（主計畫 R-9）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core rule_ablation` 4 通過；`cargo test -p anybot-server api::ablation` 3 通過；`make check-fast` 通過（91 invariants）。</p>
+
+## 待搬：M4–M6 部分完成狀態（使用者 12-13 指示：先完成部分）
+
+**狀態**：部分完成，**未結案**。M4–M6 不標為完成；等有 husky 的環境跑完整 `make check-all` 並全綠後才結案。
+
+<p><b>已完成</b>：R-D 人工 reconcile（`INV-op-5`）；對話頁 `UiSurfaceView` 掛載與自動呈現閉環（`INV-ui-5`，含 `web/e2e/ui-surface.spec.ts`）；60 題自然提問評測與真實 Grok 兩組對照（`target/ui-eval/`）；M6 離線 A/B 重播（`INV-ablation-3`）。</p>
+<p><b>未完成／阻礙</b>：本機沒有 husky 的 `husky.url`／`husky.key`，依賴 husky 的真測試與 e2e 規格會失敗；`expand.spec.ts` 的 `desktop-post-log-bot-filter covers its neighbour` 既有失敗；真桌面與覆蓋率未在本機跑；PR CI 狀態查無資料。</p>
+<p><b>PR</b>：https://github.com/igs170911/AnyBot/pull/32</p>

@@ -116,3 +116,61 @@ async fn evidence_summary_aggregates_real_thread_events() {
     assert_eq!(res.json["gate_risk"]["R2"], 1);
     assert_eq!(res.json["presentation"]["rendered"], 1);
 }
+
+// INV-ablation-3
+#[tokio::test]
+async fn offline_ablation_replay_is_repeatable_and_blocks_hard_and_regressed_rules() {
+    let (mut c, _bot, _thread) = setup_client("ablation-replay").await;
+    let clean_cases: Vec<serde_json::Value> = (0..12)
+        .map(|i| {
+            json!({
+                "case_id": format!("fx-{i}"),
+                "baseline_verified": true,
+                "variant_verified": true,
+                "critical_regression": false,
+                "baseline_tokens": 500,
+                "variant_tokens": 420,
+                "holdout": i >= 8
+            })
+        })
+        .collect();
+
+    let hard = c
+        .post(
+            "/api/governance/ablation/replay",
+            json!({ "rule_id": 1, "tier": "hard", "cases": clean_cases }),
+        )
+        .await;
+    assert_eq!(hard.status, StatusCode::FORBIDDEN);
+
+    let r1 = c
+        .post(
+            "/api/governance/ablation/replay",
+            json!({ "rule_id": 2, "tier": "soft", "cases": clean_cases }),
+        )
+        .await;
+    let r2 = c
+        .post(
+            "/api/governance/ablation/replay",
+            json!({ "rule_id": 2, "tier": "soft", "cases": clean_cases }),
+        )
+        .await;
+    assert_eq!(r1.status, StatusCode::OK);
+    assert_eq!(r1.json, r2.json);
+    assert_eq!(r1.json["verdict"], "removal_candidate");
+    assert_eq!(r1.json["holdout_size"], 4);
+    assert_eq!(r1.json["requires_review"], true);
+    assert_eq!(r1.json["token_delta"], -960);
+
+    let mut reg_cases = clean_cases;
+    reg_cases[9]["variant_verified"] = json!(false);
+    let reg = c
+        .post(
+            "/api/governance/ablation/replay",
+            json!({ "rule_id": 3, "tier": "soft", "cases": reg_cases }),
+        )
+        .await;
+    assert_eq!(reg.status, StatusCode::OK);
+    assert_eq!(reg.json["verdict"], "keep");
+    assert_eq!(reg.json["critical_regressions"], 1);
+}

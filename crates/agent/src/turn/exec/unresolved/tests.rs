@@ -44,12 +44,29 @@ fn only_an_earlier_unfinished_start_with_the_same_name_and_args_is_unresolved() 
     let calls = std::slice::from_ref(&call);
     let starts = std::slice::from_ref(&started);
 
-    assert!(unresolved_among(calls, starts, &[], 901, "act", &args));
-    assert!(!unresolved_among(calls, starts, &[], 900, "act", &args));
-    assert!(!unresolved_among(calls, starts, &[], 901, "other", &args));
+    assert!(unresolved_among(calls, starts, &[], &[], 901, "act", &args));
     assert!(!unresolved_among(
         calls,
         starts,
+        &[],
+        &[],
+        900,
+        "act",
+        &args
+    ));
+    assert!(!unresolved_among(
+        calls,
+        starts,
+        &[],
+        &[],
+        901,
+        "other",
+        &args
+    ));
+    assert!(!unresolved_among(
+        calls,
+        starts,
+        &[],
         &[],
         901,
         "act",
@@ -60,6 +77,22 @@ fn only_an_earlier_unfinished_start_with_the_same_name_and_args_is_unresolved() 
         calls,
         starts,
         std::slice::from_ref(&finished),
+        &[],
+        901,
+        "act",
+        &args
+    ));
+    let reconciled = at(
+        3,
+        Some(900),
+        "op.reconciled",
+        &json!({ "id": "a", "resolution": "not_run" }),
+    );
+    assert!(!unresolved_among(
+        calls,
+        starts,
+        &[],
+        std::slice::from_ref(&reconciled),
         901,
         "act",
         &args
@@ -126,6 +159,38 @@ async fn an_earlier_operation_that_finished_does_not_block_a_repeat() {
             .unwrap();
     }
     l.say("c1", "再做一次").await;
+    l.wait("turn.ended", 1).await;
+
+    assert_eq!(act.count(), 1);
+}
+
+// INV-op-5
+#[tokio::test]
+async fn a_reconciled_operation_unblocks_retry() {
+    let act = Probe::running("act", Duration::ZERO);
+    let l = lp(
+        "op-reconciled",
+        vec![act.clone()],
+        None,
+        once(Reply::calls(&[("c2", "act", json!({ "x": 1 }))])),
+    )
+    .await;
+    for (kind, body) in [
+        (
+            "tool.call",
+            json!({ "id": "old", "name": "act", "args": { "x": 1 } }),
+        ),
+        ("tool.started", json!({ "id": "old" })),
+        (
+            "op.reconciled",
+            json!({ "id": "old", "resolution": "not_run", "note": "checked manually" }),
+        ),
+    ] {
+        l.db.append(ev(l.thread, Some(900), kind, &body))
+            .await
+            .unwrap();
+    }
+    l.say("c1", "確認沒跑過，重做一次").await;
     l.wait("turn.ended", 1).await;
 
     assert_eq!(act.count(), 1);

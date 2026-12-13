@@ -34,6 +34,8 @@ export type UiSurfaceUpdatedBody = { surface_id: string; revision: number; base_
 export type UiSurfaceRemovedBody = { surface_id: string };
 /** `ui.action.recorded` (v1): a user interaction on a native UI surface was recorded */
 export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number; payload?: unknown | null };
+/** `op.reconciled` (v1): a human reconciled an unfinished operation after crash/interruption (R-D) */
+export type OpReconciledBody = { id: string; resolution: "observed" | "not_run"; note?: string | null };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
 export type RuleHitBody = { rule: number; phase: string; how: string; from?: string | null; to?: string | null; error?: string | null };
 /** `text.delta` (v1): more text of the answer */
@@ -224,6 +226,7 @@ export type EventBodies = {
   "ui.surface.updated": UiSurfaceUpdatedBody;
   "ui.surface.removed": UiSurfaceRemovedBody;
   "ui.action.recorded": UiActionRecordedBody;
+  "op.reconciled": OpReconciledBody;
   "rule.hit": RuleHitBody;
   "text.delta": TextDeltaBody;
   "text.done": TextDoneBody;
@@ -332,6 +335,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "ui.surface.updated": 1,
   "ui.surface.removed": 1,
   "ui.action.recorded": 1,
+  "op.reconciled": 1,
   "rule.hit": 1,
   "text.delta": 1,
   "text.done": 1,

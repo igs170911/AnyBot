@@ -1,0 +1,118 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(context);
+
+  const botRes = await context.request.post("/api/bots", {
+    data: { name: "UI Surface E2E Bot" },
+  });
+  expect(botRes.ok()).toBe(true);
+  const bot = (await botRes.json()) as { id: number };
+
+  try {
+    const threadRes = await context.request.get(`/api/bots/${bot.id}/thread`);
+    expect(threadRes.ok()).toBe(true);
+    const thread = (await threadRes.json()) as { id: number };
+
+    const spec = {
+      schema_version: 1,
+      surface_id: "e2e-plans",
+      revision: 1,
+      title: "Plans Comparison",
+      fallback_text: "Plan A 120, Plan B 180, Plan C 150",
+      root: "root",
+      nodes: [
+        {
+          id: "root",
+          type: "stack",
+          children: ["tbl", "calc", "pick"],
+        },
+        {
+          id: "tbl",
+          type: "table",
+          props: {
+            data_ref: "plans",
+            columns: ["Plan", "Monthly"],
+          },
+        },
+        {
+          id: "calc",
+          type: "calculator",
+          props: {
+            formula: "loan_payment",
+            defaults: { principal: 1710000, months: 84, annual_rate_pct: 2.5 },
+          },
+        },
+        {
+          id: "pick",
+          type: "choice",
+          props: {
+            options: ["Plan A", "Plan B"],
+            action_id: "choose_plan",
+          },
+        },
+      ],
+      data: {
+        plans: [
+          { Plan: "Plan A", Monthly: 120 },
+          { Plan: "Plan B", Monthly: 180 },
+          { Plan: "Plan C", Monthly: 150 },
+        ],
+      },
+      actions: [
+        { id: "choose_plan", kind: "persist_state", label: "Choose Plan" },
+      ],
+    };
+
+    const up = await context.request.post(
+      `/api/threads/${thread.id}/surfaces`,
+      { data: spec },
+    );
+    expect(up.ok()).toBe(true);
+
+    await page.goto(`/#/chat/${bot.id}`);
+    const surface = page.getByTestId("ui-surface-e2e-plans");
+    await expect(surface).toBeVisible();
+    await expect(surface.getByText("Plans Comparison")).toBeVisible();
+    await expect(surface.getByRole("cell", { name: "Plan B" })).toBeVisible();
+
+    // Local table filtering and calculator edits must emit zero model/API calls.
+    let apiCalls = 0;
+    page.on("request", (req) => {
+      if (req.url().includes("/api/")) apiCalls += 1;
+    });
+    const filterInput = surface.getByRole("searchbox").first();
+    await filterInput.fill("Plan B");
+    await expect(surface.getByRole("cell", { name: "Plan B" })).toBeVisible();
+    await expect(surface.getByRole("cell", { name: "Plan A" })).toHaveCount(0);
+    expect(apiCalls).toBe(0);
+
+    // Click choice action -> persists ui.action.recorded via API.
+    const actionWait = page.waitForResponse(
+      (res) =>
+        res
+          .url()
+          .includes(`/api/threads/${thread.id}/surfaces/e2e-plans/actions`) &&
+        res.status() === 200,
+    );
+    await surface.getByRole("button", { name: "Plan A" }).click();
+    await actionWait;
+
+    const screensDir = path.resolve("../target/screens");
+    fs.mkdirSync(screensDir, { recursive: true });
+    await page.screenshot({ path: path.join(screensDir, "ui-surface.png") });
+
+    // Snapshot parity across full page reload.
+    await page.reload();
+    await expect(page.getByTestId("ui-surface-e2e-plans")).toBeVisible();
+  } finally {
+    await context.request.delete(`/api/bots/${bot.id}`);
+  }
+});

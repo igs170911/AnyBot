@@ -1,0 +1,208 @@
+//! First 30 natural-language questions for M4 presentation evaluation (categories 1-5).
+
+use super::cases::{EvalCase, Split, c, calculator, comparison, plain, timeseries};
+use Split::{Holdout as H, Tuning as T};
+
+pub const CASES_A: [EvalCase; 28] = [
+    // 1. simple_qa (5)
+    c(
+        "QA-01",
+        "simple_qa",
+        T,
+        "什麼是 Redis？用兩句話說清楚。",
+        plain(),
+    ),
+    c(
+        "QA-02",
+        "simple_qa",
+        T,
+        "HTTP 409 Conflict 代表什麼意思？",
+        plain(),
+    ),
+    c(
+        "QA-03",
+        "simple_qa",
+        T,
+        "SQLite 的 WAL 模式有什麼好處？",
+        plain(),
+    ),
+    c(
+        "QA-04",
+        "simple_qa",
+        H,
+        "TCP 和 UDP 最大的差別是什麼？",
+        plain(),
+    ),
+    c(
+        "QA-05",
+        "simple_qa",
+        H,
+        "什麼是冪等性（idempotency）？舉一個日常例子。",
+        plain(),
+    ),
+    // 2. comparison (6)
+    c(
+        "CMP-01",
+        "comparison",
+        T,
+        "方案 A 每月 120 元（100GB）、方案 B 每月 180 元（500GB）、方案 C 每月 150 元（250GB），差在哪？",
+        comparison(3),
+    ),
+    c(
+        "CMP-02",
+        "comparison",
+        T,
+        "比較 PostgreSQL、SQLite、DuckDB 在單機部署、併發寫入和分析查詢上的特性。",
+        comparison(3),
+    ),
+    c(
+        "CMP-03",
+        "comparison",
+        T,
+        "我們有三家供應商報價：甲廠 42 萬交期 14 天、乙廠 38 萬交期 25 天、丙廠 45 萬交期 7 天，幫我整理差別。",
+        comparison(3),
+    ),
+    c(
+        "CMP-04",
+        "comparison",
+        H,
+        "Rust、Go、TypeScript 在啟動速度、記憶體用量、開發效率上怎麼比？",
+        comparison(3),
+    ),
+    c(
+        "CMP-05",
+        "comparison",
+        H,
+        "四台伺服器規格：S1 (4C/8G/月費1200)、S2 (8C/16G/月費2200)、S3 (8C/32G/月費2900)、S4 (16C/32G/月費4400)，怎麼比較性價比？",
+        comparison(4),
+    ),
+    c(
+        "CMP-06",
+        "comparison",
+        H,
+        "Compare SSE, WebSocket, and long polling for live notifications across reconnect, proxy compatibility, and bidirectional support.",
+        comparison(3),
+    ),
+    // 3. timeseries (5)
+    c(
+        "TS-01",
+        "timeseries",
+        T,
+        "近五個月活躍用戶數是 1 月 1200、2 月 1450、3 月 1380、4 月 1720、5 月 2100，趨勢怎麼看？",
+        timeseries(5),
+    ),
+    c(
+        "TS-02",
+        "timeseries",
+        T,
+        "這週 API p95 延遲（ms）：週一 110、週二 115、週三 140、週四 260、週五 190，哪天異常？",
+        timeseries(5),
+    ),
+    c(
+        "TS-03",
+        "timeseries",
+        T,
+        "Q1 到 Q4 雲端帳單分別是 3.2 萬、3.6 萬、4.5 萬、5.1 萬，幫我看成長幅度。",
+        timeseries(4),
+    ),
+    c(
+        "TS-04",
+        "timeseries",
+        H,
+        "過去六天每日錯誤數：42、39、41、128、64、38，走勢如何？",
+        timeseries(6),
+    ),
+    c(
+        "TS-05",
+        "timeseries",
+        H,
+        "Monthly signups from Jan to Jun: 210, 240, 290, 275, 340, 410. What stands out?",
+        timeseries(6),
+    ),
+    // 4. calculator (6)
+    c(
+        "CALC-01",
+        "calculator",
+        T,
+        "貸款 171 萬、84 期、年利率 2.5%，本息平均攤還每月要繳多少？",
+        calculator(),
+    ),
+    c(
+        "CALC-02",
+        "calculator",
+        T,
+        "如果月存 15,000 元、年化報酬 6%、持續 10 年，複利累積大約多少？",
+        calculator(),
+    ),
+    c(
+        "CALC-03",
+        "calculator",
+        T,
+        "商品定價 2,400 元、打 85 折再加 5% 營業稅，最後實付多少？",
+        calculator(),
+    ),
+    c(
+        "CALC-04",
+        "calculator",
+        H,
+        "房貸 1200 萬、30 年、年利率 2.185%，每月還款與總利息大概是多少？",
+        calculator(),
+    ),
+    c(
+        "CALC-05",
+        "calculator",
+        H,
+        "團隊 6 人、每人每天 6 小時有效工時、一個功能估 180 人時，要幾個工作天？",
+        calculator(),
+    ),
+    c(
+        "CALC-06",
+        "calculator",
+        H,
+        "If a SaaS plan costs $29/seat/month for 45 seats with a 15% annual discount, what is the yearly total?",
+        calculator(),
+    ),
+    // 5. decision (6)
+    c(
+        "DEC-01",
+        "decision",
+        T,
+        "我要決定這週末先還技術債還是先做新匯出功能，幫我列出權衡選項。",
+        comparison(3),
+    ),
+    c(
+        "DEC-02",
+        "decision",
+        T,
+        "新服務要選單體部署、微服務、還是模組化單體？團隊目前 4 人。",
+        comparison(3),
+    ),
+    c(
+        "DEC-03",
+        "decision",
+        T,
+        "要幫內網工具加驗證：帳密登入、SSO、還是雙向 TLS？怎麼選？",
+        comparison(3),
+    ),
+    c(
+        "DEC-04",
+        "decision",
+        H,
+        "自建 Postgres、用託管 RDS、還是先用 SQLite 單檔？日活不到 500 人。",
+        comparison(3),
+    ),
+    c(
+        "DEC-05",
+        "decision",
+        H,
+        "備份策略要選每小時增量、每日全量、還是即時複寫？預算有限。",
+        comparison(3),
+    ),
+    c(
+        "DEC-06",
+        "decision",
+        H,
+        "Should we ship a beta behind a feature flag, wait two weeks for full polish, or run a closed pilot with 5 users?",
+        comparison(3),
+    ),
+];

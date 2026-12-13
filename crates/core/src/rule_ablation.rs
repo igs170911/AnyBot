@@ -4,6 +4,10 @@
 //! curation or ablation; soft rules require zero critical regressions and a
 //! minimum sample size before becoming reviewable removal candidates.
 
+mod replay;
+
+pub use replay::{ReplayCase, ReplayPlan, ReplayReport, replay_ablation};
+
 /// Governance tier of a rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleTier {
