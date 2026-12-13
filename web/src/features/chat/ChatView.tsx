@@ -20,6 +20,7 @@ import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { waitingCard } from "./stepState";
+import { ThreadSurfaces } from "./ThreadSurfaces";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
@@ -300,6 +301,10 @@ export function ChatView({
               ops={ops}
               unreadSeq={state.unreadSeq}
               botName={bot.name}
+            />
+            <ThreadSurfaces
+              key={`${chat.threadId}-${state.lastSeq}`}
+              threadId={chat.threadId}
             />
           </WidgetActions.Provider>
           <div

@@ -384,3 +384,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：reconcile 支援 `observed` 與 `not_run` 兩種狀態，驗證該 call id 必須確實處於未解決清單才寫入 `op.reconciled`，重複 reconcile 回 404。</p>
 <p><b>舊版對照</b>：無（主計畫 R-D）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 4 通過；`cargo test -p anybot-server api::ops` 1 通過；`make check-fast` 通過（89 invariants）。</p>
+
+## 待搬：Master Plan M4 (U-3/U-5) — 對話頁掛載 UiSurfaceView 與自動呈現閉環
+
+**狀態**：回答完成時，若回答含 ```anybot-ui 區塊，後端以零額外模型呼叫驗證並寫入 `ui.surface.created` 與 `presentation.rendered`，非法 spec 降級為 `presentation.fallback` 不擋回答（`INV-ui-5`）；對話頁 `ChatView` 掛載 `ThreadSurfaces`，從 `/api/threads/{id}/surfaces` 投影渲染並把動作回寫 `ui.action.recorded`。
+
+<p><b>改了</b>：`crates/agent/src/turn/reply/presentation.rs`（`extract_ui_block` 與閉環）、`crates/agent/src/turn/reply/presentation/tests.rs`（3 個測試）、`web/src/features/chat/ThreadSurfaces.tsx`（新）與 `ThreadSurfaces.test.tsx`（新）、`web/src/features/chat/ChatView.tsx`（掛載，以 `key` 依 thread 與 lastSeq 重抓）、`docs/INVARIANTS.md`（新增 `INV-ui-5`）。</p>
+<p><b>決定</b>：閉環只看回答中明確的 `anybot-ui` 區塊，不另外請模型生成 UI，符合「不額外呼叫模型」；自動 surface 目前不做 revision 衝突比對（每次回答都是新 surface_id 或由模型指定）。</p>
+<p><b>舊版對照</b>：無（主計畫 U-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::reply::presentation` 3 通過；`vitest run ThreadSurfaces.test.tsx ChatView.test.tsx` 15 通過；`make check-fast` 通過（90 invariants）。</p>
