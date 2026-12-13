@@ -339,3 +339,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 R-D、D1）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 3 通過；`cargo test -p anybot-agent` 451 通過、7 忽略；`cargo clippy -p anybot-agent --all-targets -D warnings` 通過；`make check-fast` 通過。</p>
 <p><b>未做</b>：沒有 reconcile 流程（讓使用者或外部狀態確認結果後解除鎖定）；目前是每次掃描整個對話的事件，長對話的成本尚未量測。</p>
+
+## 待搬：Master Plan M3 (R-C) — 權限閘真實決策接上風險分級記錄與防呆
+
+**狀態**：依使用者決定（選項 a），明確允許規則與「全部允許」模式視為授權，不改變既有放行結果；將 `Judgement::risk()` 接進真實 `PermissionGate::decide()`、`gate.decided` 與 `gate.asked` 事件，並對非「全部允許」、非延遲、非唯讀/block_only 的無規則 R2 加上防呆轉為詢問（`INV-risk-3`）。
+
+<p><b>改了</b>：`crates/gate/src/judge.rs`（`Judgement.deferred`、空動作不靜默放行）、`crates/gate/src/lib.rs`（`decide` R2 防呆）、`crates/gate/src/logged.rs`（`gate.decided` 記 `risk`）、`crates/gate/src/ask.rs`（`gate.asked` 記 `risk`）、`crates/gate/src/risk_tests.rs`（新，3 個端對端測試）、`crates/core/src/events/kinds.rs` + `web/src/lib/generated/events.ts`（`risk` 選填欄位）、`docs/INVARIANTS.md`（新增 `INV-risk-3`、修正 `INV-op-4` 路徑）。</p>
+<p><b>決定</b>：採選項 a（明確允許規則與「全部允許」模式算授權，R2 記在日誌與卡片上不改變放行結果；只有無規則且非延遲非唯讀的 R2 才轉詢問）。</p>
+<p><b>舊版對照</b>：無（主計畫 R-C）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-gate` 158 通過；`make check-fast` 通過（84 invariants）。</p>

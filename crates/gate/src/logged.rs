@@ -35,6 +35,7 @@ impl PermissionGate {
         let body = json!({
             "id": call.call_id, "tool": call.tool, "mode": j.mode.name(), "why": j.why.code(),
             "machine": j.machine, "results": results, "result": result, "by": by,
+            "risk": j.risk().as_str(),
         });
         self.emit(call, "gate.decided", body).await;
     }

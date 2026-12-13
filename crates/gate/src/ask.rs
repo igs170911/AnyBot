@@ -149,6 +149,7 @@ impl PermissionGate {
             "machine": j.machine,
             "mode": j.mode.name(),
             "why": j.why.code(),
+            "risk": j.risk().as_str(),
             "unreadable": j.unreadable,
             "rule": rule,
             "shown": shown(&call.tool, &call.args),

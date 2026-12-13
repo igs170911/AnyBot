@@ -283,6 +283,17 @@ impl PermissionGate {
         let at = Where { home, work, own };
         let mut j = judge_read(setup.mode, rules, &c, &at, &Base { home, work });
         self.ask_if_unsandboxed(&mut j, &call.tool).await;
+        // R-C (INV-risk-3): an unruled, non-deferred, non-quiet R2 operation never silently allows
+        if j.outcome == Outcome::Allow
+            && j.mode != Mode::AllowAll
+            && !j.deferred
+            && j.risk() == anybot_core::risk::Risk::R2
+            && j.rule_ids().is_empty()
+            && !j.results.iter().all(|(a, _)| a.quiet || a.block_only)
+        {
+            j.outcome = Outcome::Ask;
+            j.why = Why::NoRule;
+        }
         if !broken {
             self.remember_closed(call.bot_id, &setup);
             if j.machine != "host" {
@@ -426,3 +437,6 @@ mod secret_tests;
 
 #[cfg(test)]
 mod mcp_tests;
+
+#[cfg(test)]
+mod risk_tests;
