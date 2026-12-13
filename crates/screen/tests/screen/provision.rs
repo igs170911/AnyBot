@@ -363,6 +363,9 @@ async fn a_prepared_screen_hands_every_call_to_the_backend_once_it_is_ready() {
     assert!(b.act(key()).await.is_ok());
     assert!(b.act_by_person(key()).await.is_ok());
     assert!(b.live().await.is_ok());
+    assert_eq!(b.live_size().await, fake.live_size().await);
+    assert!(b.cursor().is_none());
+    let _ = b.find("Save").await;
     assert_eq!(b.peek().await, Status::Ready);
     assert_eq!(fake.acts().len(), 2);
     let headless = Prepared::new(
@@ -378,5 +381,8 @@ async fn a_prepared_screen_hands_every_call_to_the_backend_once_it_is_ready() {
         true,
     );
     assert!(broken.act(key()).await.is_err());
+    assert!(broken.find("Save").await.is_empty());
+    assert!(broken.live_size().await.is_none());
+    assert!(broken.cursor().is_none());
     assert!(matches!(broken.peek().await, Status::NotReady(n) if n.code == "download_failed"));
 }

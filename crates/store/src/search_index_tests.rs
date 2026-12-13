@@ -107,7 +107,11 @@ async fn change_first_call(db: &Db, word: &str) {
 #[tokio::test]
 async fn a_changed_body_is_found_and_0079_repairs_what_was_lost() {
     let dir = temp_dir("search-index-0079");
-    let before_fix = &crate::MIGRATIONS[..crate::MIGRATIONS.len() - 1];
+    let idx = crate::MIGRATIONS
+        .iter()
+        .position(|m| m.name == "0078_unpacked_index")
+        .expect("0078_unpacked_index migration present");
+    let before_fix = &crate::MIGRATIONS[..=idx];
     assert_eq!(
         before_fix.last().map(|m| m.name),
         Some("0078_unpacked_index")

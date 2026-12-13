@@ -53,3 +53,20 @@ pub fn stale_number(n: u32, was: &str, now: Option<&str>) -> String {
         "畫面變了，[{n}]（原本是「{was}」）{now}，所以什麼都沒有做（沒有點、沒有打字）。下面是現在的畫面和編號，照它再做一次。"
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn post_wording_helpers_format_every_branch() {
+        assert!(already_replied(0, "https://a.test").contains("今天"));
+        assert!(already_replied(3, "https://a.test").contains("3 天前"));
+        assert!(by_title("Inbox").contains("Inbox"));
+        assert!(log_unreadable("disk full").contains("disk full"));
+        assert!(sent_ok("https://a.test", TITLE_ONLY).contains(TITLE_ONLY));
+        assert!(log_failed("readonly").contains("readonly"));
+        assert!(stale_number(2, "送出", None).contains("已經不見了"));
+        assert!(stale_number(2, "送出", Some("取消")).contains("取消"));
+    }
+}

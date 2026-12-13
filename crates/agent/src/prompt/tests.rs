@@ -211,6 +211,7 @@ fn imported_messages_are_part_of_the_history() {
 fn the_render_note_names_every_part_of_the_widget_kit() {
     let kit = [
         include_str!("../../../../web/src/ui/markdown/widget/kit/parts.ts"),
+        include_str!("../../../../web/src/ui/markdown/widget/kit/interactive.ts"),
         include_str!("../../../../web/src/ui/markdown/widget/kit/chart.ts"),
     ]
     .concat();
