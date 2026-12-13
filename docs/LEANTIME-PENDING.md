@@ -229,3 +229,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 R-5 Slice C、R-6 Slice D）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core` 113 通過；`make check-fast` 通過（invariants 69 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M3 (T-4，第一步) — 工具定義固定排序以維持 Prefix Cache 穩定
+
+**狀態**：`Turn::tool_defs` 固定依工具名稱字典序排序，確保跨步驟與重試時 prompt prefix 穩定，不因工具註冊順序變動破壞 provider prefix cache；並同步更新 `openai::tests::usage_is_reported` 反映正規化後的 `input`（`12 - 4 = 8`）。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/call.rs`（`tool_defs` 依 `name` 排序）、`crates/agent/src/turn/exec_tests/steps_tests.rs`（`tool_defs_are_sorted_by_name_for_prefix_cache_stability`）、`crates/provider/src/openai/tests.rs`（更新 `usage_is_reported` 斷言）、`docs/INVARIANTS.md`（INV-tool-7）。</p>
+<p><b>決定</b>：工具清單排序成本極低且不改變任何授權語意，先固定 prefix 穩定性。</p>
+<p><b>舊版對照</b>：無（主計畫 T-4）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core` 113 通過、`cargo test -p anybot-provider` 173 通過、`cargo test -p anybot-agent` 443 通過（7 忽略）、`make check-fast` 通過（invariants 70 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

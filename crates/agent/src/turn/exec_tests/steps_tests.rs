@@ -119,3 +119,30 @@ async fn a_look_that_says_what_an_earlier_one_said_makes_no_progress() {
         (Some("exploring"), Some(true))
     );
 }
+
+// INV-tool-7
+#[tokio::test]
+async fn tool_defs_are_sorted_by_name_for_prefix_cache_stability() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let capture = seen.clone();
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![
+        Probe::new("zebra_tool", |_| ToolOutput::ok("ok")),
+        Probe::new("alpha_tool", |_| ToolOutput::ok("ok")),
+        Probe::new("mid_tool", |_| ToolOutput::ok("ok")),
+    ];
+    let rule = move |r: &Request| {
+        if let Ok(mut g) = capture.lock() {
+            *g = r.tools.iter().map(|t| t.name.clone()).collect();
+        }
+        Reply::text("done")
+    };
+    let l = lp("tool-order", tools, None, rule).await;
+    l.say("c1", "hi").await;
+    l.wait("turn.ended", 1).await;
+    let names = seen.lock().unwrap().clone();
+    let mut sorted = names.clone();
+    sorted.sort();
+    assert_eq!(names, sorted);
+    assert!(names.contains(&"alpha_tool".to_owned()));
+    assert!(names.contains(&"zebra_tool".to_owned()));
+}

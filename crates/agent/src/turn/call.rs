@@ -44,16 +44,20 @@ pub(super) enum ModelEnd {
 }
 
 impl Turn<'_> {
-    /// The tool definitions the model is shown.
+    /// The tool definitions the model is shown, sorted by name so the prompt
+    /// prefix stays stable across steps for provider prefix caching (T-4, INV-tool-7).
     pub(super) fn tool_defs(&self) -> Vec<Tool> {
-        self.tools
+        let mut defs: Vec<Tool> = self
+            .tools
             .iter()
             .map(|t| Tool {
                 name: t.name().to_owned(),
                 description: t.description().to_owned(),
                 parameters: t.schema(),
             })
-            .collect()
+            .collect();
+        defs.sort_by(|a, b| a.name.cmp(&b.name));
+        defs
     }
 
     /// Ask the models in order until one answers: the one in use first, and

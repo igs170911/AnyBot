@@ -98,7 +98,7 @@ async fn usage_is_reported() {
     assert_eq!(
         events[n - 2],
         Event::Usage {
-            input: 12,
+            input: 8,
             output: 5,
             cache_read: 4,
             cache_write: 0
