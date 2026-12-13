@@ -96,6 +96,9 @@ impl Turn<'_> {
         if let Some(d) = detail {
             body["detail"] = d;
         }
+        if ran && let Some(p) = self.progress_of(&call.id, outcome, &text) {
+            body["progress"] = p;
+        }
         let ended_at = self.emit_step("tool.finished", body).await?;
         self.end_step(&call.id, ran.then_some(ended_at));
         Ok(match outcome {

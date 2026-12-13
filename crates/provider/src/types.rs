@@ -187,10 +187,10 @@ impl Request {
     }
 }
 
-/// Token counts of one call.
+/// Token counts of one call, normalized at the provider boundary.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Usage {
-    /// Tokens read.
+    /// Uncached input tokens read (excludes `cache_read` and `cache_write`).
     pub input: u64,
     /// Tokens written.
     pub output: u64,
@@ -198,6 +198,14 @@ pub struct Usage {
     pub cache_read: u64,
     /// Input tokens stored into cache.
     pub cache_write: u64,
+}
+
+impl Usage {
+    /// Total input tokens processed (uncached + cache read + cache write).
+    #[must_use]
+    pub const fn input_total(&self) -> u64 {
+        self.input + self.cache_read + self.cache_write
+    }
 }
 
 /// Why the model stopped.

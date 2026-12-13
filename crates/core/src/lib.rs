@@ -2,14 +2,18 @@
 
 mod agents;
 mod bots;
+pub mod budget;
 mod catalog;
 mod chinese;
 mod coded;
 mod events;
+pub mod evidence;
 mod face;
 mod gate;
 mod looks;
 pub mod needs;
+pub mod op_state;
+pub mod risk;
 mod rules;
 mod sandbox;
 mod settings;

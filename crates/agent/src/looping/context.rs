@@ -164,23 +164,46 @@ pub(crate) fn render(messages: &[Message]) -> String {
 
 const SUMMARY_SYSTEM: &str = crate::words::SUMMARY_SYSTEM;
 
+/// Collect the text and reported usage (if any) of one auxiliary model call (T-2).
+pub(crate) async fn ask_text_with_usage(
+    gateway: &Arc<dyn Gateway>,
+    provider_id: i64,
+    req: Request,
+) -> Result<(String, Option<anybot_provider::Usage>), ProviderError> {
+    let mut rx = gateway.chat(provider_id, req).await?;
+    let mut text = String::new();
+    let mut usage = None;
+    while let Some(e) = rx.recv().await {
+        match e {
+            ModelEvent::TextDelta { text: t } => text.push_str(&t),
+            ModelEvent::Usage {
+                input,
+                output,
+                cache_read,
+                cache_write,
+            } => {
+                usage = Some(anybot_provider::Usage {
+                    input,
+                    output,
+                    cache_read,
+                    cache_write,
+                });
+            }
+            ModelEvent::Error { kind, message } => return Err(ProviderError { kind, message }),
+            ModelEvent::Done { .. } => break,
+            _ => {}
+        }
+    }
+    Ok((text, usage))
+}
+
 /// Collect the text of one model call (no tools, no thinking).
 pub(crate) async fn ask_text(
     gateway: &Arc<dyn Gateway>,
     provider_id: i64,
     req: Request,
 ) -> Result<String, ProviderError> {
-    let mut rx = gateway.chat(provider_id, req).await?;
-    let mut text = String::new();
-    while let Some(e) = rx.recv().await {
-        match e {
-            ModelEvent::TextDelta { text: t } => text.push_str(&t),
-            ModelEvent::Error { kind, message } => return Err(ProviderError { kind, message }),
-            ModelEvent::Done { .. } => break,
-            _ => {}
-        }
-    }
-    Ok(text)
+    Ok(ask_text_with_usage(gateway, provider_id, req).await?.0)
 }
 
 /// A summary shorter than this has left things out, when what it covers is

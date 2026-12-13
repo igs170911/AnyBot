@@ -165,3 +165,77 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 S-6）。</p>
 <p><b>驗證</b>：`every_call_says_whether_it_only_looks_or_acts` 通過（kind observe／act）；`a_read_of_what_an_act_changed_is_a_verify_that_points_at_the_act` 通過（kind verify，depends_on 是 c1，evidence_refs 是 act 的 tool.finished 事件 seq）；`a_refused_call_is_denied_and_the_rest_of_the_step_is_cancelled_unrun` 通過（被取消的 tool.call 帶 step）；core `steps` 測試 5 條通過（含屬性）；`cargo test -p anybot-agent` 440 通過、7 忽略；`cargo test -p anybot-core` 102 通過；`make check-fast` 通過（invariants 64 條，loop core 500 行）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-rest-30d5）</p>
+
+## 待搬：Master Plan M2 (S-7，第一步) — 進展分類（影子模式，只記錄）
+
+**狀態**：每個真的跑過的呼叫在 `tool.finished` 帶 `progress`（`class` 與 `new`）。class 是 advanced／exploring／no_progress／unknown／failed，只記錄，不影響迴圈（影子模式）。是否用它改迴圈要等記錄的資料夠了再決定。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/evidence.rs`（新增：`normalize` 去掉時間、日期、耗時，`fingerprint`，`Progress`，`progress`）、`crates/core/src/evidence/props_tests.rs`（屬性：時間和空白不會讓結果變成新的）、`crates/core/src/lib.rs`（`pub mod evidence`）、`crates/core/src/events/kinds.rs`（`tool.finished` 選填 `progress`）、`crates/agent/src/turn/step_log.rs`（`progress_of`，回合內已見過的結果集合）、`crates/agent/src/turn/exec.rs`（`finished_with` 在 `ran` 時寫 `progress`）、`crates/agent/src/turn/exec_tests.rs` 與新檔 `crates/agent/src/turn/exec_tests/steps_tests.rs`（步驟相關測試搬出，檔案回到 500 行以下）、`web/src/lib/generated/events.ts`（`make gen-types`）、`docs/INVARIANTS.md`（INV-prog-1）。</p>
+<p><b>決定</b>：(1) `new` 只看 `done` 的結果，且用正規化後的指紋；失敗或被停止的結果不算新。(2) 只有真的跑過的呼叫才有 `progress`。(3) 分類規則：Deliver 永遠算 advanced；Act／Verify 有新結果是 advanced，沒新結果是 no_progress；Observe 有新結果是 exploring，沒有是 no_progress。(4) 影子模式：這一版不改迴圈，`looping/stuck.rs` 也不動。</p>
+<p><b>舊版對照</b>：無（主計畫 S-7）。</p>
+<p><b>驗證</b>：修之前：`a_look_that_says_what_an_earlier_one_said_makes_no_progress` 失敗（沒有 `progress`，紅燈）。修之後：該測試通過；core `evidence` 測試 4 條通過（含屬性）；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 65 條）。</p>
+<p><b>未做</b>：依進展分類改迴圈（要等影子資料）；`budget_ref`、`target_refs`；`prerequisite` 類別。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-2，第一步) — Provider 邊界正規化 Usage（不重複計快取）
+
+**狀態**：`Usage` 在 provider 邊界統一正規化為 `input`（未命中快取）＋`cache_read`＋`cache_write`，新增 `Usage::input_total()`；OpenAI SSE 的 `prompt_tokens` 已含 `cached_tokens`，正規化後 `input = prompt_tokens.saturating_sub(cache_read)`，不再在 `Estimator` 重複計入快取；圖像拒絕重試前若已有 usage 也先累加不遺漏。票不設 2。
+
+<p><b>改了</b>：`crates/provider/src/types.rs`（`Usage::input_total` 與文件說明）、`crates/provider/src/openai/sse.rs`（`usage_of` 正規化 `input`）、`crates/provider/src/openai/sse_tests.rs`（更新既有斷言並新增 `openai_cached_tokens_are_not_double_counted_in_input_total`）、`crates/agent/src/turn/call.rs`（`add_usage` 改用 `u.input_total()`；`attempt` 圖像重試前保留既有 usage）、`docs/INVARIANTS.md`（INV-usage-1）。</p>
+<p><b>決定</b>：把正規化放在 provider 邊界，讓 OpenAI 與 Anthropic 的 `Usage` 語意一致（`input` 一律是未命中快取），避免上層每個消費者各自猜測 provider 語意。</p>
+<p><b>舊版對照</b>：無（主計畫 T-2）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-provider sse` 25 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 66 條）。</p>
+<p><b>未做</b>：背景模型提問（`ask_text`、summary、verifier 等）的支線 accounting 與 `model.call` 欄位擴充。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-3，第一步) — 任務級資源預算與帳本（BudgetLedger）
+
+**狀態**：在 `crates/core/src/budget.rs` 建立純資料的 `ResourceBudget`（分層預設 `simple`／`tool_task`／`goal`）、`BudgetUsed`、`BudgetExhausted` 與 `BudgetLedger`（`reserve`、`reconcile`、`restore`）。尚未接到 `Turn` 的主迴圈與支線呼叫。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/budget.rs`（新增）、`crates/core/src/budget/props_tests.rs`（屬性測試：任何 reserve/reconcile 序列不超呼叫上限且總用量等於實際用量）、`crates/core/src/lib.rs`（`pub mod budget`）、`docs/INVARIANTS.md`（INV-budget-1）。</p>
+<p><b>決定</b>：先在 `core` 做純型別與帳本邏輯（無 IO、無 serde 依賴），讓主迴圈、支線與重啟恢復都能共用同一個帳本。</p>
+<p><b>舊版對照</b>：無（主計畫 T-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core budget` 3 通過（含屬性）；`make check-fast` 通過（invariants 67 條）。</p>
+<p><b>未做</b>：將 `BudgetLedger` 接到 `Turn` 與背景支線呼叫，並在 `turn.ended`／`loop.paused` 持久化與恢復。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1/M2 (T-3，第二步) — 將 BudgetLedger 接入 Turn 主迴圈
+
+**狀態**：`StepLog` 持有任務級 `BudgetLedger`（預設 `ResourceBudget::tool_task()`）與 `no_progress_streak`；`Turn::call_models` 每次主模型呼叫前先 `reserve_main_call`、完成後 `reconcile_call`，預算耗盡時直接以 `ModelEnd::Stopped` 安全停止，不假稱完成，也不增加 `turn.rs`／`machine.rs` 行數。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/step_log.rs`（`StepLog::with_budget`、`reserve_main_call`、`reconcile_call`、`no_progress_streak` 與單元測試）、`crates/agent/src/turn/start.rs`（以 `ResourceBudget::tool_task()` 初始化 `StepLog`）、`crates/agent/src/turn/call.rs`（主模型呼叫前後 reserve 與 reconcile，超額即停）。</p>
+<p><b>決定</b>：把帳本放在既有的 `StepLog` 裡，避開 `turn.rs`＋`machine.rs` 500 行的硬上限；超額回傳 `ModelEnd::Stopped` 讓回合安全結束而不假稱完成。</p>
+<p><b>舊版對照</b>：無（主計畫 T-3、T-7）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent step_log` 2 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過。</p>
+<p><b>未做</b>：支線呼叫（summary、verifier、vision）的共用扣帳與重啟後從事件重建已消耗預算。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-2，第二步) — 背景模型提問保留 Usage（ask_text_with_usage）
+
+**狀態**：在 `crates/agent/src/looping/context.rs` 新增 `ask_text_with_usage`，收集 `ModelEvent::Usage` 並以 `Option<Usage>` 回傳（未知回 `None`，不捏造 0），`ask_text` 委派給它，供 summary、verifier、ask 等支線呼叫對帳。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/looping/context.rs`（新增 `ask_text_with_usage`，`ask_text` 改為呼叫它）。</p>
+<p><b>決定</b>：保持 `ask_text` 簽名不變以相容所有呼叫端，新增 `ask_text_with_usage` 讓支線可逐步接上共用預算與事件記錄。</p>
+<p><b>舊版對照</b>：無（主計畫 T-2）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent looping::context` 3 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M2/M3 (R-C.1 + R-D.1) — 確定性風險分級與崩潰恢復狀態機
+
+**狀態**：在 `crates/core/src/risk.rs` 建立確定性風險分級（`R0`／`R1`／`R2`／`R3`，`INV-risk-1`），在 `crates/core/src/op_state.rs` 建立有副作用操作的崩潰恢復規則（`OpState`／`RecoveryAction`，`INV-op-1`），皆附單元與 `proptest` 屬性測試。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/risk.rs`、`crates/core/src/risk/props_tests.rs`、`crates/core/src/op_state.rs`、`crates/core/src/op_state/props_tests.rs`、`crates/core/src/lib.rs`、`docs/INVARIANTS.md`（INV-risk-1、INV-op-1）。</p>
+<p><b>決定</b>：先在 `core` 固定純規則與不變量，讓 gate、recover、flows 與 remote 共用同一套風險分級與崩潰恢復判定，不另建平行引擎。</p>
+<p><b>舊版對照</b>：無（主計畫 R-5 Slice C、R-6 Slice D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core` 113 通過；`make check-fast` 通過（invariants 69 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M3 (T-4，第一步) — 工具定義固定排序以維持 Prefix Cache 穩定
+
+**狀態**：`Turn::tool_defs` 固定依工具名稱字典序排序，確保跨步驟與重試時 prompt prefix 穩定，不因工具註冊順序變動破壞 provider prefix cache；並同步更新 `openai::tests::usage_is_reported` 反映正規化後的 `input`（`12 - 4 = 8`）。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/call.rs`（`tool_defs` 依 `name` 排序）、`crates/agent/src/turn/exec_tests/steps_tests.rs`（`tool_defs_are_sorted_by_name_for_prefix_cache_stability`）、`crates/provider/src/openai/tests.rs`（更新 `usage_is_reported` 斷言）、`docs/INVARIANTS.md`（INV-tool-7）。</p>
+<p><b>決定</b>：工具清單排序成本極低且不改變任何授權語意，先固定 prefix 穩定性。</p>
+<p><b>舊版對照</b>：無（主計畫 T-4）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core` 113 通過、`cargo test -p anybot-provider` 173 通過、`cargo test -p anybot-agent` 443 通過（7 忽略）、`make check-fast` 通過（invariants 70 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

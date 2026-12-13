@@ -44,16 +44,20 @@ pub(super) enum ModelEnd {
 }
 
 impl Turn<'_> {
-    /// The tool definitions the model is shown.
+    /// The tool definitions the model is shown, sorted by name so the prompt
+    /// prefix stays stable across steps for provider prefix caching (T-4, INV-tool-7).
     pub(super) fn tool_defs(&self) -> Vec<Tool> {
-        self.tools
+        let mut defs: Vec<Tool> = self
+            .tools
             .iter()
             .map(|t| Tool {
                 name: t.name().to_owned(),
                 description: t.description().to_owned(),
                 parameters: t.schema(),
             })
-            .collect()
+            .collect();
+        defs.sort_by(|a, b| a.name.cmp(&b.name));
+        defs
     }
 
     /// Ask the models in order until one answers: the one in use first, and
@@ -67,6 +71,9 @@ impl Turn<'_> {
                 }));
             };
             self.usage = Usage::default();
+            let Ok(reservation) = self.reserve_main_call(self.est_raw) else {
+                return Ok(ModelEnd::Stopped);
+            };
             let began = Instant::now();
             let ended = self.attempt(&m).await?;
             let error_kind = match &ended {
@@ -80,6 +87,7 @@ impl Turn<'_> {
             self.log_call(&m, began, error_kind, said.as_deref())
                 .await?;
             self.add_usage();
+            self.reconcile_call(reservation, self.usage);
             match ended {
                 Ended::Done => return Ok(ModelEnd::Finished),
                 Ended::Stopped => return Ok(ModelEnd::Stopped),
@@ -114,8 +122,7 @@ impl Turn<'_> {
         t.output += u.output;
         t.cache_read += u.cache_read;
         t.cache_write += u.cache_write;
-        self.est
-            .learn(self.est_raw, u.input + u.cache_read + u.cache_write);
+        self.est.learn(self.est_raw, u.input_total());
     }
 
     /// Call one model. A model that refuses pictures is asked again without
@@ -147,6 +154,9 @@ impl Turn<'_> {
         } else if !seeing.wanted {
             let note = anybot_core::coded("note_no_vision", &[]);
             self.emit("turn.note", json!({ "text": note })).await?;
+        }
+        if self.usage != Usage::default() {
+            self.add_usage();
         }
         self.usage = Usage::default();
         self.attempt_once(m, seeing.messages).await

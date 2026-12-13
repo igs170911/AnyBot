@@ -166,7 +166,7 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
         p.finish(),
         vec![
             Event::Usage {
-                input: 12,
+                input: 4,
                 output: 5,
                 cache_read: 8,
                 cache_write: 0
@@ -182,11 +182,12 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
         &json!({"usage": {"prompt_tokens": 3, "completion_tokens": 1, "prompt_cache_hit_tokens": 2}}),
     );
     let u = Usage {
-        input: 3,
+        input: 1,
         output: 1,
         cache_read: 2,
         cache_write: 0,
     };
+    assert_eq!(u.input_total(), 3);
     assert_eq!(
         q.finish()[0],
         Event::Usage {
@@ -196,6 +197,37 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
             cache_write: u.cache_write
         }
     );
+}
+
+// INV-usage-1
+#[test]
+fn openai_cached_tokens_are_not_double_counted_in_input_total() {
+    let mut p = Parser::default();
+    feed(
+        &mut p,
+        &json!({"choices": [], "usage": {
+            "prompt_tokens": 10_000,
+            "completion_tokens": 250,
+            "prompt_tokens_details": {"cached_tokens": 8_000}
+        }}),
+    );
+    let events = p.finish();
+    assert_eq!(
+        events[0],
+        Event::Usage {
+            input: 2_000,
+            output: 250,
+            cache_read: 8_000,
+            cache_write: 0,
+        }
+    );
+    let u = Usage {
+        input: 2_000,
+        output: 250,
+        cache_read: 8_000,
+        cache_write: 0,
+    };
+    assert_eq!(u.input_total(), 10_000);
 }
 
 #[test]
