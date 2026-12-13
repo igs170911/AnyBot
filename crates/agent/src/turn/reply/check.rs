@@ -38,7 +38,13 @@ impl Turn<'_> {
             return Ok(None);
         }
         let said = self.step_text.clone();
-        self.replies.check_unverified(&said);
+        let events = self
+            .agent
+            .db()
+            .turn_tool_events(self.thread.id, self.id)
+            .await?;
+        self.replies
+            .check_unverified(&super::runs::runs_of(&events), &said);
         let got = self.replies.run("reply", &said);
         self.rule_errors(&got, "reply").await?;
         let mut found: Vec<TextRule> = got

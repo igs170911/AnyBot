@@ -1,0 +1,101 @@
+//! The "changed but not checked" hint, end to end: real tool calls through the turn, each change
+//! checked (or not) by what the next call looked at (INV-rule-1, FR-rule-18).
+
+use crate::test_support::lp::{L, lp};
+use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
+use anybot_provider::Role;
+use anybot_tools::{Tool, ToolOutput};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+/// Each call of `steps` is one model step; after them the model answers `answer`. A hint that sends the
+/// turn back is answered with an honest note, so the turn ends.
+async fn turn_with(steps: Vec<(&'static str, Value)>, tools: Vec<Arc<dyn Tool>>) -> L {
+    lp("check-unverified", tools, None, move |r| {
+        if all_text(r, Role::User).contains("回頭確認") {
+            return Reply::text("做好了\n沒驗證：沒讀回來");
+        }
+        let i = results_in(r);
+        match steps.get(i) {
+            Some((name, args)) => {
+                let id = format!("c{i}");
+                Reply::calls(&[(id.as_str(), *name, args.clone())])
+            }
+            None => Reply::text("做好了"),
+        }
+    })
+    .await
+}
+
+async fn hints(l: &L) -> usize {
+    l.bodies("loop.hint").await.len()
+}
+
+fn edit(path: &str) -> (&'static str, Value) {
+    ("edit_file", json!({ "path": path }))
+}
+
+fn read(path: &str) -> (&'static str, Value) {
+    ("read_file", json!({ "path": path }))
+}
+
+fn shell(command: &str) -> (&'static str, Value) {
+    ("shell", json!({ "command": command }))
+}
+
+fn tools() -> Vec<Arc<dyn Tool>> {
+    vec![
+        Probe::ok("edit_file"),
+        Probe::ok("read_file"),
+        Probe::ok("shell"),
+    ]
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn reading_another_file_after_an_edit_is_sent_back_for_a_check() {
+    let l = turn_with(vec![edit("a.txt"), read("b.txt")], tools()).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn a_command_that_names_no_changed_file_is_sent_back() {
+    let l = turn_with(vec![edit("a.txt"), shell("echo ok")], tools()).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn a_failed_command_that_names_the_file_checks_nothing() {
+    let failing: Arc<dyn Tool> = Probe::new("shell", |_| ToolOutput::error("exit 1"));
+    let mut t = tools();
+    t.retain(|t| t.name() != "shell");
+    t.push(failing);
+    let l = turn_with(vec![edit("a.txt"), shell("cat a.txt")], t).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn a_command_that_names_the_changed_file_checks_it() {
+    let l = turn_with(vec![edit("a.txt"), shell("cat a.txt")], tools()).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 0);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn reading_the_changed_file_back_checks_it() {
+    let l = turn_with(vec![edit("a.txt"), read("a.txt")], tools()).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 0);
+}
