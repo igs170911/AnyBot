@@ -261,7 +261,7 @@ describe("widget kit", () => {
     const send = vi.fn();
     (window as unknown as { anybot: unknown }).anybot = { send };
     const box = put(
-      '<ab-form send="Apply"><input name="env" required /><input name="note" value="ok" /></ab-form>',
+      '<ab-form send="Apply"><input name="env" required /><input name="dry" type="checkbox" checked /><input name="note" value="ok" /></ab-form>',
     );
     const form = box.querySelector("form");
     const env = box.querySelector<HTMLInputElement>('input[name="env"]');
@@ -278,7 +278,43 @@ describe("widget kit", () => {
     form?.dispatchEvent(new Event("submit", { cancelable: true }));
     form?.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith("Apply: env=prod, note=ok");
+    expect(send).toHaveBeenCalledWith("Apply: env=prod, dry=true, note=ok");
+
+    form?.dispatchEvent(new Event("reset"));
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("a_table_exports_csv_and_sorts_by_keyboard", () => {
+    const createUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:csv");
+    const revokeUrl = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+
+    const box = put(
+      "<ab-table sort export><table><thead><tr><th>Name</th><th>Score</th></tr></thead>" +
+        "<tbody><tr><td>B</td><td>10</td></tr><tr><td>A</td><td>2</td></tr></tbody></table></ab-table>",
+    );
+    const ths = box.querySelectorAll<HTMLElement>("thead th");
+    ths[1]?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(box.querySelector("tbody tr td")?.textContent).toBe("A");
+    ths[0]?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: " ", bubbles: true }),
+    );
+    expect(ths[0]?.getAttribute("data-sort")).toBe("asc");
+
+    box.querySelector<HTMLButtonElement>(".ab-table-export")?.click();
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeUrl).toHaveBeenCalledWith("blob:csv");
+    vi.restoreAllMocks();
   });
 
   it("a_diff_marks_removed_and_added_lines", () => {

@@ -3,9 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ChatFace } from "../../../avatar/ChatFace";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot } from "../../../lib/api";
+import { FILTER_FROM, matchBots } from "../../../lib/botFilter";
 import { go } from "../../../lib/router";
-import { BotFilter } from "../../shell/BotFilter";
-import { FILTER_FROM, matchBots } from "../../shell/railState";
 import { BotPage } from "./BotPage";
 import { daysLeft } from "./daysLeft";
 import { NewBotDialog } from "./NewBotDialog";
@@ -14,6 +13,7 @@ import { Button } from "../../../ui/Button";
 import { ListRow } from "../../../ui/ListRow";
 import { Page } from "../../../ui/Page";
 import { RowActions } from "../../../ui/RowActions";
+import { SearchField } from "../../../ui/SearchField";
 import { TileCard } from "../../../ui/TileCard";
 
 function Grid({ openNew }: { openNew: boolean }) {
@@ -57,7 +57,14 @@ function Grid({ openNew }: { openNew: boolean }) {
     >
       {error && <p className="msg bad">{error}</p>}
       {bots && bots.length > FILTER_FROM && (
-        <BotFilter value={q} onChange={setQ} />
+        <SearchField
+          label={t("shell.filter")}
+          value={q}
+          onChange={setQ}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setQ("");
+          }}
+        />
       )}
       {bots && (
         <ul className="bot-grid">

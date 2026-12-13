@@ -1,6 +1,7 @@
 /** The widget kit as the widget page runs it: its styles and its script (each part copied in as source text). */
 import { kitBase } from "./base";
 import { kitChart } from "./chart";
+import { kitInteractive } from "./interactive";
 import { kitParts } from "./parts";
 
 export { KIT_CSS } from "./css";
@@ -9,6 +10,7 @@ export { KIT_CSS } from "./css";
 export const KIT_PARTS: ((win: Window) => void)[] = [
   kitBase,
   kitParts,
+  kitInteractive,
   kitChart,
 ];
 
