@@ -98,7 +98,7 @@ fn unfinished_tools(events: &[Event]) -> Vec<Value> {
             } else {
                 OpState::Requested
             };
-            let recovery = match recovery_action(op_state, false) {
+            let recovery = match recovery_action(op_state, true) {
                 RecoveryAction::SafeToDispatch => "safe_to_dispatch",
                 RecoveryAction::ReconcileOrAskHuman => "reconcile_or_ask_human",
                 RecoveryAction::AlreadyDone => "already_done",
