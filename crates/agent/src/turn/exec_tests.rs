@@ -63,6 +63,44 @@ async fn one_call(name: &str, tools: Vec<Arc<dyn anybot_tools::Tool>>, first: Re
     l
 }
 
+// INV-step-2
+#[tokio::test]
+async fn every_call_says_whether_it_only_looks_or_acts() {
+    let look = Probe::new("read_file", |_| ToolOutput::ok("x"));
+    let act = Probe::new("act", |_| ToolOutput::ok("做好了"));
+    let l = lp("exec-step", vec![look.clone(), act.clone()], None, {
+        let first = std::sync::Mutex::new(Some(Reply::calls(&[
+            ("c1", "read_file", json!({ "path": "a.txt" })),
+            ("c2", "act", json!({})),
+        ])));
+        move |r: &Request| {
+            if results_in(r) == 0 {
+                first
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .unwrap_or_else(|| Reply::text("好"))
+            } else {
+                Reply::text("好")
+            }
+        }
+    })
+    .await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let calls = l.bodies("tool.call").await;
+    let c1 = finished(&calls, "c1");
+    let c2 = finished(&calls, "c2");
+    assert_eq!(
+        (c1["step"]["id"].as_str(), c1["step"]["kind"].as_str()),
+        (Some("c1"), Some("observe"))
+    );
+    assert_eq!(
+        (c2["step"]["id"].as_str(), c2["step"]["kind"].as_str()),
+        (Some("c2"), Some("act"))
+    );
+}
+
 fn finished(bodies: &[Value], id: &str) -> Value {
     bodies.iter().find(|b| b["id"] == id).cloned().unwrap()
 }

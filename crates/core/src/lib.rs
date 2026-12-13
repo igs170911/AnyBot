@@ -32,7 +32,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
-pub use looks::{can_look, only_looks, plan_allows};
+pub use looks::{can_look, only_looks, plan_allows, step_kind};
 pub use rules::{
     Applied, CONDITIONS, CheckRecord, CheckStatus, Ctx, EffectKind, EffectRecord, EvidenceRef,
     FIXABLE, HOWS, Hit, Ledger, MAX_MODEL_ASKS, MAX_RETRIES, ObservationStatus, OpenChange, PHASES,

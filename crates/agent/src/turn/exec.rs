@@ -115,6 +115,8 @@ impl Turn<'_> {
         if let Some(kind) = tool.as_ref().and_then(|t| t.kind()) {
             body["kind"] = json!(kind);
         }
+        // whether the call only looks or may act (INV-step-2); the model does not say it
+        body["step"] = json!({ "id": call.id, "kind": anybot_core::step_kind(&call.name, &args) });
         self.emit_step("tool.call", body).await?;
         let over = |ran| Ok(Admit::Over(ran, false));
         if let Err(text) = placed {
