@@ -19,6 +19,7 @@ mod rules;
 mod sandbox;
 mod settings;
 pub mod steps;
+pub mod ui_surface;
 mod zone;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
