@@ -222,6 +222,22 @@ mod tests {
             p.verify(permit.token(), "shell", &json!({"command": "rm x"}), 2_000),
             Err(PermitError::WrongCall)
         );
+        let on_host = p.issue(
+            7,
+            "c2",
+            "shell",
+            &json!({"command": "ls", "machine": "host"}),
+            1_000,
+        );
+        assert_eq!(
+            p.verify(
+                on_host.token(),
+                "shell",
+                &json!({"command": "ls", "machine": "mac"}),
+                2_000,
+            ),
+            Err(PermitError::WrongCall)
+        );
         assert_eq!(
             p.verify(permit.token(), "shell", &args, 1_000 + PERMIT_TTL_MS + 1),
             Err(PermitError::Expired)

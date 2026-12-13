@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use anybot_core::budget::{BudgetExhausted, BudgetLedger, CallKind, Reservation, ResourceBudget};
 use anybot_core::evidence::{Progress, fingerprint, progress};
+use anybot_core::op_state::OpState;
 use anybot_core::steps::{Intent, Ran, intent};
 use anybot_provider::Usage;
 use serde_json::{Value, json};
@@ -26,6 +27,8 @@ pub(super) struct StepLog {
     budget: BudgetLedger,
     /// When the first model call in this turn started.
     started: Option<Instant>,
+    /// Durable operation state per call id (R-D).
+    op_states: BTreeMap<String, OpState>,
 }
 
 impl StepLog {
@@ -52,6 +55,7 @@ impl Turn<'_> {
         let step = intent(name, args, criteria, &log.ran);
         let shown = step.to_json(call_id);
         log.pending.insert(call_id.to_owned(), step);
+        log.op_states.insert(call_id.to_owned(), OpState::Admitted);
         Ok(shown)
     }
 
@@ -62,6 +66,11 @@ impl Turn<'_> {
         let kind = log.pending.get(call_id)?.kind;
         let new = outcome == "done" && log.seen.insert(fingerprint(text));
         let class = progress(kind, outcome, new);
+        if outcome == "unknown" {
+            log.op_states.insert(call_id.to_owned(), OpState::Unknown);
+        } else {
+            log.op_states.insert(call_id.to_owned(), OpState::Observed);
+        }
         match class {
             Progress::NoProgress => {
                 log.no_progress_streak = log.no_progress_streak.saturating_add(1);
@@ -114,6 +123,8 @@ impl Turn<'_> {
 
 #[cfg(test)]
 mod tests {
+    use anybot_core::op_state::{RecoveryAction, recovery_action};
+
     use super::*;
 
     #[test]
@@ -127,6 +138,48 @@ mod tests {
         assert_eq!(
             log.budget.reserve(CallKind::Main, 100, 0, 10),
             Err(BudgetExhausted::MainCalls)
+        );
+    }
+
+    // INV-budget-2
+    #[test]
+    fn main_and_aux_calls_share_one_token_budget_ceiling() {
+        let mut log = StepLog::with_budget(ResourceBudget {
+            main_calls: Some(5),
+            aux_calls: Some(5),
+            total_input: Some(150),
+            total_output: Some(100),
+            wall_ms: None,
+        });
+        let r1 = log.budget.reserve(CallKind::Main, 100, 0, 0).unwrap();
+        log.budget.reconcile(r1, 100, 10);
+        assert_eq!(
+            log.budget.reserve(CallKind::Aux, 60, 0, 10),
+            Err(BudgetExhausted::TotalInput)
+        );
+        let r2 = log.budget.reserve(CallKind::Aux, 50, 0, 10).unwrap();
+        log.budget.reconcile(r2, 40, 10);
+        assert_eq!(log.budget.used().total_input, 140);
+    }
+
+    // INV-op-2
+    #[test]
+    fn unknown_op_state_requires_reconcile_and_observed_is_already_done() {
+        let mut log = StepLog::default();
+        log.op_states.insert("c1".into(), OpState::Admitted);
+        assert_eq!(
+            recovery_action(log.op_states["c1"], true),
+            RecoveryAction::SafeToDispatch
+        );
+        log.op_states.insert("c1".into(), OpState::Unknown);
+        assert_eq!(
+            recovery_action(log.op_states["c1"], true),
+            RecoveryAction::ReconcileOrAskHuman
+        );
+        log.op_states.insert("c1".into(), OpState::Observed);
+        assert_eq!(
+            recovery_action(log.op_states["c1"], true),
+            RecoveryAction::AlreadyDone
         );
     }
 }

@@ -259,3 +259,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 R-5 Slice C）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-gate` 155 通過；`make check-fast` 通過（invariants 72 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-rest-30d5）</p>
+
+## 待搬：Master Plan M1–M3 補齊 — Permit 機器綁定驗證、StepLog 追蹤 OpState 與主／支線共用預算
+
+**狀態**：補齊三項 M1–M3 驗證與接入：(1) `crates/gate/src/permit.rs` 明確驗證 `args.machine` 變更後舊 permit 失效；(2) `crates/agent/src/turn/step_log.rs` 追蹤每個呼叫的 `OpState`（`Admitted` → `Observed`／`Unknown`，`INV-op-2`）；(3) 驗證主模型與支線模型共用同一個 `BudgetLedger` token 上限（`INV-budget-2`）。票不設 2。
+
+<p><b>改了</b>：`crates/gate/src/permit.rs`（`machine` 變更負向測試）、`crates/agent/src/turn/step_log.rs`（`op_states` 生命週期與主／支線共用預算測試）、`docs/INVARIANTS.md`（INV-budget-2、INV-op-2）。</p>
+<p><b>決定</b>：直接沿用既有的 HMAC-SHA256 permit 與 `StepLog`，不新增額外資料表或平行狀態機。</p>
+<p><b>舊版對照</b>：無（主計畫 R-C、R-D、T-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-gate permit` 9 通過；`cargo test -p anybot-agent step_log` 4 通過；`make check-fast` 通過（invariants 74 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-finish-30d5）</p>
