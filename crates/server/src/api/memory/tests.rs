@@ -363,6 +363,9 @@ async fn save_as_note_from_chat_links_source_and_supports_search_update_export()
     let rev = detail.json["note"]["revision"].as_u64().unwrap();
     assert_eq!(rev, 1);
 
+    assert_eq!(detail.json["chunks"][0]["sources"][0]["thread_id"], 42);
+    assert_eq!(detail.json["chunks"][0]["sources"][0]["seq"], 108);
+
     // 4. Optimistic update advances revision and exports portable Markdown
     let updated = put(
         &mut c,
@@ -378,4 +381,5 @@ async fn save_as_note_from_chat_links_source_and_supports_search_update_export()
     assert_eq!(exported.status, StatusCode::OK);
     let md = exported.json["markdown"].as_str().unwrap();
     assert!(md.contains("smoke tests"));
+    assert!(md.contains(r#"source_refs: ["event:108"]"#), "{md}");
 }

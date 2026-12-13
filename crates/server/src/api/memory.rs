@@ -395,7 +395,14 @@ async fn export_markdown(
         created_at: note.created_ms.to_string(),
         revision,
         tags: Vec::new(),
-        source_refs: Vec::new(),
+        // Edits can replace every chunk. Versions retain the original event.
+        source_refs: versions
+            .iter()
+            .filter_map(|v| v.message_seq)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .map(|seq| format!("event:{seq}"))
+            .collect(),
         summary: note.body,
         evidence: Vec::new(),
         related,
