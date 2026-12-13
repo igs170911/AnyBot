@@ -104,7 +104,8 @@ mod real {
     /// 12-06: about 23.5 MB); this is a debug build, whose resident pages are mostly the program
     /// file itself: the dynamic loader reads its whole relocation table (12.5 MB) and writes the
     /// pointer tables it fixes up (6.8 MB), so the total grows with every crate linked in (the
-    /// embedding model's tract added about 8 MB, none of it run by a hand). What the hand itself
+    /// embedding model's tract added about 8 MB, none of it run by a hand; 12-13 on main it was
+    /// 65.6 MB, so the total cap is 80 MB). What the hand itself
     /// allocates is checked apart, so a hand that starts loading something big still fails here.
     fn idle_hand_is_small(pid: u32) {
         let ps = Command::new("ps")
@@ -112,7 +113,7 @@ mod real {
             .output()
             .unwrap();
         let rss_kb: u64 = String::from_utf8_lossy(&ps.stdout).trim().parse().unwrap();
-        assert!(rss_kb < 64 * 1024, "{rss_kb} kB");
+        assert!(rss_kb < 80 * 1024, "{rss_kb} kB");
         #[cfg(target_os = "linux")]
         {
             // the hand's own memory: heap, stacks and the fixed-up tables, not the program's pages
