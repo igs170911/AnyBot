@@ -48,3 +48,60 @@ describe("ThreadSurfaces", () => {
     actionSpy.mockRestore();
   });
 });
+
+it("refreshes the open conversation when a surface arrives and clears it on navigation", async () => {
+  const { act } = await import("@testing-library/react");
+  const events = await import("../../lib/eventStream");
+  let emit: Parameters<typeof events.onServerEvent>[0] | undefined;
+  const listener = vi
+    .spyOn(events, "onServerEvent")
+    .mockImplementation((fn) => {
+      emit = fn;
+      return () => {
+        emit = undefined;
+      };
+    });
+  const list = vi
+    .spyOn(uiSurfacesApi, "list")
+    .mockResolvedValue({ surfaces: [] });
+  try {
+    const { rerender } = render(<ThreadSurfaces threadId={7} />);
+    const update = (thread_id: number) =>
+      emit?.({
+        seq: 1,
+        at_ms: 1,
+        kind: "ui.surface.created",
+        actor: "bot",
+        client_id: null,
+        thread_id,
+        turn_id: null,
+        bot_id: 1,
+        body: {},
+      });
+    await act(async () => update(8));
+    expect(list).toHaveBeenCalledTimes(1);
+    list.mockResolvedValueOnce({
+      surfaces: [
+        {
+          surface: {
+            schema_version: 1,
+            surface_id: "live",
+            revision: 1,
+            title: "Live",
+            fallback_text: "Summary",
+            root: "r",
+            nodes: [{ id: "r", type: "text", props: { text: "Ready" } }],
+          },
+          state: {},
+        },
+      ],
+    });
+    await act(async () => update(7));
+    expect(screen.getByText("Live")).toBeTruthy();
+    rerender(<ThreadSurfaces threadId={8} />);
+    expect(screen.queryByText("Live")).toBeNull();
+  } finally {
+    listener.mockRestore();
+    list.mockRestore();
+  }
+});

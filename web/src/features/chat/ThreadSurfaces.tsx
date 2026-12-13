@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { type ProjectedSurface, uiSurfacesApi } from "../../lib/api/uiSurfaces";
+import { onServerEvent } from "../../lib/eventStream";
 import { UiSurfaceView } from "../../ui/UiSurfaceView";
 
 export interface ThreadSurfacesProps {
@@ -8,30 +9,37 @@ export interface ThreadSurfacesProps {
 
 /** Renders validated native UI surfaces persisted for the active chat thread (M4 U-5, U-6). */
 export function ThreadSurfaces({ threadId }: ThreadSurfacesProps) {
-  const [items, setItems] = useState<ProjectedSurface[]>([]);
+  return threadId === null ? null : (
+    <OpenSurfaces key={threadId} threadId={threadId} />
+  );
+}
 
+function OpenSurfaces({ threadId }: { threadId: number }) {
+  const [items, setItems] = useState<ProjectedSurface[]>([]);
   useEffect(() => {
-    if (threadId === null) {
-      setItems([]);
-      return;
-    }
-    let cancelled = false;
-    void uiSurfacesApi
-      .list(threadId)
-      .then((res) => {
-        if (!cancelled) setItems(res.surfaces ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setItems([]);
-      });
+    let version = 0;
+    const refresh = () => {
+      const request = ++version;
+      void uiSurfacesApi
+        .list(threadId)
+        .then(({ surfaces }) => {
+          if (request === version) setItems(surfaces);
+        })
+        .catch(() => {
+          /* Keep the last complete projection during a disconnect. */
+        });
+    };
+    const unsubscribe = onServerEvent((e) => {
+      if (e.thread_id === threadId && e.kind.startsWith("ui.surface."))
+        refresh();
+    });
+    refresh();
     return () => {
-      cancelled = true;
+      version++;
+      unsubscribe();
     };
   }, [threadId]);
-
-  if (threadId === null || items.length === 0) {
-    return null;
-  }
+  if (!items.length) return null;
 
   return (
     <div className="ui-surf-stack" data-testid="thread-surfaces">
