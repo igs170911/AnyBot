@@ -329,3 +329,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M4 U-4、U-6）。</p>
 <p><b>驗證</b>：`vitest run src/lib/uiSurface.test.ts` 4 通過；`make check-fast` 通過。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M3 (R-D) — 派送路徑接上「未見結果的操作不重送」
+
+**狀態**：R-D 的復原判斷之前只寫進 `turn.ended.resume`，沒有任何派送路徑讀它。這次把它接進 `crates/agent/src/turn/exec.rs` 的 `refused_before_gate`：同一對話中較早一輪開始過、沒有 `tool.finished` 的非唯讀操作（同名、同參數），新呼叫直接以 `failed` 拒絕，不再執行（`INV-op-4`）。唯讀操作不受影響。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/exec/unresolved.rs`（新）與 `unresolved/tests.rs`（新）、`crates/agent/src/turn/exec.rs`（抽出 `refused_before_gate`，把 `admit` 拆到符合 80 行限制）、`crates/agent/src/words.rs`（`UNRESOLVED_REFUSED`）、`crates/agent/src/turn.rs`（移除一行 mod，因為迴圈核心超過 500 行）、`docs/INVARIANTS.md`（INV-op-4）。</p>
+<p><b>決定</b>：比對依名稱與正規化後的參數，不依 call id（模型的 id 在不同輪可能重複）。判斷以事件的 seq 為準：只有開始之後沒有結果才算未解。只擋非 `read`，`Tool::kind()` 為 None 的一律視為非唯讀。</p>
+<p><b>舊版對照</b>：無（主計畫 R-D、D1）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 3 通過；`cargo test -p anybot-agent` 451 通過、7 忽略；`cargo clippy -p anybot-agent --all-targets -D warnings` 通過；`make check-fast` 通過。</p>
+<p><b>未做</b>：沒有 reconcile 流程（讓使用者或外部狀態確認結果後解除鎖定）；目前是每次掃描整個對話的事件，長對話的成本尚未量測。</p>
