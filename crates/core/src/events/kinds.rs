@@ -79,7 +79,7 @@ const CHAT: [EventDef; 7] = [
     ),
 ];
 
-const TURN: [EventDef; 9] = [
+const TURN: [EventDef; 10] = [
     ev(
         "turn.started",
         "a turn of the Bot begins",
@@ -121,6 +121,16 @@ const TURN: [EventDef; 9] = [
         ],
     ),
     ev("turn.note", "a note under the answer", &[f("text", Str)]),
+    ev(
+        "presentation.decided",
+        "what presentation the answer could take (shadow: recorded only, nothing is shown yet)",
+        &[
+            f("eligible", Bool),
+            f("kind", Str),
+            f("reason", Str),
+            f("mode", Str),
+        ],
+    ),
     ev(
         "rule.hit",
         "a rule about text matched (what it changed, or why it failed)",

@@ -308,6 +308,15 @@ impl Probe {
         Self::new(name, |_| ToolOutput::ok("結果"))
     }
 
+    /// A tool whose every result is new (numbered), so the loop counts each call as progress.
+    pub fn counted(name: &'static str) -> Arc<Self> {
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        Self::new(name, move |_| {
+            let k = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ToolOutput::ok(format!("結果 {k}"))
+        })
+    }
+
     pub fn slow(name: &'static str, takes: Duration) -> Arc<Self> {
         Arc::new(Self {
             name,

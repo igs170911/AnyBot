@@ -279,3 +279,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M4 U-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core presentation` 2 通過（含屬性）；`make check-fast` 通過（invariants 75 條）。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>
+
+## 待搬：Master Plan M4 (U-3，影子) — 回覆檢查寫入 presentation.decided、T-7 無進展改回只記錄
+
+**狀態**：每次回覆檢查時記錄一筆 `presentation.decided`（影子，不改畫面、不加模型呼叫）；同時把 T-7 的「連續無進展暫停迴圈」改回只記錄（`no_progress` 不再進 `Tracker.stuck()`），因為它讓五個既有測試失敗，且違反「先影子、後調迴圈」。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/reply/presentation.rs`（新）與其 `tests.rs`、`crates/agent/src/turn/reply/check.rs`、`crates/agent/src/turn/reply.rs`、`crates/core/src/events/kinds.rs`（`presentation.decided`）、`web/src/lib/generated/events.ts`（重新產生）、`crates/agent/src/looping/stuck.rs`（移除 `no_progress`）、`crates/agent/src/turn/batch.rs`、`crates/agent/src/turn/step_log.rs`（移除 `no_progress_streak`）、`crates/agent/src/turn/exec_tests/steps_tests.rs`（改寫 INV-prog-2 測試）、`crates/agent/src/turn/tests.rs`（事件序列濾掉 `presentation.decided`）、`crates/agent/src/turn/context_tests.rs`／`go_on_tests.rs`／`test_support/scripted.rs`（`Probe::counted`）、`docs/INVARIANTS.md`（INV-prog-2 改寫）。</p>
+<p><b>決定</b>：T-7 的暫停行為是 PR #28 已出貨的行為，這次回退為只記錄，屬於行為變更，需在 PR 說明中標出。影子資料累積後再決定是否接回 `Tracker`。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3、T-7）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent -p anybot-core` 447＋115 通過；`make check-fast` 通過（invariants 76 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>

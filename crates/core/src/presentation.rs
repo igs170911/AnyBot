@@ -28,6 +28,32 @@ pub enum SuggestedKind {
     Diagram,
 }
 
+impl SuggestedKind {
+    /// Short wire name for events.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::DataTable => "data_table",
+            Self::Chart => "chart",
+            Self::Calculator => "calculator",
+            Self::Diagram => "diagram",
+        }
+    }
+}
+
+impl PresentationMode {
+    /// Short wire name for events.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Rich => "rich",
+            Self::Auto => "auto",
+            Self::Text => "text",
+        }
+    }
+}
+
 /// Inputs to [`decide`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PresentationInput {

@@ -14,8 +14,6 @@ pub(crate) struct Tracker {
     errors: Vec<String>,
     /// Consecutive failed calls regardless of whether their error messages match.
     any_errors: usize,
-    /// Consecutive tool results that produced no new evidence (T-7).
-    no_progress: usize,
     /// The model was already told about the repeats going on now.
     nudged: bool,
     /// The model was already told to change its way for the repeats going on now (#564).
@@ -67,7 +65,6 @@ impl Tracker {
             calls: Vec::new(),
             errors: Vec::new(),
             any_errors: 0,
-            no_progress: 0,
             nudged: false,
             changed: false,
         }
@@ -131,19 +128,10 @@ impl Tracker {
         if self.errors.len() > keep_errors {
             self.errors.remove(0);
         }
-        if run(&self.calls) < 2
-            && !self.oscillating()
-            && self.any_errors < 2
-            && self.no_progress < 2
-        {
+        if run(&self.calls) < 2 && !self.oscillating() && self.any_errors < 2 {
             self.nudged = false;
             self.changed = false;
         }
-    }
-
-    /// Update the consecutive no-progress streak from evidence delta tracking (T-7).
-    pub(crate) fn set_no_progress(&mut self, streak: usize) {
-        self.no_progress = streak;
     }
 
     /// Whether the newest four calls alternate between the exact same two calls (A, B, A, B).
@@ -173,8 +161,6 @@ impl Tracker {
             Some("stuck_same_error")
         } else if self.any_errors >= self.n.saturating_add(1) {
             Some("stuck_consecutive_errors")
-        } else if self.no_progress >= self.n {
-            Some("stuck_no_progress")
         } else {
             None
         }
@@ -205,7 +191,6 @@ impl Tracker {
         self.calls.clear();
         self.errors.clear();
         self.any_errors = 0;
-        self.no_progress = 0;
         self.nudged = false;
         self.changed = false;
     }

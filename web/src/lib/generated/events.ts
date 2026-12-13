@@ -20,6 +20,8 @@ export type TurnStartedBody = { provider_id?: number | null; model?: string | nu
 export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; assessment?: "not_applicable" | "pending" | "verified" | "unverified" | "partial" | "blocked" | "failed" | null; open_effects?: number | null; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
 /** `turn.note` (v1): a note under the answer */
 export type TurnNoteBody = { text: string };
+/** `presentation.decided` (v1): what presentation the answer could take (shadow: recorded only, nothing is shown yet) */
+export type PresentationDecidedBody = { eligible: boolean; kind: string; reason: string; mode: string };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
 export type RuleHitBody = { rule: number; phase: string; how: string; from?: string | null; to?: string | null; error?: string | null };
 /** `text.delta` (v1): more text of the answer */
@@ -203,6 +205,7 @@ export type EventBodies = {
   "turn.started": TurnStartedBody;
   "turn.ended": TurnEndedBody;
   "turn.note": TurnNoteBody;
+  "presentation.decided": PresentationDecidedBody;
   "rule.hit": RuleHitBody;
   "text.delta": TextDeltaBody;
   "text.done": TextDoneBody;
@@ -304,6 +307,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "turn.started": 1,
   "turn.ended": 1,
   "turn.note": 1,
+  "presentation.decided": 1,
   "rule.hit": 1,
   "text.delta": 1,
   "text.done": 1,

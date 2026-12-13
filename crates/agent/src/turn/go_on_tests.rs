@@ -158,7 +158,7 @@ mod in_a_loop {
         };
         let l = lp(
             "go-on-goal",
-            vec![notes_tool(), Probe::ok("act")],
+            vec![notes_tool(), Probe::counted("act")],
             None,
             rule,
         )

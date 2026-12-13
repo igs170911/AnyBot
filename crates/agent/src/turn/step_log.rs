@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 use anybot_core::budget::{BudgetExhausted, BudgetLedger, CallKind, Reservation, ResourceBudget};
-use anybot_core::evidence::{Progress, fingerprint, progress};
+use anybot_core::evidence::{fingerprint, progress};
 use anybot_core::op_state::OpState;
 use anybot_core::steps::{Intent, Ran, intent};
 use anybot_provider::Usage;
@@ -21,8 +21,6 @@ pub(super) struct StepLog {
     pending: BTreeMap<String, Intent>,
     /// Fingerprints of the done results so far in the turn (S-7).
     seen: BTreeSet<u64>,
-    /// Consecutive `no_progress` tool results (T-7).
-    no_progress_streak: u32,
     /// Task-level resource budget ledger (T-3).
     budget: BudgetLedger,
     /// When the first model call in this turn started.
@@ -71,19 +69,7 @@ impl Turn<'_> {
         } else {
             log.op_states.insert(call_id.to_owned(), OpState::Observed);
         }
-        match class {
-            Progress::NoProgress => {
-                log.no_progress_streak = log.no_progress_streak.saturating_add(1);
-            }
-            Progress::Advanced | Progress::Exploring => log.no_progress_streak = 0,
-            Progress::Unknown | Progress::Failed => {}
-        }
         Some(json!({ "class": class.as_str(), "new": new }))
-    }
-
-    /// Consecutive `no_progress` tool results so far in this turn (T-7).
-    pub(super) fn no_progress_streak(&self) -> usize {
-        crate::agent::lock(&self.steps).no_progress_streak as usize
     }
 
     /// Reserve budget for one main model call (T-3).
