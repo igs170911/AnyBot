@@ -61,9 +61,18 @@ mod tests {
     fn only_a_bubblewrap_agent_whose_sandbox_fails_is_told() {
         // `false` stands for a bwrap the system refuses, `true` for one that works
         let told = blocked_notice_with("codex", "Codex", "false");
-        assert!(told.is_some_and(|t| t.contains("agent_sandbox_blocked") && t.contains("Codex")));
+        if cfg!(target_os = "linux") {
+            assert!(
+                told.is_some_and(|t| t.contains("agent_sandbox_blocked") && t.contains("Codex"))
+            );
+        } else {
+            assert!(told.is_none());
+        }
         assert!(blocked_notice_with("codex", "Codex", "true").is_none());
         assert!(blocked_notice_with("cursor", "Cursor", "false").is_none());
-        assert!(blocked_notice_with("codex", "Codex", "no-such-program-here").is_some());
+        assert_eq!(
+            blocked_notice_with("codex", "Codex", "no-such-program-here").is_some(),
+            cfg!(target_os = "linux")
+        );
     }
 }
