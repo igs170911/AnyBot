@@ -24,6 +24,7 @@ import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { Table, Th } from "./Table";
 import { Widget } from "./widget/Widget";
 import { WidgetDrawing } from "./widget/WidgetDrawing";
+import { wrapLooseWidgets } from "./wrapLooseWidgets";
 import "./markdown.css";
 import "./rich.css";
 
@@ -177,12 +178,13 @@ export const Markdown = memo(function Markdown(props: {
   streaming?: boolean;
 }): ReactNode {
   const { text, streaming = false } = props;
-  const live = streaming && hasOpenFence(text);
-  const math = useMath(text);
+  const rendered = useMemo(() => wrapLooseWidgets(text), [text]);
+  const live = streaming && hasOpenFence(rendered);
+  const math = useMath(rendered);
   const bots = useMentionBots();
   const mention = useMemo(() => remarkMention(bots), [bots]);
   const at = useRef({ live, total: 0 });
-  at.current = { live, total: text.trimEnd().length };
+  at.current = { live, total: rendered.trimEnd().length };
   const parts = useMemo(() => makeComponents(at, bots), [bots]);
   const root = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ srcs: string[]; index: number }>();
@@ -205,7 +207,7 @@ export const Markdown = memo(function Markdown(props: {
           rehypePlugins={math?.rehype}
           components={parts}
         >
-          {text}
+          {rendered}
         </ReactMarkdown>
       </GalleryContext.Provider>
       {box ? (
