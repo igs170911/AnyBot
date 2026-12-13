@@ -42,6 +42,10 @@ pub(crate) fn runs_of(events: &[Event]) -> Vec<Run> {
                     unseen: body.get("outcome").and_then(Value::as_str) == Some("unknown"),
                     no_effect: detail.and_then(|d| d.get("effect")).and_then(Value::as_str)
                         == Some("none"),
+                    hash: detail
+                        .and_then(|d| d.get("sha256"))
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     pictured: detail.is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
                     path: text("path"),
                     command: text("command"),

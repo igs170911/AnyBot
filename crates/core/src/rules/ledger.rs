@@ -298,6 +298,7 @@ mod tests {
             truncated: false,
             unseen: false,
             no_effect: false,
+            hash: None,
         }
     }
 
@@ -358,6 +359,7 @@ mod tests {
             truncated: false,
             unseen: false,
             no_effect: false,
+            hash: None,
         };
         let ledger = Ledger::from_runs(&[edit, unknown]);
         assert_eq!(ledger.open.len(), 1);
