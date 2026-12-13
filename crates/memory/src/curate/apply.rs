@@ -74,33 +74,42 @@ fn str_of(v: &Value, key: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_owned())
 }
 
+/// The changes in a model's answer, distinguishing invalid JSON (`None`) from a valid
+/// empty array (`Some(vec![])`) so callers do not advance checkpoints on malformed output.
+pub fn parse_checked(answer: &str) -> Option<Vec<Op>> {
+    let (a, b) = (answer.find('[')?, answer.rfind(']')?);
+    if a > b {
+        return None;
+    }
+    let Value::Array(list) = serde_json::from_str::<Value>(&answer[a..=b]).ok()? else {
+        return None;
+    };
+    Some(
+        list.iter()
+            .filter_map(|v| match v.get("op")?.as_str()? {
+                "add" => Some(Op::Add {
+                    title: str_of(v, "title")?,
+                    content: str_of(v, "content")?,
+                    kind: str_of(v, "kind"),
+                }),
+                "update" => Some(Op::Update {
+                    chunk: v.get("chunk")?.as_i64()?,
+                    text: str_of(v, "text")?,
+                }),
+                "stale" => Some(Op::Stale {
+                    chunk: v.get("chunk")?.as_i64()?,
+                }),
+                "rule" => super::rule::RuleOp::parse(v).map(Op::Rule),
+                _ => None,
+            })
+            .take(MAX_OPS)
+            .collect(),
+    )
+}
+
 /// The changes in a model's answer: the JSON array in it, if there is one; anything not understood is left out.
 pub fn parse(answer: &str) -> Vec<Op> {
-    let (Some(a), Some(b)) = (answer.find('['), answer.rfind(']')) else {
-        return Vec::new();
-    };
-    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&answer[a..=b]) else {
-        return Vec::new();
-    };
-    list.iter()
-        .filter_map(|v| match v.get("op")?.as_str()? {
-            "add" => Some(Op::Add {
-                title: str_of(v, "title")?,
-                content: str_of(v, "content")?,
-                kind: str_of(v, "kind"),
-            }),
-            "update" => Some(Op::Update {
-                chunk: v.get("chunk")?.as_i64()?,
-                text: str_of(v, "text")?,
-            }),
-            "stale" => Some(Op::Stale {
-                chunk: v.get("chunk")?.as_i64()?,
-            }),
-            "rule" => super::rule::RuleOp::parse(v).map(Op::Rule),
-            _ => None,
-        })
-        .take(MAX_OPS)
-        .collect()
+    parse_checked(answer).unwrap_or_default()
 }
 
 fn shown(text: &str) -> String {
