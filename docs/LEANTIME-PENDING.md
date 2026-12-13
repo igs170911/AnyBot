@@ -319,3 +319,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M4 U-3、U-5）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core events` 通過；`make check-fast` 通過。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M4 (U-4/U-6) — 前端 UI Surface 安全驗證器與純函數本地互動引擎
+
+**狀態**：在 `web/src/lib/uiSurface.ts` 建立前端白名單 `validateSurfaceClient`、零模型呼叫的純函數試算引擎 `evaluateCalculator`（`loan_payment`、`compound_interest`、`percentage`，無 `eval`）與表格本地即時篩選／排序 `queryTableRows`，附完整 Vitest 單元測試。票不設 2。
+
+<p><b>改了</b>：`web/src/lib/uiSurface.ts`、`web/src/lib/uiSurface.test.ts`。</p>
+<p><b>決定</b>：所有本地互動（slider/試算/排序/篩選）皆為純函數同步運算，零模型呼叫、零外部副作用，且與後端 `anybot_core::ui_surface` 遵守同一份白名單與安全規則。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-4、U-6）。</p>
+<p><b>驗證</b>：`vitest run src/lib/uiSurface.test.ts` 4 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
