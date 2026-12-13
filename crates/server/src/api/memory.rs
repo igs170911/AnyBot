@@ -7,7 +7,7 @@ use anybot_core::note_export::{ExportableNote, check_expected_revision, to_porta
 use anybot_memory::notes::{self, NoteWrite};
 use anybot_memory::search::{self, Ask};
 use anybot_memory::{diff, now_ms, suggest};
-use anybot_store::{MemFilter, MemNote};
+use anybot_store::{MemFilter, MemNote, Origin};
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -214,6 +214,9 @@ struct Body {
     bot: Option<i64>,
     /// Optimistic concurrency check for updates (M5 W-3, INV-note-2).
     expected_revision: Option<u64>,
+    /// Optional chat provenance for "Save as note" (M5 U-9 / W-4).
+    source_thread_id: Option<i64>,
+    source_event_seq: Option<i64>,
 }
 
 async fn create(
@@ -230,6 +233,11 @@ async fn create(
         }
         None => ("all", None),
     };
+    let from = b.source_event_seq.map(|seq| Origin {
+        seq,
+        thread_id: b.source_thread_id,
+        bot_id: owner_bot,
+    });
     let n = notes::save(
         state.db(),
         NoteWrite {
@@ -241,6 +249,7 @@ async fn create(
             body: b.body.unwrap_or_default(),
             made_by: "user".into(),
             author: "user".into(),
+            from,
             ..NoteWrite::default()
         },
     )

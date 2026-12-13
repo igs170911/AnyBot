@@ -1,5 +1,6 @@
 //! Domain types and the settings list.
 
+pub mod a2ui;
 pub mod ag_ui;
 mod agents;
 mod bots;
