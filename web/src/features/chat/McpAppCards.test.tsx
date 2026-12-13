@@ -123,23 +123,29 @@ describe("McpAppCards", () => {
       "ui/notifications/tool-result",
     ]);
     api.call
-      .mockRejectedValueOnce(new ApiError(409, "needs yes", "mcp_app_confirm"))
+      .mockRejectedValueOnce(
+        new ApiError(409, "needs yes", "mcp_app_confirm", {
+          tool: "bump",
+          approval_token: "tok-123",
+        }),
+      )
       .mockResolvedValueOnce({ structuredContent: { count: 3 } });
     s.from({
       jsonrpc: "2.0",
       id: 2,
       method: "tools/call",
-      params: { name: "bump" },
+      params: { name: "bump", arguments: { by: 2 } },
     });
     const allow = await screen.findByRole("button", { name: "這次允許" });
     expect(screen.getByText("這個畫面要執行 bump")).toBeTruthy();
+    expect(screen.getByText(/"by": 2/)).toBeTruthy();
     fireEvent.click(allow);
     await waitFor(() =>
       expect(api.call).toHaveBeenLastCalledWith(7, {
         tool: "bump",
-        arguments: {},
+        arguments: { by: 2 },
         thread_id: 5,
-        confirmed: true,
+        approval_token: "tok-123",
       }),
     );
     await waitFor(() =>
@@ -150,7 +156,10 @@ describe("McpAppCards", () => {
     );
     // saying no answers the screen with an error
     api.call.mockRejectedValueOnce(
-      new ApiError(409, "needs yes", "mcp_app_confirm"),
+      new ApiError(409, "needs yes", "mcp_app_confirm", {
+        tool: "bump",
+        approval_token: "tok-456",
+      }),
     );
     s.from({
       jsonrpc: "2.0",

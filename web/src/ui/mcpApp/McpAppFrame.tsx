@@ -68,6 +68,7 @@ export function McpAppFrame(props: {
   const [full, setFull] = useState(false);
   const [asking, setAsking] = useState<{
     tool: string;
+    args: Record<string, unknown>;
     answer: (yes: boolean) => void;
   } | null>(null);
   const theme = useThemeName();
@@ -96,8 +97,8 @@ export function McpAppFrame(props: {
     if (!page) return null;
     const call = live.current.props.call;
     let last = Number.NEGATIVE_INFINITY;
-    const ask = (tool: string) =>
-      new Promise<boolean>((answer) => setAsking({ tool, answer }));
+    const ask = (tool: string, args: Record<string, unknown>) =>
+      new Promise<boolean>((answer) => setAsking({ tool, args, answer }));
     const deps: HostDeps = {
       frame: () => frame.current?.contentWindow,
       post: (m) => frame.current?.contentWindow?.postMessage(m, "*"),
@@ -130,8 +131,13 @@ export function McpAppFrame(props: {
           return await mcpAppApi.call(call.server_id, body);
         } catch (e) {
           if (!(e instanceof ApiError) || e.code !== "mcp_app_confirm") throw e;
-          if (!(await ask(name))) throw new Error("the person said no");
-          return mcpAppApi.call(call.server_id, { ...body, confirmed: true });
+          const token = e.params?.approval_token;
+          if (!token) throw e;
+          if (!(await ask(name, args))) throw new Error("the person said no");
+          return mcpAppApi.call(call.server_id, {
+            ...body,
+            approval_token: token,
+          });
         }
       },
       readResource: (uri) => mcpAppApi.read(call.server_id, uri),
@@ -258,6 +264,9 @@ export function McpAppFrame(props: {
           }}
         >
           <p>{t("mcpApp.confirmBody", { server: call.server })}</p>
+          <pre className="mcp-app-args">
+            {JSON.stringify(asking.args, null, 2)}
+          </pre>
         </Dialog>
       ) : null}
     </div>

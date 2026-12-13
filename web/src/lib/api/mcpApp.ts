@@ -16,13 +16,13 @@ export const mcpAppApi = {
       "GET",
       `/mcp/${serverId}/ui?uri=${encodeURIComponent(uri)}${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`,
     ),
-  /** Fails with code `mcp_app_confirm` for a tool that changes things until `confirmed`. */
+  /** Fails with code `mcp_app_confirm` (with a one-time `approval_token`) for a tool that changes things. */
   call: (
     serverId: number,
     b: {
       tool: string;
       arguments: Record<string, unknown>;
-      confirmed?: boolean;
+      approval_token?: string;
       thread_id?: number;
     },
   ) => request<Record<string, unknown>>("POST", `/mcp/${serverId}/app/call`, b),

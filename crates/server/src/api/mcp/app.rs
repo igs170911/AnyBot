@@ -1,11 +1,16 @@
 //! The screens of MCP Apps in the chat: their page, the tools of their own server they may call, resources they
 //! read, and the context they leave for the model's next turn.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
+
 use anybot_store::{McpRow, NewEvent};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use rand_core::{OsRng, RngCore};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -15,6 +20,54 @@ use crate::state::AppState;
 
 /// Longest context a screen leaves for the model, in characters.
 const CONTEXT_MAX: usize = 4_000;
+
+/// How long a one-time MCP app approval token remains valid.
+const APPROVAL_TTL: Duration = Duration::from_secs(300);
+
+struct PendingApproval {
+    server_id: i64,
+    tool: String,
+    args: Value,
+    expires_at: Instant,
+}
+
+fn approvals() -> &'static Mutex<HashMap<String, PendingApproval>> {
+    static TOKENS: OnceLock<Mutex<HashMap<String, PendingApproval>>> = OnceLock::new();
+    TOKENS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn issue_approval(server_id: i64, tool: &str, args: &Value) -> String {
+    let mut raw = [0u8; 24];
+    OsRng.fill_bytes(&mut raw);
+    let mut token = String::with_capacity(48);
+    for b in raw {
+        use std::fmt::Write as _;
+        let _ = write!(&mut token, "{b:02x}");
+    }
+    let now = Instant::now();
+    let mut map = approvals().lock().unwrap_or_else(PoisonError::into_inner);
+    map.retain(|_, v| v.expires_at > now);
+    map.insert(
+        token.clone(),
+        PendingApproval {
+            server_id,
+            tool: tool.to_owned(),
+            args: args.clone(),
+            expires_at: now + APPROVAL_TTL,
+        },
+    );
+    token
+}
+
+fn consume_approval(token: &str, server_id: i64, tool: &str, args: &Value) -> bool {
+    let now = Instant::now();
+    let mut map = approvals().lock().unwrap_or_else(PoisonError::into_inner);
+    map.retain(|_, v| v.expires_at > now);
+    let Some(entry) = map.remove(token) else {
+        return false;
+    };
+    entry.server_id == server_id && entry.tool == tool && entry.args == *args
+}
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
@@ -74,9 +127,12 @@ struct CallBody {
     tool: String,
     #[serde(default)]
     arguments: Value,
-    /// The person said yes to a tool that changes things.
+    /// Legacy boolean flag — ignored for authorization; a server-issued `approval_token` is required.
+    #[serde(default, rename = "confirmed")]
+    _confirmed: bool,
+    /// One-time approval token issued by the server on a `mcp_app_confirm` response.
     #[serde(default)]
-    confirmed: bool,
+    approval_token: Option<String>,
     /// The conversation the screen is in: the call is written there.
     thread_id: Option<i64>,
 }
@@ -88,9 +144,27 @@ async fn call(
     Json(body): Json<CallBody>,
 ) -> Result<Json<Value>, ApiError> {
     let row = server(&state, id).await?;
+    let verified = match body.approval_token.as_deref() {
+        Some(tok) => {
+            if !consume_approval(tok, row.id, &body.tool, &body.arguments) {
+                return Err(ApiError::coded(
+                    StatusCode::FORBIDDEN,
+                    "mcp_app_tool_refused",
+                ));
+            }
+            true
+        }
+        None => false,
+    };
     let done = state
         .mcp()
-        .app_call(state.db(), &row, &body.tool, body.arguments, body.confirmed)
+        .app_call(
+            state.db(),
+            &row,
+            &body.tool,
+            body.arguments.clone(),
+            verified,
+        )
         .await;
     let code = done.as_ref().err().map(|e| e.code().0);
     // asking for the person's yes is not a call yet
@@ -102,14 +176,22 @@ async fn call(
             "server": row.name,
             "tool": body.tool,
             "ok": done.is_ok(),
-            "confirmed": body.confirmed,
+            "confirmed": verified,
         });
         if let Some(c) = code {
             note["code"] = json!(c);
         }
         write(&state, tid, "mcp.app_call", note).await?;
     }
-    done.map(Json).map_err(|e| connect_error(&e))
+    match done {
+        Ok(v) => Ok(Json(v)),
+        Err(anybot_mcp::Error::Confirm(tool_name)) => {
+            let token = issue_approval(row.id, &body.tool, &body.arguments);
+            Err(ApiError::coded(StatusCode::CONFLICT, "mcp_app_confirm")
+                .with(&[("tool", &tool_name), ("approval_token", &token)]))
+        }
+        Err(e) => Err(connect_error(&e)),
+    }
 }
 
 #[derive(Deserialize)]

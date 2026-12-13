@@ -86,11 +86,30 @@ async fn a_screen_calls_only_tools_it_may_and_a_change_needs_a_yes() {
         (StatusCode::CONFLICT, Some("mcp_app_confirm"))
     );
     assert_eq!(ask.json["params"]["tool"], "bump");
-    let yes = json!({"tool": "bump", "confirmed": true, "thread_id": thread});
+    let token = ask.json["params"]["approval_token"]
+        .as_str()
+        .expect("server must issue one-time approval_token")
+        .to_owned();
+    // bare confirmed=true without approval_token is rejected
+    let bare = c
+        .post(
+            &path,
+            json!({"tool": "bump", "confirmed": true, "thread_id": thread}),
+        )
+        .await;
     assert_eq!(
-        c.post(&path, yes).await.json["structuredContent"]["count"],
+        (bare.status, bare.json["code"].as_str()),
+        (StatusCode::CONFLICT, Some("mcp_app_confirm"))
+    );
+    // valid one-time approval_token executes once
+    let yes = json!({"tool": "bump", "approval_token": token, "thread_id": thread});
+    assert_eq!(
+        c.post(&path, yes.clone()).await.json["structuredContent"]["count"],
         5
     );
+    // replaying the same token is forbidden
+    let replay = c.post(&path, yes).await;
+    assert_eq!(replay.status, StatusCode::FORBIDDEN);
     // a tool for the model only, or one this server does not have, is refused
     let model_only = c
         .post(&path, json!({"tool": "tally", "confirmed": true}))
@@ -253,7 +272,7 @@ async fn a_sandboxed_screen_cannot_spoof_the_persons_yes() {
     assert_eq!(peek.json["structuredContent"]["count"], 4);
     let calls = kinds(&state, thread, "mcp.app_call").await;
     assert!(calls.iter().all(|c| c["tool"] != "bump"));
-    let same_host = c
+    let same_host_bare = c
         .send(
             axum::http::Method::POST,
             &path,
@@ -261,5 +280,44 @@ async fn a_sandboxed_screen_cannot_spoof_the_persons_yes() {
             &[("host", "localhost"), ("origin", "http://localhost")],
         )
         .await;
-    assert_eq!(same_host.json["structuredContent"]["count"], 5);
+    assert_eq!(
+        (same_host_bare.status, same_host_bare.json["code"].as_str()),
+        (StatusCode::CONFLICT, Some("mcp_app_confirm"))
+    );
+    let tok = same_host_bare.json["params"]["approval_token"]
+        .as_str()
+        .expect("approval_token")
+        .to_owned();
+    // tampering arguments with the issued token is refused
+    let tampered = c
+        .send(
+            axum::http::Method::POST,
+            &path,
+            Some(json!({"tool": "bump", "arguments": {"by": 99}, "approval_token": tok, "thread_id": thread})),
+            &[("host", "localhost"), ("origin", "http://localhost")],
+        )
+        .await;
+    assert_eq!(tampered.status, StatusCode::FORBIDDEN);
+    // issuing fresh token and submitting exact arguments succeeds
+    let ask2 = c
+        .send(
+            axum::http::Method::POST,
+            &path,
+            Some(json!({"tool": "bump", "thread_id": thread})),
+            &[("host", "localhost"), ("origin", "http://localhost")],
+        )
+        .await;
+    let tok2 = ask2.json["params"]["approval_token"]
+        .as_str()
+        .expect("approval_token")
+        .to_owned();
+    let ok = c
+        .send(
+            axum::http::Method::POST,
+            &path,
+            Some(json!({"tool": "bump", "approval_token": tok2, "thread_id": thread})),
+            &[("host", "localhost"), ("origin", "http://localhost")],
+        )
+        .await;
+    assert_eq!(ok.json["structuredContent"]["count"], 5);
 }
