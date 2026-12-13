@@ -269,3 +269,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 R-C、R-D、T-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-gate permit` 9 通過；`cargo test -p anybot-agent step_log` 4 通過；`make check-fast` 通過（invariants 74 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-finish-30d5）</p>
+
+## 待搬：Master Plan M4 (U-3，第一步) — 確定性 PresentationPolicy（主動 UI 策略）
+
+**狀態**：在 `crates/core/src/presentation.rs` 建立無需額外模型呼叫的確定性 `PresentationPolicy`（`PresentationMode`、`SuggestedKind`、`decide`），遵守硬規則：client 不支援 UI、明確要求純文字、`Text` 模式未要求 UI 時一律回退純文字，且沒有真實結構化資料時絕不建議 `Chart`／`DataTable`。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/presentation.rs`、`crates/core/src/presentation/props_tests.rs`、`crates/core/src/lib.rs`、`docs/INVARIANTS.md`（INV-ui-1）。</p>
+<p><b>決定</b>：先在 `core` 固定純規則與不變量，讓 `agent` 的 prompt 與回覆檢查都能共用同一套決策。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core presentation` 2 通過（含屬性）；`make check-fast` 通過（invariants 75 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>
