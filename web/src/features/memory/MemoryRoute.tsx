@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { useRoute } from "../../lib/router";
 import { MemoryPage } from "./MemoryPage";
 import { MapPage } from "./map/MapPage";
@@ -7,11 +8,17 @@ import { NotePage } from "./NotePage";
 export function MemoryRoute() {
   const route = useRoute();
   const id = route.page === "chat" ? route.note : undefined;
-  if (route.page === "chat" && route.memoryMap)
-    return <MapPage lit={route.memoryMap} />;
-  return id === undefined ? (
-    <MemoryPage bot={route.page === "chat" ? route.memoryBot : undefined} />
-  ) : (
-    <NotePage id={id} key={id} />
+  const map = route.page === "chat" ? route.memoryMap : undefined;
+  return (
+    <>
+      <Activity mode={map || id !== undefined ? "hidden" : "visible"}>
+        <MemoryPage bot={route.page === "chat" ? route.memoryBot : undefined} />
+      </Activity>
+      {map ? (
+        <MapPage lit={map} />
+      ) : id !== undefined ? (
+        <NotePage id={id} key={id} />
+      ) : null}
+    </>
   );
 }

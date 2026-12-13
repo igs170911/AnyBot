@@ -14,6 +14,7 @@ import {
 } from "../../lib/memoryApi";
 import { pick } from "../../ui/select.testutil";
 import { MemoryPage } from "./MemoryPage";
+import { MemoryRoute } from "./MemoryRoute";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -232,4 +233,31 @@ describe("MemoryPage search by meaning", () => {
       await screen.findByText(/意思搜尋：就緒/, {}, { timeout: 5000 }),
     ).toBeTruthy();
   });
+});
+
+it("retains the shared collection and kind filter after reading a note", async () => {
+  const listing = setup();
+  const original = location.href;
+  vi.spyOn(memoryApi, "note").mockRejectedValue(new Error("offline"));
+  try {
+    history.replaceState(null, "", "#/memory");
+    const view = render(<MemoryRoute />);
+    await screen.findByText("王小明");
+    fireEvent.click(screen.getByText("關於你（所有 Bot 共用）"));
+    pick("種類", "人");
+    history.replaceState(null, "", "#/memory/1");
+    view.rerender(<MemoryRoute />);
+    await waitFor(() => expect(memoryApi.note).toHaveBeenCalledWith(1));
+    listing.mockClear();
+    history.replaceState(null, "", "#/memory");
+    view.rerender(<MemoryRoute />);
+    await waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "shared" },
+        expect.objectContaining({ kind: "person" }),
+      ),
+    );
+  } finally {
+    history.replaceState(null, "", original);
+  }
 });

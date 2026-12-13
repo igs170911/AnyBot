@@ -16,13 +16,20 @@ import { RowActions } from "../../../ui/RowActions";
 import { SearchField } from "../../../ui/SearchField";
 import { TileCard } from "../../../ui/TileCard";
 
-function Grid({ openNew }: { openNew: boolean }) {
+function Grid({
+  openNew,
+  q,
+  setQ,
+}: {
+  openNew: boolean;
+  q: string;
+  setQ: (q: string) => void;
+}) {
   useT();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [gone, setGone] = useState<Bot[]>([]);
   const [adding, setAdding] = useState(openNew);
   const [error, setError] = useState("");
-  const [q, setQ] = useState("");
 
   const reload = useCallback(async () => {
     try {
@@ -122,6 +129,7 @@ function Grid({ openNew }: { openNew: boolean }) {
 }
 
 export function BotsPage({ sub }: { sub?: string }) {
+  const [q, setQ] = useState("");
   if (sub && sub !== "new") return <BotPage key={sub} who={sub} />;
-  return <Grid key={sub} openNew={sub === "new"} />;
+  return <Grid q={q} setQ={setQ} key={sub} openNew={sub === "new"} />;
 }
