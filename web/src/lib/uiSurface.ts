@@ -19,19 +19,6 @@ export type NodeKind =
   | "tabs"
   | "evidence";
 
-export type DataOrigin =
-  | "observed"
-  | "user_provided"
-  | "derived"
-  | "hypothetical"
-  | "unknown";
-
-export type ActionKind =
-  | "local"
-  | "persist_state"
-  | "continue_agent"
-  | "external_effect";
-
 export interface UiNodeSpec {
   id: string;
   type: NodeKind;
