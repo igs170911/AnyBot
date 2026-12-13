@@ -16,6 +16,8 @@ fn notes_tool() -> Arc<dyn anybot_tools::Tool> {
         .unwrap()
 }
 
+const GOAL_NOTES: &str = "- [ ] 目標：官網改版\n- [ ] 驗收：首頁有新標題\n- [ ] 改首頁標題";
+
 const PLAN: &str = "- [ ] 計畫目標：官網改版\n- [ ] 驗收：首頁有新標題\n- [ ] 改首頁標題";
 
 // a plan looks (read_file runs), cannot act (edit_file is refused) and ends with its open steps waiting
@@ -49,6 +51,37 @@ async fn while_planning_a_call_that_acts_is_refused_and_one_that_looks_runs() {
     assert!(l.bodies("loop.hint").await.is_empty());
 }
 
+// INV-step-1: an open goal's notes cannot drop its criterion, so the check cannot be made easier by rewriting them
+#[tokio::test]
+async fn an_open_goal_cannot_have_its_criteria_dropped_from_the_notes() {
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("n1", "work_notes", json!({ "notes": GOAL_NOTES }))]),
+        1 => Reply::calls(&[(
+            "n2",
+            "work_notes",
+            json!({ "notes": "- [ ] 目標：官網改版\n- [ ] 改首頁標題" }),
+        )]),
+        _ => Reply::text("好的。"),
+    };
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![notes_tool()];
+    let l = lp("notes-criteria", tools, None, rule).await;
+    l.say("c1", "做官網改版").await;
+    l.wait("loop.paused", 1).await;
+    let second = l
+        .bodies("tool.finished")
+        .await
+        .into_iter()
+        .filter(|b| b["id"] == "n2")
+        .collect::<Vec<_>>();
+    assert_eq!(second[0]["outcome"], "denied");
+    assert!(second[0]["text"].as_str().unwrap().contains("首頁有新標題"));
+    assert_eq!(
+        l.bodies("work.notes").await.len(),
+        1,
+        "the lowered notes were not written"
+    );
+}
+
 // 「照這個計畫做」: the plan's goal becomes the goal, the model is told so, and acting runs again
 #[tokio::test]
 async fn approving_the_plan_ends_planning_and_turns_its_goal_into_the_goal() {
@@ -61,7 +94,7 @@ async fn approving_the_plan_ends_planning_and_turns_its_goal_into_the_goal() {
             (true, 2) => Reply::calls(&[(
                 "n2",
                 "work_notes",
-                json!({ "notes": "- [x] 目標：官網改版\n- [x] 改首頁標題" }),
+                json!({ "notes": "- [x] 目標：官網改版\n- [ ] 驗收：首頁有新標題\n- [x] 改首頁標題" }),
             )]),
             (true, _) => Reply::text("改好了。"),
         }

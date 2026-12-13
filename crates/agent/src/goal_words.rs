@@ -21,6 +21,18 @@ pub fn seed_goal(objective: &str) -> String {
 /// Told when the person abandons the proposed plan.
 pub const PLAN_ABANDONED: &str = "【已放棄計畫】使用者取消了這份計畫並退出規劃模式。不需要執行計畫中的步驟，等待使用者的新指示。";
 
+/// The result of a notes write that would lower an open goal: its goal and criteria stay word for word.
+pub fn notes_lowered(lowered: &[String]) -> String {
+    let list = lowered
+        .iter()
+        .map(|t| format!("「{t}」"))
+        .collect::<Vec<_>>()
+        .join("、");
+    format!(
+        "這一步沒有執行：目標還沒驗收通過，工作筆記不能刪掉或改寫這些：{list}。要補充請新增一行，原來的目標和驗收條件照原文保留。"
+    )
+}
+
 /// The result of a call refused while a plan is written.
 pub fn plan_refused(name: &str) -> String {
     format!(

@@ -16,6 +16,22 @@ impl Turn<'_> {
             .then(|| goal_words::plan_refused(name))
     }
 
+    /// The work notes may not lower an open goal: its goal and criteria stay word for word until the check
+    /// passes it (INV-step-1). `None` when the call may run.
+    pub(super) async fn notes_refusal(&self, name: &str, args: &Value) -> Result<Option<String>> {
+        if name != "work_notes" {
+            return Ok(None);
+        }
+        let before = self
+            .agent
+            .work_notes(self.thread.id)
+            .await?
+            .unwrap_or_default();
+        let after = args["notes"].as_str().unwrap_or_default();
+        let lowered = crate::goal::notes::lowered(&before, after);
+        Ok((!lowered.is_empty()).then(|| goal_words::notes_lowered(&lowered)))
+    }
+
     /// At the start of a turn: prepare `/plan`, `/goal`, plan approval, or plan abandonment.
     pub(super) async fn start_approved(&mut self) -> Result<()> {
         match self.mode {

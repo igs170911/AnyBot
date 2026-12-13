@@ -133,3 +133,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前：`a_read_of_other_content_does_not_check_an_edit` 行為上失敗（舊內容的讀取清除了編輯，紅燈）；`window` 的測試在實作前無法編譯（紅）。修之後：`cargo test -p anybot-core` 97 通過（含屬性 `a_read_clears_an_edit_only_when_it_saw_what_the_edit_wrote`）；`cargo test -p anybot-agent` 434 通過、7 忽略；`cargo test -p anybot-files` 218 通過、2 忽略；`make check-fast` 通過（check-invariants 61 條）。</p>
 <p><b>commit</b>：6cb9bb01（分支 cursor/m1-file-content-hash-30d5）</p>
 <p><b>給你驗收</b>：S-5b 可審閱。若同意，票設 2 → 使用者驗收後設 0；可選中繼資料另開票。</p>
+
+## 待搬：Master Plan M1 (S-6) — 適應性步驟契約（第一步：不准用改筆記降低驗收）
+
+**狀態**：S-6 只完成了「防止用改 checklist 規避 Completion Gate」這一半。StepIntent 的完整資料（`step_id`、`criterion_ids`、`kind`、`target_refs`、`depends_on`、`evidence_refs`、`budget_ref`）還沒有寫進事件，也還沒有依唯讀／操作推導 kind。票不設 2，下一步再做。
+
+<p><b>改了</b>：`crates/agent/src/goal/notes.rs`（`lowered`：目標還沒驗收通過時，比較新舊筆記，回報被刪或被改寫的目標與「驗收：」條件；新增、勾選、排序不算）、`crates/agent/src/goal/notes_props_tests.rs`（屬性：新增與勾選永遠不降低；刪一條驗收一定被回報）、`crates/agent/src/goal.rs`（宣告屬性測試）、`crates/agent/src/turn/plan.rs`（`notes_refusal`：只擋 `work_notes`）、`crates/agent/src/turn/exec.rs`（在 `plan_refusal` 之後、重複呼叫檢查之前呼叫，結果是 `denied`，不寫進 `work.notes`）、`crates/agent/src/goal_words.rs`（`notes_lowered` 的回覆文字）、`crates/agent/src/turn/plan_tests.rs`（新測試；舊的「照這個計畫做」測試原本的筆記會刪掉驗收行，改成保留它）、`docs/INVARIANTS.md`（INV-step-1）。</p>
+<p><b>決定</b>：(1) 只在目標未驗收（`verified` 為假）時擋；通過後的筆記可以改寫。(2) 改寫驗收的文字也算降低（即使更嚴格），要補充就新增一行。(3) 只擋 `work_notes` 工具；引擎自己寫的筆記（`goal_end.rs`、`plan.rs`、`/goal` 的種子）不經過這裡，所以不受影響。(4) 刪掉目標那一行也擋，否則可以用刪目標繞過 Gate。(5) 沒有新事件欄位，避免還沒有消費者的資料。</p>
+<p><b>舊版對照</b>：無（主計畫 S-6）。</p>
+<p><b>驗證</b>：修之前：`an_open_goal_cannot_have_its_criteria_dropped_from_the_notes` 失敗（第二次筆記被寫入，紅燈）；單元測試 `an_open_goal_keeps_its_goal_and_criteria_but_may_gain_lines` 失敗於「已通過的目標」的斷言（測試寫錯，已修為 `VERIFIED_MARK`）。修之後：`cargo test -p anybot-agent` 438 通過、7 忽略；`cargo test -p anybot-tools` 82 通過；屬性測試兩條通過；`make check-fast` 通過（invariants 62 條）。</p>
+<p><b>未做</b>：StepIntent 的完整欄位與 kind 推導；「大量建立子步驟」的規避（目前只擋改驗收，不限制新增步驟數）；`host.rs` 的遠端請求路徑沒有掛這道檢查（那條路徑目前只用於 ask，不會執行 `work_notes`）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-contract-30d5）</p>

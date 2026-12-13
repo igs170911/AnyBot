@@ -137,6 +137,27 @@ pub(crate) fn approve_plan(notes: &str) -> Option<String> {
     changed.then(|| out.join("\n"))
 }
 
+/// The goal and the 「驗收：」 lines of an open goal that the new notes no longer say word for word; empty when
+/// the goal already passed the check or when the notes only add or tick lines (INV-step-1).
+pub(crate) fn lowered(before: &str, after: &str) -> Vec<String> {
+    let before = sheet(before);
+    let Some(goal) = before.goal.filter(|g| !g.verified) else {
+        return Vec::new();
+    };
+    let now = sheet(after);
+    let mut out = Vec::new();
+    if now.goal.as_ref().map(|g| g.text.as_str()) != Some(goal.text.as_str()) {
+        out.push(goal.text);
+    }
+    out.extend(
+        before
+            .criteria
+            .into_iter()
+            .filter(|c| !now.criteria.contains(c)),
+    );
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,6 +194,42 @@ mod tests {
         assert!(g.ticked && g.verified && g.text == "簡介改好", "{passed}");
         assert!(set_goal(&passed, true, true).is_none(), "nothing to change");
         assert!(set_goal("- [ ] 沒有目標", true, false).is_none());
+    }
+
+    // INV-step-1
+    #[test]
+    fn an_open_goal_keeps_its_goal_and_criteria_but_may_gain_lines() {
+        let before = "- [ ] 目標：官網改版\n- [ ] 驗收：首頁有新標題\n- [ ] 改首頁";
+        assert!(lowered(before, before).is_empty());
+        let grown =
+            "- [x] 目標：官網改版\n- [ ] 驗收：首頁有新標題\n- [x] 改首頁\n- [ ] 驗收：手機版也對";
+        assert!(lowered(before, grown).is_empty(), "adding and ticking");
+        assert_eq!(
+            lowered(before, "- [ ] 目標：官網改版\n- [ ] 改首頁"),
+            ["首頁有新標題"]
+        );
+        assert_eq!(
+            lowered(
+                before,
+                "- [ ] 目標：官網改版\n- [ ] 驗收：首頁有新標題（已看過）"
+            ),
+            ["首頁有新標題"],
+            "rewording counts"
+        );
+        assert_eq!(
+            lowered(before, "- [ ] 改首頁"),
+            ["官網改版", "首頁有新標題"],
+            "the goal line too"
+        );
+        let verified = format!("- [ ] 目標：官網改版{VERIFIED_MARK}\n- [ ] 驗收：首頁有新標題");
+        assert!(
+            lowered(&verified, "- [ ] 改首頁").is_empty(),
+            "a passed goal is done"
+        );
+        assert!(
+            lowered("- [ ] 驗收：沒有目標", "").is_empty(),
+            "no goal, nothing to keep"
+        );
     }
 
     #[test]
