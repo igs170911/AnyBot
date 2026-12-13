@@ -289,3 +289,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M4 U-3、T-7）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent -p anybot-core` 447＋115 通過；`make check-fast` 通過（invariants 76 條）。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>
+
+## 待搬：Master Plan M3 (T-6 / T-3) — 摘要超長單行安全切分、chunk 失敗不吞資料、支線摘要納入共用預算
+
+**狀態**：完成 T-6 與 T-3 補齊：`looping/context.rs` 的 `chunks()` 對超長單行在字元邊界安全切分（不超過 `CHUNK_CHARS`、不丟字），`summarize_with_usage` 在任一 chunk task 失敗時回傳錯誤不吞資料，並累計所有 chunk 與 merge 呼叫的 `Usage`；`turn/context.rs` 在套用摘要時呼叫 `record_aux_usage` 將支線摘要用量計入同一個 `BudgetLedger`。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/looping/context.rs`、`crates/agent/src/looping.rs`、`crates/agent/src/looping/summary_tests.rs`、`crates/agent/src/turn/context.rs`、`crates/agent/src/turn/step_log.rs`、`docs/INVARIANTS.md`（INV-ctx-1）。</p>
+<p><b>決定</b>：保留原本 `summarize` 給 `control.rs` 相容，主 turn 路徑改走 `summarize_with_usage` 讓支線 token 進同一個 `BudgetLedger`。</p>
+<p><b>舊版對照</b>：無（主計畫 M3 T-6、T-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent looping::` 14 通過；`make check-fast` 通過（invariants 77 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>

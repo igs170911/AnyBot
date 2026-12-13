@@ -89,6 +89,17 @@ impl Turn<'_> {
         log.budget.reconcile(r, usage.input_total(), usage.output);
     }
 
+    /// Record usage from an auxiliary model call (e.g. background summary) against the
+    /// shared task budget ledger (T-3).
+    pub(super) fn record_aux_usage(&self, usage: Usage) {
+        let mut log = crate::agent::lock(&self.steps);
+        let started = *log.started.get_or_insert_with(Instant::now);
+        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        if let Ok(r) = log.budget.reserve(CallKind::Aux, 0, 0, elapsed_ms) {
+            log.budget.reconcile(r, usage.input_total(), usage.output);
+        }
+    }
+
     /// A call has ended. `ended_at` is the event that ended it when the call ran; a call that never ran (refused,
     /// cancelled) builds nothing and leaves no step behind.
     pub(super) fn end_step(&self, call_id: &str, ended_at: Option<u64>) {

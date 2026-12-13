@@ -234,22 +234,96 @@ fn summary_request(model: &str, body: &str, short: Option<&str>) -> Request {
     }
 }
 
-/// Cut `text` into pieces of about [`CHUNK_CHARS`], at line ends.
+/// Cut `text` into pieces of at most [`CHUNK_CHARS`] characters, preferring line
+/// ends and safely splitting overlong single lines at character boundaries (T-6).
 fn chunks(text: &str) -> Vec<String> {
     let mut out = vec![String::new()];
+    let mut current_chars = 0usize;
     for line in text.split_inclusive('\n') {
-        let full = out
-            .last()
-            .is_some_and(|c| c.chars().count() + line.chars().count() > CHUNK_CHARS);
-        if full {
+        let line_chars = line.chars().count();
+        if line_chars > CHUNK_CHARS {
+            if current_chars > 0 {
+                out.push(String::new());
+                current_chars = 0;
+            }
+            let mut slice = String::new();
+            let mut count = 0usize;
+            for ch in line.chars() {
+                slice.push(ch);
+                count += 1;
+                if count == CHUNK_CHARS {
+                    out.push(std::mem::take(&mut slice));
+                    count = 0;
+                }
+            }
+            if !slice.is_empty() {
+                out.push(slice);
+            }
             out.push(String::new());
+            continue;
+        }
+        if current_chars > 0 && current_chars + line_chars > CHUNK_CHARS {
+            out.push(String::new());
+            current_chars = 0;
         }
         if let Some(c) = out.last_mut() {
             c.push_str(line);
+            current_chars += line_chars;
         }
     }
     out.retain(|c| !c.trim().is_empty());
     out
+}
+
+fn add_usage(total: &mut anybot_provider::Usage, got: Option<anybot_provider::Usage>) {
+    if let Some(u) = got {
+        total.input = total.input.saturating_add(u.input);
+        total.output = total.output.saturating_add(u.output);
+        total.cache_read = total.cache_read.saturating_add(u.cache_read);
+        total.cache_write = total.cache_write.saturating_add(u.cache_write);
+    }
+}
+
+/// Write the summary of `text` and return the combined auxiliary usage (T-3, T-6).
+pub(crate) async fn summarize_with_usage(
+    gateway: Arc<dyn Gateway>,
+    provider_id: i64,
+    model: String,
+    text: String,
+) -> Result<(String, anybot_provider::Usage), ProviderError> {
+    let pieces = chunks(&text);
+    let long = text.chars().count() > LONG_SOURCE_CHARS;
+    let mut total = anybot_provider::Usage::default();
+    if pieces.len() <= 1 {
+        let (summary, u) = ask_summary(&gateway, provider_id, &model, &text, long).await?;
+        add_usage(&mut total, Some(u));
+        return Ok((summary, total));
+    }
+    let mut set = JoinSet::new();
+    for (i, piece) in pieces.into_iter().enumerate() {
+        let (gw, model) = (gateway.clone(), model.clone());
+        set.spawn(async move {
+            let got =
+                ask_text_with_usage(&gw, provider_id, summary_request(&model, &piece, None)).await;
+            (i, got)
+        });
+    }
+    let mut parts: Vec<(usize, String)> = Vec::new();
+    while let Some(done) = set.join_next().await {
+        let (i, got) = done.map_err(|e| ProviderError {
+            kind: anybot_provider::ErrorKind::Other,
+            message: format!("summary chunk task failed: {e}"),
+        })?;
+        let (part, u) = got?;
+        add_usage(&mut total, u);
+        parts.push((i, part));
+    }
+    parts.sort_by_key(|(i, _)| *i);
+    let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
+    let (summary, u) =
+        ask_summary(&gateway, provider_id, &model, &merged.join("\n\n"), long).await?;
+    add_usage(&mut total, Some(u));
+    Ok((summary, total))
 }
 
 /// Write the summary of `text`. A long text is cut into pieces that are
@@ -261,27 +335,9 @@ pub(crate) async fn summarize(
     model: String,
     text: String,
 ) -> Result<String, ProviderError> {
-    let pieces = chunks(&text);
-    let long = text.chars().count() > LONG_SOURCE_CHARS;
-    if pieces.len() <= 1 {
-        return ask_summary(&gateway, provider_id, &model, &text, long).await;
-    }
-    let mut set = JoinSet::new();
-    for (i, piece) in pieces.into_iter().enumerate() {
-        let (gw, model) = (gateway.clone(), model.clone());
-        set.spawn(async move {
-            let got = ask_text(&gw, provider_id, summary_request(&model, &piece, None)).await;
-            (i, got)
-        });
-    }
-    let mut parts: Vec<(usize, String)> = Vec::new();
-    while let Some(done) = set.join_next().await {
-        let Ok((i, got)) = done else { continue };
-        parts.push((i, got?));
-    }
-    parts.sort_by_key(|(i, _)| *i);
-    let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
-    ask_summary(&gateway, provider_id, &model, &merged.join("\n\n"), long).await
+    Ok(summarize_with_usage(gateway, provider_id, model, text)
+        .await?
+        .0)
 }
 
 /// Ask for the summary of `body`; one that is too short is asked for once
@@ -292,15 +348,19 @@ async fn ask_summary(
     model: &str,
     body: &str,
     long: bool,
-) -> Result<String, ProviderError> {
-    let first = ask_text(gateway, provider_id, summary_request(model, body, None)).await?;
+) -> Result<(String, anybot_provider::Usage), ProviderError> {
+    let mut total = anybot_provider::Usage::default();
+    let (first, u1) =
+        ask_text_with_usage(gateway, provider_id, summary_request(model, body, None)).await?;
+    add_usage(&mut total, u1);
     if !long || first.chars().count() >= MIN_SUMMARY_CHARS {
-        return Ok(first);
+        return Ok((first, total));
     }
     let req = summary_request(model, body, Some(&first));
-    let again = ask_text(gateway, provider_id, req).await?;
+    let (again, u2) = ask_text_with_usage(gateway, provider_id, req).await?;
+    add_usage(&mut total, u2);
     if again.chars().count() >= MIN_SUMMARY_CHARS {
-        return Ok(again);
+        return Ok((again, total));
     }
     Err(ProviderError {
         kind: anybot_provider::ErrorKind::Other,
@@ -406,5 +466,15 @@ mod tests {
     fn the_percent_rounds_down_and_never_divides_by_zero() {
         assert_eq!(percent(64_000, 128_000), 50);
         assert_eq!(percent(1, 0), 100);
+    }
+
+    // INV-ctx-1
+    #[test]
+    fn chunks_splits_overlong_single_line_safely() {
+        let long = "字".repeat(CHUNK_CHARS * 2 + 17);
+        let parts = chunks(&long);
+        assert_eq!(parts.len(), 3);
+        assert!(parts.iter().all(|p| p.chars().count() <= CHUNK_CHARS));
+        assert_eq!(parts.concat(), long);
     }
 }
