@@ -375,3 +375,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：`hard` 規則一律回 403 拒絕停用；`soft`/`observe` 規則依真實證據樣本與關鍵回歸數判定並標記 `requires_review: true`（不自動發布）；證據彙總直接讀取事件表中的回合、工具、權限風險與呈現事件。</p>
 <p><b>舊版對照</b>：無（主計畫 M6 R-8、R-9）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-server api::ablation` 2 通過；`make check-fast` 通過（88 invariants）。</p>
+
+## 待搬：Master Plan M3 (R-D) — 人工 Reconcile 解除鎖定流程
+
+**狀態**：補齊 R-D 未完成操作的人工 reconcile 流程：新增 `op.reconciled` 事件、`GET /api/threads/{id}/ops/unresolved` 與 `POST /api/threads/{id}/ops/reconcile`，並在 `crates/agent/src/turn/exec/unresolved.rs` 讀取 `op.reconciled` 以在人工確認後安全解除重試鎖定（`INV-op-5`）。
+
+<p><b>改了</b>：`crates/core/src/events/kinds.rs` + `web/src/lib/generated/events.ts`（`op.reconciled`）、`crates/agent/src/turn/exec/unresolved.rs` + `tests.rs`、`crates/server/src/api/ops.rs`（新）+ `ops/tests.rs`（新）、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-op-5`）。</p>
+<p><b>決定</b>：reconcile 支援 `observed` 與 `not_run` 兩種狀態，驗證該 call id 必須確實處於未解決清單才寫入 `op.reconciled`，重複 reconcile 回 404。</p>
+<p><b>舊版對照</b>：無（主計畫 R-D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 4 通過；`cargo test -p anybot-server api::ops` 1 通過；`make check-fast` 通過（89 invariants）。</p>

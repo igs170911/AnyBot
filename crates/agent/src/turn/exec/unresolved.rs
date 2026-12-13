@@ -30,17 +30,29 @@ impl Turn<'_> {
         let finished = db
             .thread_events_of_kind(thread, "tool.finished", 0, u64::MAX)
             .await?;
-        let hit = unresolved_among(&calls, &started, &finished, self.id, name, args);
+        let reconciled = db
+            .thread_events_of_kind(thread, "op.reconciled", 0, u64::MAX)
+            .await?;
+        let hit = unresolved_among(
+            &calls,
+            &started,
+            &finished,
+            &reconciled,
+            self.id,
+            name,
+            args,
+        );
         Ok(hit.then(|| crate::words::UNRESOLVED_REFUSED.to_owned()))
     }
 }
 
-/// Whether an earlier turn (not `turn`) called `name` with `args`, started it, and no result
-/// was recorded after it started. Each event is matched by its own call id and seq.
+/// Whether an earlier turn (not `turn`) called `name` with `args`, started it, and neither a
+/// result nor a human reconciliation was recorded after it started.
 pub(crate) fn unresolved_among(
     calls: &[Event],
     started: &[Event],
     finished: &[Event],
+    reconciled: &[Event],
     turn: i64,
     name: &str,
     args: &Value,
@@ -64,9 +76,13 @@ pub(crate) fn unresolved_among(
         else {
             return false;
         };
-        !finished
+        let has_end = finished
             .iter()
-            .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()))
+            .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()));
+        let has_reconcile = reconciled
+            .iter()
+            .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()));
+        !has_end && !has_reconcile
     })
 }
 
