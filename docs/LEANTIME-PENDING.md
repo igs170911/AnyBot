@@ -269,3 +269,63 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 R-C、R-D、T-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-gate permit` 9 通過；`cargo test -p anybot-agent step_log` 4 通過；`make check-fast` 通過（invariants 74 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-finish-30d5）</p>
+
+## 待搬：Master Plan M4 (U-3，第一步) — 確定性 PresentationPolicy（主動 UI 策略）
+
+**狀態**：在 `crates/core/src/presentation.rs` 建立無需額外模型呼叫的確定性 `PresentationPolicy`（`PresentationMode`、`SuggestedKind`、`decide`），遵守硬規則：client 不支援 UI、明確要求純文字、`Text` 模式未要求 UI 時一律回退純文字，且沒有真實結構化資料時絕不建議 `Chart`／`DataTable`。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/presentation.rs`、`crates/core/src/presentation/props_tests.rs`、`crates/core/src/lib.rs`、`docs/INVARIANTS.md`（INV-ui-1）。</p>
+<p><b>決定</b>：先在 `core` 固定純規則與不變量，讓 `agent` 的 prompt 與回覆檢查都能共用同一套決策。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core presentation` 2 通過（含屬性）；`make check-fast` 通過（invariants 75 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>
+
+## 待搬：Master Plan M4 (U-3，影子) — 回覆檢查寫入 presentation.decided、T-7 無進展改回只記錄
+
+**狀態**：每次回覆檢查時記錄一筆 `presentation.decided`（影子，不改畫面、不加模型呼叫）；同時把 T-7 的「連續無進展暫停迴圈」改回只記錄（`no_progress` 不再進 `Tracker.stuck()`），因為它讓五個既有測試失敗，且違反「先影子、後調迴圈」。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/reply/presentation.rs`（新）與其 `tests.rs`、`crates/agent/src/turn/reply/check.rs`、`crates/agent/src/turn/reply.rs`、`crates/core/src/events/kinds.rs`（`presentation.decided`）、`web/src/lib/generated/events.ts`（重新產生）、`crates/agent/src/looping/stuck.rs`（移除 `no_progress`）、`crates/agent/src/turn/batch.rs`、`crates/agent/src/turn/step_log.rs`（移除 `no_progress_streak`）、`crates/agent/src/turn/exec_tests/steps_tests.rs`（改寫 INV-prog-2 測試）、`crates/agent/src/turn/tests.rs`（事件序列濾掉 `presentation.decided`）、`crates/agent/src/turn/context_tests.rs`／`go_on_tests.rs`／`test_support/scripted.rs`（`Probe::counted`）、`docs/INVARIANTS.md`（INV-prog-2 改寫）。</p>
+<p><b>決定</b>：T-7 的暫停行為是 PR #28 已出貨的行為，這次回退為只記錄，屬於行為變更，需在 PR 說明中標出。影子資料累積後再決定是否接回 `Tracker`。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3、T-7）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent -p anybot-core` 447＋115 通過；`make check-fast` 通過（invariants 76 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5（M4–M6 合併分支，尚不開 PR）</p>
+
+## 待搬：Master Plan M3 (T-6 / T-3) — 摘要超長單行安全切分、chunk 失敗不吞資料、支線摘要納入共用預算
+
+**狀態**：完成 T-6 與 T-3 補齊：`looping/context.rs` 的 `chunks()` 對超長單行在字元邊界安全切分（不超過 `CHUNK_CHARS`、不丟字），`summarize_with_usage` 在任一 chunk task 失敗時回傳錯誤不吞資料，並累計所有 chunk 與 merge 呼叫的 `Usage`；`turn/context.rs` 在套用摘要時呼叫 `record_aux_usage` 將支線摘要用量計入同一個 `BudgetLedger`。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/looping/context.rs`、`crates/agent/src/looping.rs`、`crates/agent/src/looping/summary_tests.rs`、`crates/agent/src/turn/context.rs`、`crates/agent/src/turn/step_log.rs`、`docs/INVARIANTS.md`（INV-ctx-1）。</p>
+<p><b>決定</b>：保留原本 `summarize` 給 `control.rs` 相容，主 turn 路徑改走 `summarize_with_usage` 讓支線 token 進同一個 `BudgetLedger`。</p>
+<p><b>舊版對照</b>：無（主計畫 M3 T-6、T-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent looping::` 14 通過；`make check-fast` 通過（invariants 77 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M3 (R-D) — 重啟復原將未完成工具標記 op_state 與確定性 recovery 動作
+
+**狀態**：`crates/agent/src/agent/recover.rs` 的 `unfinished_tools` 接入 `anybot_core::op_state::{OpState, recovery_action}`，已開始未結束標 `unknown` + `reconcile_or_ask_human`，未開始標 `requested` + `safe_to_dispatch`，保留原有 `name`、`state` 相容。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/agent/recover.rs`、`docs/INVARIANTS.md`（INV-op-3）。</p>
+<p><b>決定</b>：不另建平行復原狀態機，直接在既有 `turn.ended.resume` 欄位附上確定性 `op_state` 與 `recovery`。</p>
+<p><b>舊版對照</b>：無（主計畫 M3 R-D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent agent::recover` 2 通過；`make check-fast` 通過（invariants 78 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M4 (U-3/U-5) — 註冊 presentation 與 ui.surface 事件並同步前端型別
+
+**狀態**：在 `crates/core/src/events/kinds.rs` 註冊 `presentation.rendered`、`presentation.fallback`、`ui.surface.created`、`ui.surface.updated`、`ui.surface.removed`、`ui.action.recorded` 六種事件，並執行 `make gen-types` 同步更新 `web/src/lib/generated/events.ts`。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/events/kinds.rs`、`web/src/lib/generated/events.ts`。</p>
+<p><b>決定</b>：所有 UI 狀態與動作事件統一走既有 `core/events` 註冊表與 `make gen-types`，不另造第二套事件匯流排。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3、U-5）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core events` 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M4 (U-4/U-6) — 前端 UI Surface 安全驗證器與純函數本地互動引擎
+
+**狀態**：在 `web/src/lib/uiSurface.ts` 建立前端白名單 `validateSurfaceClient`、零模型呼叫的純函數試算引擎 `evaluateCalculator`（`loan_payment`、`compound_interest`、`percentage`，無 `eval`）與表格本地即時篩選／排序 `queryTableRows`，附完整 Vitest 單元測試。票不設 2。
+
+<p><b>改了</b>：`web/src/lib/uiSurface.ts`、`web/src/lib/uiSurface.test.ts`。</p>
+<p><b>決定</b>：所有本地互動（slider/試算/排序/篩選）皆為純函數同步運算，零模型呼叫、零外部副作用，且與後端 `anybot_core::ui_surface` 遵守同一份白名單與安全規則。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-4、U-6）。</p>
+<p><b>驗證</b>：`vitest run src/lib/uiSurface.test.ts` 4 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>

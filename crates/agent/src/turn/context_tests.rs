@@ -24,7 +24,11 @@ fn has_summary(r: &Request) -> bool {
 }
 
 fn big(chars: usize) -> std::sync::Arc<Probe> {
-    Probe::new("look", move |_| ToolOutput::ok("x".repeat(chars)))
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    Probe::new("look", move |_| {
+        let k = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        ToolOutput::ok(format!("{k:06}{}", "x".repeat(chars)))
+    })
 }
 
 fn small_window(l: &L) {
@@ -91,7 +95,7 @@ async fn old_tool_results_are_collapsed_first_without_asking_the_model() {
 #[tokio::test]
 async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps() {
     let rule = talkative(8, 600, Duration::from_millis(500));
-    let l = lp("ctx-summary", vec![Probe::ok("look")], None, rule).await;
+    let l = lp("ctx-summary", vec![Probe::counted("look")], None, rule).await;
     small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
@@ -128,7 +132,7 @@ async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps()
 #[tokio::test]
 async fn at_the_hard_limit_the_loop_waits_for_the_summary() {
     let rule = talkative(9, 600, Duration::from_millis(400));
-    let l = lp("ctx-wait", vec![Probe::ok("look")], None, rule).await;
+    let l = lp("ctx-wait", vec![Probe::counted("look")], None, rule).await;
     small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
@@ -151,7 +155,7 @@ async fn when_even_a_summary_does_not_fit_the_turn_ends_with_the_reason() {
         let k = results_in(r);
         Reply::calls(&[("c", "look", json!({ "n": k }))]).with_text(&"字".repeat(10_000))
     };
-    let l = lp("ctx-nofit", vec![Probe::ok("look")], None, rule).await;
+    let l = lp("ctx-nofit", vec![Probe::counted("look")], None, rule).await;
     small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;

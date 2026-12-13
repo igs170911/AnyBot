@@ -149,7 +149,7 @@ async fn tool_defs_are_sorted_by_name_for_prefix_cache_stability() {
 
 // INV-prog-2
 #[tokio::test]
-async fn repeated_no_progress_with_varying_args_triggers_stuck_hint() {
+async fn repeated_no_progress_is_recorded_but_does_not_steer_the_loop_yet() {
     let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let n = reads.clone();
     let read = Probe::new("read_file", move |_| {
@@ -161,14 +161,11 @@ async fn repeated_no_progress_with_varying_args_triggers_stuck_hint() {
         1 => Reply::calls(&[("c2", "read_file", json!({ "path": "a.txt", "limit": 2 }))]),
         2 => Reply::calls(&[("c3", "read_file", json!({ "path": "a.txt", "limit": 3 }))]),
         3 => Reply::calls(&[("c4", "read_file", json!({ "path": "a.txt", "limit": 4 }))]),
-        _ => Reply::text("換方法完成"),
+        _ => Reply::text("完成"),
     };
-    let l = lp("exec-no-progress-stuck", vec![read], None, rule).await;
+    let l = lp("exec-no-progress-shadow", vec![read], None, rule).await;
     l.say("c1", "查").await;
     l.wait("turn.ended", 1).await;
-    let hints = l.bodies("loop.hint").await;
-    assert!(
-        !hints.is_empty(),
-        "expected a stuck_no_progress change hint"
-    );
+    assert_eq!(l.ended().await["reason"], "done");
+    assert!(l.bodies("loop.paused").await.is_empty());
 }

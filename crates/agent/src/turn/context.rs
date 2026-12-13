@@ -10,13 +10,13 @@ use tokio::sync::oneshot::error::TryRecvError;
 use super::Turn;
 use super::machine::{End, TOO_LONG};
 use crate::error::Result;
-use crate::looping::{boundary_seq, percent, recent_user, render, summarize};
+use crate::looping::{boundary_seq, percent, recent_user, render, summarize_with_usage};
 use crate::prompt::Files;
 
 /// A summary the background task wrote.
 pub(super) struct Written {
-    /// The text, or why it could not be written.
-    pub result: std::result::Result<String, ProviderError>,
+    /// The text and auxiliary usage, or why it could not be written.
+    pub result: std::result::Result<(String, anybot_provider::Usage), ProviderError>,
     /// Everything before this seq is covered by it.
     pub boundary: u64,
     /// The user's latest sayings before it, kept as written.
@@ -151,7 +151,7 @@ impl Turn<'_> {
         tokio::spawn(async move {
             // what was said is taken into memory before the summary can swallow it (FR-mem-26)
             curator.before_summary(thread).await;
-            let result = summarize(gateway, m.provider_id, model, text).await;
+            let result = summarize_with_usage(gateway, m.provider_id, model, text).await;
             let _ = tx.send(Written {
                 result,
                 boundary,
@@ -166,7 +166,8 @@ impl Turn<'_> {
     async fn apply(&mut self, w: Written) -> Result<bool> {
         self.summarized_at = self.step;
         match w.result {
-            Ok(text) if !text.trim().is_empty() => {
+            Ok((text, usage)) if !text.trim().is_empty() => {
+                self.record_aux_usage(usage);
                 let body = json!({
                     "text": text,
                     "keep_from_seq": w.boundary,
@@ -177,7 +178,11 @@ impl Turn<'_> {
                 self.reload().await?;
                 Ok(true)
             }
-            _ => {
+            Ok((_, usage)) => {
+                self.record_aux_usage(usage);
+                Ok(false)
+            }
+            Err(_) => {
                 let note = anybot_core::coded("note_summary_failed", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;
                 Ok(false)

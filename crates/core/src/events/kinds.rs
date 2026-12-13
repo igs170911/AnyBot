@@ -79,7 +79,7 @@ const CHAT: [EventDef; 7] = [
     ),
 ];
 
-const TURN: [EventDef; 9] = [
+const TURN: [EventDef; 16] = [
     ev(
         "turn.started",
         "a turn of the Bot begins",
@@ -121,6 +121,57 @@ const TURN: [EventDef; 9] = [
         ],
     ),
     ev("turn.note", "a note under the answer", &[f("text", Str)]),
+    ev(
+        "presentation.decided",
+        "what presentation the answer could take (M4 U-3)",
+        &[
+            f("eligible", Bool),
+            f("kind", Str),
+            f("reason", Str),
+            f("mode", Str),
+        ],
+    ),
+    ev(
+        "presentation.rendered",
+        "a native UI surface or visual component was rendered for the answer",
+        &[f("surface_id", Str), f("kind", Str), f("reason", Str)],
+    ),
+    ev(
+        "presentation.fallback",
+        "presentation fell back to plain text without blocking the answer",
+        &[f("kind", Str), f("reason", Str)],
+    ),
+    ev(
+        "ui.surface.created",
+        "a validated native UI surface was created and persisted",
+        &[f("surface_id", Str), f("revision", Int), f("spec", Any)],
+    ),
+    ev(
+        "ui.surface.updated",
+        "an existing native UI surface was updated to a new revision",
+        &[
+            f("surface_id", Str),
+            f("revision", Int),
+            f("base_revision", Int),
+            f("spec", Any),
+        ],
+    ),
+    ev(
+        "ui.surface.removed",
+        "a native UI surface was removed",
+        &[f("surface_id", Str)],
+    ),
+    ev(
+        "ui.action.recorded",
+        "a user interaction on a native UI surface was recorded",
+        &[
+            f("surface_id", Str),
+            f("action_id", Str),
+            f("client_action_id", Str),
+            f("kind", Str),
+            f("revision", Int),
+        ],
+    ),
     ev(
         "rule.hit",
         "a rule about text matched (what it changed, or why it failed)",
