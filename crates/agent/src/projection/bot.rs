@@ -14,6 +14,7 @@ pub(super) fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         at_ms,
         text: String::new(),
         status: Status::Running,
+        assessment: None,
         interrupted: false,
         original: None,
         provider_id: None,
@@ -145,6 +146,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) {
     let Item::Bot {
         text,
         status,
+        assessment,
         interrupted,
         original,
         provider_id,
@@ -198,25 +200,33 @@ pub(super) fn apply(item: &mut Item, e: &Event) {
                 Some("interrupted") => Status::Interrupted,
                 _ => Status::Done,
             };
+            *assessment = b
+                .get("assessment")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
             *duration_ms = num("duration_ms");
             let usage = b.get("usage").cloned().unwrap_or(Value::Null);
             *input = usage.get("input").and_then(Value::as_u64);
             *output = usage.get("output").and_then(Value::as_u64);
             if *status == Status::Failed {
-                *error = Some(Box::new(TurnError {
-                    kind: b
-                        .get("error_kind")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                    message: b
-                        .get("message")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned(),
-                }));
+                *error = Some(Box::new(turn_error_of(&b)));
             }
         }
         _ => {}
+    }
+}
+
+fn turn_error_of(b: &Value) -> TurnError {
+    TurnError {
+        kind: b
+            .get("error_kind")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        message: b
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
     }
 }
 

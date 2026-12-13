@@ -424,6 +424,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_bot_gone", "This Bot is gone"),
     ("err.flow_bot_no_answer", "The Bot gave no answer"),
     (
+        "err.flow_bot_unverified",
+        "The Bot made changes in this step without passing verification",
+    ),
+    (
         "err.flow_bot_stopped",
         "The Bot stopped in this step: someone stopped it, or it waited too long for an answer (an approval, whether to go on)",
     ),

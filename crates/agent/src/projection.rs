@@ -124,6 +124,10 @@ pub enum Item {
         text: String,
         /// How it stands.
         status: Status,
+        /// Deterministic task assessment from `turn.ended`, when present (INV-rule-3).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        assessment: Option<String>,
         /// Whether the text was cut short.
         interrupted: bool,
         /// What the model said, when the rules changed it (09-2, FR-rule-6).

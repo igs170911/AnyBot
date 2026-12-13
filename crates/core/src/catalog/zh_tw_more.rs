@@ -254,6 +254,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_bot_gone", "這個 Bot 已經不在了"),
     ("err.flow_bot_no_answer", "Bot 這一步沒有回答"),
     (
+        "err.flow_bot_unverified",
+        "Bot 這一步完成了改動，但沒有通過驗收檢查",
+    ),
+    (
         "err.flow_bot_stopped",
         "Bot 這一步停下來了：有人按了停止，或它在等人回答（核准、要不要繼續）太久沒人回",
     ),
