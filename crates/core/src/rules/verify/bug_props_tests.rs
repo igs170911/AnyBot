@@ -42,6 +42,7 @@ fn run() -> impl Strategy<Value = Run> {
             truncated: false,
             unseen: false,
             no_effect: false,
+            hash: None,
         })
 }
 
@@ -88,6 +89,7 @@ fn run_named(name: &str) -> Run {
         truncated: false,
         unseen: false,
         no_effect: false,
+        hash: None,
     }
 }
 
@@ -129,12 +131,34 @@ proptest! {
     }
 
     // bug: cad8e2a6
+    // INV-tool-6
+    #[test]
+    fn a_read_clears_an_edit_only_when_it_saw_what_the_edit_wrote(
+        wrote in "[a-f0-9]{8}",
+        saw in "[a-f0-9]{8}",
+    ) {
+        let edit = Run {
+            hash: Some(wrote.clone()),
+            ..run_named("edit_file")
+        };
+        let edit = Run {
+            path: Some("a.txt".to_owned()),
+            ..edit
+        };
+        let read = Run {
+            path: Some("a.txt".to_owned()),
+            hash: Some(saw.clone()),
+            ..run_named("read_file")
+        };
+        prop_assert_eq!(unverified(&[edit, read], "done"), wrote != saw);
+    }
+
     // INV-rule-1
     #[test]
     fn commands_alone_never_count_as_changing_anything(n in 0usize..5, terminal in any::<bool>(), ok in any::<bool>()) {
         let name = if terminal { "terminal" } else { "shell" };
         let runs: Vec<Run> = (0..n)
-            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false, path: None, command: Some("cat a.txt".to_owned()), seq: None, call_id: None, machine: None, truncated: false, unseen: false, no_effect: false })
+            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false, path: None, command: Some("cat a.txt".to_owned()), seq: None, call_id: None, machine: None, truncated: false, unseen: false, no_effect: false, hash: None })
             .collect();
         prop_assert!(!unverified(&runs, "done"));
     }

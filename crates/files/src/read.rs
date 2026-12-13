@@ -1,6 +1,7 @@
 //! `read_file`: a text file with line numbers.
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use super::{Files, arg_str, object, output, paths, suggest, words};
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
@@ -25,13 +26,13 @@ pub fn schema() -> Value {
 pub fn run(files: Files, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
     Box::pin(async move {
         match read(&files, &args, &ctx).await {
-            Ok(t) => ToolOutput::ok(t),
+            Ok((t, detail)) => ToolOutput::ok(t).with_detail(detail),
             Err(e) => ToolOutput::error(e),
         }
     })
 }
 
-async fn read(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, String> {
+async fn read(files: &Files, args: &Value, ctx: &ToolContext) -> Result<(String, Value), String> {
     let raw = arg_str(args, "path").ok_or_else(|| words::need("path"))?;
     let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
     let path = paths::resolve(&work, raw)?;
@@ -70,28 +71,28 @@ async fn read(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, 
         .map_or(DEFAULT_LINES, |n| {
             usize::try_from(n.max(1)).unwrap_or(DEFAULT_LINES)
         });
-    let out = numbered(&text, from, limit);
+    let (out, whole) = window(&text, from, limit, output::MAX_CHARS - NOTE_ROOM);
     let out = files.mask(&ctx.db, &out).await;
-    Ok(output::for_model(&ctx.db, &out))
+    let shown = output::for_model(&ctx.db, &out);
+    // a read that shows part of the file, or whose output was cut, cannot check an edit (INV-tool-4)
+    let partial = !whole || shown != out;
+    let digest = format!("{:x}", Sha256::digest(&bytes));
+    Ok((shown, json!({ "sha256": digest, "truncated": partial })))
 }
 
 /// Room kept under the cut for the note and for masked secrets.
 const NOTE_ROOM: usize = 1000;
 
 /// `limit` lines of `text` from line `from` (1-based), each with its number,
-/// as many whole lines as fit in what the model is given; the last line
-/// says how to read on.
-fn numbered(text: &str, from: usize, limit: usize) -> String {
-    numbered_within(text, from, limit, output::MAX_CHARS - NOTE_ROOM)
-}
-
-fn numbered_within(text: &str, from: usize, limit: usize, budget: usize) -> String {
+/// as many whole lines as fit in `budget` characters; the last line says how to
+/// read on. Also whether every line of the file is in it.
+fn window(text: &str, from: usize, limit: usize, budget: usize) -> (String, bool) {
     let total = text.lines().count();
     if total == 0 {
-        return words::EMPTY_FILE.to_owned();
+        return (words::EMPTY_FILE.to_owned(), from == 1);
     }
     if from > total {
-        return words::past_end(total);
+        return (words::past_end(total), false);
     }
     let (mut out, mut used, mut last) = (String::new(), 0usize, from - 1);
     for (i, line) in text.lines().enumerate().skip(from - 1).take(limit) {
@@ -114,17 +115,35 @@ fn numbered_within(text: &str, from: usize, limit: usize, budget: usize) -> Stri
     if last < total {
         out.push_str(&words::more_lines(total, from, last));
     }
-    out
+    (out, from == 1 && last == total)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn numbered(text: &str, from: usize, limit: usize) -> String {
+        window(text, from, limit, output::MAX_CHARS - NOTE_ROOM).0
+    }
+
+    fn numbered_within(text: &str, from: usize, limit: usize, budget: usize) -> String {
+        window(text, from, limit, budget).0
+    }
+
     #[test]
     fn a_short_file_is_shown_whole() {
         assert_eq!(numbered("a\nb\n", 1, 10,), "     1\ta\n     2\tb\n");
         assert_eq!(numbered("", 1, 10), words::EMPTY_FILE);
+    }
+
+    // INV-tool-6
+    #[test]
+    fn a_read_that_shows_part_of_the_file_is_partial() {
+        assert!(window("a\nb\n", 1, 10, 1000).1, "the whole file");
+        assert!(!window("a\nb\nc\n", 1, 2, 1000).1, "the limit cut it");
+        assert!(!window("a\nb\nc\n", 2, 10, 1000).1, "from line 2");
+        assert!(!window("a\nb\nccccc\n", 1, 10, 6).1, "the budget cut it");
+        assert!(!window("a\nb\n", 3, 10, 1000).1, "past the end");
     }
 
     #[test]

@@ -232,6 +232,7 @@ dependencies = [
  "nix 0.29.0",
  "portable-pty",
  "serde_json",
+ "sha2 0.10.9",
  "similar",
  "tokio",
  "vt100",

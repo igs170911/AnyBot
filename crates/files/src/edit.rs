@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use similar::{ChangeTag, TextDiff};
 
 use super::{Files, arg_str, object, paths, suggest, words};
@@ -102,6 +103,7 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
         "removed": removed,
         "diff": files.mask(&ctx.db, &shown_diff).await,
         "cut": diff.chars().count() > MAX_DIFF,
+        "sha256": format!("{:x}", Sha256::digest(after.as_bytes())),
     });
     Ok(ToolOutput::ok(text).with_detail(detail))
 }

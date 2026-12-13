@@ -107,6 +107,7 @@ mod tests {
             truncated: false,
             unseen: false,
             no_effect: false,
+            hash: None,
         }
     }
 
