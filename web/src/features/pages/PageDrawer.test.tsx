@@ -98,7 +98,7 @@ describe("PageDrawer", () => {
       "POST /pages": PAGE_1,
     });
 
-    const { container } = render(<PageDrawer threadId={7} />);
+    const { container } = render(<PageDrawer threadId={7} botId={1} />);
     expect(container.firstChild).toBeNull();
 
     // Non-page event is ignored
@@ -164,5 +164,18 @@ describe("PageDrawer", () => {
     await pagesApi.list({ bot: 1, q: "KPI", limit: 10 });
     await pagesApi.create({ title: "New", code: "<p>hi</p>" });
     expect(net.called("POST /pages")).toHaveLength(1);
+  });
+
+  it("lists the pages of its Bot, not only of this conversation", async () => {
+    fakeApi({ "GET /pages": { pages: [PAGE_1] } });
+    const list = vi.spyOn(pagesApi, "list");
+    openPageDrawer();
+    render(<PageDrawer threadId={7} botId={1} />);
+    await waitFor(() =>
+      expect(list).toHaveBeenCalledWith({ bot: 1, limit: 30 }),
+    );
+    expect(list).not.toHaveBeenCalledWith(
+      expect.objectContaining({ thread: 7 }),
+    );
   });
 });

@@ -4,7 +4,7 @@ export const pages = {
   search: "搜尋頁面",
   empty:
     "還沒有頁面。在對話裡請 Bot 做報告、儀表板或小工具時，它會把頁面放在這裡。",
-  drawerEmpty: "這段對話還沒有頁面",
+  drawerEmpty: "這個 Bot 還沒有頁面",
   version: "v{v}",
   versionsLabel: "版本",
   restore: "還原這版",

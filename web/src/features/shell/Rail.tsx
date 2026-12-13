@@ -50,11 +50,13 @@ export const VIEWS: {
   also?: string[];
 }[] = [
   { id: "memory", label: "shell.views.memory", Icon: Brain, ready: true },
+  // no rail entry (user, 12-13): pages belong to each Bot and open from its chat's 互動頁面 button;
+  // the route stays so old links and the detail pages still open
   {
     id: "pages",
     label: "shell.views.pages",
     Icon: LayoutTemplate,
-    ready: true,
+    ready: false,
   },
   {
     id: "outputs",
