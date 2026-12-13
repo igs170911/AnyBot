@@ -196,6 +196,10 @@ async fn key(page: &Page, name: &str) -> Result<()> {
     if !text.is_empty() {
         down["text"] = json!(text);
     }
+    // macOS binds Ctrl+A to the start of the line. Keep the tool's select-all shortcut.
+    if cfg!(target_os = "macos") && bits == 2 && code == "KeyA" {
+        down["commands"] = json!(["selectAll"]);
+    }
     page.input("Input.dispatchKeyEvent", down).await?;
     let mut up = base;
     up["type"] = json!("keyUp");

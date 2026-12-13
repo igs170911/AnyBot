@@ -37,15 +37,16 @@ async fn a_tab_does_not_say_headless() {
         hints.contains("Chromium") && !hints.contains("Headless"),
         "{hints}"
     );
-    // a window on a screen of its own, the same size as an ordinary desktop
-    let screen = page.evaluate("screen.width + 'x' + screen.height").await;
-    assert_eq!(
-        screen
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
-            .as_deref(),
-        Some("1920x1080")
-    );
+    // On macOS the off-screen window shares the host display (launch::own_screen).
+    let size = page
+        .evaluate("[screen.width, screen.height]")
+        .await
+        .unwrap();
+    if cfg!(target_os = "macos") {
+        assert!(size[0].as_u64().unwrap() > 0 && size[1].as_u64().unwrap() > 0);
+    } else {
+        assert_eq!(size, serde_json::json!([1920, 1080]));
+    }
     assert_eq!(c.browser().display(), anybot_browser::Display::Own);
     c.end().await;
 }
