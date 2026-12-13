@@ -39,6 +39,7 @@ pub(super) fn runs_of(events: &[Event]) -> Vec<Run> {
                         .is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
                     path: text("path"),
                     command: text("command"),
+                    seq: Some(e.seq),
                 });
             }
             _ => {}
@@ -105,6 +106,15 @@ mod tests {
         assert!(!first[1].ok, "a failed command is not a check");
         assert_eq!(first[2].action.as_deref(), Some("click"));
         assert!(!first[2].ok, "a denied call changed nothing");
+    }
+
+    // INV-rule-2
+    #[test]
+    fn a_run_names_the_event_that_ended_it() {
+        let mut ended = finished("c1", "edit_file", "done");
+        ended.seq = 42;
+        let runs = runs_of(&[call("c1", "edit_file", &json!({ "path": "a.txt" })), ended]);
+        assert_eq!(runs[0].seq, Some(42));
     }
 
     // INV-rule-2

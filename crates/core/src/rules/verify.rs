@@ -19,6 +19,17 @@ pub struct Run {
     pub path: Option<String>,
     /// The command a `shell` or `terminal` call ran, as the model wrote it.
     pub command: Option<String>,
+    /// The event that recorded how the call ended, when the record has one (INV-rule-2).
+    pub seq: Option<u64>,
+}
+
+/// A change the turn made that no later check cleared: what it touched, and the event that recorded it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenChange {
+    /// A file path, `browser page`, or `screen`.
+    pub target: String,
+    /// The event that recorded the change, when the record has one.
+    pub seq: Option<u64>,
 }
 
 /// What a change touched, so that only a check of the same thing clears it (INV-rule-1).
@@ -98,28 +109,47 @@ fn looks(r: &Run) -> bool {
     }
 }
 
+/// The changes of the turn that no later check cleared, oldest first.
+pub fn open_changes(runs: &[Run]) -> Vec<OpenChange> {
+    let mut open: Vec<(Subject, Option<u64>)> = Vec::new();
+    for r in runs.iter().filter(|r| r.ok) {
+        if is_command(r) {
+            open.retain(|(s, _)| !names(r, s));
+        } else if r.pictured && r.name == "computer" {
+            open.retain(|(s, _)| s.kind != Kind::Screen);
+        } else if looks(r) {
+            if let Some(s) = subject(r) {
+                open.retain(|(o, _)| *o != s);
+            }
+        } else if changes(r)
+            && let Some(s) = subject(r)
+            && !open.iter().any(|(o, _)| *o == s)
+        {
+            open.push((s, r.seq));
+        }
+    }
+    open.into_iter()
+        .map(|(s, seq)| OpenChange {
+            target: target_name(&s),
+            seq,
+        })
+        .collect()
+}
+
+fn target_name(s: &Subject) -> String {
+    match (s.kind, &s.path) {
+        (Kind::File, Some(path)) => path.clone(),
+        (Kind::File, None) => "(no path)".to_owned(),
+        (Kind::Page, _) => "browser page".to_owned(),
+        (Kind::Screen, _) => "screen".to_owned(),
+    }
+}
+
 /// Whether a change of the turn has no check of the same thing after it, and the answer does not say so.
 /// A command that ends well checks only the file it names; a change on the screen that came back with the
 /// picture after it was looked at already.
 pub fn unverified(runs: &[Run], answer: &str) -> bool {
-    let mut open: Vec<Subject> = Vec::new();
-    for r in runs.iter().filter(|r| r.ok) {
-        if is_command(r) {
-            open.retain(|s| !names(r, s));
-        } else if r.pictured && r.name == "computer" {
-            open.retain(|s| s.kind != Kind::Screen);
-        } else if looks(r) {
-            if let Some(s) = subject(r) {
-                open.retain(|o| *o != s);
-            }
-        } else if changes(r)
-            && let Some(s) = subject(r)
-            && !open.contains(&s)
-        {
-            open.push(s);
-        }
-    }
-    !open.is_empty() && !words::UNVERIFIED_SAID.iter().any(|w| answer.contains(w))
+    !open_changes(runs).is_empty() && !words::UNVERIFIED_SAID.iter().any(|w| answer.contains(w))
 }
 
 #[cfg(test)]
@@ -137,6 +167,7 @@ mod tests {
             pictured: false,
             path: None,
             command: None,
+            seq: None,
         }
     }
 
@@ -152,6 +183,23 @@ mod tests {
             command: Some(text.into()),
             ..run("shell", None, true)
         }
+    }
+
+    // INV-rule-1
+    #[test]
+    fn an_open_change_names_the_event_that_recorded_it() {
+        let edit = Run {
+            seq: Some(7),
+            ..file("edit_file", "a.txt")
+        };
+        assert_eq!(
+            open_changes(std::slice::from_ref(&edit)),
+            vec![OpenChange {
+                target: "a.txt".into(),
+                seq: Some(7)
+            }]
+        );
+        assert!(open_changes(&[edit, file("read_file", "a.txt")]).is_empty());
     }
 
     // FR-rule-18
