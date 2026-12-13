@@ -59,7 +59,7 @@ export function BotRow(props: {
         selectItem(ops, answer),
         quoteItem(ops, answer, props.who?.name),
         plainItem(answer),
-        saveNoteItem(answer, props.who?.id),
+        saveNoteItem(answer, props.who?.id, ops.threadId, shown.seq),
         ...scheduleItems(ops, answer),
       );
     if (can)

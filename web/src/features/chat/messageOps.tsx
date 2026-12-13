@@ -110,7 +110,12 @@ export function scheduleItems(ops: MessageOps, text: string): MenuItem[] {
 }
 
 /** 「⋯ › 存成記憶筆記」: turns a reply into a searchable memory note. */
-export function saveNoteItem(text: string, botId?: number): MenuItem {
+export function saveNoteItem(
+  text: string,
+  botId: number | undefined,
+  threadId: number | null,
+  seq: number,
+): MenuItem {
   const plain = plainLines(text).trim();
   const first = plain.split("\n")[0]?.trim() || "Note";
   const title = first.length > 48 ? `${first.slice(0, 48)}…` : first;
@@ -119,7 +124,16 @@ export function saveNoteItem(text: string, botId?: number): MenuItem {
     label: t("chat.menu.saveNote"),
     icon: BookmarkPlus,
     run: () => {
-      void saving(() => memoryApi.create(title, text.trim(), botId));
+      void saving(() =>
+        memoryApi.create(
+          title,
+          text.trim(),
+          botId,
+          threadId === null
+            ? undefined
+            : { source_thread_id: threadId, source_event_seq: seq },
+        ),
+      );
     },
   };
 }

@@ -203,8 +203,12 @@ export const memoryApi = {
     request<MemoryList>("GET", `/memory${query(f, where)}`),
   note: (id: number) => request<NoteDetail>("GET", `/memory/${id}`),
   /** A new note: of `bot` when given, else shared with every Bot. */
-  create: (title: string, body: string, bot?: number) =>
-    request<NoteSummary>("POST", "/memory", { title, body, bot }),
+  create: (
+    title: string,
+    body: string,
+    bot?: number,
+    source?: { source_thread_id: number; source_event_seq: number },
+  ) => request<NoteSummary>("POST", "/memory", { title, body, bot, ...source }),
   update: (id: number, edit: NoteEdit) =>
     request<NoteSummary>("PUT", `/memory/${id}`, edit),
   remove: (id: number) =>
