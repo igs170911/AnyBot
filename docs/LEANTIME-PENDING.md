@@ -144,3 +144,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前：`an_open_goal_cannot_have_its_criteria_dropped_from_the_notes` 失敗（第二次筆記被寫入，紅燈）；單元測試 `an_open_goal_keeps_its_goal_and_criteria_but_may_gain_lines` 失敗於「已通過的目標」的斷言（測試寫錯，已修為 `VERIFIED_MARK`）。修之後：`cargo test -p anybot-agent` 438 通過、7 忽略；`cargo test -p anybot-tools` 82 通過；屬性測試兩條通過；`make check-fast` 通過（invariants 62 條）。</p>
 <p><b>未做</b>：StepIntent 的完整欄位與 kind 推導；「大量建立子步驟」的規避（目前只擋改驗收，不限制新增步驟數）；`host.rs` 的遠端請求路徑沒有掛這道檢查（那條路徑目前只用於 ask，不會執行 `work_notes`）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-contract-30d5）</p>
+
+## 待搬：Master Plan M1 (S-6，第二步) — 每個工具呼叫的 StepIntent（最小版）
+
+**狀態**：StepIntent 的最小版完成：每個工具呼叫的 `tool.call` 都帶 `step`，`kind` 由工具名和參數推導（只看是 `observe`，其他是 `act`），`id` 是呼叫編號。S-6 還沒完成：完整欄位（`criterion_ids`、`target_refs`、`depends_on`、`evidence_refs`、`budget_ref`）、模型提供的語意欄位、以及 `verify`／`deliver` 種類都還沒做，等 S-7／S-9 需要時再接。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/looks.rs`（`step_kind`，與 `only_looks` 同一套判斷）、`crates/core/src/lib.rs`（匯出）、`crates/core/src/events/kinds.rs`（`tool.call` 註冊選填欄位 `step`）、`crates/agent/src/turn/exec.rs`（`admit` 在 `tool.call` 寫入 `step`）、`crates/agent/src/turn/exec_tests.rs`（回合測試）、`web/src/lib/generated/events.ts`（`make gen-types` 產生）、`docs/INVARIANTS.md`（INV-step-2）。</p>
+<p><b>決定</b>：(1) `kind` 只用 `observe`／`act` 兩種，因為只能從工具名和參數推導；`verify`、`deliver` 需要模型或更多上下文，留到後面。(2) `work_notes` 這類記錄用的呼叫算 `act`，因為它會改變狀態；欄位只描述呼叫做什麼，不評斷價值。(3) `step_id` 直接用呼叫編號，不另外編號，避免一個新的計數器需要跨重試保持一致。(4) 不呼叫模型、不多讀一次資料庫。(5) 沒有用 `tool.call` 既有的 `kind` 欄位，那個欄位是工具的 UI 種類。</p>
+<p><b>舊版對照</b>：無（主計畫 S-6）。</p>
+<p><b>驗證</b>：修之前：`every_call_says_whether_it_only_looks_or_acts` 失敗（`step` 為空，紅燈）。修之後：該測試通過；`a_call_is_an_observation_when_it_only_looks_and_an_act_otherwise` 通過；`cargo test -p anybot-agent` 439 通過、7 忽略；`cargo test -p anybot-core` 98 通過；`make check-fast` 通過（invariants 63 條）。</p>
+<p><b>未做</b>：`host.rs` 與 `exec.rs` 另外兩處 `tool.call` 的發出點（遠端與 ask 路徑）還沒寫 `step`；`criterion_ids` 等欄位。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-intent-30d5）</p>

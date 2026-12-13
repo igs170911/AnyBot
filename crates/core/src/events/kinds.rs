@@ -207,6 +207,7 @@ const TOOL: [EventDef; 7] = [
             f("name", Str),
             f("args", Any),
             opt("kind", Str),
+            opt("step", Any),
         ],
     ),
     ev("tool.started", "a tool starts running", &[f("id", Str)]),
