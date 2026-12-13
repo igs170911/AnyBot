@@ -428,3 +428,17 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：`external_effect` 動作一律禁止由前端 `confirmed: true` 直通，強制必須走既有 PermissionGate；相同 `client_action_id` + 相同 payload 回傳原 `seq` 且 `idempotent_replay: true`，不同 payload 回 409。</p>
 <p><b>舊版對照</b>：無（主計畫 U-5 / U-6）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-server api::ui_surfaces` 4 通過；`vitest run src/lib/uiSurfaceProject.test.ts` 1 通過；`make check-fast` 通過（92 invariants）。</p>
+
+## 待搬：Master Plan M5 (U-7～U-9、W-4) 第二批 — 審核與缺口盤點（Leantime 連不上：http://10.0.0.25:8090 不通）
+
+**狀態**：第二批只完成 U-8 的安全審核；U-7 已在 main（前面的提交），U-9 與 W-4 還缺規格，票不設 2、不假裝完成。規格頁（wiki 19／20）連不上，沒有依據的部分不猜，寫在下面「卡住」。
+
+<p><b>改了</b>：`crates/server/src/api/mcp/app_tests.rs`（新測試 `a_sandboxed_screen_cannot_spoof_the_persons_yes`）、`docs/INVARIANTS.md`（新增 `INV-mcp-1`）。</p>
+<p><b>決定</b>：MCP App 的 `app/call` 會把 `confirmed` 交給工具呼叫。審核結果：沙箱 iframe 是 `sandbox="allow-scripts"`（不同源），它的寄出請求帶 `Origin: null`；`auth/guard.rs` 的 `same_origin` 對有 `Origin` 而不同源的寫入一律 403，session cookie 是 `SameSite=Strict`，所以 iframe 無法直接偽造 `confirmed`。`confirmed` 只能經由宿主頁的同源確認對話框送出。這次不改程式，只把這個保證用測試和不變量釘住。</p>
+<p><b>舊版對照</b>：無（主計畫 U-8）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::mcp::app_tests` 4 通過（新測試在修改前就通過，代表既有行為正確，不是修 bug）；`node scripts/check-invariants.mjs` 93 條；`make check-fast` 通過。</p>
+<p><b>未做／發現</b>：(1) 宿主頁的確認對話框只顯示工具名稱，不顯示參數，使用者在確認時看不到會寫入什麼；(2) `confirmed` 仍是請求欄位，非瀏覽器客戶端（有 session 的程式）可以直接送；如果要求「沒有人按確認就不執行」，要改成伺服器發的一次性核准憑證（和閘門的 permit 同樣的做法），這會改 API 合約，要先決定。</p>
+
+<p><b>卡住（需要規格）</b>：(a) U-8 的 A2UI 橋接（最小原生目錄對應）：規格在 wiki 20，連不上，沒有依據不寫；(b) U-9「Save as note」聊天動作、Pages／Artifacts 的版本化格式與 source refs（附加式遷移）：目前 `pages.rs` 已有版本與還原，`note_export.rs` 已有帶 YAML frontmatter 的匯出（INV-note-1／2），但規格要的欄位與 fallback 行為看不到；(c) W-4 端對端（筆記 → 工作區 → 搜尋）：要先有 (b) 的確定格式。</p>
+<p><b>給你驗收</b>：尚未。請確認 (1) 確認對話框要不要顯示參數，(2) 要不要改成伺服器核准憑證，(3) 能不能連上 Leantime 或給 wiki 20 的 A2UI 與 U-9 段落，我再接著做。</p>
+<p><b>commit</b>：19c39bcc（測試與不變量）</p>
