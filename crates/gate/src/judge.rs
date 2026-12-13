@@ -2,6 +2,7 @@
 //! contains and the rules, with no database and no waiting.
 
 use anybot_core::Mode;
+use anybot_core::risk::{Risk, RiskInput, classify};
 use anybot_store::GateRule;
 use serde_json::Value;
 
@@ -83,6 +84,33 @@ impl Judgement {
             machine: "host".into(),
             unreadable: None,
         }
+    }
+
+    /// Deterministic risk tier for this judgement (R-C, INV-risk-2).
+    #[must_use]
+    pub fn risk(&self) -> Risk {
+        let in_scope = self.outcome != Outcome::Block && self.why != Why::OwnData;
+        let unknown = matches!(
+            self.why,
+            Why::Unreadable | Why::Error | Why::NoSandbox | Why::Loosen
+        ) || self.results.is_empty()
+            || self
+                .results
+                .iter()
+                .any(|(a, _)| matches!(a.category, "mcp" | "command"));
+        let side_effect = self.results.iter().any(|(a, _)| {
+            !matches!(
+                (a.category, a.action),
+                ("file" | "anybot", "read") | ("screen", "look") | ("secret", "list")
+            )
+        });
+        let reversible = self.outcome == Outcome::Allow && !unknown;
+        classify(RiskInput {
+            in_scope,
+            side_effect,
+            reversible,
+            unknown,
+        })
     }
 
     /// The ids of the rules that matched any action.

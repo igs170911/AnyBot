@@ -249,3 +249,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 T-7、S-10 反例 1）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent repeated_no_progress` 1 通過；`make check-fast` 通過（invariants 71 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-rest-30d5）</p>
+
+## 待搬：Master Plan M1/M2 (R-C.2) — 權限閘 Judgement 接入確定性風險分級
+
+**狀態**：在 `crates/gate/src/judge.rs` 新增 `Judgement::risk()`，透過 `anybot_core::risk::classify` 將每個權限判斷映射到 `R0`–`R3`：`Block`／`OwnData` 永遠為 `R3`，無法解析、無沙盒、錯誤、MCP 與 shell 指令永遠不自動降為低風險（至少 `R2`）。票不設 2。
+
+<p><b>改了</b>：`crates/gate/src/judge.rs`（`Judgement::risk`）、`crates/gate/src/judge/tests.rs`（`judgement_risk_maps_broken_and_shell_to_r2_and_denied_to_r3`）、`docs/INVARIANTS.md`（INV-risk-2）。</p>
+<p><b>決定</b>：直接掛在 `Judgement` 上，不更動既有權限模式與規則比對，確保所有 gate 呼叫端都能取得一致的風險分級。</p>
+<p><b>舊版對照</b>：無（主計畫 R-5 Slice C）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-gate` 155 通過；`make check-fast` 通過（invariants 72 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-rest-30d5）</p>
