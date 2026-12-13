@@ -41,6 +41,7 @@ mod storage;
 mod tasks;
 mod threads;
 mod try_it;
+mod ui_surfaces;
 mod update;
 mod workdir;
 
@@ -95,6 +96,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(pages::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
+        .merge(ui_surfaces::routes())
         .merge(search::routes())
         .merge(secrets::routes())
         .merge(skills::routes())

@@ -170,6 +170,7 @@ const TURN: [EventDef; 16] = [
             f("client_action_id", Str),
             f("kind", Str),
             f("revision", Int),
+            opt("payload", Any),
         ],
     ),
     ev(

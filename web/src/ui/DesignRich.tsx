@@ -22,6 +22,24 @@ import { Widget } from "./markdown/widget/Widget";
 import { WidgetDrawing } from "./markdown/widget/WidgetDrawing";
 import { McpAppFrame } from "./mcpApp/McpAppFrame";
 import { SAMPLE_PAGE, sampleCall } from "./mcpApp/sample";
+import { UiSurfaceView } from "./UiSurfaceView";
+
+const SAMPLE_SURFACE = {
+  schema_version: 1 as const,
+  surface_id: "design-sample",
+  revision: 1,
+  title: "Comparison",
+  fallback_text: "A vs B",
+  root: "root",
+  nodes: [
+    { id: "root", type: "stack" as const, children: ["stat1"] },
+    {
+      id: "stat1",
+      type: "stat" as const,
+      props: { label: "Plan A", value: "$120" },
+    },
+  ],
+};
 
 const PICTURE = "/icon-192.png";
 const WIDGET =
@@ -167,6 +185,7 @@ export function DesignRich() {
         <Workbook url="/design-sample.xlsx" />
         <h2>{t("ui.design.filesMore")}</h2>
         <DesignFiles />
+        <UiSurfaceView spec={SAMPLE_SURFACE} />
       </section>
     </>
   );

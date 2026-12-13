@@ -33,7 +33,7 @@ export type UiSurfaceUpdatedBody = { surface_id: string; revision: number; base_
 /** `ui.surface.removed` (v1): a native UI surface was removed */
 export type UiSurfaceRemovedBody = { surface_id: string };
 /** `ui.action.recorded` (v1): a user interaction on a native UI surface was recorded */
-export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number };
+export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number; payload?: unknown | null };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
 export type RuleHitBody = { rule: number; phase: string; how: string; from?: string | null; to?: string | null; error?: string | null };
 /** `text.delta` (v1): more text of the answer */
