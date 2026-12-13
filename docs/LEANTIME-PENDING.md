@@ -239,3 +239,23 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 T-4）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core` 113 通過、`cargo test -p anybot-provider` 173 通過、`cargo test -p anybot-agent` 443 通過（7 忽略）、`make check-fast` 通過（invariants 70 條）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M2 (T-7／S-7.2) — 連續無進展觸發卡住提示與安全暫停
+
+**狀態**：將 `StepLog` 追蹤的 `no_progress_streak` 接到 `Tracker`（`stuck_no_progress`）：即使模型換不同參數、工具回傳不同時間戳，只要連續 `stuck_count` 次沒有新證據，就會觸發換方法提示，再無進展則安全暫停。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/looping/stuck.rs`（`no_progress` 欄位、`set_no_progress`、`stuck_no_progress` 判定）、`crates/agent/src/turn/step_log.rs`（`no_progress_streak`）、`crates/agent/src/turn/batch.rs`（同步 `no_progress_streak` 到 `Tracker`）、`crates/agent/src/turn/exec_tests/steps_tests.rs`（`repeated_no_progress_with_varying_args_triggers_stuck_hint`）、`docs/INVARIANTS.md`（INV-prog-2）。</p>
+<p><b>決定</b>：直接沿用既有的 `Tracker`（先 `Stuck::Change` 提示換方法，再 `Stuck::Ask` 暫停卡），不增加 `turn.rs`／`machine.rs` 行數，也不另建平行卡住機制。</p>
+<p><b>舊版對照</b>：無（主計畫 T-7、S-10 反例 1）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent repeated_no_progress` 1 通過；`make check-fast` 通過（invariants 71 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-rest-30d5）</p>
+
+## 待搬：Master Plan M1/M2 (R-C.2) — 權限閘 Judgement 接入確定性風險分級
+
+**狀態**：在 `crates/gate/src/judge.rs` 新增 `Judgement::risk()`，透過 `anybot_core::risk::classify` 將每個權限判斷映射到 `R0`–`R3`：`Block`／`OwnData` 永遠為 `R3`，無法解析、無沙盒、錯誤、MCP 與 shell 指令永遠不自動降為低風險（至少 `R2`）。票不設 2。
+
+<p><b>改了</b>：`crates/gate/src/judge.rs`（`Judgement::risk`）、`crates/gate/src/judge/tests.rs`（`judgement_risk_maps_broken_and_shell_to_r2_and_denied_to_r3`）、`docs/INVARIANTS.md`（INV-risk-2）。</p>
+<p><b>決定</b>：直接掛在 `Judgement` 上，不更動既有權限模式與規則比對，確保所有 gate 呼叫端都能取得一致的風險分級。</p>
+<p><b>舊版對照</b>：無（主計畫 R-5 Slice C）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-gate` 155 通過；`make check-fast` 通過（invariants 72 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-rest-30d5）</p>

@@ -143,3 +143,14 @@ fn deleting_a_workflow_asks_even_with_the_tool_allowed() {
     assert_eq!((j.outcome, j.why), (Outcome::Ask, Why::NoRule));
     assert_eq!(j.results[0].0.target, "workflow:delete");
 }
+
+// INV-risk-2
+#[test]
+fn judgement_risk_maps_broken_and_shell_to_r2_and_denied_to_r3() {
+    assert_eq!(Judgement::broken(Mode::Rules).risk(), Risk::R2);
+    let shell = sh(Mode::Rules, "ls");
+    assert_eq!(shell.risk(), Risk::R2);
+    let mut denied = shell;
+    denied.outcome = Outcome::Block;
+    assert_eq!(denied.risk(), Risk::R3);
+}
