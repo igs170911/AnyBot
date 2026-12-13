@@ -181,3 +181,21 @@ describe("tables", () => {
     );
   });
 });
+
+it("makes a plain answer checklist usable immediately and keeps independent items", () => {
+  const { rerender } = render(<Markdown text={"- [ ] Review\n- [x] Send"} />);
+  const review = screen.getByRole("checkbox", {
+    name: "Review",
+  }) as HTMLInputElement;
+  fireEvent.click(review);
+  expect(review.checked).toBe(true);
+  expect(
+    (screen.getByRole("checkbox", { name: "Send" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  rerender(<Markdown text={"- [ ] Archive"} />);
+  expect(
+    (screen.getByRole("checkbox", { name: "Archive" }) as HTMLInputElement)
+      .checked,
+  ).toBe(false);
+});

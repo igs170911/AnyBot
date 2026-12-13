@@ -117,4 +117,9 @@ const PARTS =
   ".ab-diff-del{background:var(--st-error-bg);color:var(--st-error)}";
 
 /** Everything the widget page is styled with. */
-export const KIT_CSS = PLAIN + PARTS;
+const INLINE =
+  "body>ab-card:only-child:not([tone]),body>ab-checklist:only-child{border:0;padding:0;margin:0}" +
+  "ab-card>ab-checklist:last-child{margin-bottom:0;padding-bottom:0}" +
+  ".ab-check-row{padding-block:2px}.ab-check-row input{width:1.05em;height:1.05em;margin:0}";
+
+export const KIT_CSS = PLAIN + PARTS + INLINE;

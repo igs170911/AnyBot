@@ -32,6 +32,7 @@
 }
 
 .md .md-diagram-tools {
+  gap: var(--s1);
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;

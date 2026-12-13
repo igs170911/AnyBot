@@ -7,7 +7,15 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Children,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAlert from "remark-github-blockquote-alert";
@@ -101,6 +109,24 @@ function makeComponents(at: Arriving, bots: MentionBot[]): Components {
         if (bot) return <Mention bot={bot}>{children}</Mention>;
       }
       return <SafeLink href={href}>{children}</SafeLink>;
+    },
+    li: ({ node, className, children }) => {
+      const task =
+        className === "task-list-item" ? node?.children[0] : undefined;
+      if (task?.type !== "element" || task.tagName !== "input")
+        return <li className={className}>{children}</li>;
+      const rest = Children.toArray(children).slice(1);
+      const text = textOf(node).trim();
+      return (
+        <li className={className} key={text}>
+          <input
+            type="checkbox"
+            aria-label={text}
+            defaultChecked={Boolean(task.properties.checked)}
+          />
+          {rest}
+        </li>
+      );
     },
     table: ({ children }) => <Table>{children}</Table>,
     th: ({ children }) => <Th>{children}</Th>,
