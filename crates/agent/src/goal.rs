@@ -10,3 +10,6 @@ pub(crate) mod digest;
 pub(crate) mod mode;
 pub(crate) mod notes;
 pub(crate) mod verdict;
+
+#[cfg(test)]
+mod notes_props_tests;

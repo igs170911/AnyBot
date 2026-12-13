@@ -131,6 +131,9 @@ impl Turn<'_> {
         if let Some(text) = self.plan_refusal(&call.name, &args) {
             return over(self.finished(call, "denied", &text, began).await?);
         }
+        if let Some(text) = self.notes_refusal(&call.name, &args).await? {
+            return over(self.finished(call, "denied", &text, began).await?);
+        }
         // the same call made again and again is not made once more: the model must change its way (#564)
         if self.tracker.refuses(&call.name, &call.args_json) {
             let text = crate::words::REPEAT_REFUSED;
