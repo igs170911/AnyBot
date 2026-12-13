@@ -411,3 +411,11 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：離線重播只消費脫敏的固定 fixture 結果，不碰外部副作用、不用真秘密、不預設打付費模型；產生 `removal_candidate` 一律帶 `requires_review: true`，不自動停用規則。</p>
 <p><b>舊版對照</b>：無（主計畫 R-9）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core rule_ablation` 4 通過；`cargo test -p anybot-server api::ablation` 3 通過；`make check-fast` 通過（91 invariants）。</p>
+
+## 待搬：M4–M6 部分完成狀態（使用者 12-13 指示：先完成部分）
+
+**狀態**：部分完成，**未結案**。M4–M6 不標為完成；等有 husky 的環境跑完整 `make check-all` 並全綠後才結案。
+
+<p><b>已完成</b>：R-D 人工 reconcile（`INV-op-5`）；對話頁 `UiSurfaceView` 掛載與自動呈現閉環（`INV-ui-5`，含 `web/e2e/ui-surface.spec.ts`）；60 題自然提問評測與真實 Grok 兩組對照（`target/ui-eval/`）；M6 離線 A/B 重播（`INV-ablation-3`）。</p>
+<p><b>未完成／阻礙</b>：本機沒有 husky 的 `husky.url`／`husky.key`，依賴 husky 的真測試與 e2e 規格會失敗；`expand.spec.ts` 的 `desktop-post-log-bot-filter covers its neighbour` 既有失敗；真桌面與覆蓋率未在本機跑；PR CI 狀態查無資料。</p>
+<p><b>PR</b>：https://github.com/igs170911/AnyBot/pull/32</p>
