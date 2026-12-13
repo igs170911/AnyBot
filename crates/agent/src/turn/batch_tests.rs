@@ -1,5 +1,5 @@
-//! Tests of one step's calls: side by side, cancelled after a refusal, and
-//! several JSON objects in one call (#292).
+//! Tests of one step's calls: side by side, in order when they share a file, a
+//! command or a one-at-a-time tool, and cancelled after a refusal.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::loop_tests::Order;
-use crate::test_support::lp::lp;
+use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, results_in};
 use anybot_provider::{Part, Request};
 
@@ -153,34 +153,99 @@ async fn after_a_refusal_the_later_calls_are_cancelled_with_a_result_each() {
     assert_eq!(l.ended().await["reason"], "done");
 }
 
+// FR-loop-4
+// INV-tool-2
 #[tokio::test]
-async fn a_call_with_several_json_objects_runs_one_and_says_so() {
-    let p = Probe::ok("look");
-    let rule = |r: &Request| {
-        if results_in(r) == 0 {
-            let mut reply = Reply::calls(&[]);
-            reply.events.insert(
-                0,
-                anybot_provider::Event::ToolCall {
-                    id: "x1".into(),
-                    name: "look".into(),
-                    args_json: r#"{"a":1}{"a":2}"#.into(),
-                },
-            );
-            reply
-        } else {
-            Reply::text("好")
-        }
-    };
-    let l = lp("par-json", vec![p.clone()], None, rule).await;
-    l.say("c1", "看").await;
+async fn a_shell_after_a_write_in_one_step_waits_for_the_write() {
+    let e = Probe::slow("edit_file", Duration::from_millis(120));
+    let s = Probe::running("shell", Duration::from_millis(120));
+    let rule = step_of(vec![
+        ("a", "edit_file", json!({ "path": "f.txt" })),
+        ("b", "shell", json!({ "command": "cat f.txt" })),
+    ]);
+    let l = lp("par-write-then-shell", vec![e, s], None, rule).await;
+    l.say("c1", "改再看").await;
     l.wait("turn.ended", 1).await;
-    assert_eq!(p.count(), 1);
-    assert_eq!(p.args_seen.lock().unwrap()[0], json!({ "a": 1 }));
-    let f = l.bodies("tool.finished").await;
-    let text = f[0]["text"].as_str().unwrap();
+    let order = order_of(&l).await;
     assert!(
-        text.starts_with("結果") && text.contains("2 段 JSON"),
-        "{text}"
+        at(&order, "tool.finished", "a") < at(&order, "tool.started", "b"),
+        "{order:?}"
     );
+}
+
+// FR-loop-4
+// INV-tool-2
+#[tokio::test]
+async fn a_write_after_a_shell_in_one_step_waits_for_the_shell() {
+    let e = Probe::slow("edit_file", Duration::from_millis(120));
+    let s = Probe::running("shell", Duration::from_millis(120));
+    let rule = step_of(vec![
+        ("a", "shell", json!({ "command": "ls" })),
+        ("b", "edit_file", json!({ "path": "f.txt" })),
+    ]);
+    let l = lp("par-shell-then-write", vec![e, s], None, rule).await;
+    l.say("c1", "看再改").await;
+    l.wait("turn.ended", 1).await;
+    let order = order_of(&l).await;
+    assert!(
+        at(&order, "tool.finished", "a") < at(&order, "tool.started", "b"),
+        "{order:?}"
+    );
+}
+
+// FR-loop-4
+// INV-tool-2
+#[tokio::test]
+async fn the_same_file_spelled_two_ways_runs_one_after_the_other() {
+    let e = Probe::slow("edit_file", Duration::from_millis(120));
+    let rule = step_of(vec![
+        ("a", "edit_file", json!({ "path": "./f.txt" })),
+        ("b", "edit_file", json!({ "path": "f.txt" })),
+    ]);
+    let l = lp("par-alias", vec![e], None, rule).await;
+    l.say("c1", "改").await;
+    l.wait("turn.ended", 1).await;
+    let order = order_of(&l).await;
+    assert!(
+        at(&order, "tool.finished", "a") < at(&order, "tool.started", "b"),
+        "{order:?}"
+    );
+}
+
+// FR-loop-4
+#[tokio::test]
+async fn a_read_of_another_file_runs_beside_a_write() {
+    let e = Probe::slow("edit_file", Duration::from_millis(120));
+    let r = Probe::slow("read_file", Duration::from_millis(120));
+    let rule = step_of(vec![
+        ("a", "edit_file", json!({ "path": "g.txt" })),
+        ("b", "read_file", json!({ "path": "f.txt" })),
+    ]);
+    let l = lp("par-read-beside", vec![e, r], None, rule).await;
+    l.say("c1", "改讀").await;
+    l.wait("turn.ended", 1).await;
+    let order = order_of(&l).await;
+    assert!(
+        at(&order, "tool.started", "b") < at(&order, "tool.finished", "a"),
+        "{order:?}"
+    );
+}
+
+async fn order_of(l: &L) -> Vec<(String, String)> {
+    l.events()
+        .await
+        .into_iter()
+        .filter(|e| e.data.kind == "tool.started" || e.data.kind == "tool.finished")
+        .map(|e| {
+            let b: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
+            (e.data.kind, b["id"].as_str().unwrap().to_owned())
+        })
+        .collect()
+}
+
+fn at(order: &[(String, String)], kind: &str, id: &str) -> usize {
+    order
+        .iter()
+        .position(|(k, i)| k == kind && i == id)
+        .unwrap()
 }

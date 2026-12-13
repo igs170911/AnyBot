@@ -10,11 +10,24 @@ pub fn no_such_tool(name: &str) -> String {
 pub fn denied(why: &str) -> String {
     format!("被拒絕：{why}")
 }
-pub fn several_json(n: usize) -> String {
-    format!(
-        "【提醒】這個呼叫的參數裡有 {n} 段 JSON，只執行了最合理的一段，其餘 {} 段沒有執行。下次一件事一個呼叫，分成好幾個呼叫。",
-        n - 1
-    )
+/// A call whose arguments were several JSON objects: nothing ran, the model sends one object per call.
+pub fn several_args(n: usize) -> String {
+    serde_json::json!({
+        "error": "several_json_objects",
+        "count": n,
+        "repair_hint": "send exactly one JSON object as the arguments",
+    })
+    .to_string()
+}
+/// A call whose arguments break the tool's schema: nothing ran; the field and what it should be.
+pub fn invalid_arguments(field: &str, expected: &str) -> String {
+    serde_json::json!({
+        "error": "invalid_arguments",
+        "field": field,
+        "expected": expected,
+        "repair_hint": "fix the named field and call the tool again",
+    })
+    .to_string()
 }
 pub const CANCELLED_AFTER_DENY: &str = "因為前面的呼叫被拒絕，這個呼叫取消了，沒有執行。";
 
@@ -325,8 +338,10 @@ mod tests {
     }
 
     #[test]
-    fn several_json_says_how_many_were_left_out() {
-        assert!(several_json(3).contains("3 段 JSON") && several_json(3).contains("其餘 2 段"));
+    fn refusals_for_the_model_are_machine_readable() {
+        assert!(several_args(3).contains("\"count\":3"));
+        let bad = invalid_arguments("lines", "integer");
+        assert!(bad.contains("\"field\":\"lines\"") && bad.contains("\"expected\":\"integer\""));
     }
 
     #[test]

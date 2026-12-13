@@ -1,7 +1,8 @@
 //! Running the calls of one step: the gate decides one call at a time, in
 //! order; each call it lets through starts at once and runs beside the others,
-//! except that calls naming the same path wait for each other, and so do the
-//! calls of a tool that works one shared thing (the screen, the browser page). After a refusal
+//! unless its footprint (see `footprint.rs`) says it must wait: a call on the
+//! same file waits for it, a call whose footprint is unknown runs alone, and a
+//! tool that works one shared thing runs its calls in order. After a refusal
 //! the step's later calls are cancelled, each with a result of its own.
 
 use std::collections::HashMap;
@@ -11,33 +12,31 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use anybot_provider::Part;
-use serde_json::Value;
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, RwLock, mpsc};
 
 use super::exec::{Admit, Ran, Ready};
+use super::footprint::{Footprint, Hold, Resource, of};
 use super::machine::{End, Phase};
 use super::{Call, Turn};
 use crate::error::Result;
 
 type Running<'a> = Pin<Box<dyn Future<Output = (usize, Result<Ran>)> + Send + 'a>>;
 
-/// One lock per path named by a call of the step.
+/// The step's lock (shared by the calls that may run beside each other, taken
+/// alone by a call of unknown footprint), and one lock per resource.
 #[derive(Default)]
-struct PathLocks(std::sync::Mutex<HashMap<String, Arc<Mutex<()>>>>);
+struct Locks {
+    step: RwLock<()>,
+    resources: std::sync::Mutex<HashMap<Resource, Arc<Mutex<()>>>>,
+}
 
-impl PathLocks {
-    fn of(&self, path: &str) -> Arc<Mutex<()>> {
-        crate::agent::lock(&self.0)
-            .entry(path.to_owned())
+impl Locks {
+    fn of(&self, resource: &Resource) -> Arc<Mutex<()>> {
+        crate::agent::lock(&self.resources)
+            .entry(resource.clone())
             .or_default()
             .clone()
     }
-}
-
-/// The path a call works on, if its arguments name one.
-fn path_of(args: &Value) -> Option<String> {
-    let p = args.get("path")?.as_str()?.trim();
-    (!p.is_empty()).then(|| p.trim_end_matches('/').to_owned())
 }
 
 /// Poll every running call, taking in new ones from `rx`, until `rx` is
@@ -77,7 +76,7 @@ impl Turn<'_> {
     /// model asked for them.
     pub(super) async fn run_tools(&mut self, calls: Vec<Call>) -> Result<Phase> {
         let me: &Self = self;
-        let locks = PathLocks::default();
+        let locks = Locks::default();
         let (tx, rx) = mpsc::unbounded_channel::<Running<'_>>();
         let check = async {
             let mut over: Vec<(usize, Result<Ran>)> = Vec::new();
@@ -121,15 +120,20 @@ impl Turn<'_> {
         self.collect(calls, by_index)
     }
 
-    /// Run one call after the earlier calls naming the same path, or of the same one-at-a-time tool (three `type`
-    /// calls of one step clicking and typing at once put the words in each other's fields).
-    async fn run_locked(&self, i: usize, ready: Ready, locks: &PathLocks) -> (usize, Result<Ran>) {
-        let key = if ready.tool.one_at_a_time() {
-            Some(format!("\0tool:{}", ready.tool.name()))
-        } else {
-            path_of(&ready.args)
+    /// Run one call once the calls it must wait for are done: the step's lock
+    /// as its footprint says, then its resource (three `type` calls of one step
+    /// clicking and typing at once put the words in each other's fields).
+    async fn run_locked(&self, i: usize, ready: Ready, locks: &Locks) -> (usize, Result<Ran>) {
+        let Footprint { hold, resource } = of(&ready);
+        let _shared = match hold {
+            Hold::Shared => Some(locks.step.read().await),
+            Hold::Exclusive => None,
         };
-        let lock = key.map(|p| locks.of(&p));
+        let _alone = match hold {
+            Hold::Exclusive => Some(locks.step.write().await),
+            Hold::Shared => None,
+        };
+        let lock = resource.map(|r| locks.of(&r));
         let _held = match &lock {
             Some(l) => Some(l.lock().await),
             None => None,
@@ -170,23 +174,5 @@ impl Turn<'_> {
         // the pictures come after every result: the results of one step stay together
         results.extend(pictures);
         Ok(Phase::Review(results))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::path_of;
-
-    #[test]
-    fn calls_are_kept_apart_by_the_path_they_name() {
-        assert_eq!(
-            path_of(&json!({ "path": "a/b.txt" })),
-            Some("a/b.txt".into())
-        );
-        assert_eq!(path_of(&json!({ "path": "dir/" })), Some("dir".into()));
-        assert_eq!(path_of(&json!({ "path": " " })), None);
-        assert_eq!(path_of(&json!({ "command": "ls" })), None);
     }
 }

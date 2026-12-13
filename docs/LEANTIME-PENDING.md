@@ -78,3 +78,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-core catalog` 4 通過；`cargo test -p anybot-agent turn::reply` 31 通過；`make gen-types` 同步前端型別；`make check-fast` 通過（check-invariants 55 條）。</p>
 <p><b>commit</b>：20fbb4d5（分支 cursor/m1-flow-assessment-30d5）</p>
 <p><b>給你驗收</b>：R-B 第二步已完成，請審閱並合併；合併後接續 Master Plan M1 的 S-3/S-4/S-5。</p>
+
+## 待搬：Master Plan M1 (S-3、S-4) — 工具參數 schema 檢查與依資源的執行順序
+
+**狀態**：M1 的 S-3（明確的工具參數）與 S-4（依資源相依性執行）已完成，可交驗收。S-5（ACP 權限與實際效果語意）尚未開始。
+
+<p><b>改了</b>：`crates/agent/src/turn/args.rs`（`parse` 改成 `Parsed::{Args, Several, Broken}`；新增 `check`（required、type、enum、整數、非物件）與 `read`（解析＋檢查，回傳參數和拒絕文字））、`crates/agent/src/turn/exec.rs`（`admit` 改用 `args::read`，拒絕時照舊先送 `tool.call` 再回 `failed`；移除 `Ready.note`；`Ready` 新增 `resource`）、`crates/agent/src/turn/verify_look.rs`（同樣用 `args::read`）、`crates/agent/src/words.rs`（`several_json` 換成 `several_args`，新增 `invalid_arguments`，兩者都是 `error`＋`field`／`count`＋`repair_hint` 的 JSON）、`crates/agent/src/turn/footprint.rs`（新檔：`Resource`、`Hold`、`Footprint`、`of`、`resource_of`、`lexical`）、`crates/agent/src/turn/batch.rs`（`PathLocks` 換成 `Locks`：步驟層 `RwLock`＋每個資源一個 `Mutex`）、`crates/agent/src/turn/parallel_tests.rs` 改名為 `batch_tests.rs`、`crates/agent/src/turn/exec_tests.rs`、`crates/agent/src/test_support/scripted.rs`（`Probe` 新增 `schema`、`kind`，新增 `typed`、`running`）、`docs/INVARIANTS.md`（新增 INV-tool-1、INV-tool-2）。</p>
+<p><b>決定</b>：(1) 參數先過 schema 才進 `place`／閘之後的執行；多段 JSON 一律不執行，回 `several_json_objects` 和段數，不猜哪一段。(2) 未知欄位不拒絕（舊模型呼叫照常跑），null 的可選欄位視為沒給。(3) 工具的範圍用 `Tool::kind`：`run` 或沒有路徑的 `write`／`send` 視為範圍不明，獨占步驟鎖；有 `path` 的呼叫用 `paths::real_path`（與閘、檔案工具同一條解析）得到真實路徑，加上機器（`hand_of`）當 key；遠端機器的路徑只能做詞法正規化（只有那台機器能解析）。(4) `one_at_a_time` 的工具照舊依工具名排序。(5) `kind` 為 `None` 的工具視為不碰世界（`wait`、`now` 等可並行），依 `Tool::kind` 文件的定義。(6) 權限（permit）在工具的 `run` 內驗（`tools/permit.rs`），發生在等鎖之後，所以等鎖期間過期的憑證仍會被擋。</p>
+<p><b>舊版對照</b>：未參考舊版（規格在主計畫 S-3、S-4）。</p>
+<p><b>驗證</b>：修之前先跑新測試（紅燈）：`cargo test -p anybot-agent -- parallel_tests` 三個順序測試失敗（`a_shell_after_a_write…`、`a_write_after_a_shell…`、`the_same_file_spelled_two_ways…`）；`exec_tests::several_json…` 與 `a_call_that_breaks_its_schema…` 失敗（`{"lines":2}` 還是跑了）。修之後：`cargo test -p anybot-agent` 426 通過、7 忽略（真服務的測試）；`make check-fast` 通過（check-invariants 57 條）。</p>
+<p><b>commit</b>：8ccc8ade（分支 cursor/m1-strict-args-deps-30d5）</p>
+<p><b>給你驗收</b>：M1 的 S-3、S-4 已完成，請審閱並合併此 PR；合併後接續 S-5（ACP 權限與實際效果語意）。</p>

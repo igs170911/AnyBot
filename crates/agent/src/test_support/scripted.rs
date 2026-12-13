@@ -256,6 +256,10 @@ pub struct Probe {
     pub dropped: Arc<std::sync::atomic::AtomicBool>,
     /// Its calls work one shared thing (the screen): one at a time.
     one: bool,
+    /// What the tool declares its arguments are.
+    schema: Value,
+    /// What it does to the world (`Tool::kind`).
+    kind: Option<&'static str>,
 }
 
 impl Probe {
@@ -272,6 +276,28 @@ impl Probe {
             takes: Duration::ZERO,
             dropped: Arc::default(),
             one: false,
+            schema: json!({ "type": "object" }),
+            kind: None,
+        })
+    }
+
+    /// A tool that declares `schema` for its arguments and answers with `answer`.
+    pub fn typed(
+        name: &'static str,
+        schema: Value,
+        answer: impl Fn(&Value) -> ToolOutput + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            name,
+            category: None,
+            runs: Arc::default(),
+            args_seen: Arc::default(),
+            answer: Box::new(answer),
+            takes: Duration::ZERO,
+            dropped: Arc::default(),
+            one: false,
+            schema,
+            kind: None,
         })
     }
 
@@ -289,6 +315,8 @@ impl Probe {
             takes,
             dropped: Arc::default(),
             one: false,
+            schema: json!({ "type": "object" }),
+            kind: None,
         })
     }
 
@@ -302,6 +330,8 @@ impl Probe {
             takes: Duration::ZERO,
             dropped: Arc::default(),
             one: false,
+            schema: json!({ "type": "object" }),
+            kind: None,
         })
     }
 
@@ -310,6 +340,15 @@ impl Probe {
         let mut p = Self::slow(name, takes);
         if let Some(p) = Arc::get_mut(&mut p) {
             p.one = true;
+        }
+        p
+    }
+
+    /// A slow tool that runs a command: its footprint is unknown, so it runs alone.
+    pub fn running(name: &'static str, takes: Duration) -> Arc<Self> {
+        let mut p = Self::slow(name, takes);
+        if let Some(p) = Arc::get_mut(&mut p) {
+            p.kind = Some("run");
         }
         p
     }
@@ -344,10 +383,13 @@ impl Tool for Probe {
         "測試工具"
     }
     fn schema(&self) -> Value {
-        json!({ "type": "object" })
+        self.schema.clone()
     }
     fn one_at_a_time(&self) -> bool {
         self.one
+    }
+    fn kind(&self) -> Option<&'static str> {
+        self.kind
     }
     fn category(&self) -> Option<&str> {
         self.category

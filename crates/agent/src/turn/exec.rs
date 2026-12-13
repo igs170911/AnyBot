@@ -28,8 +28,8 @@ pub(super) struct Ready {
     pub args: Value,
     pub permit: Permit,
     pub began: Instant,
-    /// Said after the result: the call held several JSON objects.
-    pub note: Option<String>,
+    /// The file the call works on, for the order its calls run in.
+    pub resource: Option<super::footprint::Resource>,
 }
 
 /// How one call came to an end.
@@ -97,12 +97,13 @@ impl Turn<'_> {
         let began = Instant::now();
         let tool = self.tools.iter().find(|t| t.name() == call.name).cloned();
         let schema = tool.as_ref().map_or(Value::Null, |t| t.schema());
-        let (mut args, several) = super::args::parse(&call.args_json, &schema).unwrap_or_default();
+        let (mut args, refusal) = super::args::read(&call.args_json, &schema);
         // which machine the call is for goes into its arguments before anyone judges it (FR-mach-11)
         let placed = self.place(&call.name, &mut args).await;
-        let shown = match several {
-            None if !args.is_null() => args.clone(),
-            _ => json!(call.args_json),
+        let shown = if args.is_null() {
+            json!(call.args_json)
+        } else {
+            args.clone()
         };
         let mut body = json!({ "id": call.id, "name": call.name, "args": shown });
         if let Some(kind) = tool.as_ref().and_then(|t| t.kind()) {
@@ -117,9 +118,8 @@ impl Turn<'_> {
             let text = crate::words::no_such_tool(&call.name);
             return over(self.finished(call, "failed", &text, began).await?);
         };
-        if args.is_null() {
-            let text = crate::words::BAD_JSON;
-            return over(self.finished(call, "failed", text, began).await?);
+        if let Some(text) = refusal {
+            return over(self.finished(call, "failed", &text, began).await?);
         }
         // while a plan is written only calls that look run (/plan)
         if let Some(text) = self.plan_refusal(&call.name, &args) {
@@ -158,14 +158,17 @@ impl Turn<'_> {
                 let ran = self.finished(call, "denied", &text, began).await?;
                 Ok(Admit::Over(ran, true))
             }
-            Some(Verdict::Allow(permit)) => Ok(Admit::Go(Ready {
-                call: call.clone(),
-                tool,
-                args,
-                permit,
-                began,
-                note: several.map(crate::words::several_json),
-            })),
+            Some(Verdict::Allow(permit)) => {
+                let resource = self.resource_of(&args).await;
+                Ok(Admit::Go(Ready {
+                    call: call.clone(),
+                    tool,
+                    args,
+                    permit,
+                    began,
+                    resource,
+                }))
+            }
         }
     }
 
@@ -182,11 +185,7 @@ impl Turn<'_> {
             }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
-                let text = match &r.note {
-                    Some(n) => format!("{}\n\n{n}", o.text),
-                    None => o.text,
-                };
-                self.finished_with(call, outcome, &text, o.detail, r.began)
+                self.finished_with(call, outcome, &o.text, o.detail, r.began)
                     .await
             }
         }

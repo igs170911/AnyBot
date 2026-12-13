@@ -209,8 +209,9 @@ async fn arguments_that_are_not_json_are_refused_and_the_tool_does_not_run() {
     );
 }
 
+// INV-tool-1
 #[tokio::test]
-async fn several_json_objects_in_one_call_run_once_and_the_model_is_told() {
+async fn several_json_objects_in_one_call_run_nothing_and_the_model_is_told_how_many() {
     let probe = Probe::ok("act");
     let l = one_call(
         "exec-several",
@@ -218,20 +219,53 @@ async fn several_json_objects_in_one_call_run_once_and_the_model_is_told() {
         raw_call("c1", "act", r#"{"a":1}{"b":2}"#),
     )
     .await;
-    assert_eq!(probe.count(), 1);
-    assert_eq!(probe.args_seen.lock().unwrap()[0], json!({"a": 1}));
-    let text = l.bodies("tool.finished").await[0]["text"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    assert_eq!(probe.count(), 0);
+    let f = &l.bodies("tool.finished").await[0];
+    assert_eq!(f["outcome"], "failed");
+    let text = f["text"].as_str().unwrap();
     assert!(
-        text.starts_with("結果") && text.ends_with(&words::several_json(2)),
+        text.contains("several_json_objects") && text.contains("\"count\":2"),
         "{text}"
     );
     assert_eq!(
         l.bodies("tool.call").await[0]["args"],
         json!(r#"{"a":1}{"b":2}"#)
     );
+}
+
+// INV-tool-1
+#[tokio::test]
+async fn a_call_that_breaks_its_schema_never_reaches_the_tool() {
+    let schema = json!({
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+            "path": { "type": "string" },
+            "lines": { "type": "integer" },
+            "mode": { "type": "string", "enum": ["a", "b"] }
+        }
+    });
+    let cases = [
+        json!({ "lines": 2 }),
+        json!({ "path": 3 }),
+        json!({ "path": "a", "lines": "2" }),
+        json!({ "path": "a", "mode": "c" }),
+        json!([1]),
+    ];
+    for (i, args) in cases.iter().enumerate() {
+        let probe = Probe::typed("act", schema.clone(), |_| ToolOutput::ok("結果"));
+        let l = one_call(
+            &format!("exec-schema-{i}"),
+            vec![probe.clone()],
+            raw_call("c1", "act", &args.to_string()),
+        )
+        .await;
+        assert_eq!(probe.count(), 0, "{args}");
+        let f = &l.bodies("tool.finished").await[0];
+        assert_eq!(f["outcome"], "failed", "{args}");
+        let text = f["text"].as_str().unwrap();
+        assert!(text.contains("invalid_arguments"), "{args}: {text}");
+    }
 }
 
 /// Refuses the tool called `act`, allows the rest.

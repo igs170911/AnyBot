@@ -53,9 +53,9 @@ impl Turn<'_> {
         let Some(tool) = tool else {
             return failed(crate::words::no_such_tool(&call.name));
         };
-        let (mut args, _) = super::args::parse(&call.args_json, &tool.schema()).unwrap_or_default();
-        if args.is_null() {
-            return failed(crate::words::BAD_JSON.to_owned());
+        let (mut args, refusal) = super::args::read(&call.args_json, &tool.schema());
+        if let Some(text) = refusal {
+            return failed(text);
         }
         if !anybot_core::only_looks(&call.name, &args) {
             return failed(crate::verify_words::ONLY_LOOK.to_owned());
