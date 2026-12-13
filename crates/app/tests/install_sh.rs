@@ -40,6 +40,11 @@ mod fake {
             };
             std::fs::create_dir_all(&f.home).unwrap();
             let log = f.calls.display().to_string();
+            // The Debian fixture needs Linux even when the test host is macOS.
+            write_program(
+                &f.root.join("platform/uname"),
+                r#"if [ "$1" = -s ]; then echo Linux; else exec /usr/bin/uname "$@"; fi"#,
+            );
             let bin = f.root.join("usr/bin");
             write_program(
                 &bin.join("apt-get"),
@@ -80,7 +85,7 @@ mod fake {
                 .args(["--root", &self.root.display().to_string()])
                 .args(["--data", &self.data.display().to_string()])
                 .env_clear()
-                .env("PATH", "/usr/bin:/bin")
+                .env("PATH", format!("{}/platform:/usr/bin:/bin", self.root.display()))
                 .env("HOME", &self.home)
                 // temporary files stay in the test's folder
                 .env("TMPDIR", self.root.parent().unwrap())
