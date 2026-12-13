@@ -122,3 +122,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前：`cargo test -p anybot-core a_click_that_changed_nothing…` 行為上失敗（之後的讀取清除了無效果的點擊，紅燈）；`anybot-browser` 的 `moved_since` 與 `anybot-tools` 的 `clipped` 在實作前無法編譯（紅）；`a_very_long_result…` 在加入 `truncated` 到事件表前失敗（事件因未登記欄位被丟棄，紅燈）。修之後：`cargo test -p anybot-core` 95 通過；`-p anybot-agent` 434 通過、7 忽略；`-p anybot-tools` 82 通過；`-p anybot-browser` 93 單元通過、58 整合通過；`make check-fast` 通過（check-invariants 60 條）。</p>
 <p><b>commit</b>：209d1981（分支 cursor/m1-result-evidence-delta-30d5）</p>
 <p><b>給你驗收</b>：S-5b 第二步的截斷旗標與點擊無效果已完成，請審閱；檔案前後雜湊和空結果旗標待下一步。</p>
+
+## 待搬：Master Plan M1 (S-5b，第三步) — 檔案內容雜湊與讀取完整性
+
+**狀態**：S-5b 的驗收項目已可審閱：ACP 允許後未回報（S-5）、echo 不算檢查、點擊無效果、截斷與部分讀取、讀到舊內容不清除編輯都有測試。未做的是主計畫列為「可選擴充」的中繼資料（資源參照、新鮮度、失敗類型），以及除檔案與瀏覽器點擊外的工具空結果旗標。票可在使用者驗收後設 0。
+
+<p><b>改了</b>：`crates/files/Cargo.toml`（新增 `sha2 = "=0.10.9"`，與 gate、machine、browser 同一版本）、`crates/files/src/read.rs`（`window` 取代 `numbered_within`，回傳是否顯示了整個檔案；`read` 的 detail 帶 `sha256`（完整位元組的雜湊）與 `truncated`（只讀到一部分，或輸出被省略））、`crates/files/src/edit.rs`（detail 帶寫入後內容的 `sha256`）、`crates/core/src/rules/verify.rs`（`Run.hash`；`Open` 記住編輯後的雜湊；讀取只在內容雜湊相同、且沒有停在 stuck 時才清除；任一方沒有雜湊就照舊）、`crates/core/src/rules/verify/tests.rs`（原本內嵌的測試搬出，讓 `verify.rs` 回到 500 行以下）、`crates/agent/src/turn/reply/runs.rs`（讀 `sha256`）、`crates/core/src/rules/verify/bug_props_tests.rs`（屬性：讀到的雜湊等於寫入的才清除）、`docs/INVARIANTS.md`（INV-tool-6）、`Cargo.lock`。</p>
+<p><b>決定</b>：(1) 雜湊放在工具 detail，不放進模型看到的文字，也不用 `DefaultHasher`（它的結果不穩定，會寫進事件表）。(2) 讀取的完整性用同一個 `truncated` 旗標：它在 S-5b 第二步已是「不能用來驗收」的意思，這裡只是讓 `read_file` 也會寫。(3) 空結果：空檔案的讀取雜湊與寫入後的內容不同，所以不會清除編輯；其他工具的空結果（例如空頁面）沒有另外標記。(4) 檔案的 no-op 寫入（內容不變）仍不套用 stuck 規則，理由同第二步。</p>
+<p><b>舊版對照</b>：未參考舊版（規格在主計畫 S-5b）。</p>
+<p><b>驗證</b>：修之前：`a_read_of_other_content_does_not_check_an_edit` 行為上失敗（舊內容的讀取清除了編輯，紅燈）；`window` 的測試在實作前無法編譯（紅）。修之後：`cargo test -p anybot-core` 97 通過（含屬性 `a_read_clears_an_edit_only_when_it_saw_what_the_edit_wrote`）；`cargo test -p anybot-agent` 434 通過、7 忽略；`cargo test -p anybot-files` 218 通過、2 忽略；`make check-fast` 通過（check-invariants 61 條）。</p>
+<p><b>commit</b>：6cb9bb01（分支 cursor/m1-file-content-hash-30d5）</p>
+<p><b>給你驗收</b>：S-5b 可審閱。若同意，票設 2 → 使用者驗收後設 0；可選中繼資料另開票。</p>
