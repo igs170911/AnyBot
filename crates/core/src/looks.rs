@@ -50,16 +50,6 @@ pub fn can_look(name: &str) -> bool {
     LOOK_TOOLS.contains(&name) || name == "anybot" || LOOK_ACTIONS.iter().any(|(t, _)| *t == name)
 }
 
-/// What a call is for the step record: `observe` when it only looks, `act` when it may change something.
-/// Bookkeeping calls such as `work_notes` count as `act`; the record says what the call does, not what it is worth.
-pub fn step_kind(name: &str, args: &Value) -> &'static str {
-    if only_looks(name, args) {
-        "observe"
-    } else {
-        "act"
-    }
-}
-
 /// Whether the call `name(args)` only looks.
 pub fn only_looks(name: &str, args: &Value) -> bool {
     if LOOK_TOOLS.contains(&name) {
@@ -90,15 +80,6 @@ pub fn plan_allows(name: &str, args: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-
-    // INV-step-2
-    #[test]
-    fn a_call_is_an_observation_when_it_only_looks_and_an_act_otherwise() {
-        assert_eq!(step_kind("read_file", &json!({ "path": "a" })), "observe");
-        assert_eq!(step_kind("edit_file", &json!({ "path": "a" })), "act");
-        assert_eq!(step_kind("anybot", &json!({ "method": "GET" })), "observe");
-        assert_eq!(step_kind("anybot", &json!({ "method": "POST" })), "act");
-    }
 
     use super::*;
 

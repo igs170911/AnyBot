@@ -145,7 +145,8 @@ impl Turn<'_> {
         if let Value::Object(map) = &mut shown {
             map.insert("title".into(), json!(ask.title));
         }
-        let body = json!({ "id": call.id, "name": call.name, "args": shown });
+        let step = self.plan_step(&call.id, &call.name, &ask.args).await?;
+        let body = json!({ "id": call.id, "name": call.name, "args": shown, "step": step });
         self.emit_step("tool.call", body).await?;
         Ok(())
     }
@@ -205,7 +206,7 @@ impl Turn<'_> {
             return Ok(());
         };
         let outcome = if ok { "done" } else { "failed" };
-        self.finished(&call, outcome, "", began).await?;
+        self.finished_ran(&call, outcome, "", began).await?;
         Ok(())
     }
 
@@ -226,7 +227,7 @@ impl Turn<'_> {
     /// outcome is unknown, so they may have changed things.
     pub(super) async fn close_unseen(&mut self) -> Result<()> {
         for (_, (call, began)) in std::mem::take(&mut self.awaiting) {
-            self.finished(&call, "unknown", crate::words::NOT_REPORTED, began)
+            self.finished_ran(&call, "unknown", crate::words::NOT_REPORTED, began)
                 .await?;
         }
         Ok(())

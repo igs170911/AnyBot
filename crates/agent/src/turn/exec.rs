@@ -49,7 +49,20 @@ impl Turn<'_> {
         text: &str,
         began: Instant,
     ) -> Result<Ran> {
-        self.finished_with(call, outcome, text, None, began).await
+        self.finished_with(call, outcome, text, None, began, false)
+            .await
+    }
+
+    /// `tool.finished` for a call that ran (its step counts for what comes after it).
+    pub(super) async fn finished_ran(
+        &self,
+        call: &Call,
+        outcome: &str,
+        text: &str,
+        began: Instant,
+    ) -> Result<Ran> {
+        self.finished_with(call, outcome, text, None, began, true)
+            .await
     }
 
     async fn finished_with(
@@ -59,6 +72,7 @@ impl Turn<'_> {
         text: &str,
         detail: Option<Value>,
         began: Instant,
+        ran: bool,
     ) -> Result<Ran> {
         // every result passes the secret filter here, whatever tool made it (FR-sec-11)
         let db = self.agent.db();
@@ -82,7 +96,8 @@ impl Turn<'_> {
         if let Some(d) = detail {
             body["detail"] = d;
         }
-        self.emit_step("tool.finished", body).await?;
+        let ended_at = self.emit_step("tool.finished", body).await?;
+        self.end_step(&call.id, ran.then_some(ended_at));
         Ok(match outcome {
             "stopped" => Ran::Stopped,
             other => Ran::Result(text, other != "done", picture),
@@ -115,8 +130,7 @@ impl Turn<'_> {
         if let Some(kind) = tool.as_ref().and_then(|t| t.kind()) {
             body["kind"] = json!(kind);
         }
-        // whether the call only looks or may act (INV-step-2); the model does not say it
-        body["step"] = json!({ "id": call.id, "kind": anybot_core::step_kind(&call.name, &args) });
+        body["step"] = self.plan_step(&call.id, &call.name, &args).await?;
         self.emit_step("tool.call", body).await?;
         let over = |ran| Ok(Admit::Over(ran, false));
         if let Err(text) = placed {
@@ -196,7 +210,7 @@ impl Turn<'_> {
             }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
-                self.finished_with(call, outcome, &o.text, o.detail, r.began)
+                self.finished_with(call, outcome, &o.text, o.detail, r.began, true)
                     .await
             }
         }
@@ -273,8 +287,10 @@ impl Turn<'_> {
     /// it still gets a result, so no call is left without one.
     pub(super) async fn cancelled(&self, call: &Call) -> Result<Ran> {
         let args = serde_json::from_str(&call.args_json).unwrap_or_else(|_| json!(call.args_json));
-        let body = json!({ "id": call.id, "name": call.name, "args": args });
+        let step = self.plan_step(&call.id, &call.name, &args).await?;
+        let body = json!({ "id": call.id, "name": call.name, "args": args, "step": step });
         self.emit_step("tool.call", body).await?;
+        self.end_step(&call.id, None);
         let text = crate::words::CANCELLED_AFTER_DENY;
         let body = json!({
             "id": call.id,

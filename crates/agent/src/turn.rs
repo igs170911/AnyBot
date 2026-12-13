@@ -70,6 +70,7 @@ mod secret_tests;
 #[cfg(test)]
 mod shots_tests;
 mod start;
+mod step_log;
 #[cfg(test)]
 mod tests;
 mod verify;
@@ -189,6 +190,7 @@ struct Turn<'a> {
     /// Steps allowed so far; the pause card adds another round.
     allowed: u32,
     tracker: Tracker,
+    steps: std::sync::Mutex<step_log::StepLog>,
     est: Estimator,
     /// The guess for the prompt of the current call, before correction.
     est_raw: u64,

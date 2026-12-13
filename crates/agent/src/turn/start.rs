@@ -59,6 +59,7 @@ pub(crate) async fn run(
         bots,
         zone,
         tracker: Tracker::new(set.stuck_count),
+        steps: Default::default(),
         allowed: set.max_steps,
         set,
         tools,
