@@ -95,7 +95,7 @@ async fn an_mcp_tool_call_runs_through_the_gate_and_is_a_step() {
 #[tokio::test]
 async fn a_permission_question_is_a_step_and_the_gate_answers_it() {
     let asks = vec![
-        Ask::Permission("shell", json!({ "command": "ls" })),
+        Ask::Settled("shell", json!({ "command": "ls" }), true),
         Ask::Permission("shell", json!({ "command": "rm -rf /" })),
     ];
     let l = lp("host-perm", vec![], Some(Arc::new(Rules)), agent_does(asks)).await;
@@ -125,7 +125,96 @@ async fn an_action_the_agent_took_itself_is_counted() {
     l.say("c1", "go").await;
     l.wait("turn.ended", 1).await;
     assert_eq!(log(&l), ["acted:Go"]);
-    assert_eq!(steps(&l).await, [("read_file".into(), "done".into())]);
+    assert_eq!(steps(&l).await, [("read_file".into(), "unknown".into())]);
+}
+
+// INV-tool-3
+#[tokio::test]
+async fn an_allowed_call_the_agent_never_reports_is_unknown_not_done() {
+    let l = lp(
+        "host-unseen",
+        vec![],
+        Some(Arc::new(Rules)),
+        agent_does(vec![Ask::Permission("shell", json!({ "command": "ls" }))]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["permission:true"]);
+    assert_eq!(steps(&l).await, [("shell".into(), "unknown".into())]);
+}
+
+// INV-tool-3
+#[tokio::test]
+async fn a_reported_failure_is_failed_not_done() {
+    let l = lp(
+        "host-failed",
+        vec![],
+        Some(Arc::new(Rules)),
+        agent_does(vec![Ask::Settled(
+            "shell",
+            json!({ "command": "ls" }),
+            false,
+        )]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(steps(&l).await, [("shell".into(), "failed".into())]);
+}
+
+// INV-tool-3
+#[tokio::test]
+async fn an_approved_edit_the_agent_never_reports_leaves_the_turn_unverified() {
+    let l = lp(
+        "host-unseen-edit",
+        vec![],
+        Some(Arc::new(Rules)),
+        agent_does(vec![Ask::Permission(
+            "edit_file",
+            json!({ "path": "a.txt" }),
+        )]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["assessment"], "unverified");
+}
+
+// INV-tool-3
+#[tokio::test]
+async fn an_edit_the_agent_reports_done_is_verified_only_by_a_read_that_completed() {
+    let l = lp(
+        "host-edit-read",
+        vec![],
+        Some(Arc::new(Rules)),
+        agent_does(vec![
+            Ask::Settled("edit_file", json!({ "path": "a.txt" }), true),
+            Ask::Settled("read_file", json!({ "path": "a.txt" }), true),
+        ]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["assessment"], "verified");
+}
+
+// INV-tool-3
+#[tokio::test]
+async fn an_edit_that_failed_is_never_verified_by_a_later_read() {
+    let l = lp(
+        "host-edit-failed",
+        vec![],
+        Some(Arc::new(Rules)),
+        agent_does(vec![
+            Ask::Settled("edit_file", json!({ "path": "a.txt" }), false),
+            Ask::Settled("read_file", json!({ "path": "a.txt" }), true),
+        ]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_ne!(l.ended().await["assessment"], "verified");
 }
 
 struct Strict;
@@ -155,7 +244,7 @@ async fn an_action_the_rules_would_not_allow_unasked_stops_the_agent() {
     assert_eq!(
         steps(&l).await,
         [
-            ("read_file".into(), "done".into()),
+            ("read_file".into(), "unknown".into()),
             ("shell".into(), "denied".into())
         ]
     );
@@ -184,7 +273,7 @@ async fn a_file_the_agent_wrote_in_its_own_folder_does_not_stop_it() {
     assert_eq!(
         steps(&l).await,
         [
-            ("edit_file".into(), "done".into()),
+            ("edit_file".into(), "unknown".into()),
             ("edit_file".into(), "denied".into())
         ]
     );

@@ -72,7 +72,8 @@ export type ToolState =
   | "done"
   | "failed"
   | "denied"
-  | "stopped";
+  | "stopped"
+  | "unknown";
 /** What a step shows besides its text: the diff of an edit. */
 export type DiffDetail = {
   kind: "diff";

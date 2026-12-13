@@ -85,6 +85,7 @@ async fn run(
                         seen.push((format!("acted:{}{own}", ask.tool), ask.title));
                         let _ = reply.send(if yes { Acting::Go } else { Acting::Guard });
                     }
+                    HostCall::Settled { .. } => {}
                 }
             }
             e = rx.recv() => match e {

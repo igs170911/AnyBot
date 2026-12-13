@@ -27,6 +27,8 @@ pub struct Run {
     pub machine: Option<String>,
     /// Whether the tool result was truncated (a truncated check cannot verify a change).
     pub truncated: bool,
+    /// The outcome was never reported (an external agent's call that never came back): it may have changed things.
+    pub unseen: bool,
 }
 
 /// A change the turn made that no later check cleared: what it touched, and the event that recorded it.
@@ -188,6 +190,7 @@ mod tests {
             call_id: None,
             machine: None,
             truncated: false,
+            unseen: false,
         }
     }
 

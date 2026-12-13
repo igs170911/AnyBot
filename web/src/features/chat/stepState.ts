@@ -19,7 +19,8 @@ export function stateStatus(s: ToolState): Status {
     case "failed":
     case "denied":
       return "error";
-    default:
+    case "stopped":
+    case "unknown":
       return "untested";
   }
 }

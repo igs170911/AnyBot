@@ -39,6 +39,7 @@ pub(crate) fn runs_of(events: &[Event]) -> Vec<Run> {
                         .to_owned(),
                     action: text("action"),
                     ok: body.get("outcome").and_then(Value::as_str) == Some("done"),
+                    unseen: body.get("outcome").and_then(Value::as_str) == Some("unknown"),
                     pictured: detail.is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
                     path: text("path"),
                     command: text("command"),
@@ -98,6 +99,17 @@ mod tests {
     }
 
     // INV-rule-2
+    // INV-tool-3
+    #[test]
+    fn an_outcome_never_reported_is_unseen_and_not_ok() {
+        let runs = runs_of(&[
+            call(1, "c1", "edit_file", &json!({ "path": "a.txt" })),
+            finished(2, "c1", "edit_file", "unknown"),
+        ]);
+        assert_eq!(runs.len(), 1);
+        assert!(runs[0].unseen && !runs[0].ok);
+    }
+
     #[test]
     fn the_same_events_give_the_same_runs_every_time() {
         let events = vec![

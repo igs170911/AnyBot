@@ -93,6 +93,7 @@ describe("t() coverage", () => {
         "failed",
         "denied",
         "stopped",
+        "unknown",
       ],
       "chat.err": ["fallback", "retry", "later", "usage", "models", "bot"],
       "security.kind": [

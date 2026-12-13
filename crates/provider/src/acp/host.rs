@@ -71,6 +71,13 @@ pub enum HostCall {
         /// Where the answer goes.
         reply: oneshot::Sender<Acting>,
     },
+    /// The agent reports how a call it made came out: `ok` when it completed.
+    Settled {
+        /// The agent's id for the tool call.
+        id: String,
+        /// Whether it completed.
+        ok: bool,
+    },
 }
 
 /// What the loop makes of something the agent did without asking.
@@ -120,6 +127,12 @@ impl HostLink {
         let (reply, got) = oneshot::channel();
         let sent = self.tx.send(HostCall::Permission { ask, reply }).await;
         sent.is_ok() && got.await.unwrap_or(false)
+    }
+
+    /// Tell the loop how a call the agent made came out (S-5). Nothing is
+    /// answered; a gone loop has nothing to settle.
+    pub async fn settled(&self, id: String, ok: bool) {
+        let _ = self.tx.send(HostCall::Settled { id, ok }).await;
     }
 
     /// Tell the loop about an action the agent took itself.

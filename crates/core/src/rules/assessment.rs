@@ -105,6 +105,7 @@ mod tests {
             call_id: Some(format!("c{seq}")),
             machine: None,
             truncated: false,
+            unseen: false,
         }
     }
 

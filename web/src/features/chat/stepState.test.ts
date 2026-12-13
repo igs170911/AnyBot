@@ -43,9 +43,25 @@ describe("steps", () => {
   it("names every state in the old words", () => {
     expect(
       (
-        ["waiting", "running", "done", "failed", "denied", "stopped"] as const
+        [
+          "waiting",
+          "running",
+          "done",
+          "failed",
+          "denied",
+          "stopped",
+          "unknown",
+        ] as const
       ).map(stateLabel),
-    ).toEqual(["等你允許", "執行中", "完成", "失敗", "被拒絕", "已停止"]);
+    ).toEqual([
+      "等你允許",
+      "執行中",
+      "完成",
+      "失敗",
+      "被拒絕",
+      "已停止",
+      "結果不明",
+    ]);
     expect(stateStatus("waiting")).toBe("wait");
     expect(stateStatus("denied")).toBe("error");
     expect(stateStatus("done")).toBe("ok");

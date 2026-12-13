@@ -8,6 +8,7 @@ use anybot_provider::{
 };
 use anybot_store::{BotModel, NewEvent};
 use serde_json::json;
+use tokio::sync::mpsc;
 
 use super::host::Hosted;
 use super::{Call, Turn, model_ref, ms, switch_reason, thinking_of};
@@ -151,9 +152,23 @@ impl Turn<'_> {
         self.attempt_once(m, seeing.messages).await
     }
 
-    /// One call to the model with these messages.
+    /// One call to the model with these messages. What an external agent was
+    /// allowed to do and never reported is unknown once the attempt is over.
     async fn attempt_once(&mut self, m: &BotModel, messages: Vec<Message>) -> Result<Ended> {
         let (link, mut host_rx) = HostLink::new();
+        let ended = self.attempt_inner(m, messages, link, &mut host_rx).await;
+        self.report_queued(&mut host_rx).await?;
+        self.close_unseen().await?;
+        ended
+    }
+
+    async fn attempt_inner(
+        &mut self,
+        m: &BotModel,
+        messages: Vec<Message>,
+        link: HostLink,
+        host_rx: &mut mpsc::Receiver<HostCall>,
+    ) -> Result<Ended> {
         let req = Request {
             model: m.model.clone(),
             messages,
@@ -222,13 +237,16 @@ impl Turn<'_> {
         rx: &mut tokio::sync::mpsc::Receiver<Event>,
         provider_id: i64,
     ) -> Result<Option<Ended>> {
-        // what the agent said before asking comes first
-        let mut said = Vec::new();
-        while let Ok(ev) = rx.try_recv() {
-            said.push(ev);
-        }
-        if let Some(end) = self.handle(said, provider_id).await? {
-            return Ok(Some(end));
+        // what the agent said before asking comes first; a settle is not a
+        // question, and the agent's stream may already hold its end
+        if !matches!(call, HostCall::Settled { .. }) {
+            let mut said = Vec::new();
+            while let Ok(ev) = rx.try_recv() {
+                said.push(ev);
+            }
+            if let Some(end) = self.handle(said, provider_id).await? {
+                return Ok(Some(end));
+            }
         }
         Ok(match self.serve_host(call).await? {
             Hosted::Go => None,

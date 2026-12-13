@@ -1,5 +1,6 @@
 //! Starting a turn: which Bot answers, with which models, tools and settings.
 
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use anybot_provider::Usage;
@@ -22,19 +23,7 @@ pub(crate) async fn run(
     let db = agent.db();
     let id = db.next_turn_id(thread.id).await?;
     let who = voice.map_or(thread.bot_id, |v| v.member.id);
-    let base = match voice {
-        Some(v) => Base::Group {
-            instructions: v.instructions(),
-            me: v.member.id,
-            names: v.names.clone(),
-        },
-        None => {
-            let bot = db.get_bot(thread.bot_id).await?;
-            Base::Bot {
-                instructions: bot.map(|b| b.instructions).unwrap_or_default(),
-            }
-        }
-    };
+    let base = base_of(agent, thread, voice).await?;
     let (skills, memory) = super::carry::sections(agent, thread, who, voice.is_some()).await?;
     let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
@@ -60,6 +49,7 @@ pub(crate) async fn run(
         speaker: voice.map(|v| v.member.id),
         place: voice.map(|v| (v.nth, v.total)),
         outcome: Outcome::default(),
+        awaiting: BTreeMap::new(),
         call_error: None,
         regenerates: crate::agent::lock(&active.regen).take(),
         who,
@@ -97,6 +87,23 @@ pub(crate) async fn run(
     result?;
     turn.outcome.text = std::mem::take(&mut turn.text);
     Ok(turn.outcome)
+}
+
+/// Whose instructions the turn starts from: the group member's or the Bot's.
+async fn base_of(agent: &Agent, thread: &Thread, voice: Option<&Voice>) -> Result<Base> {
+    Ok(match voice {
+        Some(v) => Base::Group {
+            instructions: v.instructions(),
+            me: v.member.id,
+            names: v.names.clone(),
+        },
+        None => {
+            let bot = agent.db().get_bot(thread.bot_id).await?;
+            Base::Bot {
+                instructions: bot.map(|b| b.instructions).unwrap_or_default(),
+            }
+        }
+    })
 }
 
 /// The tools the Bot may call this turn and the Bots it may ask. A group

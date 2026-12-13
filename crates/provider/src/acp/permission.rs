@@ -160,6 +160,21 @@ pub(super) fn ask_of(params: &Value, calls: &mut Calls) -> PermissionAsk {
     ask_from(&id, known)
 }
 
+/// The result a `tool_call` or `tool_call_update` reports once the call is
+/// over: its id, and whether it completed (`failed` and `completed` only).
+pub(super) fn settled(update: &Value) -> Option<(String, bool)> {
+    let kind = update.get("sessionUpdate").and_then(Value::as_str)?;
+    if !matches!(kind, "tool_call" | "tool_call_update") {
+        return None;
+    }
+    let ok = match update.get("status").and_then(Value::as_str)? {
+        "completed" => true,
+        "failed" => false,
+        _ => return None,
+    };
+    Some((text(update, "toolCallId")?.to_owned(), ok))
+}
+
 /// Follow a `tool_call` or `tool_call_update`. Returns the call the first
 /// time it is seen running or done without anyone having asked about it.
 pub(super) fn acted(update: &Value, calls: &mut Calls) -> Option<PermissionAsk> {

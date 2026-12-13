@@ -4,6 +4,7 @@
 
 pub const STOPPED: &str = "已停止";
 pub const BAD_JSON: &str = "參數不是合法的 JSON，請重新呼叫";
+pub const NOT_REPORTED: &str = "代理沒有回報這個動作的結果，不知道它是否完成";
 pub fn no_such_tool(name: &str) -> String {
     format!("沒有這個工具：{name}")
 }
