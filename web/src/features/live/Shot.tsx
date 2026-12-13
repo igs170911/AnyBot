@@ -98,7 +98,7 @@ export function Shot({
   const press = (e: React.MouseEvent) => {
     if (e.button > 2 || e.button === 1) return;
     e.preventDefault();
-    keys.current?.focus();
+    keys.current?.focus({ preventScroll: true });
     const button = e.button === 2 ? "right" : "left";
     last.current.held = e.button === 2 ? 2 : 1;
     last.current.at = 0;

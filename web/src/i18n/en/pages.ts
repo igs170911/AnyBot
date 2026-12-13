@@ -6,7 +6,7 @@ export const pages: Messages["pages"] = {
   search: "Search pages",
   empty:
     "No pages yet. Ask a Bot to build a report, dashboard or interactive tool and it will appear here.",
-  drawerEmpty: "No pages in this conversation yet",
+  drawerEmpty: "This Bot has no pages yet",
   version: "v{v}",
   versionsLabel: "Version",
   restore: "Restore this version",

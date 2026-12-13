@@ -38,19 +38,24 @@ function pageEventBody(body: unknown): {
  * Wide drawer beside the chat that displays interactive Pages.
  * Automatically opens when the Bot saves a page in this conversation.
  */
-export function PageDrawer({ threadId }: { threadId?: number }) {
+export function PageDrawer({
+  threadId,
+  botId,
+}: {
+  threadId?: number;
+  botId: number;
+}) {
   const t = useT();
   const { open, pageId } = usePageDrawer();
   const [list, setList] = useState<PageSummary[]>([]);
   const [detail, setDetail] = useState<PageDetail | null>(null);
 
   const loadList = useCallback(() => {
-    if (threadId === undefined) return;
     void pagesApi
-      .list({ thread: threadId, limit: 30 })
+      .list({ bot: botId, limit: 30 })
       .then((r) => setList(r.pages))
       .catch(() => undefined);
-  }, [threadId]);
+  }, [botId]);
 
   const activeId = pageId ?? list[0]?.id ?? null;
 
@@ -91,7 +96,7 @@ export function PageDrawer({ threadId }: { threadId?: number }) {
     });
   }, [threadId, open, activeId, loadList, loadDetail]);
 
-  if (!open || threadId === undefined) return null;
+  if (!open) return null;
 
   const switcher =
     list.length > 1 ? (
@@ -107,6 +112,7 @@ export function PageDrawer({ threadId }: { threadId?: number }) {
     ) : undefined;
 
   const sendToChat = (text: string) => {
+    if (threadId === undefined) return;
     void api
       .sendMessage(threadId, crypto.randomUUID(), text, "now")
       .catch(() => undefined);

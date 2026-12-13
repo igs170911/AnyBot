@@ -442,3 +442,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>卡住（需要規格）</b>：(a) U-8 的 A2UI 橋接（最小原生目錄對應）：規格在 wiki 20，連不上，沒有依據不寫；(b) U-9「Save as note」聊天動作、Pages／Artifacts 的版本化格式與 source refs（附加式遷移）：目前 `pages.rs` 已有版本與還原，`note_export.rs` 已有帶 YAML frontmatter 的匯出（INV-note-1／2），但規格要的欄位與 fallback 行為看不到；(c) W-4 端對端（筆記 → 工作區 → 搜尋）：要先有 (b) 的確定格式。</p>
 <p><b>給你驗收</b>：尚未。請確認 (1) 確認對話框要不要顯示參數，(2) 要不要改成伺服器核准憑證，(3) 能不能連上 Leantime 或給 wiki 20 的 A2UI 與 U-9 段落，我再接著做。</p>
 <p><b>commit</b>：19c39bcc（測試與不變量）</p>
+
+## 待搬：Master Plan M6 (R-8 F2) — 記憶反思 Curation checkpoint 與長對話分批處理（收尾）
+
+**狀態**：補齊 M6 R-8 F2 的最後一個缺口（`INV-curate-1`）：區分模型回傳無效 JSON 與合法空陣列 `[]`，並將長對話改為從舊到新分批整理，避免截斷舊事件卻把 cursor 直接推進到最新位置而遺失未處理證據。
+
+<p><b>改了</b>：`crates/memory/src/curate/apply.rs`（新增 `parse_checked`）、`crates/memory/src/curate.rs`（新增 `conversation_batch`、`curate_thread` 改用 `parse_checked` 與分批 cursor 推進）、`crates/memory/src/curate/tests.rs`（新增 `invalid_json_does_not_advance_cursor_and_long_threads_curate_in_batches`）、`docs/INVARIANTS.md`（新增 `INV-curate-1`，總計 94 條）。</p>
+<p><b>決定</b>：保留原有 `parse` 與 `conversation` 介面給既有的 `journal.rs` 與外部呼叫相容；`curate_thread` 遇到無效 JSON 時回傳 `Ok(0)` 且不推進 cursor，`[]` 才推進 cursor；單則訊息超過上限仍至少處理一則避免卡死。</p>
+<p><b>舊版對照</b>：無（主計畫 M6 R-8 F2）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-memory curate` 24 通過；`cargo test -p anybot-core rule_ablation` 4 通過；`cargo test -p anybot-server api::ablation` 3 通過；`make check-fast` 通過（94 invariants）。</p>

@@ -413,3 +413,50 @@ async fn days_are_counted_on_the_clock_of_the_zone_in_use() {
     assert_eq!(zone.hour(DAY0 + 15 * 3_600_000), 23);
     assert_eq!(zone.hour(DAY0 + 17 * 3_600_000), 1);
 }
+
+// INV-curate-1
+#[tokio::test]
+async fn invalid_json_does_not_advance_cursor_and_long_threads_curate_in_batches() {
+    let r = rig("checkpoint").await;
+    let th = r.s.thread;
+    r.say("chat.user", "記住我喜歡深色主題").await;
+    let cursor_name = format!("curate:{th}");
+
+    // 1. Invalid JSON must NOT advance cursor.
+    r.model.says(&["not valid json at all"]);
+    assert_eq!(r.cur.curate_thread(th).await.unwrap(), 0);
+    assert_eq!(r.s.db.memory_cursor(&cursor_name).await.unwrap(), 0);
+
+    // 2. Valid empty array [] DOES advance cursor as no-op.
+    r.model.says(&["[]"]);
+    assert_eq!(r.cur.curate_thread(th).await.unwrap(), 0);
+    let after_empty = r.s.db.memory_cursor(&cursor_name).await.unwrap();
+    assert!(after_empty > 0);
+    assert_eq!(r.cur.curate_thread(th).await.unwrap(), 0);
+    assert_eq!(r.model.count(), 2);
+
+    // 3. Long conversation exceeding CONVERSATION_CHARS advances in batches without skipping old events.
+    let big = "a".repeat(1400);
+    for i in 0..12 {
+        r.say("chat.user", &format!("batch-{i}-{big}")).await;
+    }
+    let all =
+        r.s.db
+            .thread_range(th, after_empty + 1, u64::MAX)
+            .await
+            .unwrap();
+    let newest_seq = all.last().unwrap().seq;
+
+    r.model.says(&["[]", "[]"]);
+    assert_eq!(r.cur.curate_thread(th).await.unwrap(), 0);
+    let first_batch_cursor = r.s.db.memory_cursor(&cursor_name).await.unwrap();
+    assert!(first_batch_cursor > after_empty);
+    assert!(
+        first_batch_cursor < newest_seq,
+        "first batch must not jump past unread events"
+    );
+
+    assert_eq!(r.cur.curate_thread(th).await.unwrap(), 0);
+    let second_batch_cursor = r.s.db.memory_cursor(&cursor_name).await.unwrap();
+    assert_eq!(second_batch_cursor, newest_seq);
+}

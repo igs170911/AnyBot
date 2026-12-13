@@ -18,7 +18,7 @@ use crate::search::{Ask, search};
 use crate::words;
 use crate::{Memory, now_ms};
 
-pub use apply::{Item, parse};
+pub use apply::{Item, parse, parse_checked};
 
 /// How long a conversation must be quiet before it is tidied (FR-mem-26).
 pub const IDLE: Duration = Duration::from_secs(120);
@@ -90,6 +90,39 @@ pub(crate) fn conversation(events: &[Event]) -> String {
     keep.join("\n\n")
 }
 
+/// Take the oldest prefix of conversation events that fits in `limit_chars` so long
+/// threads are curated in batches without advancing the cursor past unread events.
+/// Returns `(formatted_text, batch_last_seq)` where `batch_last_seq` is the last event
+/// covered by this batch (`events.last().seq` when all remaining events fit).
+pub(crate) fn conversation_batch(events: &[Event], limit_chars: usize) -> Option<(String, u64)> {
+    let all_last = events.last()?.seq;
+    let mut keep: Vec<String> = Vec::new();
+    let mut used = 0usize;
+    let mut batch_last = all_last;
+    let mut truncated = false;
+    for e in events {
+        let line = match e.data.kind.as_str() {
+            "chat.user" => text_of(e).map(|t| words::curate_user(&t)),
+            "text.done" => text_of(e).map(|t| words::curate_bot(&t)),
+            _ => None,
+        };
+        let Some(line) = line else { continue };
+        let len = line.chars().count();
+        if !keep.is_empty() && used + len > limit_chars {
+            truncated = true;
+            break;
+        }
+        used += len;
+        keep.push(line);
+        batch_last = e.seq;
+    }
+    if keep.is_empty() {
+        return None;
+    }
+    let cursor = if truncated { batch_last } else { all_last };
+    Some((keep.join("\n\n"), cursor))
+}
+
 impl Curation {
     /// Tidying for the notes in `db`: `mem` refuses secrets, `ask` talks to a Bot's model.
     pub fn new(db: Db, mem: Memory, ask: Arc<dyn ModelAsk>) -> Self {
@@ -159,29 +192,30 @@ impl Curation {
         let Some(last) = events.last().map(|e| e.seq) else {
             return Ok(0);
         };
-        let talk = conversation(&events);
-        if talk.is_empty() {
+        let Some((talk, batch_last)) = conversation_batch(&events, CONVERSATION_CHARS) else {
             db.memory_set_cursor(&name, last).await?;
             return Ok(0);
-        }
-        let related = self.related(bot, &events).await;
+        };
+        let batch_events: Vec<Event> = events
+            .iter()
+            .filter(|e| e.seq <= batch_last)
+            .cloned()
+            .collect();
+        let related = self.related(bot, &batch_events).await;
         let input = words::curate_input(&talk, &related);
         // no model, or it failed: nothing is marked as read, the next time takes it in
-        let Some(answer) = self
-            .inner
-            .ask
-            .ask(bot, words::CURATE_SYSTEM, &input)
-            .await
-            .ok()
-        else {
+        let Ok(answer) = self.inner.ask.ask(bot, words::CURATE_SYSTEM, &input).await else {
             return Ok(0);
         };
-        let user_seq = events
+        let Some(ops) = parse_checked(&answer) else {
+            return Ok(0);
+        };
+        let user_seq = batch_events
             .iter()
             .rfind(|e| e.data.kind == "chat.user")
             .and_then(|e| i64::try_from(e.seq).ok());
-        let items = self.apply(bot, thread, user_seq, &parse(&answer)).await;
-        db.memory_set_cursor(&name, last).await?;
+        let items = self.apply(bot, thread, user_seq, &ops).await;
+        db.memory_set_cursor(&name, batch_last).await?;
         if !items.is_empty() {
             self.announce(bot, thread, &items).await?;
         }
