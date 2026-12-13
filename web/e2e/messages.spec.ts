@@ -42,7 +42,9 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
 
     // hovering the answer shows the actions and the table row colour
     await page.locator(".reply .text").hover();
-    await expect(page.locator(".hov .ib")).toHaveCount(2);
+    await expect(
+      page.locator(".hov").getByRole("button", { name: "存成記憶筆記" }),
+    ).toBeVisible();
     await expect(page.locator(".hov .at")).toContainText(/[上下]午\d+:\d\d/);
     await page.locator(".md tbody tr").first().hover();
     const bg = await page

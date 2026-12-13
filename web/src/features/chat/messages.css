@@ -52,30 +52,17 @@
   margin: 0;
 }
 
-/* beside the first line, over the right end of the answer; the words keep clear of it */
+/* Keep actions below the answer so they never cover interactive content. */
+.msg-row:not(.user) {
+  flex-wrap: wrap;
+}
+
 .hov {
-  position: absolute;
-  top: 6px;
-  right: 14px;
-  z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
   align-items: center;
   gap: 2px;
-  padding: 0 0 0 calc(var(--s1) / 2);
-  border-radius: var(--r1);
-  background: color-mix(in srgb, var(--raise) 55%, var(--paper, var(--card)));
-  opacity: 0;
-  transition: opacity 140ms ease;
-}
-
-.reply .text .md > :is(p, h1, h2, h3, h4, ul, ol) {
-  padding-right: var(--s4);
-}
-
-.msg-row:hover .hov,
-.msg-row.busy .hov,
-.hov:focus-within {
-  opacity: 1;
 }
 
 .hov .ib,
@@ -111,23 +98,6 @@
   white-space: nowrap;
   font-size: var(--fs-caption);
   color: var(--sub);
-}
-
-@media (hover: none) {
-  .msg-row:not(.user) {
-    flex-wrap: wrap;
-  }
-
-  .hov {
-    position: static;
-    flex-basis: 100%;
-    background: none;
-    opacity: 1;
-  }
-
-  .reply .text .md > :is(p, h1, h2, h3, h4, ul, ol) {
-    padding-right: 0;
-  }
 }
 
 /* placed by usePlacement (fixed, kept inside the window) */

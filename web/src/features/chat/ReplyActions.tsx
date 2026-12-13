@@ -9,7 +9,7 @@ import { clock } from "./time";
 const COPIED_MS = 1500;
 
 /**
- * What shows beside an answer when the pointer is over it: copy, add a
+ * What shows below an answer: copy, save, add a
  * reaction, quote it, the ⋯ menu, and the exact time. The popovers are placed
  * by `usePlacement`, so they never run off the screen.
  */
@@ -27,6 +27,7 @@ export function ReplyActions(props: {
   onReact: (emoji: string) => void;
 }) {
   useT();
+  const save = props.items.find((item) => item.key === "saveNote");
   const smile = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -73,8 +74,18 @@ export function ReplyActions(props: {
           <Reply size={16} />
         </RowButton>
       ) : null}
+      {save ? (
+        <RowButton
+          className="ib"
+          title={save.label}
+          aria-label={save.label}
+          onClick={save.run}
+        >
+          <save.icon size={16} />
+        </RowButton>
+      ) : null}
       <MessageMenu
-        items={props.items}
+        items={props.items.filter((item) => item !== save)}
         info={props.info}
         open={props.menu}
         setOpen={(o) => {

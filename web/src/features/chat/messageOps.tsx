@@ -109,7 +109,7 @@ export function scheduleItems(ops: MessageOps, text: string): MenuItem[] {
   ];
 }
 
-/** 「⋯ › 存成記憶筆記」: turns a reply into a searchable memory note. */
+/** 「存成記憶筆記」: turns a reply into a searchable memory note. */
 export function saveNoteItem(
   text: string,
   botId: number | undefined,
