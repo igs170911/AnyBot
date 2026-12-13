@@ -72,8 +72,11 @@ impl Agent {
 }
 
 /// The tools of a turn that were asked for but did not finish: whether each
-/// may have run (it had started) or did not run at all.
+/// may have run (it had started) or did not run at all, together with its
+/// deterministic `op_state` and `recovery` action (R-D).
 fn unfinished_tools(events: &[Event]) -> Vec<Value> {
+    use anybot_core::op_state::{OpState, RecoveryAction, recovery_action};
+
     let body = |e: &Event| serde_json::from_str::<Value>(&e.data.body).unwrap_or(Value::Null);
     let id = |e: &Event| {
         body(e)
@@ -88,17 +91,37 @@ fn unfinished_tools(events: &[Event]) -> Vec<Value> {
         .filter(|e| e.data.kind == "tool.call")
         .filter(|e| !has("tool.finished", &id(e)))
         .map(|e| {
-            let state = if has("tool.started", &id(e)) {
-                "maybe"
+            let started = has("tool.started", &id(e));
+            let state = if started { "maybe" } else { "not_run" };
+            let op_state = if started {
+                OpState::Unknown
             } else {
-                "not_run"
+                OpState::Requested
+            };
+            let recovery = match recovery_action(op_state, false) {
+                RecoveryAction::SafeToDispatch => "safe_to_dispatch",
+                RecoveryAction::ReconcileOrAskHuman => "reconcile_or_ask_human",
+                RecoveryAction::AlreadyDone => "already_done",
+            };
+            let op_state_str = match op_state {
+                OpState::Unknown => "unknown",
+                OpState::Requested => "requested",
+                OpState::Admitted => "admitted",
+                OpState::Started => "started",
+                OpState::Observed => "observed",
+                OpState::Reconciled => "reconciled",
             };
             let name = body(e)
                 .get("name")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned();
-            json!({ "name": name, "state": state })
+            json!({
+                "name": name,
+                "state": state,
+                "op_state": op_state_str,
+                "recovery": recovery,
+            })
         })
         .collect()
 }
@@ -120,6 +143,7 @@ mod tests {
     }
 
     // FR-loop-17
+    // INV-op-3
     #[test]
     fn tools_without_an_end_are_listed_as_maybe_or_not_run() {
         let events = vec![
@@ -134,8 +158,18 @@ mod tests {
         assert_eq!(
             got,
             vec![
-                json!({ "name": "edit_file", "state": "maybe" }),
-                json!({ "name": "read_file", "state": "not_run" }),
+                json!({
+                    "name": "edit_file",
+                    "state": "maybe",
+                    "op_state": "unknown",
+                    "recovery": "reconcile_or_ask_human",
+                }),
+                json!({
+                    "name": "read_file",
+                    "state": "not_run",
+                    "op_state": "requested",
+                    "recovery": "safe_to_dispatch",
+                }),
             ]
         );
     }

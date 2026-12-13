@@ -299,3 +299,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M3 T-6、T-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent looping::` 14 通過；`make check-fast` 通過（invariants 77 條）。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M3 (R-D) — 重啟復原將未完成工具標記 op_state 與確定性 recovery 動作
+
+**狀態**：`crates/agent/src/agent/recover.rs` 的 `unfinished_tools` 接入 `anybot_core::op_state::{OpState, recovery_action}`，已開始未結束標 `unknown` + `reconcile_or_ask_human`，未開始標 `requested` + `safe_to_dispatch`，保留原有 `name`、`state` 相容。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/agent/recover.rs`、`docs/INVARIANTS.md`（INV-op-3）。</p>
+<p><b>決定</b>：不另建平行復原狀態機，直接在既有 `turn.ended.resume` 欄位附上確定性 `op_state` 與 `recovery`。</p>
+<p><b>舊版對照</b>：無（主計畫 M3 R-D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent agent::recover` 2 通過；`make check-fast` 通過（invariants 78 條）。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
