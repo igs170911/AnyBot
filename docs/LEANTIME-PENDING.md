@@ -309,3 +309,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M3 R-D）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent agent::recover` 2 通過；`make check-fast` 通過（invariants 78 條）。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M4 (U-3/U-5) — 註冊 presentation 與 ui.surface 事件並同步前端型別
+
+**狀態**：在 `crates/core/src/events/kinds.rs` 註冊 `presentation.rendered`、`presentation.fallback`、`ui.surface.created`、`ui.surface.updated`、`ui.surface.removed`、`ui.action.recorded` 六種事件，並執行 `make gen-types` 同步更新 `web/src/lib/generated/events.ts`。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/events/kinds.rs`、`web/src/lib/generated/events.ts`。</p>
+<p><b>決定</b>：所有 UI 狀態與動作事件統一走既有 `core/events` 註冊表與 `make gen-types`，不另造第二套事件匯流排。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-3、U-5）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core events` 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
