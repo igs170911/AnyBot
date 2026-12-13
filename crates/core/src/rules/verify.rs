@@ -21,6 +21,12 @@ pub struct Run {
     pub command: Option<String>,
     /// The event that recorded how the call ended, when the record has one (INV-rule-2).
     pub seq: Option<u64>,
+    /// The tool call id, when the record has one.
+    pub call_id: Option<String>,
+    /// The machine the call ran on (`None` for the host).
+    pub machine: Option<String>,
+    /// Whether the tool result was truncated (a truncated check cannot verify a change).
+    pub truncated: bool,
 }
 
 /// A change the turn made that no later check cleared: what it touched, and the event that recorded it.
@@ -34,19 +40,20 @@ pub struct OpenChange {
 
 /// What a change touched, so that only a check of the same thing clears it (INV-rule-1).
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Subject {
-    kind: Kind,
-    path: Option<String>,
+pub(super) struct Subject {
+    pub(super) kind: Kind,
+    pub(super) path: Option<String>,
+    pub(super) machine: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     File,
     Page,
     Screen,
 }
 
-fn subject(r: &Run) -> Option<Subject> {
+pub(super) fn subject(r: &Run) -> Option<Subject> {
     let kind = match r.name.as_str() {
         "edit_file" | "read_file" | "list_dir" | "search" => Kind::File,
         "browser" => Kind::Page,
@@ -60,6 +67,7 @@ fn subject(r: &Run) -> Option<Subject> {
     Some(Subject {
         kind,
         path: path.map(str::to_owned),
+        machine: r.machine.clone(),
     })
 }
 
@@ -67,12 +75,15 @@ fn normal_path(p: &str) -> &str {
     p.trim_start_matches("./")
 }
 
-fn is_command(r: &Run) -> bool {
+pub(super) fn is_command(r: &Run) -> bool {
     matches!(r.name.as_str(), "shell" | "terminal")
 }
 
-/// Whether a command that ended well names the file of `s`: the only check a command can make of a change.
-fn names(r: &Run, s: &Subject) -> bool {
+/// Whether a command that ended well names the file of `s` on the same machine: the only check a command can make of a change.
+pub(super) fn names(r: &Run, s: &Subject) -> bool {
+    if r.machine != s.machine {
+        return false;
+    }
     let (Kind::File, Some(path), Some(command)) = (s.kind, s.path.as_deref(), r.command.as_deref())
     else {
         return false;
@@ -83,7 +94,7 @@ fn names(r: &Run, s: &Subject) -> bool {
 /// Calls that change something: writing a file, a click, typing or sending on a page or on the screen.
 /// A command is not one: most only look, and one that ends well is its own check (with the answer sent back
 /// to look again, counting every command made nearly every turn go round once more).
-fn changes(r: &Run) -> bool {
+pub(super) fn changes(r: &Run) -> bool {
     match r.name.as_str() {
         "edit_file" => true,
         "browser" => matches!(
@@ -100,7 +111,7 @@ fn changes(r: &Run) -> bool {
 
 /// Calls that look at the result: reading a file back, looking at a folder, reading or
 /// photographing a page again.
-fn looks(r: &Run) -> bool {
+pub(super) fn looks(r: &Run) -> bool {
     match r.name.as_str() {
         "read_file" | "list_dir" | "search" | "web_fetch" => true,
         "browser" => matches!(r.action.as_deref(), Some("read" | "screenshot" | "wait")),
@@ -114,11 +125,17 @@ pub fn open_changes(runs: &[Run]) -> Vec<OpenChange> {
     let mut open: Vec<(Subject, Option<u64>)> = Vec::new();
     for r in runs.iter().filter(|r| r.ok) {
         if is_command(r) {
-            open.retain(|(s, _)| !names(r, s));
+            if !r.truncated {
+                open.retain(|(s, _)| !names(r, s));
+            }
         } else if r.pictured && r.name == "computer" {
-            open.retain(|(s, _)| s.kind != Kind::Screen);
+            if !r.truncated {
+                open.retain(|(s, _)| !(s.kind == Kind::Screen && s.machine == r.machine));
+            }
         } else if looks(r) {
-            if let Some(s) = subject(r) {
+            if !r.truncated
+                && let Some(s) = subject(r)
+            {
                 open.retain(|(o, _)| *o != s);
             }
         } else if changes(r)
@@ -136,7 +153,7 @@ pub fn open_changes(runs: &[Run]) -> Vec<OpenChange> {
         .collect()
 }
 
-fn target_name(s: &Subject) -> String {
+pub(super) fn target_name(s: &Subject) -> String {
     match (s.kind, &s.path) {
         (Kind::File, Some(path)) => path.clone(),
         (Kind::File, None) => "(no path)".to_owned(),
@@ -168,6 +185,9 @@ mod tests {
             path: None,
             command: None,
             seq: None,
+            call_id: None,
+            machine: None,
+            truncated: false,
         }
     }
 

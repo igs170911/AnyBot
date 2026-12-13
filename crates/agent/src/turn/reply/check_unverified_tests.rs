@@ -165,3 +165,40 @@ async fn a_read_that_fails_checks_nothing_even_if_its_text_says_ok() {
     l.wait("turn.ended", 1).await;
     assert_eq!(hints(&l).await, 1);
 }
+
+// INV-rule-1
+#[tokio::test]
+async fn an_unknown_tool_after_an_edit_checks_nothing() {
+    let l = turn_with(
+        vec![edit("a.txt"), ("no_such_tool", json!({ "path": "a.txt" }))],
+        tools(),
+    )
+    .await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn a_second_edit_after_a_read_requires_a_new_check() {
+    let l = turn_with(vec![edit("a.txt"), read("a.txt"), edit("a.txt")], tools()).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}
+
+// INV-rule-1
+#[tokio::test]
+async fn a_truncated_read_after_an_edit_checks_nothing() {
+    let trunc: Arc<dyn Tool> = Probe::new("read_file", |_| {
+        ToolOutput::ok("...").with_detail(json!({ "truncated": true }))
+    });
+    let mut t = tools();
+    t.retain(|t| t.name() != "read_file");
+    t.push(trunc);
+    let l = turn_with(vec![edit("a.txt"), read("a.txt")], t).await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(hints(&l).await, 1);
+}

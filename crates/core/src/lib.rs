@@ -34,9 +34,10 @@ pub use face::{
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
 pub use looks::{can_look, only_looks, plan_allows};
 pub use rules::{
-    Applied, CONDITIONS, Ctx, FIXABLE, HOWS, Hit, MAX_MODEL_ASKS, MAX_RETRIES, PHASES, Run, Stream,
-    TextRule, VERIFY_HINT, apply, check_text_rule, model_question, model_says_yes, passes_case,
-    rewrite_hint, unverified, wants_simplified,
+    Applied, CONDITIONS, CheckRecord, CheckStatus, Ctx, EffectKind, EffectRecord, EvidenceRef,
+    FIXABLE, HOWS, Hit, Ledger, MAX_MODEL_ASKS, MAX_RETRIES, ObservationStatus, OpenChange, PHASES,
+    Run, Stream, TextRule, VERIFY_HINT, apply, check_text_rule, model_question, model_says_yes,
+    open_changes, passes_case, rewrite_hint, unverified, wants_simplified,
 };
 pub use sandbox::{SandboxRules, expand_pattern, glob_match, name_match};
 pub use settings::{

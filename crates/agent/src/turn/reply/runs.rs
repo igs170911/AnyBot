@@ -7,11 +7,15 @@ use anybot_core::Run;
 use anybot_store::Event;
 use serde_json::Value;
 
-/// One `Run` per finished tool call, in the order they ended.
+/// One `Run` per finished tool call, ordered by event `seq` with duplicate `seq` ignored (INV-rule-2).
 pub(super) fn runs_of(events: &[Event]) -> Vec<Run> {
+    let mut ordered: Vec<&Event> = events.iter().collect();
+    ordered.sort_by_key(|e| e.seq);
+    ordered.dedup_by_key(|e| e.seq);
+
     let mut args: HashMap<String, Value> = HashMap::new();
     let mut runs = Vec::new();
-    for e in events {
+    for e in ordered {
         let Ok(body) = serde_json::from_str::<Value>(&e.data.body) else {
             continue;
         };
@@ -26,6 +30,7 @@ pub(super) fn runs_of(events: &[Event]) -> Vec<Run> {
             "tool.finished" => {
                 let call = args.remove(id).unwrap_or(Value::Null);
                 let text = |key: &str| call.get(key).and_then(Value::as_str).map(str::to_owned);
+                let detail = body.get("detail");
                 runs.push(Run {
                     name: body
                         .get("name")
@@ -34,12 +39,16 @@ pub(super) fn runs_of(events: &[Event]) -> Vec<Run> {
                         .to_owned(),
                     action: text("action"),
                     ok: body.get("outcome").and_then(Value::as_str) == Some("done"),
-                    pictured: body
-                        .get("detail")
-                        .is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
+                    pictured: detail.is_some_and(|d| crate::prompt::shots::picture_id(d).is_some()),
                     path: text("path"),
                     command: text("command"),
                     seq: Some(e.seq),
+                    call_id: Some(id.to_owned()),
+                    machine: text("machine"),
+                    truncated: detail
+                        .and_then(|d| d.get("truncated"))
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
                 });
             }
             _ => {}
@@ -54,9 +63,9 @@ mod tests {
     use anybot_store::NewEvent;
     use serde_json::json;
 
-    fn event(kind: &str, body: &Value) -> Event {
+    fn event_at(seq: u64, kind: &str, body: &Value) -> Event {
         Event {
-            seq: 1,
+            seq,
             at_ms: 0,
             data: NewEvent {
                 bot_id: None,
@@ -72,15 +81,17 @@ mod tests {
         }
     }
 
-    fn call(id: &str, name: &str, args: &Value) -> Event {
-        event(
+    fn call(seq: u64, id: &str, name: &str, args: &Value) -> Event {
+        event_at(
+            seq,
             "tool.call",
             &json!({ "id": id, "name": name, "args": args }),
         )
     }
 
-    fn finished(id: &str, name: &str, outcome: &str) -> Event {
-        event(
+    fn finished(seq: u64, id: &str, name: &str, outcome: &str) -> Event {
+        event_at(
+            seq,
             "tool.finished",
             &json!({ "id": id, "name": name, "outcome": outcome, "text": "" }),
         )
@@ -90,12 +101,12 @@ mod tests {
     #[test]
     fn the_same_events_give_the_same_runs_every_time() {
         let events = vec![
-            call("c1", "edit_file", &json!({ "path": "a.txt" })),
-            finished("c1", "edit_file", "done"),
-            call("c2", "shell", &json!({ "command": "cat a.txt" })),
-            finished("c2", "shell", "failed"),
-            call("c3", "computer", &json!({ "action": "click" })),
-            finished("c3", "computer", "denied"),
+            call(1, "c1", "edit_file", &json!({ "path": "a.txt" })),
+            finished(2, "c1", "edit_file", "done"),
+            call(3, "c2", "shell", &json!({ "command": "cat a.txt" })),
+            finished(4, "c2", "shell", "failed"),
+            call(5, "c3", "computer", &json!({ "action": "click" })),
+            finished(6, "c3", "computer", "denied"),
         ];
         let first = runs_of(&events);
         assert_eq!(first, runs_of(&events));
@@ -111,23 +122,66 @@ mod tests {
     // INV-rule-2
     #[test]
     fn a_run_names_the_event_that_ended_it() {
-        let mut ended = finished("c1", "edit_file", "done");
-        ended.seq = 42;
-        let runs = runs_of(&[call("c1", "edit_file", &json!({ "path": "a.txt" })), ended]);
+        let runs = runs_of(&[
+            call(1, "c1", "edit_file", &json!({ "path": "a.txt" })),
+            finished(42, "c1", "edit_file", "done"),
+        ]);
         assert_eq!(runs[0].seq, Some(42));
+        assert_eq!(runs[0].call_id.as_deref(), Some("c1"));
     }
 
     // INV-rule-2
     #[test]
     fn a_call_without_its_result_is_not_a_run_and_a_bad_event_is_skipped() {
         let events = vec![
-            call("c1", "edit_file", &json!({ "path": "a.txt" })),
-            event("tool.finished", &json!("not an object")),
-            finished("c2", "read_file", "done"),
+            call(1, "c1", "edit_file", &json!({ "path": "a.txt" })),
+            event_at(2, "tool.finished", &json!("not an object")),
+            finished(3, "c2", "read_file", "done"),
         ];
         let runs = runs_of(&events);
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].name, "read_file");
         assert_eq!(runs[0].path, None, "the call of this result was never seen");
+    }
+
+    // INV-rule-2
+    #[test]
+    fn out_of_order_and_duplicate_events_replay_identically() {
+        let e1 = call(1, "c1", "edit_file", &json!({ "path": "a.txt" }));
+        let e2 = finished(2, "c1", "edit_file", "done");
+        let e3 = call(3, "c2", "read_file", &json!({ "path": "a.txt" }));
+        let e4 = finished(4, "c2", "read_file", "done");
+        let ordered = runs_of(&[e1.clone(), e2.clone(), e3.clone(), e4.clone()]);
+        let shuffled_dups = runs_of(&[e4, e2.clone(), e3, e1, e2]);
+        assert_eq!(ordered, shuffled_dups);
+        assert_eq!(ordered.len(), 2);
+    }
+
+    // INV-rule-2
+    #[test]
+    fn stopped_unknown_and_truncated_events_never_produce_valid_checks() {
+        let events = vec![
+            call(1, "c1", "read_file", &json!({ "path": "a.txt" })),
+            finished(2, "c1", "read_file", "stopped"),
+            call(3, "c2", "read_file", &json!({ "path": "a.txt" })),
+            finished(4, "c2", "read_file", "timeout"),
+            call(5, "c3", "read_file", &json!({ "path": "a.txt" })),
+            event_at(
+                6,
+                "tool.finished",
+                &json!({
+                    "id": "c3",
+                    "name": "read_file",
+                    "outcome": "done",
+                    "text": "...",
+                    "detail": { "truncated": true }
+                }),
+            ),
+        ];
+        let runs = runs_of(&events);
+        assert_eq!(runs.len(), 3);
+        assert!(!runs[0].ok, "stopped (cancel) is not ok");
+        assert!(!runs[1].ok, "unknown/timeout outcome is not ok");
+        assert!(runs[2].truncated, "truncated detail is preserved");
     }
 }
