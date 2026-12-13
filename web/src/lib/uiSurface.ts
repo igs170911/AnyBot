@@ -189,7 +189,7 @@ export function evaluateCalculator(
     }
     case "compound_interest": {
       const principal = inputs.principal;
-      const annualRate = inputs.annual_rate;
+      const annualRate = inputs.annual_rate ?? inputs.annual_rate_pct;
       const years = inputs.years;
       if (
         !Number.isFinite(principal) ||
@@ -204,7 +204,7 @@ export function evaluateCalculator(
     }
     case "loan_payment": {
       const principal = inputs.principal;
-      const annualRate = inputs.annual_rate;
+      const annualRate = inputs.annual_rate ?? inputs.annual_rate_pct;
       const months = inputs.months;
       if (
         !Number.isFinite(principal) ||
@@ -217,12 +217,11 @@ export function evaluateCalculator(
       }
       const r = annualRate / 100 / 12;
       if (r === 0) return principal / months;
-      const factor = (1 + r) ** months;
-      return (principal * r * factor) / (factor - 1);
+      const payment = (principal * r) / -Math.expm1(-months * Math.log1p(r));
+      return Number.isFinite(payment) ? payment : null;
     }
     default: {
-      const _exhaustive: never = formula;
-      return _exhaustive;
+      return null;
     }
   }
 }

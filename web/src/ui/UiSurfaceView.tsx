@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
+import { type Key, useT } from "../i18n";
 import {
   type CalculatorFormula,
   evaluateCalculator,
@@ -35,6 +36,7 @@ function LocalTable({
   node: UiNodeSpec;
   data: Record<string, unknown> | undefined;
 }) {
+  const t = useT();
   const rows = useMemo(
     () => resolveRows(data, node.props?.data_ref),
     [data, node.props?.data_ref],
@@ -78,7 +80,8 @@ function LocalTable({
       <div className="ui-surf-table-tools">
         <input
           type="search"
-          aria-label="filter"
+          aria-label={t("ui.surface.filter")}
+          placeholder={t("ui.surface.filter")}
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
         />
@@ -119,7 +122,22 @@ function LocalTable({
   );
 }
 
+const fieldLabels = new Map<string, Key>([
+  ["principal", "ui.surface.principal"],
+  ["annual_rate_pct", "ui.surface.annualRate"],
+  ["annual_rate", "ui.surface.annualRate"],
+  ["months", "ui.surface.months"],
+  ["years", "ui.surface.years"],
+  ["base", "ui.surface.base"],
+  ["rate", "ui.surface.rate"],
+]);
+
 function LocalCalculator({ node }: { node: UiNodeSpec }) {
+  const t = useT();
+  const field = (key: string) => {
+    const label = fieldLabels.get(key);
+    return label ? t(label) : key;
+  };
   const formula = (node.props?.formula ?? "loan_payment") as CalculatorFormula;
   const initial = (node.props?.defaults ?? {
     principal: 1000000,
@@ -136,10 +154,10 @@ function LocalCalculator({ node }: { node: UiNodeSpec }) {
     <div className="ui-surf-calc">
       {Object.entries(inputs).map(([key, val]) => (
         <label key={key} className="ui-surf-calc-row">
-          <span>{key}</span>
+          <span>{field(key)}</span>
           <input
             type="number"
-            aria-label={key}
+            step="any"
             value={val}
             onChange={(e) =>
               setInputs((prev) => ({
@@ -151,9 +169,19 @@ function LocalCalculator({ node }: { node: UiNodeSpec }) {
         </label>
       ))}
       <div className="ui-surf-stat">
-        <span className="ui-surf-stat-label">{formula}</span>
+        <span className="ui-surf-stat-label">
+          {t(
+            formula === "loan_payment"
+              ? "ui.surface.loan"
+              : formula === "compound_interest"
+                ? "ui.surface.compound"
+                : "ui.surface.result",
+          )}
+        </span>
         <span className="ui-surf-stat-value" data-testid="calc-result">
-          {result === null ? "-" : result.toFixed(2)}
+          {result === null || !Number.isFinite(result)
+            ? "—"
+            : result.toFixed(2)}
         </span>
       </div>
     </div>

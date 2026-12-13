@@ -88,6 +88,11 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
     page.on("request", (req) => {
       if (req.url().includes("/api/")) apiCalls += 1;
     });
+    await expect(surface.getByTestId("calc-result")).toHaveText(/^\d+\.\d{2}$/);
+    await surface
+      .getByRole("spinbutton", { name: /年利率|Annual rate/ })
+      .fill("0");
+    await expect(surface.getByTestId("calc-result")).toHaveText("20357.14");
     const filterInput = surface.getByRole("searchbox").first();
     await filterInput.fill("Plan B");
     await expect(surface.getByRole("cell", { name: "Plan B" })).toBeVisible();

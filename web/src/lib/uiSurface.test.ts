@@ -119,3 +119,29 @@ describe("queryTableRows (local sort and filter)", () => {
     expect(rows[0].service).toBe("Beta");
   });
 });
+
+it("supports the percentage rate field from chat and keeps payments finite for tiny rates", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 1_000_000_000 }),
+      fc.integer({ min: 1, max: 480 }),
+      fc.constantFrom(0, 1e-14, 2.5, 10),
+      (principal, months, rate) => {
+        const result = evaluateCalculator("loan_payment", {
+          principal,
+          months,
+          annual_rate_pct: rate,
+        });
+        expect(result).toBe(
+          evaluateCalculator("loan_payment", {
+            principal,
+            months,
+            annual_rate: rate,
+          }),
+        );
+        expect(Number.isFinite(result)).toBe(true);
+        if (rate < 1e-10) expect(result).toBeCloseTo(principal / months, 4);
+      },
+    ),
+  );
+});

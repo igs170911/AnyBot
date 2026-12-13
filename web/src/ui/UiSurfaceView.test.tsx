@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { t } from "../i18n";
 import { UiSurfaceView } from "./UiSurfaceView";
 
 const CALC_SPEC = {
@@ -56,7 +57,7 @@ describe("UiSurfaceView", () => {
     render(<UiSurfaceView spec={CALC_SPEC} onAction={onAction} />);
 
     expect(screen.getByTestId("calc-result").textContent).toBe("30.00");
-    fireEvent.change(screen.getByLabelText("rate"), {
+    fireEvent.change(screen.getByLabelText(t("ui.surface.rate")), {
       target: { value: "25" },
     });
     expect(screen.getByTestId("calc-result").textContent).toBe("50.00");
@@ -75,7 +76,7 @@ describe("UiSurfaceView", () => {
     expect(document.querySelector("button button")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "price" }));
     expect(screen.getAllByRole("row")[1]?.textContent).toContain("Alpha");
-    fireEvent.change(screen.getByLabelText("filter"), {
+    fireEvent.change(screen.getByLabelText(t("ui.surface.filter")), {
       target: { value: "alpha" },
     });
     expect(screen.getByText("Alpha")).toBeTruthy();

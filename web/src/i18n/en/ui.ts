@@ -1,6 +1,18 @@
 import type { Messages } from "../zh-TW";
 
 export const ui: Messages["ui"] = {
+  surface: {
+    filter: "Filter rows",
+    principal: "Principal",
+    annualRate: "Annual rate (%)",
+    months: "Months",
+    years: "Years",
+    base: "Base",
+    rate: "Percentage (%)",
+    loan: "Monthly payment",
+    compound: "Future value",
+    result: "Result",
+  },
   history: {
     title: "Change history",
     loadFailed: "Can't read the change history",
