@@ -300,6 +300,20 @@ impl Db {
         .await
     }
 
+    /// The tool calls and their results of one turn, oldest first: what the check of the answer reads (INV-rule-2).
+    pub async fn turn_tool_events(&self, thread_id: i64, turn_id: i64) -> Result<Vec<Event>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(&format!(
+                "SELECT {COLUMNS} FROM events
+                 WHERE thread_id = ?1 AND turn_id = ?2 AND kind IN ('tool.call', 'tool.finished')
+                 ORDER BY seq"
+            ))?;
+            let rows = stmt.query_map(params![thread_id, turn_id], from_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// Where a thread's prompt starts: what its newest summary keeps, and the person's
     /// last message when that is older. 0 when the thread was never summarized, so
     /// reading for the prompt costs what the model can hold, not what was ever said.

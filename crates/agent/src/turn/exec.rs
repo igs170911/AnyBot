@@ -63,11 +63,7 @@ impl Turn<'_> {
         // every result passes the secret filter here, whatever tool made it (FR-sec-11)
         let db = self.agent.db();
         let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
-        let pictured = detail
-            .as_ref()
-            .is_some_and(|d| crate::prompt::shots::picture_id(d).is_some());
-        self.replies
-            .note_run(&call.name, &call.args_json, outcome == "done", pictured);
+        self.replies.count_run();
         let text = clip(&self.read_result_rules(text).await?);
         let mut body = json!({
             "id": call.id,

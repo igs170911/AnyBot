@@ -5,9 +5,12 @@
 mod check;
 #[cfg(test)]
 mod check_tests;
+#[cfg(test)]
+mod check_unverified_tests;
 mod phases;
 #[cfg(test)]
 mod phases_tests;
+mod runs;
 
 use anybot_core::{Applied, Ctx, Run, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};
@@ -37,8 +40,8 @@ pub(super) struct Replies {
     pub(super) message_done: bool,
     /// Fixes the words as they stream (when the answer is not held).
     stream: Option<Stream>,
-    /// The tool calls of this turn, in the order they ended (for the check of FR-rule-18).
-    runs: std::sync::Mutex<Vec<Run>>,
+    /// How many tool calls of this turn have ended.
+    ended: std::sync::atomic::AtomicUsize,
     /// This turn changed something and never checked it; worked out when the answer is checked.
     pub(super) unverified: bool,
     /// AnyBot stopped the external agent for something it did unasked: its last words say so, nothing to look at.
@@ -80,39 +83,21 @@ impl Replies {
         apply(&self.rules, phase, text, &self.ctx())
     }
 
-    /// Write down how a tool call ended, and whether it came back with a picture of the result.
-    pub(super) fn note_run(&self, name: &str, args_json: &str, ok: bool, pictured: bool) {
-        let args: serde_json::Value = serde_json::from_str(args_json).unwrap_or_default();
-        let arg = |key: &str| args.get(key).and_then(|v| v.as_str()).map(str::to_owned);
-        let mut runs = self
-            .runs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        runs.push(Run {
-            name: name.to_owned(),
-            action: arg("action"),
-            ok,
-            pictured,
-            path: arg("path"),
-            command: arg("command"),
-        });
+    /// Count a tool call that has ended.
+    pub(super) fn count_run(&self) {
+        self.ended
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// Whether the turn so far changed something and never checked it, and the answer does not say so.
-    pub(super) fn check_unverified(&mut self, answer: &str) {
-        let runs = self
-            .runs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.unverified = !self.guarded && anybot_core::unverified(&runs, answer);
+    /// Whether the turn changed something and never checked it, and the answer does not say so; `runs` are
+    /// the tool calls of the turn as its events record them.
+    pub(super) fn check_unverified(&mut self, runs: &[Run], answer: &str) {
+        self.unverified = !self.guarded && anybot_core::unverified(runs, answer);
     }
 
     /// How many tool calls of this turn have ended.
     pub(super) fn ran(&self) -> usize {
-        self.runs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
+        self.ended.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// A step begins: its words are the ones a retry throws away.
