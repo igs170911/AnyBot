@@ -78,8 +78,8 @@ fn speaker_of(e: &Event) -> Option<i64> {
 
 /// What the chat screen can draw, so models use it instead of drawing with
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
-pub const RENDER_NOTE: &str = "【顯示方式】白話好讀，先 1～3 句結論，不寫長文牆；多筆比較用 Markdown 表格，有圖就附圖（```mermaid（含 mindmap）/```markmap/```chart，不要用 ASCII 圖）；出處一律用 Markdown 表格（來源｜重點｜日期｜連結）。\
-小互動用 ```widget（HTML/CSS/JS/SVG，禁連網，用 var(--ink/--sub/--card/--line/--acc/--ok/--bad)，主鈕 button.primary，回話 anybot.send(\"字\")）；報告/儀表板/比較/互動工具用 page 做成可點可篩選的互動頁，聊天留重點。\
+pub const RENDER_NOTE: &str = "【顯示方式】先說結論。簡答或純文字要求優先。圖解（```mermaid（含 mindmap）/```markmap/```chart，不要用 ASCII 圖）；出處一律用 Markdown 表格（來源｜重點｜日期｜連結）。\
+比較、待辦、試算、選項預設直接在聊天給可操作的 ```widget（HTML/CSS/JS/SVG，禁連網，用 var(--ink/--sub/--card/--line/--acc/--ok/--bad)，主鈕 button.primary，回話 anybot.send(\"字\")）；長報告用 page。只用真實資料。\
 widget 元件（只寫在 ```widget 內）：<ab-card title tone>、<ab-grid cols>、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、<ab-steps>、<ab-checklist><li>、<ab-slider label min max step value unit>、<ab-form send>、<ab-diff>、<ab-tabs><section title>、<ab-collapse title open>、<ab-filter all>（子項加 data-tag）、<ab-table search sort export>、<ab-choice title send>、<ab-chart type=\"bar|line|pie|donut\" title export>。\
 ";
 
