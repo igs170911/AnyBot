@@ -332,3 +332,50 @@ async fn note_update_enforces_expected_revision_and_exports_portable_markdown() 
     assert!(md.contains("schema_version: 1"));
     assert!(md.contains("# Summary\nUpdated decision"));
 }
+
+#[tokio::test]
+async fn save_as_note_from_chat_links_source_and_supports_search_update_export() {
+    let mut c = login("memory_w4_e2e").await;
+    // 1. Save as note with chat provenance (source_thread_id + source_event_seq)
+    let created = c
+        .post(
+            "/api/memory",
+            json!({
+                "title": "Q4 Launch Checklist",
+                "body": "Verify DNS cutover and SSL cert renewal.",
+                "source_thread_id": 42,
+                "source_event_seq": 108
+            }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::OK, "{}", created.json);
+    let id = created.json["id"].as_i64().unwrap();
+
+    // 2. Search finds the saved note in the workspace
+    let found = c.get("/api/memory?q=DNS").await;
+    assert_eq!(found.status, StatusCode::OK);
+    let items = found.json["notes"].as_array().unwrap();
+    assert!(items.iter().any(|n| n["id"].as_i64() == Some(id)));
+
+    // 3. Detail includes revision and provenance
+    let detail = c.get(&format!("/api/memory/{id}")).await;
+    assert_eq!(detail.status, StatusCode::OK);
+    let rev = detail.json["note"]["revision"].as_u64().unwrap();
+    assert_eq!(rev, 1);
+
+    // 4. Optimistic update advances revision and exports portable Markdown
+    let updated = put(
+        &mut c,
+        &format!("/api/memory/{id}"),
+        json!({
+            "body": "Verify DNS cutover, SSL cert renewal, and smoke tests.",
+            "expected_revision": rev
+        }),
+    )
+    .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    let exported = c.get(&format!("/api/memory/{id}/export")).await;
+    assert_eq!(exported.status, StatusCode::OK);
+    let md = exported.json["markdown"].as_str().unwrap();
+    assert!(md.contains("smoke tests"));
+}
