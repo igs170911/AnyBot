@@ -81,7 +81,37 @@ pub(super) fn is_command(r: &Run) -> bool {
     matches!(r.name.as_str(), "shell" | "terminal")
 }
 
-/// Whether a command that ended well names the file of `s` on the same machine: the only check a command can make of a change.
+/// Programs that show what a file says. `echo` and `printf` only say what they were given, so a
+/// command that merely writes the file's name checks nothing.
+const READS: &[&str] = &[
+    "cat",
+    "head",
+    "tail",
+    "sed",
+    "awk",
+    "grep",
+    "rg",
+    "diff",
+    "cmp",
+    "wc",
+    "sha256sum",
+    "md5sum",
+    "stat",
+    "less",
+    "more",
+    "nl",
+];
+
+/// Whether one piece of a command (split at `|`, `;`, `&` or a line break) shows the file `path`.
+fn shows(piece: &str, path: &str) -> bool {
+    let program = piece
+        .split_whitespace()
+        .find(|w| !w.contains('='))
+        .and_then(|w| w.rsplit('/').next());
+    program.is_some_and(|p| READS.contains(&p)) && piece.contains(path)
+}
+
+/// Whether a command that ended well shows the file of `s` on the same machine: the only check a command can make of a change.
 pub(super) fn names(r: &Run, s: &Subject) -> bool {
     if r.machine != s.machine {
         return false;
@@ -90,7 +120,10 @@ pub(super) fn names(r: &Run, s: &Subject) -> bool {
     else {
         return false;
     };
-    !path.is_empty() && command.contains(path)
+    !path.is_empty()
+        && command
+            .split(['|', ';', '&', '\n'])
+            .any(|piece| shows(piece, path))
 }
 
 /// Calls that change something: writing a file, a click, typing or sending on a page or on the screen.
@@ -297,6 +330,26 @@ mod tests {
         // a command alone is not a change: it ends well or it says why
         assert!(!unverified(&[command("echo ok")], "ok"));
         assert!(!unverified(&[command("echo ok"), command("pwd")], "ok"));
+    }
+
+    // INV-rule-1
+    #[test]
+    fn an_echo_that_names_the_file_does_not_check_it() {
+        let edit = file("edit_file", "a.txt");
+        assert!(unverified(&[edit.clone(), command("echo a.txt")], "ok"));
+        assert!(unverified(
+            &[edit.clone(), command("printf '%s\n' a.txt")],
+            "ok"
+        ));
+        assert!(unverified(
+            &[edit.clone(), command("echo a.txt | cat")],
+            "ok"
+        ));
+        assert!(!unverified(
+            &[edit.clone(), command("cat a.txt | wc -l")],
+            "ok"
+        ));
+        assert!(!unverified(&[edit, command("FOO=1 sed -n 1p a.txt")], "ok"));
     }
 
     // INV-rule-1
