@@ -204,6 +204,8 @@ mod real {
             .output()
             .unwrap();
         assert!(!out.status.success());
+        // An unreachable host must not trigger screen driver provisioning.
+        assert!(!d.join("tools").exists(), "driver download before pairing");
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(
             err.contains("cannot reach") && err.contains("firewall"),
