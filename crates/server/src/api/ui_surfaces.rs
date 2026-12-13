@@ -41,8 +41,45 @@ struct ActionBody {
     revision: u32,
     #[serde(default)]
     payload: Value,
-    #[serde(default)]
-    confirmed: bool,
+}
+
+enum PriorAction {
+    Same { seq: u64, kind: String },
+    Conflict,
+}
+
+fn find_prior_action(
+    events: &[Event],
+    surface_id: &str,
+    client_action_id: &str,
+    action_id: &str,
+    payload: &Value,
+) -> Option<PriorAction> {
+    for ev in events {
+        if ev.data.kind != "ui.action.recorded" {
+            continue;
+        }
+        let Ok(body) = serde_json::from_str::<Value>(&ev.data.body) else {
+            continue;
+        };
+        if body.get("surface_id").and_then(Value::as_str) != Some(surface_id)
+            || body.get("client_action_id").and_then(Value::as_str) != Some(client_action_id)
+        {
+            continue;
+        }
+        let same_action = body.get("action_id").and_then(Value::as_str) == Some(action_id);
+        let same_payload = body.get("payload").unwrap_or(&Value::Null) == payload;
+        if same_action && same_payload {
+            let kind = body
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            return Some(PriorAction::Same { seq: ev.seq, kind });
+        }
+        return Some(PriorAction::Conflict);
+    }
+    None
 }
 
 fn project(events: &[Event]) -> BTreeMap<String, Projected> {
@@ -272,10 +309,10 @@ async fn record_action(
     let Some((_, kind)) = entry.actions.iter().find(|(id, _)| id == &body.action_id) else {
         return Err(ApiError::bad_request("unknown action_id"));
     };
-    if kind == ActionKind::ExternalEffect.as_str() && !body.confirmed {
+    if kind == ActionKind::ExternalEffect.as_str() {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
-            "external_effect requires explicit confirmation",
+            "external_effect requires PermissionGate approval; client confirmed flag is not accepted",
         ));
     }
     let client_action_id = if body.client_action_id.is_empty() {
@@ -283,6 +320,25 @@ async fn record_action(
     } else {
         body.client_action_id
     };
+    if let Some(prior) = find_prior_action(
+        &events,
+        &surface_id,
+        &client_action_id,
+        &body.action_id,
+        &body.payload,
+    ) {
+        return match prior {
+            PriorAction::Same { seq, kind } => Ok(Json(json!({
+                "seq": seq,
+                "recorded": true,
+                "idempotent_replay": true,
+                "kind": kind,
+            }))),
+            PriorAction::Conflict => Err(ApiError::conflict(format!(
+                "idempotency conflict for client_action_id '{client_action_id}'"
+            ))),
+        };
+    }
     let seq = emit_event(
         &s,
         thread_id,

@@ -419,3 +419,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>已完成</b>：R-D 人工 reconcile（`INV-op-5`）；對話頁 `UiSurfaceView` 掛載與自動呈現閉環（`INV-ui-5`，含 `web/e2e/ui-surface.spec.ts`）；60 題自然提問評測與真實 Grok 兩組對照（`target/ui-eval/`）；M6 離線 A/B 重播（`INV-ablation-3`）。</p>
 <p><b>未完成／阻礙</b>：本機沒有 husky 的 `husky.url`／`husky.key`，依賴 husky 的真測試與 e2e 規格會失敗；`expand.spec.ts` 的 `desktop-post-log-bot-filter covers its neighbour` 既有失敗；真桌面與覆蓋率未在本機跑；PR CI 狀態查無資料。</p>
 <p><b>PR</b>：https://github.com/igs170911/AnyBot/pull/32</p>
+
+## 待搬：Master Plan M4 (U-5/U-6) — 互動核心（冪等性、禁止 client 偽造確認、history/live 投影一致）
+
+**狀態**：完成 U-5 前端確定性投影 reducer（重複 seq 去重、亂序事件保護）與 U-6 動作 API 冪等性與安全強化（`INV-ui-6`）。
+
+<p><b>改了</b>：`crates/server/src/api/ui_surfaces.rs`（`client_action_id` 冪等重播與 409 衝突、`external_effect` 永遠回 403 不接受 client 自報 `confirmed=true`）、`crates/server/src/api/ui_surfaces/tests.rs`、`web/src/lib/uiSurfaceProject.ts`（新）與 `uiSurfaceProject.test.ts`（新）、`docs/INVARIANTS.md`（更新 `INV-ui-4`、新增 `INV-ui-6`）。</p>
+<p><b>決定</b>：`external_effect` 動作一律禁止由前端 `confirmed: true` 直通，強制必須走既有 PermissionGate；相同 `client_action_id` + 相同 payload 回傳原 `seq` 且 `idempotent_replay: true`，不同 payload 回 409。</p>
+<p><b>舊版對照</b>：無（主計畫 U-5 / U-6）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::ui_surfaces` 4 通過；`vitest run src/lib/uiSurfaceProject.test.ts` 1 通過；`make check-fast` 通過（92 invariants）。</p>
