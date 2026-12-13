@@ -146,3 +146,29 @@ async fn tool_defs_are_sorted_by_name_for_prefix_cache_stability() {
     assert!(names.contains(&"alpha_tool".to_owned()));
     assert!(names.contains(&"zebra_tool".to_owned()));
 }
+
+// INV-prog-2
+#[tokio::test]
+async fn repeated_no_progress_with_varying_args_triggers_stuck_hint() {
+    let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let n = reads.clone();
+    let read = Probe::new("read_file", move |_| {
+        let i = n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        ToolOutput::ok(format!("價格 100 更新 12:00:0{i}"))
+    });
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c1", "read_file", json!({ "path": "a.txt", "limit": 1 }))]),
+        1 => Reply::calls(&[("c2", "read_file", json!({ "path": "a.txt", "limit": 2 }))]),
+        2 => Reply::calls(&[("c3", "read_file", json!({ "path": "a.txt", "limit": 3 }))]),
+        3 => Reply::calls(&[("c4", "read_file", json!({ "path": "a.txt", "limit": 4 }))]),
+        _ => Reply::text("換方法完成"),
+    };
+    let l = lp("exec-no-progress-stuck", vec![read], None, rule).await;
+    l.say("c1", "查").await;
+    l.wait("turn.ended", 1).await;
+    let hints = l.bodies("loop.hint").await;
+    assert!(
+        !hints.is_empty(),
+        "expected a stuck_no_progress change hint"
+    );
+}

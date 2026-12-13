@@ -157,6 +157,7 @@ impl Turn<'_> {
                         .any(|t| t.name() == call.name && t.kind() == Some("read"));
                     self.tracker
                         .record(&call.name, &call.args_json, error, read);
+                    self.tracker.set_no_progress(self.no_progress_streak());
                     results.push(Part::ToolResult {
                         id: call.id,
                         content,

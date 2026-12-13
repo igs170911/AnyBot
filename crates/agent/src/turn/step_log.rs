@@ -72,6 +72,11 @@ impl Turn<'_> {
         Some(json!({ "class": class.as_str(), "new": new }))
     }
 
+    /// Consecutive `no_progress` tool results so far in this turn (T-7).
+    pub(super) fn no_progress_streak(&self) -> usize {
+        crate::agent::lock(&self.steps).no_progress_streak as usize
+    }
+
     /// Reserve budget for one main model call (T-3).
     pub(super) fn reserve_main_call(
         &self,
