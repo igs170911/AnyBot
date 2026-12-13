@@ -67,3 +67,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-core rules::` 38 通過；`cargo test -p anybot-agent turn::reply` 30 通過；`make gen-types` 同步前端型別；`make check-fast` 通過（check-invariants 55 條）。</p>
 <p><b>commit</b>：a1ab7d66（分支 cursor/m1-completion-gate-30d5）</p>
 <p><b>給你驗收</b>：R-B 第一步已完成，請審閱並合併；合併後接續 R-B 第二步（Flow 消費 `TaskAssessment` 與 `/goal` 契約化）。</p>
+
+## 待搬：Master Plan M1 (R-B 第二步) — 工作流消費 TaskAssessment
+
+**狀態**：R-B（雙狀態模型＋確定性 Completion Gate＋Flow 整合）已完成。接下來進入 Master Plan M1 的 S-3/S-4/S-5（Strict args、依賴執行、ACP 權限語意）或 T-2/T-3（Normalized usage 與 shared budget）。
+
+<p><b>改了</b>：`crates/agent/src/projection.rs`、`crates/agent/src/projection/bot.rs`（`Item::Bot` 投影 `turn.ended` 的 `assessment`）、`crates/agent/src/answer.rs`（`TurnEnd` 新增 `Unverified(String)`；`Unverified`/`Partial`/`Blocked` 回傳 `Unverified`，純文字 `NotApplicable`／已驗證 `Verified`／舊資料 `None` 維持 `Done`）、`crates/server/src/flow_hands.rs`（`TurnEnd::Unverified` 回傳 `flow_bot_unverified` 錯誤，不啟動下游節點）、`crates/core/src/catalog/{zh_tw_more,en_more}.rs`、`web/src/i18n/{zh,en}/err.ts`（補齊 `flow_bot_unverified` 文案）、`web/src/lib/generated/api.ts`（`make gen-types`）、`crates/agent/src/turn/reply/check_unverified_tests.rs`（新增 `turn_end_returns_unverified_when_changes_were_not_checked`）。</p>
+<p><b>決定</b>：純文字工作流（`not_applicable`）與舊事件（`None`）維持 `TurnEnd::Done` 向下相容；做了副作用卻未通過確定性驗收的回合回傳 `TurnEnd::Unverified`，讓工作流在 `flow_hands::answer` 阻斷，不繼續執行下游節點。</p>
+<p><b>舊版對照</b>：未參考舊版。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core catalog` 4 通過；`cargo test -p anybot-agent turn::reply` 31 通過；`make gen-types` 同步前端型別；`make check-fast` 通過（check-invariants 55 條）。</p>
+<p><b>commit</b>：20fbb4d5（分支 cursor/m1-flow-assessment-30d5）</p>
+<p><b>給你驗收</b>：R-B 第二步已完成，請審閱並合併；合併後接續 Master Plan M1 的 S-3/S-4/S-5。</p>

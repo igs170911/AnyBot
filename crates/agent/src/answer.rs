@@ -8,8 +8,10 @@ use crate::projection::{Item, Status};
 /// How the last turn of a thread ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TurnEnd {
-    /// It answered (the text may be empty).
+    /// It answered (the text may be empty), and either passed verification or needed none.
     Done(String),
+    /// It answered, but required verification did not pass (INV-rule-3).
+    Unverified(String),
     /// The person stopped it.
     Stopped,
     /// It failed, with the error's words.
@@ -32,20 +34,36 @@ impl Agent {
                 Item::Bot {
                     text,
                     status,
+                    assessment,
                     error,
                     ..
                 } => Some((
                     text.clone(),
                     *status,
+                    assessment
+                        .as_deref()
+                        .and_then(anybot_core::TaskAssessment::parse),
                     error.as_ref().map(|e| e.message.clone()),
                 )),
                 _ => None,
             });
             match last {
-                Some((text, Status::Done, _)) => return Ok(TurnEnd::Done(text)),
-                Some((_, Status::Stopped, _)) => return Ok(TurnEnd::Stopped),
-                Some((_, Status::Failed, e)) => return Ok(TurnEnd::Failed(e.unwrap_or_default())),
-                Some((_, Status::Interrupted | Status::Running, _)) => {
+                Some((
+                    text,
+                    Status::Done,
+                    Some(
+                        anybot_core::TaskAssessment::Unverified
+                        | anybot_core::TaskAssessment::Partial
+                        | anybot_core::TaskAssessment::Blocked,
+                    ),
+                    _,
+                )) => return Ok(TurnEnd::Unverified(text)),
+                Some((text, Status::Done, _, _)) => return Ok(TurnEnd::Done(text)),
+                Some((_, Status::Stopped, _, _)) => return Ok(TurnEnd::Stopped),
+                Some((_, Status::Failed, _, e)) => {
+                    return Ok(TurnEnd::Failed(e.unwrap_or_default()));
+                }
+                Some((_, Status::Interrupted | Status::Running, _, _)) => {
                     match self.resume(thread_id).await {
                         Ok(()) | Err(Error::Busy) => {}
                         Err(e) => return Err(e),

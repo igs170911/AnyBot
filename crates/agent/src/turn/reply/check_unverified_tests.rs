@@ -230,3 +230,31 @@ async fn turn_ended_assessment_separates_plain_chat_unverified_and_verified() {
     assert_eq!(ended[0]["assessment"], "verified");
     assert_eq!(ended[0]["open_effects"], 0);
 }
+
+// INV-rule-3
+#[tokio::test]
+async fn turn_end_returns_unverified_when_changes_were_not_checked() {
+    let plain = turn_with(vec![], tools()).await;
+    plain.say("m1", "純文字問答").await;
+    plain.wait("turn.ended", 1).await;
+    assert!(matches!(
+        plain.agent.turn_end(plain.thread).await.unwrap(),
+        crate::TurnEnd::Done(_)
+    ));
+
+    let unverified = turn_with(vec![edit("a.txt")], tools()).await;
+    unverified.say("m2", "改一下").await;
+    unverified.wait("turn.ended", 1).await;
+    assert!(matches!(
+        unverified.agent.turn_end(unverified.thread).await.unwrap(),
+        crate::TurnEnd::Unverified(_)
+    ));
+
+    let verified = turn_with(vec![edit("a.txt"), read("a.txt")], tools()).await;
+    verified.say("m3", "改一下").await;
+    verified.wait("turn.ended", 1).await;
+    assert!(matches!(
+        verified.agent.turn_end(verified.thread).await.unwrap(),
+        crate::TurnEnd::Done(_)
+    ));
+}

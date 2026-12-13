@@ -254,6 +254,10 @@ text: string,
  */
 status: TurnStatus, 
 /**
+ * Deterministic task assessment from `turn.ended`, when present (INV-rule-3).
+ */
+assessment?: string | null, 
+/**
  * Whether the text was cut short.
  */
 interrupted: boolean, 
