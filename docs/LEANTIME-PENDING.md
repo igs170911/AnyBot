@@ -56,3 +56,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-core rules::` 32 通過；`cargo test -p anybot-agent turn::reply` 29 通過；`make check-fast` 通過（check-invariants 54 條）。</p>
 <p><b>commit</b>：9867f170（PR #16，分支 cursor/reliability-ledger-a1-30d5）</p>
 <p><b>給你驗收</b>：Slice A（R-A）已完成，請審閱並合併 PR #16；合併後接續 Master Plan M1 的 R-B（Execution Contract + Completion Gate）。</p>
+
+## 待搬：Master Plan M1 (R-B 第一步) — 雙狀態模型與確定性 Completion Gate
+
+**狀態**：R-B 第一步（雙狀態分離：`Turn lifecycle` vs `TaskAssessment`，以及統一在 `turn.ended` 寫入確定性評估）已完成；接下來 R-B 第二步將接續 Flow 整合（`flow_hands::answer` 消費 `TaskAssessment`）與 `/goal` 契約化。
+
+<p><b>改了</b>：`crates/core/src/rules/assessment.rs`（新檔：`TaskAssessment` 列舉與確定性 `assess_turn`）、`crates/core/src/rules.rs`、`crates/core/src/lib.rs`、`crates/core/src/events/kinds.rs`（`turn.ended` 註冊選填欄位 `assessment`、`open_effects`）、`web/src/lib/generated/events.ts`（`make gen-types` 產生）、`crates/agent/src/turn/record.rs`（`finish`／`finish_failed` 統一從事件表與 work notes 計算並寫入 `assessment`、`open_effects`）、`crates/agent/src/turn/reply/check_unverified_tests.rs`（新增純問答／未驗證／已驗證的 `turn.ended` 端到端測試）、`docs/INVARIANTS.md`（新增 INV-rule-3）。</p>
+<p><b>決定</b>：在所有結束入口（`finish`、`finish_failed`）統一由事件表重建 `Ledger` 並呼叫 `assess_turn`，避免任何 `End::Done` 旁路。純問答（無副作用、無 goal）不增加模型呼叫，評估為 `not_applicable`；有未解除 `open` 副作用或未驗證 goal 時，即使 `reason == "done"` 或文字宣稱完成，也必為 `unverified`。</p>
+<p><b>舊版對照</b>：未參考舊版。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core rules::` 38 通過；`cargo test -p anybot-agent turn::reply` 30 通過；`make gen-types` 同步前端型別；`make check-fast` 通過（check-invariants 55 條）。</p>
+<p><b>commit</b>：a1ab7d66（分支 cursor/m1-completion-gate-30d5）</p>
+<p><b>給你驗收</b>：R-B 第一步已完成，請審閱並合併；合併後接續 R-B 第二步（Flow 消費 `TaskAssessment` 與 `/goal` 契約化）。</p>
