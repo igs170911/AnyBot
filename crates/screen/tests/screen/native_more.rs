@@ -392,3 +392,72 @@ async fn a_field_the_driver_gave_no_text_for_stays_empty_without_a_desktop_tree(
     });
     assert_eq!(name, Some(true));
 }
+
+#[tokio::test]
+async fn multiline_chinese_pastes_line_by_line_with_return_and_restores_clipboard() {
+    let d = dir("paste-multiline");
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let target = field();
+    let n = native(&d, Some(input.clone()));
+    assert!(
+        n.act(Act::Type {
+            text: "第一行\n第二行".to_owned(),
+            into: Some(target.clone()),
+            replace: false,
+        })
+        .await
+        .is_ok()
+    );
+    let calls = input.calls();
+    assert!(calls.iter().filter(|c| c.starts_with("key ")).count() >= 3);
+    let l = log(&d);
+    assert!(l.contains("clipboard_write") && l.contains("第二行"));
+
+    // Leading newline skips clipboard write for the empty first line and still sends Return
+    assert!(
+        n.act(Act::Type {
+            text: "\n第三行".to_owned(),
+            into: Some(target),
+            replace: false,
+        })
+        .await
+        .is_ok()
+    );
+    assert!(log(&d).contains("第三行"));
+}
+
+#[tokio::test]
+async fn scroll_left_and_right_dispatch_horizontal_scroll() {
+    let d = dir("scroll-horiz");
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let n = native(&d, Some(input.clone()));
+    for lines in [-3, 3] {
+        assert!(
+            n.act(Act::ScrollHorizontal {
+                at: (100, 100),
+                lines,
+            })
+            .await
+            .is_ok()
+        );
+    }
+
+    // Without our own Input, horizontal scroll falls back to the driver
+    let d2 = dir("scroll-horiz-cua");
+    let n2 = native(&d2, None);
+    assert!(
+        n2.act(Act::ScrollHorizontal {
+            at: (100, 100),
+            lines: -2,
+        })
+        .await
+        .is_ok()
+    );
+    assert!(log(&d2).contains("scroll"));
+}

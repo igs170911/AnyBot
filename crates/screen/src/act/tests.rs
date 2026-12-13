@@ -178,7 +178,7 @@ fn popup_covering_detects_autofill_dropdown_over_target_field() {
         ..Element::default()
     };
     s.elements = vec![field.clone(), autofill];
-    let seen = Seen {
+    let mut seen = Seen {
         shot: s,
         delta: crate::table::Delta::default(),
         view: crate::table::View::default(),
@@ -192,10 +192,22 @@ fn popup_covering_detects_autofill_dropdown_over_target_field() {
     };
     assert!(popup_covering(&seen, &hit));
 
+    // other popup/menu roles and autocomplete names are also detected
+    for (role, name) in [
+        ("text", "Email autocomplete"),
+        ("popup menu", "Options"),
+        ("menu", "Edit"),
+        ("menu item", "Copy"),
+        ("list box", "Suggestions"),
+    ] {
+        seen.shot.elements[1].role = role.into();
+        seen.shot.elements[1].name = name.into();
+        assert!(popup_covering(&seen, &hit), "{role}/{name}");
+    }
+
     // when popup is elsewhere, it does not cover the target
-    let mut far = seen;
-    far.shot.elements[1].rect.y = 400;
-    assert!(!popup_covering(&far, &hit));
+    seen.shot.elements[1].rect.y = 400;
+    assert!(!popup_covering(&seen, &hit));
 }
 
 #[test]
