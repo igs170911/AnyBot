@@ -16,6 +16,8 @@ export const pages: Messages["pages"] = {
   copyCode: "Copy source",
   copied: "Copied",
   downloadHtml: "Download HTML",
+  saveAsNote: "Save as memory note",
+  savedNote: "Saved as note",
   openFull: "Open in Pages",
   backToList: "All pages",
   backToChat: "Open chat",

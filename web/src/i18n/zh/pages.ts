@@ -14,6 +14,8 @@ export const pages = {
   copyCode: "複製原始碼",
   copied: "已複製",
   downloadHtml: "下載 HTML",
+  saveAsNote: "存成記憶筆記",
+  savedNote: "已存成筆記",
   openFull: "在頁面庫打開",
   backToList: "所有頁面",
   backToChat: "回原對話",
