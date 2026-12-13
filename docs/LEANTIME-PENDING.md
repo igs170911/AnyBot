@@ -23,3 +23,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-agent turn::reply` 20 通過（含 2 個重播測試、5 個端到端測試）；`cargo test -p anybot-agent` 全部 405 通過；`cargo test -p anybot-store --lib` 383 通過，1 個失敗 `search_index::tests::a_changed_body_is_found_and_0079_repairs_what_was_lost`，這個失敗在 origin/main 上就存在（修正只在未合併的 PR #12 分支），與本次改動無關；`make check-fast` 通過（check-invariants 54 條）。</p>
 <p><b>commit</b>：5c01ea25（修正：改了沒確認的判斷改讀這一輪的事件紀錄，重啟後不會漏判（INV-rule-2））</p>
 <p><b>給你驗收</b>：尚未，Slice A 還沒完成。</p>
+
+## 待搬：可靠性計畫 Slice A（第三步）— 回合層的反例測試
+
+**狀態**：Slice A 仍未完成（A1 完整帳本、A3 的截斷／取消／逾時反例未做）。
+
+<p><b>改了</b>：`crates/agent/src/turn/reply/check_unverified_tests.rs`（新增 3 個端到端測試：被拒絕的改動、工具輸出宣稱「已驗證」、失敗的讀取文字寫「內容正確」）。</p>
+<p><b>決定</b>：這一步只加測試，行為不變，證明 INV-rule-1 在拒絕閘和假宣稱輸出下仍成立。</p>
+<p><b>舊版對照</b>：未參考舊版。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent check_unverified` 8 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見 PR #15（分支 cursor/reliability-ledger-a3-30d5）。</p>
+<p><b>給你驗收</b>：尚未，Slice A 還沒完成。</p>
