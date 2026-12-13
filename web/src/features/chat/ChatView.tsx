@@ -302,10 +302,7 @@ export function ChatView({
               unreadSeq={state.unreadSeq}
               botName={bot.name}
             />
-            <ThreadSurfaces
-              key={`${chat.threadId}-${state.lastSeq}`}
-              threadId={chat.threadId}
-            />
+            <ThreadSurfaces threadId={chat.threadId} />
           </WidgetActions.Provider>
           <div
             ref={(el) => {

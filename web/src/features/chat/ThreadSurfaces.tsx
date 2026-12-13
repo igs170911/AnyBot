@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { type ProjectedSurface, uiSurfacesApi } from "../../lib/api/uiSurfaces";
-import { onServerEvent } from "../../lib/eventStream";
+import { freshId, onServerEvent } from "../../lib/eventStream";
+import { saving } from "../../ui/toastStore";
 import { UiSurfaceView } from "../../ui/UiSurfaceView";
 
 export interface ThreadSurfacesProps {
@@ -49,13 +50,15 @@ function OpenSurfaces({ threadId }: { threadId: number }) {
           spec={item.surface}
           fallbackText={item.surface.fallback_text}
           onAction={(actionId, payload) => {
-            void uiSurfacesApi
-              .recordAction(threadId, item.surface.surface_id, {
+            const client_action_id = freshId();
+            void saving(() =>
+              uiSurfacesApi.recordAction(threadId, item.surface.surface_id, {
                 action_id: actionId,
+                client_action_id,
                 revision: item.surface.revision,
                 payload,
-              })
-              .catch(() => {});
+              }),
+            );
           }}
         />
       ))}

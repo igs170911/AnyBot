@@ -40,10 +40,15 @@ describe("ThreadSurfaces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Plan A" }));
     expect(actionSpy).toHaveBeenCalledWith(7, "plan-cmp", {
       action_id: "pick",
+      client_action_id: expect.any(String),
       revision: 2,
       payload: { value: "Plan A" },
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Plan B" }));
+    expect(actionSpy.mock.calls[1]?.[2].client_action_id).not.toBe(
+      actionSpy.mock.calls[0]?.[2].client_action_id,
+    );
     listSpy.mockRestore();
     actionSpy.mockRestore();
   });
