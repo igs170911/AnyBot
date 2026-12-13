@@ -301,6 +301,7 @@ impl Native {
     /// The elements of the windows on the screen in `now`: the one in front first (named by the program `front` says),
     /// then the others, read at the same time; what another window covers gets no number.
     pub(crate) async fn elements(&self, front: &App, now: &Frame) -> Vec<Element> {
+        #[cfg(target_os = "linux")]
         self.ready_accessibility().await;
         let screen = (now.w as i32, now.h as i32);
         let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
@@ -331,6 +332,7 @@ impl Native {
     /// The elements whose text holds `name` in the window in front, the driver walking its whole tree for them alone
     /// (a look walks [`WALK_ELEMENTS`] from the start, 12-12 Gmail's composer was past them), keyed as a look keys them.
     pub(crate) async fn find_named(&self, name: &str) -> Vec<Element> {
+        #[cfg(target_os = "linux")]
         self.ready_accessibility().await;
         let Ok(front) = self.front_app().await else {
             return Vec::new();
@@ -387,9 +389,6 @@ impl Native {
     pub(crate) async fn ready_accessibility(&self) {
         let _ = self.accessibility_bus().await;
     }
-
-    #[cfg(not(target_os = "linux"))]
-    pub(crate) async fn ready_accessibility(&self) {}
 
     /// The text of the fields of one window, read from the desktop's accessibility tree (Linux).
     #[cfg(target_os = "linux")]

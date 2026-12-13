@@ -23,6 +23,7 @@ mod hold;
 mod mail;
 mod model;
 mod office;
+#[cfg(target_os = "linux")]
 mod own_desk;
 mod reply;
 mod scoreboard;
@@ -130,6 +131,14 @@ async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_ove
     eval.finish();
 }
 
+#[cfg(not(target_os = "linux"))]
+#[test]
+#[ignore = "requires a Linux desktop with Xvfb"]
+fn real_desktop_a_bot_works_on_a_desktop_of_its_own() {
+    panic!("the own-desktop scenario requires Linux with Xvfb");
+}
+
+#[cfg(target_os = "linux")]
 #[tokio::test]
 #[ignore = "starts a desktop of its own (Xvfb) next to the real one; run by hand"]
 async fn real_desktop_a_bot_works_on_a_desktop_of_its_own() {

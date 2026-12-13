@@ -109,6 +109,7 @@ impl Cua {
     }
 
     /// A variable the driver is started with (where its desktop's buses are), when one is given and not emptied.
+    #[cfg(target_os = "linux")]
     pub(crate) fn env_value(&self, key: &str) -> Option<String> {
         self.env
             .iter()
