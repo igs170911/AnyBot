@@ -1,6 +1,6 @@
 //! Property tests for the fixed "changed but never checked" rule (#689).
 
-use super::{Run, unverified};
+use super::{Kind, Run, Subject, subject, unverified};
 use proptest::prelude::*;
 
 fn run() -> impl Strategy<Value = Run> {
@@ -17,14 +17,23 @@ fn run() -> impl Strategy<Value = Run> {
             Just(("computer", Some("screenshot"))),
             Just(("other_tool", None)),
         ],
+        prop_oneof![Just(None), Just(Some("a.txt")), Just(Some("b.txt"))],
+        prop_oneof![
+            Just(None),
+            Just(Some("cat a.txt")),
+            Just(Some("echo ok")),
+            Just(Some("cat b.txt"))
+        ],
         any::<bool>(),
         any::<bool>(),
     )
-        .prop_map(|((name, action), ok, pictured)| Run {
+        .prop_map(|((name, action), path, command, ok, pictured)| Run {
             name: name.to_owned(),
             action: action.map(str::to_owned),
             ok,
             pictured: pictured && name == "computer",
+            path: path.map(str::to_owned),
+            command: command.map(str::to_owned),
         })
 }
 
@@ -35,37 +44,53 @@ fn is_change(r: &Run) -> bool {
     )
 }
 
-fn is_check(r: &Run) -> bool {
-    r.pictured
-        || matches!(
-            r.name.as_str(),
-            "shell" | "terminal" | "read_file" | "list_dir"
-        )
-        || matches!(
-            (r.name.as_str(), r.action.as_deref()),
-            ("browser", Some("read")) | ("computer", Some("screenshot"))
-        )
+/// A later call that checks the thing `s` is: the same file read back or listed, the same page read again,
+/// the same screen photographed, or a command that names the file.
+fn checks(r: &Run, s: &Subject) -> bool {
+    if matches!(r.name.as_str(), "shell" | "terminal") {
+        return s.kind == Kind::File
+            && s.path
+                .as_deref()
+                .is_some_and(|p| r.command.as_deref().is_some_and(|c| c.contains(p)));
+    }
+    if r.pictured && r.name == "computer" {
+        return s.kind == Kind::Screen;
+    }
+    matches!(
+        (r.name.as_str(), r.action.as_deref()),
+        ("read_file" | "list_dir", _)
+            | ("browser", Some("read"))
+            | ("computer", Some("screenshot"))
+    ) && subject(r).as_ref() == Some(s)
 }
 
 proptest! {
     // bug: cad8e2a6
+    // INV-rule-1
     #[test]
-    fn a_turn_is_unverified_exactly_when_its_last_working_change_has_no_working_check_after_it(
+    fn a_turn_is_unverified_exactly_when_a_change_has_no_check_of_its_own_thing_after_it(
         runs in proptest::collection::vec(run(), 0..8),
     ) {
         let ok: Vec<&Run> = runs.iter().filter(|r| r.ok).collect();
-        let last = ok.iter().rposition(|r| is_change(r));
-        // a step on the screen that came back with its picture is its own look (#697)
-        let want = last.is_some_and(|i| !ok[i].pictured && !ok[i + 1..].iter().any(|r| is_check(r)));
-        prop_assert_eq!(unverified(&runs, "done"), want, "{:?}", runs);
+        let open = ok.iter().enumerate().any(|(i, r)| {
+            if !is_change(r) || (r.pictured && r.name == "computer") {
+                return false;
+            }
+            let Some(s) = subject(r) else {
+                return false;
+            };
+            !ok[i + 1..].iter().any(|later| checks(later, &s))
+        });
+        prop_assert_eq!(unverified(&runs, "done"), open, "{:?}", runs);
     }
 
     // bug: cad8e2a6
+    // INV-rule-1
     #[test]
     fn commands_alone_never_count_as_changing_anything(n in 0usize..5, terminal in any::<bool>(), ok in any::<bool>()) {
         let name = if terminal { "terminal" } else { "shell" };
         let runs: Vec<Run> = (0..n)
-            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false })
+            .map(|_| Run { name: name.to_owned(), action: None, ok, pictured: false, path: None, command: Some("cat a.txt".to_owned()) })
             .collect();
         prop_assert!(!unverified(&runs, "done"));
     }

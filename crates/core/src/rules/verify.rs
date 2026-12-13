@@ -1,5 +1,6 @@
 //! Whether a turn changed something and never checked it (09-2 FR-rule-18): read from what the
-//! tools did, nothing else. The list of what changes things and what checks them is fixed here.
+//! tools did, nothing else. A check clears a change only for the thing it looked at: the same
+//! file, the same page, the same screen. The list of what changes things and what checks them is fixed here.
 
 use super::words;
 
@@ -14,10 +15,58 @@ pub struct Run {
     pub ok: bool,
     /// It came back with a picture of the screen after it: a change that is its own look (#697).
     pub pictured: bool,
+    /// The file the call worked on (its `path` argument), as the model wrote it.
+    pub path: Option<String>,
+    /// The command a `shell` or `terminal` call ran, as the model wrote it.
+    pub command: Option<String>,
+}
+
+/// What a change touched, so that only a check of the same thing clears it (INV-rule-1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Subject {
+    kind: Kind,
+    path: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    File,
+    Page,
+    Screen,
+}
+
+fn subject(r: &Run) -> Option<Subject> {
+    let kind = match r.name.as_str() {
+        "edit_file" | "read_file" | "list_dir" | "search" => Kind::File,
+        "browser" => Kind::Page,
+        "computer" => Kind::Screen,
+        _ => return None,
+    };
+    let path = match kind {
+        Kind::File => r.path.as_deref().map(normal_path),
+        Kind::Page | Kind::Screen => None,
+    };
+    Some(Subject {
+        kind,
+        path: path.map(str::to_owned),
+    })
+}
+
+fn normal_path(p: &str) -> &str {
+    p.trim_start_matches("./")
 }
 
 fn is_command(r: &Run) -> bool {
     matches!(r.name.as_str(), "shell" | "terminal")
+}
+
+/// Whether a command that ended well names the file of `s`: the only check a command can make of a change.
+fn names(r: &Run, s: &Subject) -> bool {
+    let (Kind::File, Some(path), Some(command)) = (s.kind, s.path.as_deref(), r.command.as_deref())
+    else {
+        return false;
+    };
+    !path.is_empty() && command.contains(path)
 }
 
 /// Calls that change something: writing a file, a click, typing or sending on a page or on the screen.
@@ -49,19 +98,28 @@ fn looks(r: &Run) -> bool {
     }
 }
 
-/// Whether the last change of the turn has no check after it and the answer does not say so.
-/// A command that ends well after a change is the check of it (an exit code 0); a change on the screen that came back
-/// with the picture after it was looked at already.
+/// Whether a change of the turn has no check of the same thing after it, and the answer does not say so.
+/// A command that ends well checks only the file it names; a change on the screen that came back with the
+/// picture after it was looked at already.
 pub fn unverified(runs: &[Run], answer: &str) -> bool {
-    let mut open = false;
+    let mut open: Vec<Subject> = Vec::new();
     for r in runs.iter().filter(|r| r.ok) {
-        if looks(r) || (is_command(r) && open) || (r.pictured && r.name == "computer") {
-            open = false;
-        } else if changes(r) {
-            open = true;
+        if is_command(r) {
+            open.retain(|s| !names(r, s));
+        } else if r.pictured && r.name == "computer" {
+            open.retain(|s| s.kind != Kind::Screen);
+        } else if looks(r) {
+            if let Some(s) = subject(r) {
+                open.retain(|o| *o != s);
+            }
+        } else if changes(r)
+            && let Some(s) = subject(r)
+            && !open.contains(&s)
+        {
+            open.push(s);
         }
     }
-    open && !words::UNVERIFIED_SAID.iter().any(|w| answer.contains(w))
+    !open.is_empty() && !words::UNVERIFIED_SAID.iter().any(|w| answer.contains(w))
 }
 
 #[cfg(test)]
@@ -77,6 +135,22 @@ mod tests {
             action: action.map(str::to_owned),
             ok,
             pictured: false,
+            path: None,
+            command: None,
+        }
+    }
+
+    fn file(name: &str, path: &str) -> Run {
+        Run {
+            path: Some(path.into()),
+            ..run(name, None, true)
+        }
+    }
+
+    fn command(text: &str) -> Run {
+        Run {
+            command: Some(text.into()),
+            ..run("shell", None, true)
         }
     }
 
@@ -101,28 +175,83 @@ mod tests {
 
     // FR-rule-18
     #[test]
-    fn reading_it_back_or_a_command_that_ends_well_is_the_check() {
-        let edit = run("edit_file", None, true);
+    fn reading_it_back_is_the_check_of_that_file() {
+        let edit = file("edit_file", "a.txt");
         assert!(!unverified(
-            &[edit.clone(), run("read_file", None, true)],
+            &[edit.clone(), file("read_file", "a.txt")],
             "ok"
         ));
-        assert!(!unverified(&[edit.clone(), run("shell", None, true)], "ok"));
         assert!(
-            unverified(&[edit.clone(), run("shell", None, false)], "ok"),
+            unverified(&[edit.clone(), run("read_file", None, false)], "ok"),
             "a failed check checks nothing"
         );
-        // a command alone is not a change: it ends well or it says why
-        assert!(!unverified(&[run("shell", None, true)], "ok"));
-        assert!(!unverified(
-            &[run("shell", None, true), run("shell", None, true)],
-            "ok"
-        ));
         // a change after the check opens it again
         assert!(unverified(
-            &[edit.clone(), run("read_file", None, true), edit],
+            &[edit.clone(), file("read_file", "a.txt"), edit],
             "ok"
         ));
+    }
+
+    // INV-rule-1
+    #[test]
+    fn a_check_of_another_file_does_not_check_the_change() {
+        let edit = file("edit_file", "a.txt");
+        assert!(unverified(
+            &[edit.clone(), file("read_file", "b.txt")],
+            "ok"
+        ));
+        assert!(unverified(&[edit, run("read_file", None, true)], "ok"));
+    }
+
+    // INV-rule-1
+    #[test]
+    fn a_command_checks_only_the_file_it_names() {
+        let edit = file("edit_file", "a.txt");
+        assert!(unverified(&[edit.clone(), command("echo ok")], "ok"));
+        assert!(unverified(&[edit.clone(), command("cat b.txt")], "ok"));
+        assert!(!unverified(&[edit.clone(), command("cat a.txt")], "ok"));
+        assert!(
+            unverified(
+                &[
+                    edit,
+                    Run {
+                        ok: false,
+                        ..command("cat a.txt")
+                    }
+                ],
+                "ok"
+            ),
+            "a failed command checks nothing"
+        );
+        // a command alone is not a change: it ends well or it says why
+        assert!(!unverified(&[command("echo ok")], "ok"));
+        assert!(!unverified(&[command("echo ok"), command("pwd")], "ok"));
+    }
+
+    // INV-rule-1
+    #[test]
+    fn every_change_needs_its_own_check() {
+        let a = file("edit_file", "a.txt");
+        let b = file("edit_file", "b.txt");
+        assert!(unverified(
+            &[a.clone(), b.clone(), file("read_file", "a.txt")],
+            "ok"
+        ));
+        assert!(!unverified(
+            &[a, b, file("read_file", "a.txt"), file("read_file", "b.txt")],
+            "ok"
+        ));
+    }
+
+    // INV-rule-1
+    #[test]
+    fn a_listing_or_a_web_page_is_not_the_check_of_a_file() {
+        let edit = file("edit_file", "a.txt");
+        assert!(unverified(
+            &[edit.clone(), run("list_dir", None, true)],
+            "ok"
+        ));
+        assert!(unverified(&[edit, run("web_fetch", None, true)], "ok"));
     }
 
     // FR-rule-18
@@ -166,8 +295,6 @@ mod tests {
             &[press, run("browser", Some("wait"), true)],
             "ok"
         ));
-        let shell = run("edit_file", None, true);
-        assert!(!unverified(&[shell, run("web_fetch", None, true)], "ok"));
     }
 
     // FR-rule-18

@@ -82,18 +82,19 @@ impl Replies {
 
     /// Write down how a tool call ended, and whether it came back with a picture of the result.
     pub(super) fn note_run(&self, name: &str, args_json: &str, ok: bool, pictured: bool) {
-        let action = serde_json::from_str::<serde_json::Value>(args_json)
-            .ok()
-            .and_then(|v| v.get("action").and_then(|a| a.as_str().map(str::to_owned)));
+        let args: serde_json::Value = serde_json::from_str(args_json).unwrap_or_default();
+        let arg = |key: &str| args.get(key).and_then(|v| v.as_str()).map(str::to_owned);
         let mut runs = self
             .runs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         runs.push(Run {
             name: name.to_owned(),
-            action,
+            action: arg("action"),
             ok,
             pictured,
+            path: arg("path"),
+            command: arg("command"),
         });
     }
 

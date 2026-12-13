@@ -60,3 +60,4 @@
 - **INV-secret-2**：秘密的值（新增或改過）不會出現在資料庫檔案和新增、修改時寫的任何事件裡（檔案裡只有加密過的），過濾器一定遮得掉它。在哪裡成立：`crates/store/src/secrets/records.rs`、`crates/store/src/secrets/redact.rs`。
 - **INV-screen-1**：螢幕元件的編號一定是「點下去會落在它身上」的：前景視窗以外，任何可能疊在上面的視窗（沒給上下順序的都算可能）蓋住中心的元件不給編號；前景視窗的元件只有桌面明說在它上面的視窗才算蓋住；編號最多 150 個，超過時先留按鈕、欄位、連結這類能操作的，再留有字的，最後才是只裝東西的空殼（12-12：Proton 信箱的標題和空白 list item 佔滿，寫信視窗的 Send 被擠掉）。在哪裡成立：`crates/screen/src/gather.rs` 的 `gather`。
 - **INV-screen-2**：`computer` 的 `type` 指定了欄位（id 或 name）時，做完欄位裡剛好是打的字，不管欄位原本有什麼、選了哪一段（檔案管理員改名只選檔名不含副檔名）；只有 `append` 接在原本的後面。在哪裡成立：`crates/screen/src/act.rs` 的 `one_line`、`type_text`。
+- **INV-rule-1**：回答前「改了沒確認」的檢查只看檢查的對象：改了某個檔案，之後只有讀回或列出同一個檔案、或名稱裡寫到那個檔案的指令（成功結束）才算確認；讀別的檔案、列資料夾、抓網頁、沒有點名該檔的指令都不算。同一頁、同一個畫面的變更，要之後再讀那一頁、再拍那個畫面才算。（改動說明：原本只要成功的讀檔或任何成功指令就清掉全部未確認，`echo ok` 也能讓改了的檔案顯示已驗證；2026-12-13 改成逐一對象。）在哪裡成立：`crates/core/src/rules/verify.rs` 的 `unverified`，測試 `crates/core/src/rules/verify/bug_props_tests.rs`。
