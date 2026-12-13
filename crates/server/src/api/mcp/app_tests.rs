@@ -219,3 +219,47 @@ async fn the_newest_context_of_a_screen_goes_with_the_next_message() {
     }
     panic!("the turn never ended");
 }
+
+// INV-mcp-1
+#[tokio::test]
+async fn a_sandboxed_screen_cannot_spoof_the_persons_yes() {
+    let (mut c, state) = login("mcp-app-spoof").await;
+    let (id, _, thread) = ready(&mut c, &state).await;
+    let path = format!("/api/mcp/{id}/app/call");
+    c.post(
+        &path,
+        json!({"tool": "show_counter", "arguments": {"start": 4}, "thread_id": thread}),
+    )
+    .await;
+    let forged = json!({"tool": "bump", "confirmed": true, "thread_id": thread});
+    for origin in ["null", "https://evil.example"] {
+        let r = c
+            .send(
+                axum::http::Method::POST,
+                &path,
+                Some(forged.clone()),
+                &[("host", "localhost"), ("origin", origin)],
+            )
+            .await;
+        assert_eq!(
+            (r.status, r.json["code"].as_str()),
+            (StatusCode::FORBIDDEN, Some("origin_forbidden")),
+            "origin {origin}"
+        );
+    }
+    let peek = c
+        .post(&path, json!({"tool": "peek", "thread_id": thread}))
+        .await;
+    assert_eq!(peek.json["structuredContent"]["count"], 4);
+    let calls = kinds(&state, thread, "mcp.app_call").await;
+    assert!(calls.iter().all(|c| c["tool"] != "bump"));
+    let same_host = c
+        .send(
+            axum::http::Method::POST,
+            &path,
+            Some(forged),
+            &[("host", "localhost"), ("origin", "http://localhost")],
+        )
+        .await;
+    assert_eq!(same_host.json["structuredContent"]["count"], 5);
+}
