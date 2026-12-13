@@ -198,3 +198,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-core budget` 3 通過（含屬性）；`make check-fast` 通過（invariants 67 條）。</p>
 <p><b>未做</b>：將 `BudgetLedger` 接到 `Turn` 與背景支線呼叫，並在 `turn.ended`／`loop.paused` 持久化與恢復。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1/M2 (T-3，第二步) — 將 BudgetLedger 接入 Turn 主迴圈
+
+**狀態**：`StepLog` 持有任務級 `BudgetLedger`（預設 `ResourceBudget::tool_task()`）與 `no_progress_streak`；`Turn::call_models` 每次主模型呼叫前先 `reserve_main_call`、完成後 `reconcile_call`，預算耗盡時直接以 `ModelEnd::Stopped` 安全停止，不假稱完成，也不增加 `turn.rs`／`machine.rs` 行數。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/step_log.rs`（`StepLog::with_budget`、`reserve_main_call`、`reconcile_call`、`no_progress_streak` 與單元測試）、`crates/agent/src/turn/start.rs`（以 `ResourceBudget::tool_task()` 初始化 `StepLog`）、`crates/agent/src/turn/call.rs`（主模型呼叫前後 reserve 與 reconcile，超額即停）。</p>
+<p><b>決定</b>：把帳本放在既有的 `StepLog` 裡，避開 `turn.rs`＋`machine.rs` 500 行的硬上限；超額回傳 `ModelEnd::Stopped` 讓回合安全結束而不假稱完成。</p>
+<p><b>舊版對照</b>：無（主計畫 T-3、T-7）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent step_log` 2 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過。</p>
+<p><b>未做</b>：支線呼叫（summary、verifier、vision）的共用扣帳與重啟後從事件重建已消耗預算。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

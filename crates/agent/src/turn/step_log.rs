@@ -2,9 +2,12 @@
 //! is kept so that a later check of what it changed can point at it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
 
-use anybot_core::evidence::{fingerprint, progress};
+use anybot_core::budget::{BudgetExhausted, BudgetLedger, CallKind, Reservation, ResourceBudget};
+use anybot_core::evidence::{Progress, fingerprint, progress};
 use anybot_core::steps::{Intent, Ran, intent};
+use anybot_provider::Usage;
 use serde_json::{Value, json};
 
 use super::Turn;
@@ -17,6 +20,22 @@ pub(super) struct StepLog {
     pending: BTreeMap<String, Intent>,
     /// Fingerprints of the done results so far in the turn (S-7).
     seen: BTreeSet<u64>,
+    /// Consecutive `no_progress` tool results (T-7).
+    no_progress_streak: u32,
+    /// Task-level resource budget ledger (T-3).
+    budget: BudgetLedger,
+    /// When the first model call in this turn started.
+    started: Option<Instant>,
+}
+
+impl StepLog {
+    /// Start a step log with a task-level resource budget (T-3).
+    pub(super) fn with_budget(limit: ResourceBudget) -> Self {
+        Self {
+            budget: BudgetLedger::new(limit),
+            ..Self::default()
+        }
+    }
 }
 
 impl Turn<'_> {
@@ -42,7 +61,32 @@ impl Turn<'_> {
         let mut log = crate::agent::lock(&self.steps);
         let kind = log.pending.get(call_id)?.kind;
         let new = outcome == "done" && log.seen.insert(fingerprint(text));
-        Some(json!({ "class": progress(kind, outcome, new).as_str(), "new": new }))
+        let class = progress(kind, outcome, new);
+        match class {
+            Progress::NoProgress => {
+                log.no_progress_streak = log.no_progress_streak.saturating_add(1);
+            }
+            Progress::Advanced | Progress::Exploring => log.no_progress_streak = 0,
+            Progress::Unknown | Progress::Failed => {}
+        }
+        Some(json!({ "class": class.as_str(), "new": new }))
+    }
+
+    /// Reserve budget for one main model call (T-3).
+    pub(super) fn reserve_main_call(
+        &self,
+        est_input: u64,
+    ) -> std::result::Result<Reservation, BudgetExhausted> {
+        let mut log = crate::agent::lock(&self.steps);
+        let started = *log.started.get_or_insert_with(Instant::now);
+        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        log.budget.reserve(CallKind::Main, est_input, 0, elapsed_ms)
+    }
+
+    /// Reconcile a main model call reservation with its actual normalized usage (T-3).
+    pub(super) fn reconcile_call(&self, r: Reservation, usage: Usage) {
+        let mut log = crate::agent::lock(&self.steps);
+        log.budget.reconcile(r, usage.input_total(), usage.output);
     }
 
     /// A call has ended. `ended_at` is the event that ended it when the call ran; a call that never ran (refused,
@@ -60,5 +104,24 @@ impl Turn<'_> {
                 ended_at,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_budget_enforces_the_configured_call_limit() {
+        let mut log = StepLog::with_budget(ResourceBudget {
+            main_calls: Some(1),
+            ..ResourceBudget::default()
+        });
+        let r = log.budget.reserve(CallKind::Main, 100, 0, 0).unwrap();
+        log.budget.reconcile(r, 80, 20);
+        assert_eq!(
+            log.budget.reserve(CallKind::Main, 100, 0, 10),
+            Err(BudgetExhausted::MainCalls)
+        );
     }
 }
