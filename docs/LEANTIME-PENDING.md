@@ -209,3 +209,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-agent step_log` 2 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過。</p>
 <p><b>未做</b>：支線呼叫（summary、verifier、vision）的共用扣帳與重啟後從事件重建已消耗預算。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-2，第二步) — 背景模型提問保留 Usage（ask_text_with_usage）
+
+**狀態**：在 `crates/agent/src/looping/context.rs` 新增 `ask_text_with_usage`，收集 `ModelEvent::Usage` 並以 `Option<Usage>` 回傳（未知回 `None`，不捏造 0），`ask_text` 委派給它，供 summary、verifier、ask 等支線呼叫對帳。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/looping/context.rs`（新增 `ask_text_with_usage`，`ask_text` 改為呼叫它）。</p>
+<p><b>決定</b>：保持 `ask_text` 簽名不變以相容所有呼叫端，新增 `ask_text_with_usage` 讓支線可逐步接上共用預算與事件記錄。</p>
+<p><b>舊版對照</b>：無（主計畫 T-2）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent looping::context` 3 通過；`make check-fast` 通過。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
