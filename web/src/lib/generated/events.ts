@@ -17,7 +17,7 @@ export type InterjectPromotedBody = { queue_seq: number };
 /** `turn.started` (v1): a turn of the Bot begins */
 export type TurnStartedBody = { provider_id?: number | null; model?: string | null; speaker?: number | null; regenerates?: number | null; nth?: number | null; total?: number | null };
 /** `turn.ended` (v1): a turn ends: done, stopped, failed or interrupted */
-export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
+export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; assessment?: "not_applicable" | "pending" | "verified" | "unverified" | "partial" | "blocked" | "failed" | null; open_effects?: number | null; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
 /** `turn.note` (v1): a note under the answer */
 export type TurnNoteBody = { text: string };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */

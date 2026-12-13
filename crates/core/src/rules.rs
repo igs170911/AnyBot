@@ -1,6 +1,7 @@
 //! Rules about text (09-2): a rule is a moment, a condition block and what to do. The permission
 //! gate's rules are the moment "before the Bot acts"; these are the others. Data, not code.
 
+mod assessment;
 mod cond;
 mod ledger;
 mod shield;
@@ -8,6 +9,7 @@ mod stream;
 mod verify;
 mod words;
 
+pub use assessment::{TaskAssessment, assess_turn};
 pub use cond::{CONDITIONS, FIXABLE, wants_simplified};
 pub use ledger::{
     CheckRecord, CheckStatus, EffectKind, EffectRecord, EvidenceRef, Ledger, ObservationStatus,

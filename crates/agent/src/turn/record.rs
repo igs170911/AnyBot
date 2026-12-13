@@ -75,6 +75,25 @@ impl Turn<'_> {
         Ok(true)
     }
 
+    /// Compute the deterministic task assessment from this turn's durable events and goal state (INV-rule-3).
+    async fn assess_end(&self, reason: &str) -> Result<(anybot_core::TaskAssessment, usize)> {
+        let events = self
+            .agent
+            .db()
+            .turn_tool_events(self.thread.id, self.id)
+            .await?;
+        let runs = super::reply::runs::runs_of(&events);
+        let ledger = anybot_core::Ledger::from_runs(&runs);
+        let notes = self.agent.work_notes(self.thread.id).await?;
+        let goal = notes.as_deref().and_then(crate::goal::notes::goal);
+        let (has_goal, goal_verified) = match goal {
+            Some(g) => (true, g.verified),
+            None => (false, false),
+        };
+        let assessment = anybot_core::assess_turn(reason, &ledger, has_goal, goal_verified);
+        Ok((assessment, ledger.open.len()))
+    }
+
     pub(super) async fn finish(&mut self, reason: &str, m: &BotModel) -> Result<()> {
         self.settle().await?;
         let stopped = reason == "stopped";
@@ -87,8 +106,11 @@ impl Turn<'_> {
             self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
+        let (assessment, open_effects) = self.assess_end(reason).await?;
         let body = json!({
             "reason": reason,
+            "assessment": assessment.as_str(),
+            "open_effects": open_effects,
             "usage": self.total,
             "steps": self.step,
             "duration_ms": ms(self.started),
@@ -107,8 +129,11 @@ impl Turn<'_> {
             self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
+        let (assessment, open_effects) = self.assess_end("failed").await?;
         let body = json!({
             "reason": "failed",
+            "assessment": assessment.as_str(),
+            "open_effects": open_effects,
             "error_kind": error_kind,
             "message": message,
             "usage": self.total,

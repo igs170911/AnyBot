@@ -100,6 +100,13 @@ const TURN: [EventDef; 9] = [
                 "reason",
                 Ts("\"done\" | \"stopped\" | \"failed\" | \"interrupted\""),
             ),
+            opt(
+                "assessment",
+                Ts(
+                    "\"not_applicable\" | \"pending\" | \"verified\" | \"unverified\" | \"partial\" | \"blocked\" | \"failed\"",
+                ),
+            ),
+            opt("open_effects", Int),
             f("usage", Obj),
             opt("steps", Int),
             opt("duration_ms", Int),
