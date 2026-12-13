@@ -78,12 +78,9 @@ fn speaker_of(e: &Event) -> Option<i64> {
 
 /// What the chat screen can draw, so models use it instead of drawing with
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
-pub const RENDER_NOTE: &str = "【顯示方式】Markdown 排版（標題/清單/表格/程式碼/$數學$）；\
-圖用 ```mermaid（flowchart/sequence/mindmap/gantt/pie）/ ```markmap / ```chart（ECharts JSON），不要用 ASCII 圖。\
-先用 1～3 句講結論。要選擇、比較或看數據用 ```widget（HTML/CSS/JS/SVG，禁連網，配色用 var(--ink/--sub/--card/--line/--acc/--ok/--bad)，主鈕 button.primary，回話 anybot.send(\"字\")）；大報表或互動工具改用 page 工具。\
-元件：<ab-card title tone>、<ab-grid cols=\"3\">、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、\
-<ab-steps><li done>…<li now>…</ab-steps>、<ab-tabs><section title>…</ab-tabs>、\
-<ab-choice title send=\"字\">、<ab-chart type=\"bar|line|pie|donut\" title>{\"labels\":[…],\"series\":[{\"name\":…,\"values\":[…]}]}</ab-chart>。\
+pub const RENDER_NOTE: &str = "【顯示方式】白話好讀，先 1～3 句結論，不寫長文牆；多筆比較用 Markdown 表格，有圖就附圖（```mermaid（含 mindmap）/```markmap/```chart，不要用 ASCII 圖）；出處一律用 Markdown 表格（來源｜重點｜日期｜連結）。\
+小互動用 ```widget（HTML/CSS/JS/SVG，禁連網，用 var(--ink/--sub/--card/--line/--acc/--ok/--bad)，主鈕 button.primary，回話 anybot.send(\"字\")）；報告/儀表板/比較/互動工具用 page 做成可點可篩選的互動頁，聊天留重點。\
+元件：<ab-card title tone>、<ab-grid cols>、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、<ab-steps>、<ab-tabs><section title>、<ab-collapse title open>、<ab-filter all>（子項加 data-tag）、<ab-table search sort>、<ab-choice title send>、<ab-chart type=\"bar|line|pie|donut\" title>。\
 ";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {

@@ -4,19 +4,23 @@
  */
 
 const PLAIN =
-  "body{padding:var(--s2)}" +
+  "body{padding:var(--s3)}" +
   "h1,h2,h3{margin:var(--s2) 0 var(--s1);font-weight:600;line-height:1.3}" +
   "h1{font-size:var(--fs-section)}h2,h3{font-size:var(--fs-body)}" +
-  "p{margin:0 0 var(--s1)}a{color:var(--blue)}" +
-  "table{border-collapse:collapse;width:100%;margin:var(--s1) 0}" +
-  "th,td{border-bottom:1px solid var(--line);padding:var(--s1);text-align:left;vertical-align:top}" +
-  "th{color:var(--sub);font-weight:600;font-size:var(--fs-caption)}" +
+  "p{margin:0 0 var(--s1)}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}" +
+  "img{max-width:100%;height:auto;border-radius:var(--r2);display:block}" +
+  "table{border-collapse:collapse;width:100%;margin:var(--s1) 0;font-variant-numeric:tabular-nums}" +
+  "th,td{border-bottom:1px solid var(--line);padding:var(--s1) var(--s2);text-align:left;vertical-align:top}" +
+  "thead th{background:var(--raise);color:var(--sub);font-weight:600;font-size:var(--fs-caption)}" +
+  "tbody tr:hover{background:var(--acc-soft)}" +
   "button{cursor:pointer;padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);" +
-  "background:var(--card);color:var(--ink)}button:hover{border-color:var(--acc)}" +
+  "background:var(--card);color:var(--ink);transition:border-color .15s,background .15s}" +
+  "button:hover{border-color:var(--acc)}" +
   "button.primary{background:var(--acc);border-color:var(--acc);color:var(--paper)}" +
   "input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);" +
-  "border-radius:var(--r1);padding:var(--s1)}" +
-  "code{font-family:var(--mono);font-size:var(--fs-caption)}";
+  "border-radius:var(--r1);padding:var(--s1) var(--s2)}" +
+  "input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}" +
+  "code{font-family:var(--mono);font-size:var(--fs-caption);background:var(--raise);padding:0 var(--s1);border-radius:var(--r1)}";
 
 const PARTS =
   "ab-card,ab-choice{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
@@ -59,7 +63,29 @@ const PARTS =
   ".ab-chart-line{fill:none;stroke-width:2}.ab-chart-hole{fill:var(--card)}" +
   ".ab-chart-legend{display:flex;gap:var(--s2);flex-wrap:wrap;font-size:var(--fs-caption);color:var(--sub)}" +
   ".ab-chart-legend i{display:inline-block;width:var(--s1);height:var(--s1);border-radius:var(--r1);" +
-  "margin-right:var(--s1)}";
+  "margin-right:var(--s1)}" +
+  "ab-collapse{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
+  "margin:0 0 var(--s1);overflow:hidden}" +
+  ".ab-collapse-head{display:flex;align-items:center;gap:var(--s1);width:100%;text-align:left;border:0;" +
+  "border-radius:0;background:transparent;padding:var(--s2);font-weight:600;color:var(--ink)}" +
+  ".ab-collapse-head:hover{background:var(--raise)}" +
+  ".ab-collapse-caret{display:inline-block;color:var(--sub);transition:transform .15s}" +
+  ".ab-collapse-head[aria-expanded=true] .ab-collapse-caret{transform:rotate(90deg)}" +
+  ".ab-collapse-body{padding:0 var(--s2) var(--s2);border-top:1px solid var(--line)}" +
+  ".ab-collapse-body>*:first-child{margin-top:var(--s1)}" +
+  "ab-filter{display:block;margin:0 0 var(--s1)}" +
+  ".ab-filter-bar{display:flex;gap:var(--s1);flex-wrap:wrap;margin:0 0 var(--s2)}" +
+  ".ab-filter-pill{border-radius:var(--r3);padding:var(--s1) var(--s2);font-size:var(--fs-caption);" +
+  "background:var(--raise);border:1px solid var(--line);color:var(--sub)}" +
+  ".ab-filter-pill[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--paper)}" +
+  "ab-table{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
+  "padding:var(--s2);margin:0 0 var(--s1);overflow-x:auto}" +
+  "ab-table table{margin:0}" +
+  ".ab-table-search{width:100%;margin:0 0 var(--s2)}" +
+  "ab-table th[data-sortable]{cursor:pointer;user-select:none}" +
+  "ab-table th[data-sortable]:hover{color:var(--ink)}" +
+  "ab-table th[data-sort=asc]::after{content:' ▲';color:var(--acc)}" +
+  "ab-table th[data-sort=desc]::after{content:' ▼';color:var(--acc)}";
 
 /** Everything the widget page is styled with. */
 export const KIT_CSS = PLAIN + PARTS;

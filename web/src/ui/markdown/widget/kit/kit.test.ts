@@ -136,10 +136,71 @@ describe("widget kit", () => {
     expect(box.querySelector(".ab-stat-label")?.textContent).toBe("f<b>");
   });
 
+  it("a_collapse_toggles_its_body_on_click", () => {
+    const box = put('<ab-collapse title="Details"><p>hidden</p></ab-collapse>');
+    const head = box.querySelector<HTMLButtonElement>(".ab-collapse-head");
+    const body = box.querySelector<HTMLElement>(".ab-collapse-body");
+    expect(head?.getAttribute("aria-expanded")).toBe("false");
+    expect(body?.hidden).toBe(true);
+    head?.click();
+    expect(head?.getAttribute("aria-expanded")).toBe("true");
+    expect(body?.hidden).toBe(false);
+    head?.click();
+    expect(body?.hidden).toBe(true);
+  });
+
+  it("a_filter_collects_tags_and_filters_matching_items", () => {
+    const box = put(
+      '<ab-filter all="All"><div data-tag="fast,free">A</div><div data-tag="paid">B</div></ab-filter>',
+    );
+    const pills = [
+      ...box.querySelectorAll<HTMLButtonElement>(".ab-filter-pill"),
+    ];
+    const items = [...box.querySelectorAll<HTMLElement>("[data-tag]")];
+    expect(pills.map((b) => b.textContent)).toEqual([
+      "All",
+      "fast",
+      "free",
+      "paid",
+    ]);
+    pills[3]?.click();
+    expect(items.map((x) => x.hidden)).toEqual([true, false]);
+    pills[0]?.click();
+    expect(items.map((x) => x.hidden)).toEqual([false, false]);
+  });
+
+  it("a_table_filters_rows_and_sorts_numbers_and_text", () => {
+    const box = put(
+      "<ab-table search sort><table><thead><tr><th>Name</th><th>Score</th></tr></thead>" +
+        "<tbody><tr><td>Beta</td><td>100</td></tr><tr><td>Alpha</td><td>20</td></tr><tr><td>Gamma</td><td>5</td></tr></tbody></table></ab-table>",
+    );
+    const ths = [...box.querySelectorAll<HTMLElement>("thead th")];
+    ths[1]?.click();
+    const order = () =>
+      [...box.querySelectorAll("tbody tr")].map(
+        (r) => r.querySelector("td")?.textContent,
+      );
+    expect(order()).toEqual(["Gamma", "Alpha", "Beta"]);
+    ths[1]?.click();
+    expect(order()).toEqual(["Beta", "Alpha", "Gamma"]);
+
+    const input = box.querySelector<HTMLInputElement>(".ab-table-search");
+    expect(input).not.toBeNull();
+    if (input) {
+      input.value = "alp";
+      input.dispatchEvent(new Event("input"));
+    }
+    const vis = [...box.querySelectorAll<HTMLElement>("tbody tr")].map(
+      (r) => !r.hidden,
+    );
+    expect(vis).toEqual([false, true, false]);
+  });
+
   // each part is copied into the widget page as text: it must run there with nothing from this module
   it("the_kit_runs_from_its_source_text_inside_a_widget_page", async () => {
     const html =
-      '<ab-stat label="L" value="9"></ab-stat><ab-chart>{"labels":["a"],"values":[2]}</ab-chart>';
+      '<ab-stat label="L" value="9"></ab-stat><ab-chart>{"labels":["a"],"values":[2]}</ab-chart>' +
+      '<ab-collapse title="More" open><p>ok</p></ab-collapse>';
     const dom = new JSDOM(buildSrcdoc(html, {}), {
       runScripts: "dangerously",
       // the bridge watches the page's height; jsdom has no ResizeObserver
@@ -156,6 +217,9 @@ describe("widget kit", () => {
     const doc = dom.window.document;
     expect(doc.querySelector(".ab-stat-value")?.textContent).toBe("9");
     expect(doc.querySelectorAll("ab-chart rect")).toHaveLength(1);
+    expect(doc.querySelector(".ab-collapse-body")?.hasAttribute("hidden")).toBe(
+      false,
+    );
     dom.window.close();
   });
 });

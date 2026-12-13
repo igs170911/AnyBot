@@ -113,7 +113,7 @@ pub const WORK_RULES: &str = "【做事的規則】\n\
 - 先講結果；只有偏離、沒驗證、有風險的才另外說。\n\
 - 提到以前做過的事，要說是什麼時候；不確定有沒有做過、被使用者質疑時，先用 activity_search 查，不要猜。\n\
 - 用使用者說話的語言回答；中文一律用繁體中文（台灣用語），不用簡體字。\n\
-- 不用 emoji 和裝飾符號，像同事說話一樣直接；標題和清單只在真的需要時用。";
+- 不用 emoji；說白話不文謅謅，整理好用表格或圖呈現。";
 
 /// Section ③ of the prompt: the skill list, `lines` one per skill; nothing when there are none.
 pub fn skills_section(lines: &str) -> String {

@@ -119,7 +119,7 @@ impl Tool for PageTool {
     }
 
     fn description(&self) -> &str {
-        "Create, update, read or list standalone interactive Pages (HTML/CSS/JS + <ab-*>) opened beside the chat."
+        "Create, update, read or list rich interactive Pages (HTML/CSS/JS + <ab-*>) beside the chat for reports, dashboards, comparisons and tools."
     }
 
     fn schema(&self) -> Value {
