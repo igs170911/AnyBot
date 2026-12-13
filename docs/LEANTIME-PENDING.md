@@ -219,3 +219,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 T-2）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent looping::context` 3 通過；`make check-fast` 通過。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M2/M3 (R-C.1 + R-D.1) — 確定性風險分級與崩潰恢復狀態機
+
+**狀態**：在 `crates/core/src/risk.rs` 建立確定性風險分級（`R0`／`R1`／`R2`／`R3`，`INV-risk-1`），在 `crates/core/src/op_state.rs` 建立有副作用操作的崩潰恢復規則（`OpState`／`RecoveryAction`，`INV-op-1`），皆附單元與 `proptest` 屬性測試。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/risk.rs`、`crates/core/src/risk/props_tests.rs`、`crates/core/src/op_state.rs`、`crates/core/src/op_state/props_tests.rs`、`crates/core/src/lib.rs`、`docs/INVARIANTS.md`（INV-risk-1、INV-op-1）。</p>
+<p><b>決定</b>：先在 `core` 固定純規則與不變量，讓 gate、recover、flows 與 remote 共用同一套風險分級與崩潰恢復判定，不另建平行引擎。</p>
+<p><b>舊版對照</b>：無（主計畫 R-5 Slice C、R-6 Slice D）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core` 113 通過；`make check-fast` 通過（invariants 69 條）。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

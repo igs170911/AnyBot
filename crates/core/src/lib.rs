@@ -12,6 +12,8 @@ mod face;
 mod gate;
 mod looks;
 pub mod needs;
+pub mod op_state;
+pub mod risk;
 mod rules;
 mod sandbox;
 mod settings;
