@@ -14,6 +14,12 @@
   cursor: pointer;
 }
 
+/* Never scale the live screen on press: .btn:active's scale(0.98) makes the
+   picture shake and shifts getBoundingClientRect between mousedown and mouseup. */
+.btn.live-drive:active:not(:disabled) {
+  transform: none;
+}
+
 .live-sources {
   display: flex;
   flex-direction: column;

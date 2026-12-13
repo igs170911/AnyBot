@@ -212,4 +212,35 @@ describe("Shot", () => {
       { type: "text", text: "x" },
     ]);
   });
+
+  // FR-scr-15
+  it("focuses_the_hidden_key_box_without_scrolling_on_press", () => {
+    const { surface, keys } = shown();
+    const focusSpy = vi.spyOn(keys, "focus");
+    fireEvent.mouseDown(surface, { clientX: 110, clientY: 120, button: 0 });
+    fireEvent.mouseUp(window, { clientX: 110, clientY: 120, button: 0 });
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(sent).toEqual([
+      {
+        type: "down",
+        button: "left",
+        count: 1,
+        mods: [],
+        x: 200,
+        y: 200,
+        w: 800,
+        h: 600,
+      },
+      {
+        type: "up",
+        button: "left",
+        count: 1,
+        mods: [],
+        x: 200,
+        y: 200,
+        w: 800,
+        h: 600,
+      },
+    ]);
+  });
 });
