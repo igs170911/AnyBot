@@ -153,7 +153,7 @@ describe("PageDrawer", () => {
     });
 
     // Open page again and jump to full page view
-    act(() => openPageDrawer("p_1"));
+    act(() => openPageDrawer(1, "p_1"));
     await waitFor(() => {
       expect(screen.getByTitle("First Page")).toBeTruthy();
     });
@@ -169,7 +169,7 @@ describe("PageDrawer", () => {
   it("lists the pages of its Bot, not only of this conversation", async () => {
     fakeApi({ "GET /pages": { pages: [PAGE_1] } });
     const list = vi.spyOn(pagesApi, "list");
-    openPageDrawer();
+    openPageDrawer(1);
     render(<PageDrawer threadId={7} botId={1} />);
     await waitFor(() =>
       expect(list).toHaveBeenCalledWith({ bot: 1, limit: 30 }),
@@ -178,4 +178,20 @@ describe("PageDrawer", () => {
       expect.objectContaining({ thread: 7 }),
     );
   });
+});
+
+it("never shows the previous Bot's page when switching conversations", async () => {
+  const second = { ...PAGE_2, bot_id: 2, thread_id: 8 };
+  fakeApi({
+    "GET /pages": { pages: [second] },
+    "GET /pages/:id": (_b: unknown, p: Record<string, string>) =>
+      p.id === "p_1" ? PAGE_1 : second,
+  });
+  openPageDrawer(1, "p_1");
+  const { rerender } = render(<PageDrawer threadId={7} botId={1} />);
+  await screen.findByTitle("First Page");
+  rerender(<PageDrawer threadId={8} botId={2} />);
+  expect(screen.queryByTitle("First Page")).toBeNull();
+  act(() => openPageDrawer(2));
+  await screen.findByTitle("Second Page");
 });

@@ -2,10 +2,11 @@ import { useSyncExternalStore } from "react";
 
 export type PageDrawerState = {
   open: boolean;
+  botId: number | null;
   pageId: string | null;
 };
 
-const SHUT: PageDrawerState = { open: false, pageId: null };
+const SHUT: PageDrawerState = { open: false, botId: null, pageId: null };
 let state: PageDrawerState = SHUT;
 const listeners = new Set<() => void>();
 
@@ -15,11 +16,12 @@ function set(next: PageDrawerState) {
 }
 
 /** Open the page drawer beside the chat, optionally focusing a specific page id. */
-export const openPageDrawer = (pageId?: string) =>
-  set({ open: true, pageId: pageId ?? state.pageId });
-
-/** Select a page inside the already-open drawer. */
-export const selectDrawerPage = (pageId: string) => set({ open: true, pageId });
+export const openPageDrawer = (botId: number, pageId?: string) =>
+  set({
+    open: true,
+    botId,
+    pageId: pageId ?? (state.botId === botId ? state.pageId : null),
+  });
 
 /** Close the page drawer. */
 export const closePageDrawer = () => {

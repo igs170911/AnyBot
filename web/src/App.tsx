@@ -185,7 +185,7 @@ function AppBody() {
                   <IconButton
                     icon={LayoutTemplate}
                     label={t("pages.openDrawer")}
-                    onClick={() => openPageDrawer()}
+                    onClick={() => openPageDrawer(bot.id)}
                   />
                   {thread === undefined ? null : (
                     <>
@@ -211,7 +211,7 @@ function AppBody() {
             {thread === undefined ? null : (
               <ThreadFilesDrawer bot={bot} threadId={thread} />
             )}
-            <PageDrawer threadId={thread} botId={bot.id} />
+            <PageDrawer key={bot.id} threadId={thread} botId={bot.id} />
             <LiveDrawer threadId={thread} />
             <BotDrawer
               bot={bot}

@@ -1,5 +1,5 @@
 import { ExternalLink, LayoutTemplate, Pin, PinOff } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import {
@@ -7,11 +7,10 @@ import {
   type PageSummary,
   pagesApi,
 } from "../../lib/api/pages";
-import { onServerEvent } from "../../lib/eventStream";
+import { freshId, onServerEvent } from "../../lib/eventStream";
 import {
   closePageDrawer,
   openPageDrawer,
-  selectDrawerPage,
   usePageDrawer,
 } from "../../lib/pageDrawerStore";
 import { go } from "../../lib/router";
@@ -46,28 +45,41 @@ export function PageDrawer({
   botId: number;
 }) {
   const t = useT();
-  const { open, pageId } = usePageDrawer();
+  const { open: visible, pageId, botId: owner } = usePageDrawer();
+  const open = visible && owner === botId;
+  const query = useRef(0);
+  const selection = useRef(0);
   const [list, setList] = useState<PageSummary[]>([]);
-  const [detail, setDetail] = useState<PageDetail | null>(null);
+  const [loaded, setDetail] = useState<PageDetail | null>(null);
 
   const loadList = useCallback(() => {
+    const request = ++query.current;
     void pagesApi
       .list({ bot: botId, limit: 30 })
-      .then((r) => setList(r.pages))
+      .then((r) => {
+        if (request === query.current) setList(r.pages);
+      })
       .catch(() => undefined);
   }, [botId]);
 
   const activeId = pageId ?? list[0]?.id ?? null;
 
+  const detail =
+    loaded?.id === activeId && loaded.bot_id === botId ? loaded : null;
   const loadDetail = useCallback((id: string | null) => {
+    const request = ++selection.current;
     if (!id) {
       setDetail(null);
       return;
     }
     void pagesApi
       .get(id)
-      .then(setDetail)
-      .catch(() => setDetail(null));
+      .then((page) => {
+        if (request === selection.current) setDetail(page);
+      })
+      .catch(() => {
+        if (request === selection.current) setDetail(null);
+      });
   }, []);
 
   useEffect(() => {
@@ -75,8 +87,7 @@ export function PageDrawer({
   }, [open, loadList]);
 
   useEffect(() => {
-    if (open) loadDetail(activeId);
-    else setDetail(null);
+    loadDetail(open ? activeId : null);
   }, [open, activeId, loadDetail]);
 
   // Auto-open beside the chat whenever the Bot creates or updates a page in this thread.
@@ -86,15 +97,15 @@ export function PageDrawer({
       if (e.kind !== "page.changed") return;
       const { page_id: pid, deleted } = pageEventBody(e.body);
       if (e.thread_id === threadId && !deleted && pid) {
-        openPageDrawer(pid);
-        loadList();
-        loadDetail(pid);
+        openPageDrawer(botId, pid);
+        if (open) loadList();
+        if (open && pid === activeId) loadDetail(pid);
       } else if (open) {
         loadList();
         if (pid === activeId) loadDetail(deleted ? null : pid);
       }
     });
-  }, [threadId, open, activeId, loadList, loadDetail]);
+  }, [botId, threadId, open, activeId, loadList, loadDetail]);
 
   if (!open) return null;
 
@@ -107,15 +118,14 @@ export function PageDrawer({
           value: p.id,
           label: `${p.title} (${t("pages.version", { v: p.version })})`,
         }))}
-        onChange={selectDrawerPage}
+        onChange={(id) => openPageDrawer(botId, id)}
       />
     ) : undefined;
 
   const sendToChat = (text: string) => {
     if (threadId === undefined) return;
-    void api
-      .sendMessage(threadId, crypto.randomUUID(), text, "now")
-      .catch(() => undefined);
+    const id = freshId();
+    void saving(() => api.sendMessage(threadId, id, text, "now"));
   };
 
   return (
