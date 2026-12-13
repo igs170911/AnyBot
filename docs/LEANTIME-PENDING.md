@@ -393,3 +393,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：閉環只看回答中明確的 `anybot-ui` 區塊，不另外請模型生成 UI，符合「不額外呼叫模型」；自動 surface 目前不做 revision 衝突比對（每次回答都是新 surface_id 或由模型指定）。</p>
 <p><b>舊版對照</b>：無（主計畫 U-3）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-agent turn::reply::presentation` 3 通過；`vitest run ThreadSurfaces.test.tsx ChatView.test.tsx` 15 通過；`make check-fast` 通過（90 invariants）。</p>
+
+## 待搬：Master Plan M4 (U-3/U-10) — 60 題自然提問評測與真實 Grok 對照報告
+
+**狀態**：完成 60 題自然提問評測題庫（11 類，每類 ≥ 5 題，分 tuning/holdout）並在使用者授權下以 `grok-4.20-0309-non-reasoning` 完成真實兩組對照評測（報告在 `target/ui-eval/`）。
+
+<p><b>改了</b>：`crates/agent/tests/presentation_eval.rs`、`crates/agent/tests/presentation_eval/cases.rs`、`cases_a.rs`、`cases_b.rs`。</p>
+<p><b>決定</b>：付費模型測試依 AGENTS.md 命名為 `paid_xai_presentation_eval_60` 並標 `#[ignore]`，平常 `cargo test` 跑離線 manifest + `PresentationPolicy` 檢查。</p>
+<p><b>舊版對照</b>：無（主計畫 U-3 / U-10）。</p>
+<p><b>驗證</b>：離線測試通過；真實 Grok 60 題對照：Baseline A（被動 prompt）0 errors、UI emitted 0/33；Guided B（Rich prompt + schema_version: 1）0 errors、UI emitted 13、Schema valid 12/13（92.3%，1 筆自動降級 fallback）、text_preference 違規 0/6、missing_data 違規 1/6（印證需保留確定性後端 policy）。`make check-fast` 通過。</p>
