@@ -129,11 +129,21 @@ describe("PagesPage", () => {
       await screen.findByText('<ab-card title="KPI">42</ab-card>'),
     ).toBeTruthy();
 
-    // Back to chat button
-    fireEvent.click(
-      screen.getByRole("button", { name: t("pages.backToChat") }),
+    expect(
+      screen
+        .getByRole("link", { name: t("pages.backToList") })
+        .getAttribute("href"),
+    ).toBe("#/pages");
+    expect(screen.queryByText(t("pages.backToChat"))).toBeNull();
+    rerender(
+      <PagesPage pageId="p_abc123" bots={BOTS} returnChat="#/chat/1/7" />,
     );
-    expect(goSpy).toHaveBeenCalledWith("#/chat/1/10");
+    expect(
+      screen
+        .getByRole("link", { name: t("pages.backToChat") })
+        .getAttribute("href"),
+    ).toBe("#/chat/1/7");
+    expect(screen.queryByText(t("pages.backToList"))).toBeNull();
 
     // Toggle pin
     fireEvent.click(screen.getByLabelText(t("pages.unpin")));
@@ -151,10 +161,10 @@ describe("PagesPage", () => {
       expect(net.called("POST /pages/:id/versions/:v/restore")).toHaveLength(1);
     });
 
-    // Delete from detail view returns to #/pages
+    // Delete returns to the same conversation
     fireEvent.click(screen.getByLabelText(t("pages.delete")));
     await waitFor(() => {
-      expect(goSpy).toHaveBeenCalledWith("#/pages");
+      expect(goSpy).toHaveBeenCalledWith("#/chat/1/7");
     });
   });
 

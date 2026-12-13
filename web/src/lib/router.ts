@@ -18,6 +18,7 @@ export type Route =
       flow?: number;
       /** The page id of `#/pages/<id>`. */
       pageId?: string;
+      returnChat?: string;
       /** The conversation beside the canvas: `#/automation/<id>/chat/<bot>/<thread>` (FR-wf-22). */
       beside?: { bot: number; thread: number };
       /** `#/live/<thread>/<source>`: one picture of a conversation in a window of its own. */
@@ -92,6 +93,19 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "pages") {
     const pageId = parts[1] ? unescaped(parts[1]) : undefined;
+    if (
+      pageId &&
+      parts[2] === "chat" &&
+      /^[1-9]\d*$/.test(parts[3] ?? "") &&
+      (parts[4] === undefined || /^[1-9]\d*$/.test(parts[4]))
+    ) {
+      return {
+        page: "chat",
+        view: "pages",
+        pageId,
+        returnChat: `#/${parts.slice(2, 5).join("/")}`,
+      };
+    }
     return pageId
       ? { page: "chat", view: "pages", pageId }
       : { page: "chat", view: "pages" };

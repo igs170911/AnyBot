@@ -80,6 +80,7 @@ export function Shell(props: {
         props.manage(route.item, route.sub)
       ) : (
         <ChatShell
+          detail={Boolean(route.pageId || route.note || route.memoryMap)}
           view={route.view}
           botId={route.bot}
           threadId={route.thread}

@@ -158,7 +158,7 @@ describe("PageDrawer", () => {
       expect(screen.getByTitle("First Page")).toBeTruthy();
     });
     fireEvent.click(screen.getByLabelText(t("pages.openFull")));
-    expect(goSpy).toHaveBeenCalledWith("#/pages/p_1");
+    expect(goSpy).toHaveBeenCalledWith("#/pages/p_1/chat/1/7");
 
     // Also exercise pagesApi.list(bot) and pagesApi.create
     await pagesApi.list({ bot: 1, q: "KPI", limit: 10 });

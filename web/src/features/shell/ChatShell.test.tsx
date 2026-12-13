@@ -64,12 +64,14 @@ function routes(bots: Bot[] = BOTS, extra: Record<string, unknown> = {}) {
 function shell(
   p: {
     view?: string;
+    detail?: boolean;
     botId?: number;
     threadId?: number;
     page?: (v: string) => ReactNode;
   } = {},
 ) {
   const props = {
+    detail: p.detail,
     view: p.view ?? "",
     botId: p.botId,
     threadId: p.threadId,
@@ -246,4 +248,16 @@ describe("ChatShell", () => {
     });
     expect(document.querySelector("nav.rail.open")).toBeNull();
   });
+});
+
+it("on a phone a detail page owns the only return link", async () => {
+  phone = true;
+  routes();
+  shell({
+    view: "memory",
+    detail: true,
+    page: () => <a href="#/memory">List</a>,
+  });
+  expect(await screen.findByRole("link", { name: "List" })).toBeTruthy();
+  expect(screen.queryByLabelText(t("shell.backToBots"))).toBeNull();
 });

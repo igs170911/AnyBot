@@ -95,3 +95,11 @@ describe("router", () => {
     ).toBeUndefined();
   });
 });
+
+it("returns an expanded page to the exact conversation that opened it", () => {
+  expect(parseRoute("#/pages/p_1/chat/1/7")).toMatchObject({
+    pageId: "p_1",
+    returnChat: "#/chat/1/7",
+  });
+  expect(parseRoute("#/pages/p_1/chat/bad/7")).not.toHaveProperty("returnChat");
+});

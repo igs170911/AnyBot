@@ -155,7 +155,9 @@ export function PageDrawer({
                 label={t("pages.openFull")}
                 onClick={() => {
                   closePageDrawer();
-                  go(`#/pages/${detail.id}`);
+                  go(
+                    `#/pages/${encodeURIComponent(detail.id)}/chat/${botId}${threadId ? `/${threadId}` : ""}`,
+                  );
                 }}
               />
             </>

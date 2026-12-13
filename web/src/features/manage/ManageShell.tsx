@@ -1,10 +1,10 @@
 import {
-  ArrowLeft,
   Bot,
   Cpu,
   HardDrive,
   Lock,
   type LucideIcon,
+  MessageSquare,
   Puzzle,
   SlidersHorizontal,
 } from "lucide-react";
@@ -39,7 +39,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
     <div className="app manage">
       <nav className="rail" aria-label={t("manage.nav")}>
         <a href="#/" className="back">
-          <ArrowLeft size={16} />
+          <MessageSquare size={16} aria-hidden="true" />
           {t("manage.chat")}
         </a>
         <h2>{t("manage.nav")}</h2>

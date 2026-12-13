@@ -1,10 +1,4 @@
-import {
-  LayoutTemplate,
-  MessageSquare,
-  Pin,
-  PinOff,
-  Trash2,
-} from "lucide-react";
+import { LayoutTemplate, Pin, PinOff, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
@@ -15,7 +9,6 @@ import {
 } from "../../lib/api/pages";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
-import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { IconButton } from "../../ui/IconButton";
 import { ListRow } from "../../ui/ListRow";
@@ -40,9 +33,18 @@ function fmtDate(ms: number): string {
   });
 }
 
-function PageViewer({ pageId }: { pageId: string }) {
+function PageViewer({
+  pageId,
+  returnChat,
+}: {
+  pageId: string;
+  returnChat?: string;
+}) {
   const t = useT();
   const [page, setPage] = useState<PageDetail | null>(null);
+  const back = returnChat
+    ? { label: t("pages.backToChat"), href: returnChat }
+    : { label: t("pages.backToList"), href: "#/pages" };
   const [missing, setMissing] = useState(false);
 
   const load = useCallback(() => {
@@ -64,46 +66,21 @@ function PageViewer({ pageId }: { pageId: string }) {
 
   if (missing) {
     return (
-      <Page
-        kind="list"
-        title={t("pages.title")}
-        back={{ label: t("pages.backToList"), href: "#/pages" }}
-      >
+      <Page kind="list" title={t("pages.title")} back={back}>
         <EmptyState icon={LayoutTemplate} text={t("pages.notFound")} />
       </Page>
     );
   }
   if (!page) {
     return (
-      <Page
-        kind="full"
-        title={t("common.loading")}
-        back={{ label: t("pages.backToList"), href: "#/pages" }}
-      >
+      <Page kind="full" title={t("common.loading")} back={back}>
         <div className="pages-detail" />
       </Page>
     );
   }
 
-  const chatHref =
-    page.bot_id && page.thread_id
-      ? `#/chat/${page.bot_id}/${page.thread_id}`
-      : undefined;
-
   return (
-    <Page
-      kind="full"
-      title={page.title}
-      back={{ label: t("pages.backToList"), href: "#/pages" }}
-      actions={
-        chatHref ? (
-          <Button size="sm" onClick={() => go(chatHref)}>
-            <MessageSquare size={14} />
-            {t("pages.backToChat")}
-          </Button>
-        ) : undefined
-      }
-    >
+    <Page kind="full" title={page.title} back={back}>
       <div className="pages-detail">
         <PageFrame
           page={page}
@@ -133,7 +110,7 @@ function PageViewer({ pageId }: { pageId: string }) {
                 label={t("pages.delete")}
                 onClick={() => {
                   void saving(
-                    () => pagesApi.remove(page.id).then(() => go("#/pages")),
+                    () => pagesApi.remove(page.id).then(() => go(back.href)),
                     t("pages.delete"),
                   );
                 }}
@@ -147,7 +124,15 @@ function PageViewer({ pageId }: { pageId: string }) {
 }
 
 /** Library of all standalone interactive Pages (`#/pages` and `#/pages/<id>`). */
-export function PagesPage({ pageId, bots }: { pageId?: string; bots: Bot[] }) {
+export function PagesPage({
+  pageId,
+  bots,
+  returnChat,
+}: {
+  pageId?: string;
+  bots: Bot[];
+  returnChat?: string;
+}) {
   const t = useT();
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PageSummary[]>([]);
@@ -171,7 +156,8 @@ export function PagesPage({ pageId, bots }: { pageId?: string; bots: Bot[] }) {
     });
   }, [pageId, load]);
 
-  if (pageId) return <PageViewer pageId={pageId} />;
+  if (pageId)
+    return <PageViewer key={pageId} pageId={pageId} returnChat={returnChat} />;
 
   const botName = (id: number | null) =>
     id === null ? undefined : bots.find((b) => b.id === id)?.name;

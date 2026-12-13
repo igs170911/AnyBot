@@ -29,6 +29,7 @@ export type RailSlots = {
 export function ChatShell(props: {
   view: string;
   botId?: number;
+  detail?: boolean;
   threadId?: number;
   seq?: number;
   onLoggedOut: () => void;
@@ -214,20 +215,24 @@ export function ChatShell(props: {
       />
       <main className="main">
         {/* a page has its own header: on a computer this row would only be an empty band */}
-        <header className={bot || !page ? "top" : "top page-top"}>
-          <RowButton
-            className="menu-btn"
-            aria-label={t("shell.backToBots")}
-            onClick={() => (phone && (bot || page) ? go("#/") : setOpen(true))}
-          >
-            <ChevronLeft size={22} />
-          </RowButton>
-          {bot ? (
-            props.title(bot, props.threadId)
-          ) : page ? null : (
-            <span className="title">{title || "AnyBot"}</span>
-          )}
-        </header>
+        {!props.detail && (
+          <header className={bot || !page ? "top" : "top page-top"}>
+            <RowButton
+              className="menu-btn"
+              aria-label={t("shell.backToBots")}
+              onClick={() =>
+                phone && (bot || page) ? go("#/") : setOpen(true)
+              }
+            >
+              <ChevronLeft size={22} />
+            </RowButton>
+            {bot ? (
+              props.title(bot, props.threadId)
+            ) : page ? null : (
+              <span className="title">{title || "AnyBot"}</span>
+            )}
+          </header>
+        )}
         {center}
       </main>
     </div>

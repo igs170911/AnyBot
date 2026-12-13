@@ -239,6 +239,9 @@ function AppBody() {
             return (
               <PagesPage
                 pageId={route.page === "chat" ? route.pageId : undefined}
+                returnChat={
+                  route.page === "chat" ? route.returnChat : undefined
+                }
                 bots={bots}
               />
             );
