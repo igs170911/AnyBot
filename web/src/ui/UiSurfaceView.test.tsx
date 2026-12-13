@@ -72,6 +72,9 @@ describe("UiSurfaceView", () => {
     expect(screen.getByText("Beta")).toBeTruthy();
     expect(screen.getByText("Alpha")).toBeTruthy();
 
+    expect(document.querySelector("button button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "price" }));
+    expect(screen.getAllByRole("row")[1]?.textContent).toContain("Alpha");
     fireEvent.change(screen.getByLabelText("filter"), {
       target: { value: "alpha" },
     });
@@ -95,4 +98,38 @@ describe("UiSurfaceView", () => {
       "Safe text fallback",
     );
   });
+});
+
+it("lets people complete checklist items and switch panels without leaving chat", () => {
+  render(
+    <UiSurfaceView
+      spec={{
+        ...CALC_SPEC,
+        nodes: [
+          { id: "root", type: "tabs", children: ["todo", "more"] },
+          {
+            id: "todo",
+            type: "checklist",
+            props: { title: "Tasks", items: ["Send draft", "Review"] },
+          },
+          {
+            id: "more",
+            type: "text",
+            props: { title: "Details", text: "More information" },
+          },
+        ],
+      }}
+    />,
+  );
+  const box = screen.getByRole("checkbox", { name: "Review" });
+  fireEvent.click(box);
+  expect((box as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Details" }));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText("More information")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+  expect(
+    (screen.getByRole("checkbox", { name: "Review" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
 });

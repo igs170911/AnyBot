@@ -8,7 +8,7 @@ import {
   validateSurfaceClient,
 } from "../lib/uiSurface";
 import { Button } from "./Button";
-import { Table, Th } from "./markdown/Table";
+import { Table } from "./markdown/Table";
 import "./UiSurfaceView.css";
 
 export interface UiSurfaceViewProps {
@@ -89,12 +89,21 @@ function LocalTable({
         <thead>
           <tr>
             {columns.map((col) => (
-              <Th key={col}>
+              <th
+                key={col}
+                aria-sort={
+                  sortKey === col
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined
+                }
+              >
                 <Button variant="ghost" onClick={() => toggleSort(col)}>
                   {col}
                   {sortKey === col ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                 </Button>
-              </Th>
+              </th>
             ))}
           </tr>
         </thead>
@@ -149,6 +158,35 @@ function LocalCalculator({ node }: { node: UiNodeSpec }) {
           {result === null ? "-" : result.toFixed(2)}
         </span>
       </div>
+    </div>
+  );
+}
+
+function Panels({
+  panels,
+}: {
+  panels: { id: string; title: string; content: ReactNode }[];
+}) {
+  const [active, setActive] = useState(panels[0]?.id);
+  return (
+    <div className="ui-surf-stack">
+      <div className="ui-surf-tabs">
+        {panels.map((p) => (
+          <Button
+            key={p.id}
+            variant="ghost"
+            aria-pressed={active === p.id}
+            onClick={() => setActive(p.id)}
+          >
+            {p.title}
+          </Button>
+        ))}
+      </div>
+      {panels.map((p) => (
+        <div key={p.id} hidden={active !== p.id}>
+          {p.content}
+        </div>
+      ))}
     </div>
   );
 }
@@ -230,9 +268,14 @@ function renderNode(
         ? (node.props.items as string[])
         : [];
       return (
-        <ul className="ui-surf-stack">
+        <ul className="ui-surf-tasks">
           {items.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <label>
+                <input type="checkbox" />
+                <span>{item}</span>
+              </label>
+            </li>
           ))}
         </ul>
       );
@@ -244,8 +287,21 @@ function renderNode(
           {children}
         </details>
       );
-    case "chart":
     case "tabs":
+      return (
+        <Panels
+          panels={children.map((content, i) => {
+            const id = node.children?.[i] ?? "";
+            const props = byId.get(id)?.props;
+            return {
+              id,
+              title: String(props?.title ?? props?.label ?? id),
+              content,
+            };
+          })}
+        />
+      );
+    case "chart":
     case "evidence":
       return (
         <div className="ui-surf-card">

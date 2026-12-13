@@ -4,7 +4,7 @@
  */
 
 const PLAIN =
-  "body{padding:var(--s3)}" +
+  "body{padding:var(--s3);overflow-wrap:anywhere}*{box-sizing:border-box}" +
   "h1,h2,h3{margin:var(--s2) 0 var(--s1);font-weight:600;line-height:1.3}" +
   "h1{font-size:var(--fs-section)}h2,h3{font-size:var(--fs-body)}" +
   "p{margin:0 0 var(--s1)}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}" +
@@ -32,10 +32,10 @@ const PARTS =
   "ab-choice[data-picked]{border-color:var(--acc);background:var(--acc-soft)}" +
   "ab-grid{display:grid;gap:var(--s1);margin:0 0 var(--s1);grid-template-columns:repeat(var(--ab-cols,3),minmax(0,1fr))}" +
   "@media (max-width:480px){ab-grid{grid-template-columns:minmax(0,1fr)}}" +
-  "ab-grid>*{margin:0}" +
+  "ab-grid>*{margin:0;min-width:0}ab-card>ab-card,ab-card>ab-checklist,ab-card>ab-tabs{border:0;padding-inline:0}" +
   "ab-stat{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s2)}" +
   ".ab-stat-label{color:var(--sub);font-size:var(--fs-caption)}" +
-  ".ab-stat-value{font-size:var(--fs-section);font-weight:600;line-height:1.3}" +
+  ".ab-stat-value{font-size:var(--fs-h1,1.4em);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.3}" +
   ".ab-stat-delta{font-size:var(--fs-caption)}.ab-stat-delta[data-tone=ok]{color:var(--st-ok)}" +
   ".ab-stat-delta[data-tone=bad]{color:var(--st-error)}" +
   "ab-badge{display:inline-block;padding:0 var(--s1);border-radius:var(--r1);font-size:var(--fs-caption);" +
@@ -92,8 +92,8 @@ const PARTS =
   "padding:var(--s2);margin:0 0 var(--s1)}" +
   ".ab-check-count{font-size:var(--fs-caption);color:var(--sub);margin:0 0 var(--s1);font-variant-numeric:tabular-nums}" +
   ".ab-check-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1)}" +
-  ".ab-check-row{display:flex;align-items:center;gap:var(--s1);cursor:pointer}" +
-  ".ab-check-row[data-done] .ab-check-text{text-decoration:line-through;color:var(--sub)}" +
+  ".ab-check-row{min-height:2.5em;display:flex;align-items:center;gap:var(--s1);cursor:pointer}" +
+  ".ab-check-row input{accent-color:var(--acc)}.ab-check-row[data-done] .ab-check-text{text-decoration:line-through;color:var(--sub)}" +
   "ab-slider{display:block;margin:0 0 var(--s2)}" +
   ".ab-slider-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--s1)}" +
   ".ab-slider-label{font-size:var(--fs-caption);color:var(--sub)}" +
