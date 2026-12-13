@@ -187,3 +187,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-provider sse` 25 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 66 條）。</p>
 <p><b>未做</b>：背景模型提問（`ask_text`、summary、verifier 等）的支線 accounting 與 `model.call` 欄位擴充。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-3，第一步) — 任務級資源預算與帳本（BudgetLedger）
+
+**狀態**：在 `crates/core/src/budget.rs` 建立純資料的 `ResourceBudget`（分層預設 `simple`／`tool_task`／`goal`）、`BudgetUsed`、`BudgetExhausted` 與 `BudgetLedger`（`reserve`、`reconcile`、`restore`）。尚未接到 `Turn` 的主迴圈與支線呼叫。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/budget.rs`（新增）、`crates/core/src/budget/props_tests.rs`（屬性測試：任何 reserve/reconcile 序列不超呼叫上限且總用量等於實際用量）、`crates/core/src/lib.rs`（`pub mod budget`）、`docs/INVARIANTS.md`（INV-budget-1）。</p>
+<p><b>決定</b>：先在 `core` 做純型別與帳本邏輯（無 IO、無 serde 依賴），讓主迴圈、支線與重啟恢復都能共用同一個帳本。</p>
+<p><b>舊版對照</b>：無（主計畫 T-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core budget` 3 通過（含屬性）；`make check-fast` 通過（invariants 67 條）。</p>
+<p><b>未做</b>：將 `BudgetLedger` 接到 `Turn` 與背景支線呼叫，並在 `turn.ended`／`loop.paused` 持久化與恢復。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

@@ -2,6 +2,7 @@
 
 mod agents;
 mod bots;
+pub mod budget;
 mod catalog;
 mod chinese;
 mod coded;
