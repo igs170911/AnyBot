@@ -451,3 +451,189 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：保留原有 `parse` 與 `conversation` 介面給既有的 `journal.rs` 與外部呼叫相容；`curate_thread` 遇到無效 JSON 時回傳 `Ok(0)` 且不推進 cursor，`[]` 才推進 cursor；單則訊息超過上限仍至少處理一則避免卡死。</p>
 <p><b>舊版對照</b>：無（主計畫 M6 R-8 F2）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-memory curate` 24 通過；`cargo test -p anybot-core rule_ablation` 4 通過；`cargo test -p anybot-server api::ablation` 3 通過；`make check-fast` 通過（94 invariants）。</p>
+
+## 待搬 M5-U9.2 聊天存筆記來源（4，缺 Leantime API key）
+<p><b>決定</b>：依 d43974d9 的 API 檢查既有聊天入口。驗收看來源欄位、搜尋、更新和匯出測試與 check-fast。缺規格的格式不推測，卡住記錄原因。</p>
+<p><b>改了</b>：BotRow、messageOps、memoryApi 和 messageOps.test.ts。</p>
+<p><b>舊版對照</b>：舊版路徑不存在。沿用目前回答版本的 seq 與 threadId。</p>
+<p><b>驗證</b>：fast-check 修前縮到 (1,1) 仍缺兩欄，修後連 memoryApi 共 3 passed。check-fast: ok。</p>
+<p><b>commit</b>：1b708908</p>
+
+## 待搬 M5-U8.4 清理未使用型別（4）
+<p><b>決定</b>：全庫查引用，保留自動產生的 API 契約。</p>
+<p><b>改了</b>：web/src/lib/uiSurface.ts 刪除 DataOrigin、ActionKind。</p>
+<p><b>舊版對照</b>：舊版不存在，沒有改變執行行為。</p>
+<p><b>驗證</b>：uiSurface.test.ts 4 passed，check-fast: ok。狀態 2，給你驗收。</p>
+<p><b>commit</b>：c052845d</p>
+
+## 待搬 M5-U9.3 筆記匯出來源（4）
+<p><b>決定</b>：依 core/note_export.rs 的 event:42 格式及 note_versions.message_seq 驗證編輯後的匯出。驗收看真 SQLite API 測試。</p>
+
+## 待搬 M5-整理.1 平台死碼（4）
+<p><b>決定</b>：env_value 只被 Linux accessibility_bus 呼叫，沿用相同的條件編譯。</p>
+<p><b>改了</b>：screen 的 cua.rs、native/read.rs、native_act.rs、tests/computer_eval/main.rs。移除非 Linux 空實作，非 Linux 明確執行 Xvfb 情境會報所需平台。</p>
+<p><b>舊版對照</b>：舊版不存在，依現有 xvfb_desk 的 Linux 限制。</p>
+<p><b>驗證</b>：修前 dead_code、unused_async、E0433，修後 screen 153 passed，computer_eval 2 passed / 24 ignored，check-fast: ok。真桌面未驗。</p>
+<p><b>commit</b>：30ef9f70</p>
+
+### 待搬 M5-U9.3 結果
+<p><b>改了</b>：server/src/api/memory.rs、memory/tests.rs。</p>
+<p><b>舊版對照</b>：舊版不存在，從版本保留事件，依序號去重。</p>
+<p><b>驗證</b>：修前 revision 2 的 source_refs: []，修後讀回 thread_id 42、seq 108，修改後匯出含 event:108，11 passed，check-fast: ok。</p>
+<p><b>commit</b>：4b43c5da</p>
+
+## 待搬 M5-整理.2 Debian 安裝測試（4）
+<p><b>決定</b>：make check-all 的 4 個 install_sh 失敗都讀到了宿主 macOS。讓既有 Debian 測試資料明示 Linux，架構沿用宿主，不改實際安裝腳本。</p>
+<p><b>改了</b>：crates/app/tests/install_sh.rs 的 Debian 測試環境。</p>
+<p><b>舊版對照</b>：舊版不存在，保留 uname -m 的真實架構。</p>
+<p><b>驗證</b>：修前 3 passed / 4 failed，修後 7 passed，check-fast: ok。給你驗收。</p>
+<p><b>commit</b>：2d7dde3f</p>
+
+## 待搬 M5-整理.3 macOS 瀏覽器（4）
+<p><b>決定</b>：以現有實機測試的 Ctrl+A 全選語意為準。launch.rs 在 Mac 用宿主螢幕，只有其他平台指定 1920×1080。</p>
+
+## 待搬 M5-整理.4 配對等待螢幕驅動（4）
+<p><b>決定</b>：join 測試要求 5 秒內上線，實測 56.36 秒。先用 caps_now 回報已知狀態，保留主機要求重新檢查時的 caps_after_retry。</p>
+
+### 待搬 M5-整理.3 結果
+<p><b>改了</b>：browser/src/act/step.rs、browser/tests/web/identity.rs。</p>
+<p><b>舊版對照</b>：無舊版，保留非 Mac 螢幕尺寸斷言。</p>
+<p><b>驗證</b>：修前全選刪除仍為 old，Mac 螢幕為 1440×900，修後 Chromium 2 passed。check-fast: ok。給你驗收。</p>
+<p><b>commit</b>：693efadc</p>
+
+## 待搬 M5-整理.5 非 Linux 的沙盒提示測試（4）
+<p><b>決定</b>：測試依 starts_with 的平台條件核對提示，不改沙盒行為。</p>
+
+### 待搬 M5-整理.4、.5 結果
+<p><b>改了</b>：server/src/hand.rs、app/tests/join.rs、provider/src/acp/sandbox.rs。</p>
+<p><b>舊版對照</b>：無舊版。保留重新檢查與 Linux sandbox 失敗提示。</p>
+<p><b>驗證</b>：join 原本 56.36 秒超時，修後 2 passed（含五秒斷言及不可達時未下載）；非 Linux 提示測試原本要求 Linux 通知而失敗，修後 2 passed。兩次 check-fast 均通過。</p>
+<p><b>commit</b>：6da4c677、43cb04ba</p>
+
+## 待搬 M6-體驗.1～4（4）
+<p><b>決定</b>：合入 origin/main 680cda93 後依使用者要求，先完成三種讀者的 README，再做預設互動回答、即時更新、單一返回及內頁視覺。驗收用安裝預演、提示預算、元件測試和真瀏覽器桌機手機截圖。遇到外部依賴就記錄，不偽造通過。</p>
+
+## 待搬 M5-整理.6 安裝測試根目錄（4）
+<p><b>決定</b>：伺服器安裝測試同樣將 Linux 測試環境辨識成 Mac。兩套測試共用 --root 內的 Linux os-release，真主機仍用 uname。</p>
+
+## 待搬 M5-整理.7 原生輸入與瀏覽器替代（4）
+<p><b>決定</b>：依現有 native_paste 與 input_method_by 在 Linux 測剪貼簿與 IBus，Mac 測直接輸入和剪貼簿不動。檢查備用瀏覽器同樣使用原生應用程式名稱。</p>
+
+## 待搬 M6-體驗.13 原生圖表和來源（4）
+<p><b>決定</b>：依原生 data_ref、source_refs 與 widget 的 labels/values，以既有圖表顯示數值。缺資料用摘要或 fallback_text，不捏造數值。驗收看元件測試與真伺服器截圖。</p>
+
+### 待搬 M5-整理.6 修正：安裝器依指定根目錄辨識 Linux，讓兩組安裝測試共用平台判斷
+<p><b>改了</b>：crates/app/tests/install_sh.rs、crates/server/src/needs_here_tests.rs、install.sh</p>
+<p><b>決定</b>：安裝器依指定根目錄的 os-release 辨識測試平台。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原本 pacman 缺兩個套件，修後 needs 和 install 各 7 項通過。</p>
+<p><b>commit</b>：a0d6d72c</p>
+
+### 待搬 M5-整理.7 修正：Mac 備用瀏覽器也使用應用程式名稱，驗證各平台的輸入路徑
+<p><b>改了</b>：crates/screen/src/native_act.rs、crates/screen/tests/screen/native_find.rs、crates/screen/tests/screen/native_more.rs</p>
+<p><b>決定</b>：依平台區分原生輸入與剪貼簿，備用瀏覽器也解析 Mac 應用程式名稱並去重。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原先 6 項失敗，修後 screen 17 項和本機 2 項通過。</p>
+<p><b>commit</b>：f759f385</p>
+
+### 待搬 M6-體驗.1：按使用者、安裝助手與工程師整理入門和執行流程
+<p><b>改了</b>：README.md</p>
+<p><b>決定</b>：分開一般使用者、安裝 Agent 和工程師的閱讀入口。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：sh install.sh --print 與 sh install.sh app --dry-run 通過，已核對文件連結。</p>
+<p><b>commit</b>：02b82194</p>
+
+### 待搬 M6-體驗.2：預設在回答直接提供可操作的比較、清單、試算與選項
+<p><b>改了</b>：crates/agent/src/prompt.rs、crates/agent/src/prompt/tests.rs</p>
+<p><b>決定</b>：適合比較、待辦、選擇和試算時主動輸出元件，純文字要求優先。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：提示測試先失敗，更新後 46 項通過，固定提示詞預算通過。</p>
+<p><b>commit</b>：1d0383d9</p>
+
+### 待搬 M6-體驗.3 修正：在開啟的對話即時更新互動卡片並隔離舊請求
+<p><b>改了</b>：web/src/features/chat/ThreadSurfaces.test.tsx、web/src/features/chat/ThreadSurfaces.tsx</p>
+<p><b>決定</b>：訂閱目前討論串的卡片事件並忽略過期回應。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原本找不到 Live，修改後 6 項通過。</p>
+<p><b>commit</b>：82a7ffde</p>
+
+### 待搬 M6-體驗.4 修正：清單可勾選、分頁可切換，移除表頭巢狀按鈕並統一互動卡片樣式
+<p><b>改了</b>：web/src/ui/UiSurfaceView.css、web/src/ui/UiSurfaceView.test.tsx、web/src/ui/UiSurfaceView.tsx、web/src/ui/markdown/widget/kit/css.ts</p>
+<p><b>決定</b>：提供直接勾選和切換分頁，移除表頭巢狀按鈕。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原本找不到 checkbox 且按鈕巢狀，修後 6 項和元件組 23 項通過。</p>
+<p><b>commit</b>：02ab9ea9</p>
+
+### 待搬 M6-體驗.5 修正：展開互動頁只留一個返回入口，直達原討論串或清單
+<p><b>改了</b>：web/src/App.tsx、web/src/features/manage/ManageShell.tsx、web/src/features/pages/PageDrawer.test.tsx、web/src/features/pages/PageDrawer.tsx、web/src/features/pages/PagesPage.test.tsx、web/src/features/pages/PagesPage.tsx、web/src/features/shell/ChatShell.test.tsx、web/src/features/shell/ChatShell.tsx、web/src/features/shell/Shell.tsx、web/src/lib/router.test.ts、web/src/lib/router.ts</p>
+<p><b>決定</b>：只留一個返回，依實際入口回到原討論串或清單。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：導覽先有 3 項失敗，修後 26 項通過。</p>
+<p><b>commit</b>：2ffe2d80</p>
+
+### 待搬 M6-體驗.6 修正：返回記憶、技能和 Bot 清單保留搜尋與篩選
+<p><b>改了</b>：web/src/features/manage/bots/BotsPage.tsx、web/src/features/manage/skills/SkillsRoute.tsx、web/src/features/memory/MemoryPage.test.tsx、web/src/features/memory/MemoryRoute.tsx</p>
+<p><b>決定</b>：保留記憶、技能、Bot 清單搜尋和篩選。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：返回後共用篩選原本遺失，修後 137 項通過。</p>
+<p><b>commit</b>：036aef11</p>
+
+### 待搬 M6-體驗.7 修正：普通 Markdown 待辦也能直接勾選，縮減卡片巢狀邊框與手機捲動
+<p><b>改了</b>：web/src/ui/UiSurfaceView.css、web/src/ui/markdown/Markdown.test.tsx、web/src/ui/markdown/Markdown.tsx、web/src/ui/markdown/diagram/diagram.css、web/src/ui/markdown/markdown.css、web/src/ui/markdown/widget/kit/css.ts</p>
+<p><b>決定</b>：Markdown 待辦在本機直接勾選，縮減手機卡片邊框。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：勾選測試先失敗，修後 29 項通過。</p>
+<p><b>commit</b>：5d3d3498</p>
+
+### 待搬 M6-體驗.8 修正：新訊息保留卡片操作，連續選擇各自記錄且失敗可重試
+<p><b>改了</b>：web/src/features/chat/ChatView.tsx、web/src/features/chat/ChatViewRich.test.tsx、web/src/features/chat/ThreadSurfaces.test.tsx、web/src/features/chat/ThreadSurfaces.tsx</p>
+<p><b>決定</b>：每次操作有自己的識別碼，失敗可重試。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：操作狀態測試先有 2 項失敗，修後 16 項通過。</p>
+<p><b>commit</b>：bf8f8569</p>
+
+### 待搬 M6-體驗.9 修正：互動卡片渲染前驗證節點與資料上限，支援巢狀表格資料
+<p><b>改了</b>：web/src/lib/uiSurface.test.ts、web/src/lib/uiSurface.ts、web/src/ui/UiSurfaceView.tsx</p>
+<p><b>決定</b>：驗證卡片節點和展開上限，解析巢狀資料。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：fast-check 找到 [1,0] 自循環，修後 11 項通過。</p>
+<p><b>commit</b>：57a5fb18</p>
+
+### 待搬 M6-體驗.10 修正：切換 Bot 不再顯示前一個 Bot 的頁面，避免舊請求覆蓋選擇
+<p><b>改了</b>：web/src/App.tsx、web/src/features/pages/PageDrawer.test.tsx、web/src/features/pages/PageDrawer.tsx、web/src/lib/pageDrawerStore.ts</p>
+<p><b>決定</b>：依 Bot 隔離抽屜，避免舊請求覆寫。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原先殘留前一個 Bot 的 iframe，修後 3 項通過。</p>
+<p><b>commit</b>：df191ebd</p>
+
+### 待搬 M6-體驗.11 修正：試算支援對話利率欄位與極小利率，顯示本地化標籤
+<p><b>改了</b>：web/e2e/ui-surface.spec.ts、web/src/i18n/en/ui.ts、web/src/i18n/zh/ui.ts、web/src/lib/uiSurface.test.ts、web/src/lib/uiSurface.ts、web/src/ui/UiSurfaceView.test.tsx、web/src/ui/UiSurfaceView.tsx</p>
+<p><b>決定</b>：支援 annual_rate_pct 和趨近零的利率，欄位標籤依語言顯示。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原本反例 [1,1,0] 且端對端顯示短線，修後 10 項通過，零利率顯示 20357.14。</p>
+<p><b>commit</b>：73410adf</p>
+
+### 待搬 M6-體驗.12 修正：選項重整後保留已選狀態，顯示卡片時收起空白提示
+<p><b>改了</b>：web/e2e/ui-surface.spec.ts、web/src/features/chat/ThreadSurfaces.tsx、web/src/ui/UiSurfaceView.css、web/src/ui/UiSurfaceView.tsx</p>
+<p><b>決定</b>：用伺服器記錄還原選取狀態，有卡片時收起空白提示。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原先重整後缺 aria-pressed，修後端對端通過，截圖 ui-surface-phone.png 和 ui-surface.png。</p>
+<p><b>commit</b>：a607bf41</p>
+
+### 待搬 M6-體驗.13 修正：圖表直接顯示資料，來源列出實際標籤，缺資料保留摘要
+<p><b>改了</b>：web/e2e/ui-surface.spec.ts、web/src/lib/uiSurface.ts、web/src/ui/UiSurfaceView.css、web/src/ui/UiSurfaceView.test.tsx、web/src/ui/UiSurfaceView.tsx</p>
+<p><b>決定</b>：用現有圖表呈現真實數值與來源標籤。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原先找不到 Invoice 42，修後 11 項通過，真伺服器即時新增圖表通過，截圖 ui-surface-chart.png。</p>
+<p><b>commit</b>：16ae6292</p>
+
+### 待搬 M6-體驗.14：回覆下方一鍵存記憶筆記，工具列不遮住卡片
+<p><b>改了</b>：web/e2e/messages.spec.ts、web/src/features/chat/ReplyActions.test.tsx、web/src/features/chat/ReplyActions.tsx、web/src/features/chat/messageOps.tsx、web/src/features/chat/messages.css</p>
+<p><b>決定</b>：書籤移至回覆下方，保留長按選單的其他操作。</p>
+<p><b>舊版對照</b>：本機無舊版路徑，依現行程式及使用者要求。</p>
+<p><b>驗證</b>：原本無法直接找到存成記憶筆記按鈕，修後聊天和提示 312 項通過。Brave 實測工具列位於卡片下方，390 和 960 寬均無橫向溢出，截圖 toolbar-390.png 和 toolbar-960.png。</p>
+<p><b>commit</b>：f51de81a</p>
+
+### 待搬 M6-體驗 批次驗收（1，卡住）
+<p><b>驗證</b>：前端 345 檔 1882 項通過。使用系統 Brave 和暫時設定跑 ui-surface.spec.ts，真伺服器 1 項通過。截圖在 target/screens/。各提交 check-fast 通過。README 同步一鍵書籤位置。</p>
+<p><b>卡住</b>：Leantime 缺 API 金鑰。make check-all 在安裝測試中斷，已分批重測修復項目。缺 husky 設定、真資料複本來源、flock 與預設瀏覽器，尚未完成真模型、真桌面、全套端對端（含 messages.spec.ts）、真資料試用和覆蓋率驗收。Brave 元件預覽只驗排版及操作，未驗模型產出。</p>
