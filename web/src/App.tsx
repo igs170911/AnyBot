@@ -182,17 +182,17 @@ function AppBody() {
                     label={t("threads.panel.new")}
                     onClick={() => void startThread(bot.id).catch(() => {})}
                   />
+                  <IconButton
+                    icon={LayoutTemplate}
+                    label={t("pages.openDrawer")}
+                    onClick={() => openPageDrawer()}
+                  />
                   {thread === undefined ? null : (
                     <>
                       <IconButton
                         icon={FolderOpen}
                         label={t("threads.item.files")}
                         onClick={openThreadFiles}
-                      />
-                      <IconButton
-                        icon={LayoutTemplate}
-                        label={t("pages.openDrawer")}
-                        onClick={() => openPageDrawer()}
                       />
                       <IconButton
                         icon={MonitorPlay}
@@ -211,7 +211,7 @@ function AppBody() {
             {thread === undefined ? null : (
               <ThreadFilesDrawer bot={bot} threadId={thread} />
             )}
-            <PageDrawer threadId={thread} />
+            <PageDrawer threadId={thread} botId={bot.id} />
             <LiveDrawer threadId={thread} />
             <BotDrawer
               bot={bot}
