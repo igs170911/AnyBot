@@ -83,6 +83,37 @@ function hasUnsafeValue(v: unknown): boolean {
   return false;
 }
 
+/** Match the server's JSON pointers, including keys containing / and ~. */
+export function surfaceData(data: unknown, ref: unknown): unknown[] {
+  if (typeof ref !== "string") return [];
+  let current = data;
+  for (const token of ref.replace(/^\//, "").split("/")) {
+    const key = token.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (!current || typeof current !== "object" || !Object.hasOwn(current, key))
+      return [];
+    current = (current as Record<string, unknown>)[key];
+  }
+  return Array.isArray(current) ? current : [];
+}
+
+// INV-ui-3: cap expansion as well as depth, even when nodes share children.
+function validTree(root: string, nodes: Map<string, string[]>) {
+  const seen = new Set<string>();
+  const path = new Set<string>();
+  let expanded = 0;
+  function visit(id: string): boolean {
+    const children = nodes.get(id);
+    if (!children || path.has(id) || path.size >= 12 || ++expanded > 128)
+      return false;
+    path.add(id);
+    seen.add(id);
+    const ok = children.every(visit);
+    path.delete(id);
+    return ok;
+  }
+  return visit(root) && seen.size === nodes.size;
+}
+
 /** Validate an incoming native UI surface spec before rendering. */
 export function validateSurfaceClient(spec: unknown): UiSurfaceSpec | null {
   if (spec === null || typeof spec !== "object") return null;
@@ -94,7 +125,15 @@ export function validateSurfaceClient(spec: unknown): UiSurfaceSpec | null {
   if (typeof s.root !== "string" || s.root.length === 0) return null;
   if (typeof s.fallback_text !== "string") return null;
   if (!Array.isArray(s.nodes) || s.nodes.length > 128) return null;
-  const ids = new Set<string>();
+  if (typeof s.title !== "string" || !Number.isSafeInteger(s.revision))
+    return null;
+  try {
+    if (new TextEncoder().encode(JSON.stringify(spec)).length > 65536)
+      return null;
+  } catch {
+    return null;
+  }
+  const ids = new Map<string, string[]>();
   for (const raw of s.nodes) {
     if (raw === null || typeof raw !== "object") return null;
     const node = raw as Record<string, unknown>;
@@ -102,9 +141,33 @@ export function validateSurfaceClient(spec: unknown): UiSurfaceSpec | null {
     if (typeof node.type !== "string" || !ALLOWED_KINDS.has(node.type)) {
       return null;
     }
-    ids.add(node.id);
+    const children = node.children === undefined ? [] : node.children;
+    if (
+      !Array.isArray(children) ||
+      !children.every((c) => typeof c === "string")
+    )
+      return null;
+    const props = node.props as Record<string, unknown> | undefined;
+    const count = surfaceData(s.data, props?.data_ref).length;
+    if (
+      (node.type === "chart" && count > 1000) ||
+      (node.type === "table" && count > 200)
+    )
+      return null;
+    const labels =
+      node.type === "choice"
+        ? props?.options
+        : node.type === "checklist"
+          ? props?.items
+          : undefined;
+    if (
+      labels !== undefined &&
+      (!Array.isArray(labels) || !labels.every((l) => typeof l === "string"))
+    )
+      return null;
+    ids.set(node.id, children);
   }
-  if (!ids.has(s.root)) return null;
+  if (!validTree(s.root, ids)) return null;
   if (hasUnsafeValue(s.data) || hasUnsafeValue(s.nodes)) return null;
   return spec as UiSurfaceSpec;
 }

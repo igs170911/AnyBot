@@ -3,6 +3,7 @@ import {
   type CalculatorFormula,
   evaluateCalculator,
   queryTableRows,
+  surfaceData,
   type UiNodeSpec,
   type UiSurfaceSpec,
   validateSurfaceClient,
@@ -21,10 +22,7 @@ function resolveRows(
   data: Record<string, unknown> | undefined,
   ref: unknown,
 ): Record<string, unknown>[] {
-  if (!data || typeof ref !== "string") return [];
-  const key = ref.startsWith("/") ? ref.slice(1) : ref;
-  const raw = data[key];
-  if (!Array.isArray(raw)) return [];
+  const raw = surfaceData(data, ref);
   return raw.filter(
     (r): r is Record<string, unknown> => r !== null && typeof r === "object",
   );

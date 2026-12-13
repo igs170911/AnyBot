@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   evaluateCalculator,
@@ -19,6 +20,47 @@ describe("validateSurfaceClient", () => {
     ],
     data: { rows: [{ service: "A", ms: 120 }] },
   };
+
+  // INV-ui-3
+  it("checks depth, reachability, cycles, and referenced data before rendering", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 24 }),
+        fc.integer({ min: 0, max: 1001 }),
+        (depth, count) => {
+          const nodes = Array.from({ length: depth }, (_, i) => ({
+            id: String(i),
+            type: "stack",
+            children: i + 1 < depth ? [String(i + 1)] : [],
+          }));
+          const chain = { ...valid, root: "0", nodes };
+          expect(Boolean(validateSurfaceClient(chain))).toBe(depth <= 12);
+          nodes[depth - 1].children = ["0"];
+          expect(validateSurfaceClient(chain)).toBeNull();
+          for (const [type, limit] of [
+            ["table", 200],
+            ["chart", 1000],
+          ] as const) {
+            const spec = {
+              ...valid,
+              nodes: [
+                { id: "root", type, props: { data_ref: "/nested/a~1b" } },
+              ],
+              data: { nested: { "a/b": Array(count).fill(1) } },
+            };
+            expect(Boolean(validateSurfaceClient(spec))).toBe(count <= limit);
+          }
+        },
+      ),
+    );
+    expect(validateSurfaceClient({ ...valid, root: "t1" })).toBeNull();
+    expect(
+      validateSurfaceClient({ ...valid, nodes: [valid.nodes[0]] }),
+    ).toBeNull();
+    expect(
+      validateSurfaceClient({ ...valid, title: "x".repeat(65536) }),
+    ).toBeNull();
+  });
 
   it("accepts a valid whitelisted surface", () => {
     expect(validateSurfaceClient(valid)).not.toBeNull();
