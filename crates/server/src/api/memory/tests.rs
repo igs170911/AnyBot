@@ -290,3 +290,45 @@ async fn the_totals_and_suggestions_follow_the_scope() {
     assert_eq!(own.json["similar"].as_array().unwrap().len(), 1);
     assert!(shared.json["similar"].as_array().unwrap().is_empty());
 }
+
+// INV-note-2
+#[tokio::test]
+async fn note_update_enforces_expected_revision_and_exports_portable_markdown() {
+    let mut c = login("memory_rev_export").await;
+    let created = c
+        .post(
+            "/api/memory",
+            json!({"title": "Architecture", "body": "Initial decision"}),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::OK);
+    let id = created.json["id"].as_i64().unwrap();
+
+    // Stale expected_revision is rejected with 409 Conflict
+    let clash = put(
+        &mut c,
+        &format!("/api/memory/{id}"),
+        json!({"body": "Conflicting edit", "expected_revision": 99}),
+    )
+    .await;
+    assert_eq!(clash.status, StatusCode::CONFLICT);
+
+    // Matching expected_revision succeeds
+    let detail = c.get(&format!("/api/memory/{id}")).await;
+    let rev = detail.json["note"]["revision"].as_u64().unwrap();
+    let ok = put(
+        &mut c,
+        &format!("/api/memory/{id}"),
+        json!({"body": "Updated decision", "expected_revision": rev}),
+    )
+    .await;
+    assert_eq!(ok.status, StatusCode::OK);
+
+    // Portable Markdown export contains YAML frontmatter and summary
+    let exported = c.get(&format!("/api/memory/{id}/export")).await;
+    assert_eq!(exported.status, StatusCode::OK);
+    let md = exported.json["markdown"].as_str().unwrap();
+    assert!(md.starts_with("---\n"));
+    assert!(md.contains("schema_version: 1"));
+    assert!(md.contains("# Summary\nUpdated decision"));
+}

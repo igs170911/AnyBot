@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use anybot_core::note_export::{ExportableNote, check_expected_revision, to_portable_markdown};
 use anybot_memory::notes::{self, NoteWrite};
 use anybot_memory::search::{self, Ask};
 use anybot_memory::{diff, now_ms, suggest};
@@ -32,6 +33,7 @@ pub fn routes() -> Router<AppState> {
         .route("/memory/merge", post(merge))
         .route("/memory/keep", post(keep))
         .route("/memory/{id}", get(one).put(change))
+        .route("/memory/{id}/export", get(export_markdown))
         .route("/memory/{id}/delete", post(delete))
         .route("/memory/{id}/restore", post(restore))
 }
@@ -194,6 +196,7 @@ async fn one(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<
     }
     let mut note_json = summary(&note);
     note_json["body"] = json!(note.body);
+    note_json["revision"] = json!(versions.len().max(1));
     Ok(Json(json!({
         "note": note_json, "chunks": chunks, "versions": shown,
         "links": links, "backlinks": backlinks, "similar": similar,
@@ -209,6 +212,8 @@ struct Body {
     body: Option<String>,
     /// For a new note: the Bot it belongs to; without it the note is shared (「關於你」).
     bot: Option<i64>,
+    /// Optimistic concurrency check for updates (M5 W-3, INV-note-2).
+    expected_revision: Option<u64>,
 }
 
 async fn create(
@@ -256,6 +261,13 @@ async fn change(
         .ok_or_else(|| ApiError::missing("not_found_note"))?;
     if b.scope.as_deref() == Some("bot") && now.owner_bot.is_none() {
         return Err(ApiError::bad("note_scope"));
+    }
+    if let Some(expected) = b.expected_revision {
+        let versions = db.memory_versions(id).await?;
+        let current = u64::try_from(versions.len().max(1)).unwrap_or(1);
+        if let Err(err) = check_expected_revision(current, expected) {
+            return Err(ApiError::conflict(err.to_string()));
+        }
     }
     let n = notes::save(
         db,
@@ -347,4 +359,42 @@ async fn keep(
 struct Merge2 {
     a: i64,
     b: i64,
+}
+
+async fn export_markdown(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let note = db
+        .memory_note(id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_note"))?;
+    let versions = db.memory_versions(id).await?;
+    let revision = u64::try_from(versions.len().max(1)).unwrap_or(1);
+    let links = db.memory_links(id).await?;
+    let related = links.into_iter().map(|l| l.title).collect();
+    let md = to_portable_markdown(&ExportableNote {
+        id: format!("note-{id}"),
+        title: note.title,
+        kind: note.kind,
+        status: if note.deleted_ms.is_some() {
+            "deleted".into()
+        } else {
+            "active".into()
+        },
+        created_at: note.created_ms.to_string(),
+        revision,
+        tags: Vec::new(),
+        source_refs: Vec::new(),
+        summary: note.body,
+        evidence: Vec::new(),
+        related,
+        open_questions: Vec::new(),
+    });
+    Ok(Json(json!({
+        "id": id,
+        "revision": revision,
+        "markdown": md,
+    })))
 }

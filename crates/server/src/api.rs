@@ -1,5 +1,6 @@
 //! The JSON API under `/api`: one module per resource, routes joined here.
 
+mod ag_ui;
 mod attachments;
 mod bots;
 mod browser;
@@ -58,6 +59,7 @@ use crate::state::AppState;
 pub fn router(state: AppState) -> Router<AppState> {
     Router::new()
         .merge(auth::routes())
+        .merge(ag_ui::routes())
         .merge(attachments::routes())
         .merge(bots::routes())
         .merge(browser::routes())

@@ -357,3 +357,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：surface 狀態直接從 thread 事件表投影，不建第二套資料表，確保重整/歷史/即時一致；不合法 spec 回 400 並寫入 `presentation.fallback`；動作分派驗證 revision（防 stale action，409）與 `external_effect` 明確確認（403）。</p>
 <p><b>舊版對照</b>：無（主計畫 M4 U-4/U-5/U-6）。</p>
 <p><b>驗證</b>：`cargo test -p anybot-core ui_surface` 4 通過；`cargo test -p anybot-server ui_surfaces` 3 通過；`vitest run src/ui/UiSurfaceView.test.tsx src/lib/uiSurface.test.ts` 7 通過；`make check-fast` 通過（85 invariants）。</p>
+
+## 待搬：Master Plan M5 (U-7 / W-2 / W-3) — AG-UI 端點與筆記版本鎖／可攜 Markdown 匯出接線
+
+**狀態**：將 M5 的 AG-UI 事件映射與知識筆記版本控制／可攜匯出接進真實 HTTP API 並完成端對端測試。
+
+<p><b>改了</b>：`crates/server/src/api/ag_ui.rs`（新，`GET /api/ag-ui/threads/{id}/events`，支援 JSON 與 SSE）與 `ag_ui/tests.rs`（新）、`crates/server/src/api/memory.rs`（`PUT /api/memory/{id}` 支援 `expected_revision` 衝突回 409、`GET /api/memory/{id}/export` 匯出帶 YAML frontmatter Markdown、`GET /api/memory/{id}` 回傳 `revision`）、`crates/server/src/api/memory/tests.rs`、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-agui-2`、`INV-note-2`）。</p>
+<p><b>決定</b>：AG-UI 端點直接投影 AnyBot 事件表（不改動原生 SSE、非 done 的 `turn.ended` 絕不輸出 `RUN_FINISHED`）；筆記版本以 `memory_versions` 長度為基準檢查 `expected_revision`，衝突一律 409 不靜默覆蓋。</p>
+<p><b>舊版對照</b>：無（主計畫 M5 U-7、W-2、W-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::ag_ui` 1 通過；`cargo test -p anybot-server api::memory::tests::note_update_enforces_expected_revision_and_exports_portable_markdown` 1 通過；`make check-fast` 通過（87 invariants）。</p>
