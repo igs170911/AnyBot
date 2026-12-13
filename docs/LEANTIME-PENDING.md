@@ -176,3 +176,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前：`a_look_that_says_what_an_earlier_one_said_makes_no_progress` 失敗（沒有 `progress`，紅燈）。修之後：該測試通過；core `evidence` 測試 4 條通過（含屬性）；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 65 條）。</p>
 <p><b>未做</b>：依進展分類改迴圈（要等影子資料）；`budget_ref`、`target_refs`；`prerequisite` 類別。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>
+
+## 待搬：Master Plan M1 (T-2，第一步) — Provider 邊界正規化 Usage（不重複計快取）
+
+**狀態**：`Usage` 在 provider 邊界統一正規化為 `input`（未命中快取）＋`cache_read`＋`cache_write`，新增 `Usage::input_total()`；OpenAI SSE 的 `prompt_tokens` 已含 `cached_tokens`，正規化後 `input = prompt_tokens.saturating_sub(cache_read)`，不再在 `Estimator` 重複計入快取；圖像拒絕重試前若已有 usage 也先累加不遺漏。票不設 2。
+
+<p><b>改了</b>：`crates/provider/src/types.rs`（`Usage::input_total` 與文件說明）、`crates/provider/src/openai/sse.rs`（`usage_of` 正規化 `input`）、`crates/provider/src/openai/sse_tests.rs`（更新既有斷言並新增 `openai_cached_tokens_are_not_double_counted_in_input_total`）、`crates/agent/src/turn/call.rs`（`add_usage` 改用 `u.input_total()`；`attempt` 圖像重試前保留既有 usage）、`docs/INVARIANTS.md`（INV-usage-1）。</p>
+<p><b>決定</b>：把正規化放在 provider 邊界，讓 OpenAI 與 Anthropic 的 `Usage` 語意一致（`input` 一律是未命中快取），避免上層每個消費者各自猜測 provider 語意。</p>
+<p><b>舊版對照</b>：無（主計畫 T-2）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-provider sse` 25 通過；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 66 條）。</p>
+<p><b>未做</b>：背景模型提問（`ask_text`、summary、verifier 等）的支線 accounting 與 `model.call` 欄位擴充。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

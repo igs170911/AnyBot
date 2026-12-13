@@ -51,10 +51,12 @@ fn usage_of(u: &Value) -> Usage {
     } else {
         details
     };
+    let prompt = count(&u["prompt_tokens"]);
+    let cache_read = count(cached);
     Usage {
-        input: count(&u["prompt_tokens"]),
+        input: prompt.saturating_sub(cache_read),
         output: count(&u["completion_tokens"]),
-        cache_read: count(cached),
+        cache_read,
         cache_write: 0,
     }
 }

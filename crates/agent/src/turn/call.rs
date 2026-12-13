@@ -114,8 +114,7 @@ impl Turn<'_> {
         t.output += u.output;
         t.cache_read += u.cache_read;
         t.cache_write += u.cache_write;
-        self.est
-            .learn(self.est_raw, u.input + u.cache_read + u.cache_write);
+        self.est.learn(self.est_raw, u.input_total());
     }
 
     /// Call one model. A model that refuses pictures is asked again without
@@ -147,6 +146,9 @@ impl Turn<'_> {
         } else if !seeing.wanted {
             let note = anybot_core::coded("note_no_vision", &[]);
             self.emit("turn.note", json!({ "text": note })).await?;
+        }
+        if self.usage != Usage::default() {
+            self.add_usage();
         }
         self.usage = Usage::default();
         self.attempt_once(m, seeing.messages).await
