@@ -10,7 +10,7 @@ mod check_unverified_tests;
 mod phases;
 #[cfg(test)]
 mod phases_tests;
-mod runs;
+pub(crate) mod runs;
 
 use anybot_core::{Applied, Ctx, Run, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};

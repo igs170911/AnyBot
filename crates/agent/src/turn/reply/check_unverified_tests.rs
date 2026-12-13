@@ -202,3 +202,31 @@ async fn a_truncated_read_after_an_edit_checks_nothing() {
     l.wait("turn.ended", 1).await;
     assert_eq!(hints(&l).await, 1);
 }
+
+// INV-rule-3
+#[tokio::test]
+async fn turn_ended_assessment_separates_plain_chat_unverified_and_verified() {
+    let plain = turn_with(vec![], tools()).await;
+    plain.say("m1", "Rust Result 怎麼用？").await;
+    plain.wait("turn.ended", 1).await;
+    let ended = plain.bodies("turn.ended").await;
+    assert_eq!(ended[0]["reason"], "done");
+    assert_eq!(ended[0]["assessment"], "not_applicable");
+    assert_eq!(ended[0]["open_effects"], 0);
+
+    let unverified = turn_with(vec![edit("a.txt")], tools()).await;
+    unverified.say("m2", "改一下").await;
+    unverified.wait("turn.ended", 1).await;
+    let ended = unverified.bodies("turn.ended").await;
+    assert_eq!(ended[0]["reason"], "done");
+    assert_eq!(ended[0]["assessment"], "unverified");
+    assert_eq!(ended[0]["open_effects"], 1);
+
+    let verified = turn_with(vec![edit("a.txt"), read("a.txt")], tools()).await;
+    verified.say("m3", "改一下").await;
+    verified.wait("turn.ended", 1).await;
+    let ended = verified.bodies("turn.ended").await;
+    assert_eq!(ended[0]["reason"], "done");
+    assert_eq!(ended[0]["assessment"], "verified");
+    assert_eq!(ended[0]["open_effects"], 0);
+}

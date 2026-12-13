@@ -8,7 +8,7 @@ use anybot_store::Event;
 use serde_json::Value;
 
 /// One `Run` per finished tool call, ordered by event `seq` with duplicate `seq` ignored (INV-rule-2).
-pub(super) fn runs_of(events: &[Event]) -> Vec<Run> {
+pub(crate) fn runs_of(events: &[Event]) -> Vec<Run> {
     let mut ordered: Vec<&Event> = events.iter().collect();
     ordered.sort_by_key(|e| e.seq);
     ordered.dedup_by_key(|e| e.seq);
