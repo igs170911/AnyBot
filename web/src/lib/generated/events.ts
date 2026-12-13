@@ -33,7 +33,7 @@ export type UiSurfaceUpdatedBody = { surface_id: string; revision: number; base_
 /** `ui.surface.removed` (v1): a native UI surface was removed */
 export type UiSurfaceRemovedBody = { surface_id: string };
 /** `ui.action.recorded` (v1): a user interaction on a native UI surface was recorded */
-export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number };
+export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number; payload?: unknown | null };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
 export type RuleHitBody = { rule: number; phase: string; how: string; from?: string | null; to?: string | null; error?: string | null };
 /** `text.delta` (v1): more text of the answer */
@@ -81,9 +81,9 @@ export type McpAppCallBody = { server_id: number; server: string; tool: string; 
 /** `mcp.app_context` (v1): the screen of an MCP App in the chat left context for the model; the newest per app goes with the next message */
 export type McpAppContextBody = { server_id: number; server: string; tool: string; text: string };
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
-export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
+export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string; risk?: string | null };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
-export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; text?: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; warning?: string | null; deadline_ms: number };
+export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; risk?: string | null; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; text?: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; warning?: string | null; deadline_ms: number };
 /** `gate.answered` (v1): the approval card was answered */
 export type GateAnsweredBody = { id: string; choice: string };
 /** `gate.rules_changed` (v1): a Bot's permission rules changed */

@@ -170,6 +170,7 @@ const TURN: [EventDef; 16] = [
             f("client_action_id", Str),
             f("kind", Str),
             f("revision", Int),
+            opt("payload", Any),
         ],
     ),
     ev(
@@ -318,6 +319,7 @@ const GATE: [EventDef; 5] = [
             f("results", Arr),
             f("result", Str),
             f("by", Str),
+            opt("risk", Str),
         ],
     ),
     ev(
@@ -330,6 +332,7 @@ const GATE: [EventDef; 5] = [
             f("machine", Str),
             f("mode", Str),
             f("why", Str),
+            opt("risk", Str),
             null("unreadable", Str),
             null(
                 "rule",

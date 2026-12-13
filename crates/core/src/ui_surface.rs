@@ -227,6 +227,10 @@ pub enum UiSurfaceError {
     TooManyTableRows,
     #[error("chart data exceeds {MAX_CHART_POINTS} points")]
     TooManyChartPoints,
+    #[error("unknown node type '{0}'")]
+    UnknownNodeType(String),
+    #[error("invalid surface specification: {0}")]
+    InvalidSpec(String),
 }
 
 /// Validate a [`UiSurface`] against all structural, size, and safety invariants (INV-ui-3).
@@ -338,6 +342,9 @@ fn check_data_limits(node: &UiNode, data: &Value) -> Result<(), UiSurfaceError> 
         _ => Ok(()),
     }
 }
+
+mod parse;
+pub use parse::from_json;
 
 #[cfg(test)]
 mod props_tests;

@@ -13,6 +13,8 @@ use crate::interject::thread_event;
 use crate::projection::queue_of;
 use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict, clip, clipped};
 
+mod unresolved;
+
 /// What the gate made of a call.
 pub(super) enum Admit {
     /// It will not run: how it ended, and whether the gate refused it.
@@ -146,17 +148,11 @@ impl Turn<'_> {
         if let Some(text) = refusal {
             return over(self.finished(call, "failed", &text, began).await?);
         }
-        // while a plan is written only calls that look run (/plan)
-        if let Some(text) = self.plan_refusal(&call.name, &args) {
-            return over(self.finished(call, "denied", &text, began).await?);
-        }
-        if let Some(text) = self.notes_refusal(&call.name, &args).await? {
-            return over(self.finished(call, "denied", &text, began).await?);
-        }
-        // the same call made again and again is not made once more: the model must change its way (#564)
-        if self.tracker.refuses(&call.name, &call.args_json) {
-            let text = crate::words::REPEAT_REFUSED;
-            return over(self.finished(call, "failed", text, began).await?);
+        if let Some(refused) = self
+            .refused_before_gate(call, tool.kind(), &args, began)
+            .await?
+        {
+            return Ok(refused);
         }
         let ask = GateCall {
             bot_id: self.who,
@@ -198,6 +194,32 @@ impl Turn<'_> {
                 }))
             }
         }
+    }
+
+    /// The refusals that come before the gate is asked: the plan, the notes, a call repeated
+    /// again and again (#564), and an operation an earlier turn never saw end (R-D).
+    async fn refused_before_gate(
+        &self,
+        call: &Call,
+        kind: Option<&str>,
+        args: &Value,
+        began: Instant,
+    ) -> Result<Option<Admit>> {
+        let over = |ran| Ok(Some(Admit::Over(ran, false)));
+        if let Some(text) = self.plan_refusal(&call.name, args) {
+            return over(self.finished(call, "denied", &text, began).await?);
+        }
+        if let Some(text) = self.notes_refusal(&call.name, args).await? {
+            return over(self.finished(call, "denied", &text, began).await?);
+        }
+        if self.tracker.refuses(&call.name, &call.args_json) {
+            let text = crate::words::REPEAT_REFUSED;
+            return over(self.finished(call, "failed", text, began).await?);
+        }
+        if let Some(text) = self.unresolved_refusal(kind, &call.name, args).await? {
+            return over(self.finished(call, "failed", &text, began).await?);
+        }
+        Ok(None)
     }
 
     /// Run a call the gate let through.

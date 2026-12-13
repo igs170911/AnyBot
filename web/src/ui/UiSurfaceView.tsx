@@ -1,0 +1,298 @@
+import { type ReactNode, useMemo, useState } from "react";
+import {
+  type CalculatorFormula,
+  evaluateCalculator,
+  queryTableRows,
+  type UiNodeSpec,
+  type UiSurfaceSpec,
+  validateSurfaceClient,
+} from "../lib/uiSurface";
+import { Button } from "./Button";
+import { Table, Th } from "./markdown/Table";
+import "./UiSurfaceView.css";
+
+export interface UiSurfaceViewProps {
+  spec: unknown;
+  fallbackText?: string;
+  onAction?: (actionId: string, payload: Record<string, unknown>) => void;
+}
+
+function resolveRows(
+  data: Record<string, unknown> | undefined,
+  ref: unknown,
+): Record<string, unknown>[] {
+  if (!data || typeof ref !== "string") return [];
+  const key = ref.startsWith("/") ? ref.slice(1) : ref;
+  const raw = data[key];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (r): r is Record<string, unknown> => r !== null && typeof r === "object",
+  );
+}
+
+function LocalTable({
+  node,
+  data,
+}: {
+  node: UiNodeSpec;
+  data: Record<string, unknown> | undefined;
+}) {
+  const rows = useMemo(
+    () => resolveRows(data, node.props?.data_ref),
+    [data, node.props?.data_ref],
+  );
+  const columns = useMemo(() => {
+    const declared = node.props?.columns;
+    if (
+      Array.isArray(declared) &&
+      declared.every((c) => typeof c === "string")
+    ) {
+      return declared as string[];
+    }
+    return rows.length > 0 ? Object.keys(rows[0]) : [];
+  }, [node.props?.columns, rows]);
+
+  const [filterText, setFilterText] = useState("");
+  const [sortKey, setSortKey] = useState<string | undefined>(undefined);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  const visible = useMemo(
+    () =>
+      queryTableRows(rows, {
+        filter: filterText,
+        sortBy: sortKey,
+        sortDir,
+      }),
+    [rows, filterText, sortKey, sortDir],
+  );
+
+  const toggleSort = (col: string) => {
+    if (sortKey === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(col);
+      setSortDir("asc");
+    }
+  };
+
+  return (
+    <div className="ui-surf-stack">
+      <div className="ui-surf-table-tools">
+        <input
+          type="search"
+          aria-label="filter"
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+        />
+      </div>
+      <Table>
+        <thead>
+          <tr>
+            {columns.map((col) => (
+              <Th key={col}>
+                <Button variant="ghost" onClick={() => toggleSort(col)}>
+                  {col}
+                  {sortKey === col ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                </Button>
+              </Th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((row) => (
+            <tr key={columns.map((c) => String(row[c] ?? "")).join("|")}>
+              {columns.map((col) => (
+                <td key={col}>{String(row[col] ?? "")}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </div>
+  );
+}
+
+function LocalCalculator({ node }: { node: UiNodeSpec }) {
+  const formula = (node.props?.formula ?? "loan_payment") as CalculatorFormula;
+  const initial = (node.props?.defaults ?? {
+    principal: 1000000,
+    annual_rate: 2.0,
+    months: 240,
+  }) as Record<string, number>;
+  const [inputs, setInputs] = useState<Record<string, number>>(initial);
+  const result = useMemo(
+    () => evaluateCalculator(formula, inputs),
+    [formula, inputs],
+  );
+
+  return (
+    <div className="ui-surf-calc">
+      {Object.entries(inputs).map(([key, val]) => (
+        <label key={key} className="ui-surf-calc-row">
+          <span>{key}</span>
+          <input
+            type="number"
+            aria-label={key}
+            value={val}
+            onChange={(e) =>
+              setInputs((prev) => ({
+                ...prev,
+                [key]: Number(e.target.value) || 0,
+              }))
+            }
+          />
+        </label>
+      ))}
+      <div className="ui-surf-stat">
+        <span className="ui-surf-stat-label">{formula}</span>
+        <span className="ui-surf-stat-value" data-testid="calc-result">
+          {result === null ? "-" : result.toFixed(2)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function renderNode(
+  node: UiNodeSpec,
+  byId: Map<string, UiNodeSpec>,
+  surface: UiSurfaceSpec,
+  onAction?: (actionId: string, payload: Record<string, unknown>) => void,
+): ReactNode {
+  const children = (node.children ?? [])
+    .map((id) => byId.get(id))
+    .filter((n): n is UiNodeSpec => n !== undefined)
+    .map((child) => (
+      <div key={child.id}>{renderNode(child, byId, surface, onAction)}</div>
+    ));
+
+  switch (node.type) {
+    case "stack":
+      return <div className="ui-surf-stack">{children}</div>;
+    case "grid":
+      return <div className="ui-surf-grid">{children}</div>;
+    case "card":
+      return (
+        <div className="ui-surf-card">
+          {typeof node.props?.title === "string" && (
+            <h4 className="ui-surf-title">{node.props.title}</h4>
+          )}
+          {children}
+        </div>
+      );
+    case "text":
+      return (
+        <p className="ui-surf-fallback">{String(node.props?.text ?? "")}</p>
+      );
+    case "stat":
+      return (
+        <div className="ui-surf-stat">
+          <span className="ui-surf-stat-label">
+            {String(node.props?.label ?? "")}
+          </span>
+          <span className="ui-surf-stat-value">
+            {String(node.props?.value ?? "")}
+          </span>
+        </div>
+      );
+    case "badge":
+      return (
+        <span className="ui-surf-badge">{String(node.props?.label ?? "")}</span>
+      );
+    case "table":
+      return <LocalTable node={node} data={surface.data} />;
+    case "calculator":
+      return <LocalCalculator node={node} />;
+    case "choice": {
+      const options = Array.isArray(node.props?.options)
+        ? (node.props.options as string[])
+        : [];
+      const actionId =
+        typeof node.props?.action_id === "string"
+          ? node.props.action_id
+          : node.id;
+      return (
+        <div className="ui-surf-table-tools">
+          {options.map((opt) => (
+            <Button
+              key={opt}
+              variant="ghost"
+              onClick={() => onAction?.(actionId, { value: opt })}
+            >
+              {opt}
+            </Button>
+          ))}
+        </div>
+      );
+    }
+    case "checklist": {
+      const items = Array.isArray(node.props?.items)
+        ? (node.props.items as string[])
+        : [];
+      return (
+        <ul className="ui-surf-stack">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      );
+    }
+    case "disclosure":
+      return (
+        <details className="ui-surf-card">
+          <summary>{String(node.props?.label ?? node.id)}</summary>
+          {children}
+        </details>
+      );
+    case "chart":
+    case "tabs":
+    case "evidence":
+      return (
+        <div className="ui-surf-card">
+          <span className="ui-surf-badge">{node.type}</span>
+          {typeof node.props?.summary === "string" && (
+            <p className="ui-surf-fallback">{node.props.summary}</p>
+          )}
+          {children}
+        </div>
+      );
+    default: {
+      const _exhaustive: never = node.type;
+      return _exhaustive;
+    }
+  }
+}
+
+/** Native validated UI surface renderer with local zero-LLM interactions (M4 U-4, U-6). */
+export function UiSurfaceView({
+  spec,
+  fallbackText,
+  onAction,
+}: UiSurfaceViewProps) {
+  const valid = useMemo(() => validateSurfaceClient(spec), [spec]);
+  if (!valid) {
+    return (
+      <div className="ui-surf" data-testid="ui-surface-fallback">
+        <p className="ui-surf-fallback">{fallbackText ?? ""}</p>
+      </div>
+    );
+  }
+  const byId = new Map<string, UiNodeSpec>(valid.nodes.map((n) => [n.id, n]));
+  const root = byId.get(valid.root);
+  if (!root) {
+    return (
+      <div className="ui-surf" data-testid="ui-surface-fallback">
+        <p className="ui-surf-fallback">{valid.fallback_text}</p>
+      </div>
+    );
+  }
+  return (
+    <section className="ui-surf" data-testid={`ui-surface-${valid.surface_id}`}>
+      <header className="ui-surf-head">
+        <h3 className="ui-surf-title">{valid.title}</h3>
+        <span className="ui-surf-badge">v{valid.revision}</span>
+      </header>
+      {renderNode(root, byId, valid, onAction)}
+    </section>
+  );
+}

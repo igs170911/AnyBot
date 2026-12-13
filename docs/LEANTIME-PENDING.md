@@ -329,3 +329,49 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 M4 U-4、U-6）。</p>
 <p><b>驗證</b>：`vitest run src/lib/uiSurface.test.ts` 4 通過；`make check-fast` 通過。</p>
 <p><b>commit</b>：見分支 cursor/m4-m6-ui-workspace-30d5</p>
+
+## 待搬：Master Plan M3 (R-D) — 派送路徑接上「未見結果的操作不重送」
+
+**狀態**：R-D 的復原判斷之前只寫進 `turn.ended.resume`，沒有任何派送路徑讀它。這次把它接進 `crates/agent/src/turn/exec.rs` 的 `refused_before_gate`：同一對話中較早一輪開始過、沒有 `tool.finished` 的非唯讀操作（同名、同參數），新呼叫直接以 `failed` 拒絕，不再執行（`INV-op-4`）。唯讀操作不受影響。票不設 2。
+
+<p><b>改了</b>：`crates/agent/src/turn/exec/unresolved.rs`（新）與 `unresolved/tests.rs`（新）、`crates/agent/src/turn/exec.rs`（抽出 `refused_before_gate`，把 `admit` 拆到符合 80 行限制）、`crates/agent/src/words.rs`（`UNRESOLVED_REFUSED`）、`crates/agent/src/turn.rs`（移除一行 mod，因為迴圈核心超過 500 行）、`docs/INVARIANTS.md`（INV-op-4）。</p>
+<p><b>決定</b>：比對依名稱與正規化後的參數，不依 call id（模型的 id 在不同輪可能重複）。判斷以事件的 seq 為準：只有開始之後沒有結果才算未解。只擋非 `read`，`Tool::kind()` 為 None 的一律視為非唯讀。</p>
+<p><b>舊版對照</b>：無（主計畫 R-D、D1）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-agent turn::exec::unresolved` 3 通過；`cargo test -p anybot-agent` 451 通過、7 忽略；`cargo clippy -p anybot-agent --all-targets -D warnings` 通過；`make check-fast` 通過。</p>
+<p><b>未做</b>：沒有 reconcile 流程（讓使用者或外部狀態確認結果後解除鎖定）；目前是每次掃描整個對話的事件，長對話的成本尚未量測。</p>
+
+## 待搬：Master Plan M3 (R-C) — 權限閘真實決策接上風險分級記錄與防呆
+
+**狀態**：依使用者決定（選項 a），明確允許規則與「全部允許」模式視為授權，不改變既有放行結果；將 `Judgement::risk()` 接進真實 `PermissionGate::decide()`、`gate.decided` 與 `gate.asked` 事件，並對非「全部允許」、非延遲、非唯讀/block_only 的無規則 R2 加上防呆轉為詢問（`INV-risk-3`）。
+
+<p><b>改了</b>：`crates/gate/src/judge.rs`（`Judgement.deferred`、空動作不靜默放行）、`crates/gate/src/lib.rs`（`decide` R2 防呆）、`crates/gate/src/logged.rs`（`gate.decided` 記 `risk`）、`crates/gate/src/ask.rs`（`gate.asked` 記 `risk`）、`crates/gate/src/risk_tests.rs`（新，3 個端對端測試）、`crates/core/src/events/kinds.rs` + `web/src/lib/generated/events.ts`（`risk` 選填欄位）、`docs/INVARIANTS.md`（新增 `INV-risk-3`、修正 `INV-op-4` 路徑）。</p>
+<p><b>決定</b>：採選項 a（明確允許規則與「全部允許」模式算授權，R2 記在日誌與卡片上不改變放行結果；只有無規則且非延遲非唯讀的 R2 才轉詢問）。</p>
+<p><b>舊版對照</b>：無（主計畫 R-C）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-gate` 158 通過；`make check-fast` 通過（84 invariants）。</p>
+
+## 待搬：Master Plan M4 (U-4/U-5/U-6) — 原生 UI Surfaces API 持久化、動作分派與前端渲染器
+
+**狀態**：將 M4 原生宣告式 UI surface 接進真實 HTTP API 與前端元件。後端以事件表（`ui.surface.created`、`ui.surface.updated`、`ui.surface.removed`、`ui.action.recorded`、`presentation.rendered`、`presentation.fallback`）作為唯一正本投影，前端新增 `UiSurfaceView` 元件與 `uiSurfacesApi`，支援零模型呼叫的本地試算表計算與表格篩選/排序，並在 `#/design` 展示（`INV-ui-4`）。
+
+<p><b>改了</b>：`crates/core/src/ui_surface/parse.rs`（新，`from_json` 解析與嚴格驗證）、`crates/core/src/ui_surface.rs`、`crates/core/src/events/kinds.rs` + `web/src/lib/generated/events.ts`（`ui.action.recorded` 加 `opt("payload", Any)`）、`crates/server/src/api/ui_surfaces.rs`（新）與 `ui_surfaces/tests.rs`（新，3 個端對端 HTTP 測試）、`crates/server/src/api.rs`、`web/src/lib/api/uiSurfaces.ts`（新）、`web/src/ui/UiSurfaceView.tsx` + `UiSurfaceView.css` + `UiSurfaceView.test.tsx`（新）、`web/src/ui/DesignRich.tsx`、`docs/INVARIANTS.md`（新增 `INV-ui-4`）。</p>
+<p><b>決定</b>：surface 狀態直接從 thread 事件表投影，不建第二套資料表，確保重整/歷史/即時一致；不合法 spec 回 400 並寫入 `presentation.fallback`；動作分派驗證 revision（防 stale action，409）與 `external_effect` 明確確認（403）。</p>
+<p><b>舊版對照</b>：無（主計畫 M4 U-4/U-5/U-6）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core ui_surface` 4 通過；`cargo test -p anybot-server ui_surfaces` 3 通過；`vitest run src/ui/UiSurfaceView.test.tsx src/lib/uiSurface.test.ts` 7 通過；`make check-fast` 通過（85 invariants）。</p>
+
+## 待搬：Master Plan M5 (U-7 / W-2 / W-3) — AG-UI 端點與筆記版本鎖／可攜 Markdown 匯出接線
+
+**狀態**：將 M5 的 AG-UI 事件映射與知識筆記版本控制／可攜匯出接進真實 HTTP API 並完成端對端測試。
+
+<p><b>改了</b>：`crates/server/src/api/ag_ui.rs`（新，`GET /api/ag-ui/threads/{id}/events`，支援 JSON 與 SSE）與 `ag_ui/tests.rs`（新）、`crates/server/src/api/memory.rs`（`PUT /api/memory/{id}` 支援 `expected_revision` 衝突回 409、`GET /api/memory/{id}/export` 匯出帶 YAML frontmatter Markdown、`GET /api/memory/{id}` 回傳 `revision`）、`crates/server/src/api/memory/tests.rs`、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-agui-2`、`INV-note-2`）。</p>
+<p><b>決定</b>：AG-UI 端點直接投影 AnyBot 事件表（不改動原生 SSE、非 done 的 `turn.ended` 絕不輸出 `RUN_FINISHED`）；筆記版本以 `memory_versions` 長度為基準檢查 `expected_revision`，衝突一律 409 不靜默覆蓋。</p>
+<p><b>舊版對照</b>：無（主計畫 M5 U-7、W-2、W-3）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::ag_ui` 1 通過；`cargo test -p anybot-server api::memory::tests::note_update_enforces_expected_revision_and_exports_portable_markdown` 1 通過；`make check-fast` 通過（87 invariants）。</p>
+
+## 待搬：Master Plan M6 (R-8 / R-9) — 證據彙總與規則消融評估 API 接線
+
+**狀態**：將 M6 的證據驅動反思彙總與規則消融評估接進真實 HTTP API 並完成端對端測試（`INV-ablation-2`）。
+
+<p><b>改了</b>：`crates/server/src/api/ablation.rs`（新，`POST /api/governance/ablation/evaluate` 與 `GET /api/governance/evidence/summary?thread={id}`）與 `ablation/tests.rs`（新，2 個端對端測試）、`crates/server/src/api.rs`、`docs/INVARIANTS.md`（新增 `INV-ablation-2`）。</p>
+<p><b>決定</b>：`hard` 規則一律回 403 拒絕停用；`soft`/`observe` 規則依真實證據樣本與關鍵回歸數判定並標記 `requires_review: true`（不自動發布）；證據彙總直接讀取事件表中的回合、工具、權限風險與呈現事件。</p>
+<p><b>舊版對照</b>：無（主計畫 M6 R-8、R-9）。</p>
+<p><b>驗證</b>：`cargo test -p anybot-server api::ablation` 2 通過；`make check-fast` 通過（88 invariants）。</p>

@@ -1,0 +1,97 @@
+.ui-surf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+}
+
+.ui-surf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ui-surf-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ui-surf-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.ui-surf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s2);
+}
+
+.ui-surf-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--bg);
+}
+
+.ui-surf-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ui-surf-stat-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.ui-surf-stat-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ui-surf-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--s1);
+  border-radius: var(--r1);
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.ui-surf-calc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.ui-surf-calc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ui-surf-table-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ui-surf-fallback {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}

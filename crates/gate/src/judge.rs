@@ -70,6 +70,8 @@ pub struct Judgement {
     pub machine: String,
     /// Why the command cannot be followed, if it cannot.
     pub unreadable: Option<&'static str>,
+    /// The tool will re-judge this call itself with the real target (e.g. screen, browser secret fill).
+    pub deferred: bool,
 }
 
 impl Judgement {
@@ -83,6 +85,7 @@ impl Judgement {
             results: Vec::new(),
             machine: "host".into(),
             unreadable: None,
+            deferred: false,
         }
     }
 
@@ -162,6 +165,7 @@ pub fn judge_call(
         results: Vec::new(),
         machine: ex.machine.clone(),
         unreadable: ex.unreadable,
+        deferred: ex.deferred,
     };
     let own: Vec<(Action, Judged)> = ex
         .actions
@@ -190,6 +194,10 @@ pub fn judge_call(
         return j;
     }
     if ex.deferred {
+        return j;
+    }
+    if ex.actions.is_empty() {
+        (j.outcome, j.why) = (Outcome::Ask, Why::NoRule);
         return j;
     }
     j.results = ex
