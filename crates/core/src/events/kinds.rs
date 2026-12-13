@@ -230,6 +230,7 @@ const TOOL: [EventDef; 7] = [
             f("duration_ms", Int),
             opt("detail", Any),
             opt("cancelled", Bool),
+            opt("truncated", Bool),
         ],
     },
     ev(

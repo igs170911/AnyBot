@@ -67,6 +67,11 @@ impl Snapshot {
         }
     }
 
+    /// Whether the page is not the one `before` was: another address or title, or a line that came or went.
+    pub fn moved_since(&self, before: &Self) -> bool {
+        self.url != before.url || self.title != before.title || self.lines != before.lines
+    }
+
     /// The address and the title.
     pub fn address_title(&self) -> (String, String) {
         (self.url.clone(), self.title.clone())

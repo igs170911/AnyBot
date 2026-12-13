@@ -147,10 +147,15 @@ pub trait Tool: Send + Sync {
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput>;
 }
 
+/// Whether [`clip`] would cut `text`.
+pub fn clipped(text: &str) -> bool {
+    // a tool that already cut its output (head, note, tail) may run a little over
+    text.chars().count() > MAX_RESULT_CHARS + CUT_NOTE_ROOM
+}
+
 /// `text` cut to [`MAX_RESULT_CHARS`], with a note when it was cut.
 pub fn clip(text: &str) -> String {
-    // a tool that already cut its output (head, note, tail) may run a little over
-    if text.chars().count() <= MAX_RESULT_CHARS + CUT_NOTE_ROOM {
+    if !clipped(text) {
         return text.to_owned();
     }
     let head: String = text.chars().take(MAX_RESULT_CHARS).collect();

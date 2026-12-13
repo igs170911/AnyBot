@@ -2,7 +2,22 @@
 
 use serde_json::json;
 
-use super::{arg, int, num};
+use super::{Snapshot, arg, int, num};
+
+// INV-tool-5
+#[test]
+fn a_step_that_left_the_page_as_it_was_moved_nothing() {
+    let before = Snapshot::parse(&json!(["https://a", "T", "一\n二"]));
+    let same = Snapshot::parse(&json!(["https://a", "T", "一\n二"]));
+    assert!(!same.moved_since(&before));
+    assert!(Snapshot::parse(&json!(["https://a", "T", "一\n二\n三"])).moved_since(&before));
+    assert!(Snapshot::parse(&json!(["https://b", "T", "一\n二"])).moved_since(&before));
+    assert!(Snapshot::parse(&json!(["https://a", "U", "一\n二"])).moved_since(&before));
+    assert!(
+        Snapshot::parse(&json!(["https://a", "T", "一"])).moved_since(&before),
+        "a line that went away is a change too"
+    );
+}
 
 #[test]
 fn arguments_are_read_by_type_and_empty_text_counts_as_missing() {

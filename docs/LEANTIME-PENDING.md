@@ -111,3 +111,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前 `cargo test -p anybot-core an_echo_that_names_the_file_does_not_check_it` 失敗（`echo a.txt` 被算為檢查，紅燈）；修之後 `cargo test -p anybot-core` 94 通過；`cargo test -p anybot-agent` 432 通過、7 忽略；`make check-fast` 通過（check-invariants 58 條）。</p>
 <p><b>commit</b>：d10ea8e1（分支 cursor/m1-trusted-result-meta-30d5）</p>
 <p><b>給你驗收</b>：S-5b 第一步已完成，可審閱；第二步（工具結果的前後雜湊、partial／empty、瀏覽器點擊無效果）接著做，整個 S-5b 完成前不設票為 2。</p>
+
+## 待搬：Master Plan M1 (S-5b，第二步) — 截斷旗標與瀏覽器點擊無效果
+
+**狀態**：S-5b 第二步部分完成。截斷旗標與點擊無效果已完成；檔案編輯的前後雜湊與空結果旗標尚未做，S-5b 仍未完成，票維持 4。
+
+<p><b>改了</b>：`crates/tools/src/tool.rs`（新增 `clipped`，`clip` 改用它）、`crates/tools/src/lib.rs`、`crates/agent/src/turn/exec.rs`（`finished_with` 在截斷時寫入頂層 `truncated`）、`crates/core/src/events/kinds.rs`（`tool.finished` 登記 `truncated`，`make gen-types` 同步）、`crates/agent/src/turn/reply/runs.rs`（`truncated` 讀頂層或 detail；`no_effect` 讀 `detail.effect == "none"`）、`crates/core/src/rules/verify.rs`（`Run.no_effect`；`open_changes` 用 `Open{subject, seq, stuck}`：沒改變頁面的點擊開出的修改，看同一頁不會解除，之後真的改變頁面的動作取消 `stuck`，但仍要被檢查）、`crates/core/src/rules/{assessment,ledger}.rs` 與 `verify/bug_props_tests.rs`（Run 字面值補 `no_effect: false`）、`crates/browser/src/act.rs`（`Snapshot::moved_since`：網址、標題或文字行集合不同即算移動）、`crates/browser/src/act/step.rs`（`click` 回傳 `(文字, 是否移動)`，對話框開啟算移動；沒移動時 `ToolOutput` 帶 `effect: "none"`）、`docs/INVARIANTS.md`（INV-tool-4、INV-tool-5）。</p>
+<p><b>決定</b>：(1) 截斷旗標由執行器寫，因為只有它知道結果被切了；先前 `truncated` 只在測試裡出現，正式環境沒有任何來源，等於從未生效。(2) 無效果的點擊不被當成失敗（execution 層仍是 `done`），但它開出的修改不因再看同一頁而解除：這是 INV-tool-5 的內容。(3) 檔案編輯沒有套用同樣的規則：寫入相同內容常是合法的 no-op（檔案已經是想要的樣子），如果把它標為不能解除，會造成假的「未驗證」。所以檔案的前後雜湊只在下一步記錄，並與讀回檢查一起設計，不在這一步。(4) 空結果旗標尚未做。</p>
+<p><b>舊版對照</b>：未參考舊版（規格在主計畫 S-5b）。</p>
+<p><b>驗證</b>：修之前：`cargo test -p anybot-core a_click_that_changed_nothing…` 行為上失敗（之後的讀取清除了無效果的點擊，紅燈）；`anybot-browser` 的 `moved_since` 與 `anybot-tools` 的 `clipped` 在實作前無法編譯（紅）；`a_very_long_result…` 在加入 `truncated` 到事件表前失敗（事件因未登記欄位被丟棄，紅燈）。修之後：`cargo test -p anybot-core` 95 通過；`-p anybot-agent` 434 通過、7 忽略；`-p anybot-tools` 82 通過；`-p anybot-browser` 93 單元通過、58 整合通過；`make check-fast` 通過（check-invariants 60 條）。</p>
+<p><b>commit</b>：209d1981（分支 cursor/m1-result-evidence-delta-30d5）</p>
+<p><b>給你驗收</b>：S-5b 第二步的截斷旗標與點擊無效果已完成，請審閱；檔案前後雜湊和空結果旗標待下一步。</p>

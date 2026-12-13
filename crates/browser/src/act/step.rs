@@ -77,7 +77,13 @@ async fn ask_label(page: &Page, action: &str, args: &Value, label: &str) -> Resu
     page.ask(action, label).await.map_err(Error::Other)
 }
 
-async fn click(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
+/// Click; says whether the page moved (a dialog that opened counts).
+async fn click(
+    browser: &Browser,
+    page: &Page,
+    args: &Value,
+    ctx: &ToolContext,
+) -> Result<(String, bool)> {
     let t = locate(page, args).await?;
     ask_label(page, "click", args, &t.label).await?;
     if t.disabled {
@@ -92,7 +98,8 @@ async fn click(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) 
     mouse(page, "mousePressed", &t, "left", 1).await?;
     mouse(page, "mouseReleased", &t, "left", 1).await?;
     let out = report(page, &before).await;
-    finish(browser, page, sending, out).await
+    let moved = page.state().dialog().is_some() || Snapshot::of(page).await.moved_since(&before);
+    Ok((finish(browser, page, sending, out).await?, moved))
 }
 
 /// The result of a step, with what the page showed after it if it sent something.
@@ -338,19 +345,26 @@ pub async fn run(
     if action != "dialog" && page.state().dialog().is_some() {
         return Err(Error::Dialog);
     }
-    let text = match action {
-        "click" => click(browser, &page, args, ctx).await?,
-        "hover" => hover(&page, args).await?,
-        "type" if args.get("secret").is_some() => {
-            super::secret::fill(browser, &page, args, ctx).await?
+    let (text, moved) = match action {
+        "click" => {
+            let (text, moved) = click(browser, &page, args, ctx).await?;
+            (text, Some(moved))
         }
-        "type" => type_text(browser, &page, args, ctx).await?,
-        "press" => press(browser, &page, args, ctx).await?,
-        "select" => select(&page, args).await?,
-        "scroll" => scroll(&page, args).await?,
-        _ => dialog(&page, args).await?,
+        "hover" => (hover(&page, args).await?, None),
+        "type" if args.get("secret").is_some() => {
+            (super::secret::fill(browser, &page, args, ctx).await?, None)
+        }
+        "type" => (type_text(browser, &page, args, ctx).await?, None),
+        "press" => (press(browser, &page, args, ctx).await?, None),
+        "select" => (select(&page, args).await?, None),
+        "scroll" => (scroll(&page, args).await?, None),
+        _ => (dialog(&page, args).await?, None),
     };
-    Ok(ToolOutput::ok(text))
+    let out = ToolOutput::ok(text);
+    Ok(match moved {
+        Some(false) => out.with_detail(json!({ "effect": "none" })),
+        _ => out,
+    })
 }
 
 #[cfg(test)]

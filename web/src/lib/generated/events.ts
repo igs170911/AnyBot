@@ -41,7 +41,7 @@ export type ToolStartedBody = { id: string };
 /** `tool.progress` (v1): output so far of a running command, or what the step shows while it runs */
 export type ToolProgressBody = { id: string; text: string; detail?: unknown | null };
 /** `tool.finished` (v1): a tool's result, as the model got it */
-export type ToolFinishedBody = { id: string; name: string; outcome: "done" | "failed" | "denied" | "stopped" | "unknown"; text: string; duration_ms: number; detail?: unknown | null; cancelled?: boolean | null };
+export type ToolFinishedBody = { id: string; name: string; outcome: "done" | "failed" | "denied" | "stopped" | "unknown"; text: string; duration_ms: number; detail?: unknown | null; cancelled?: boolean | null; truncated?: boolean | null };
 /** `job.started` (v1): a command went on in the background */
 export type JobStartedBody = { id: number; command: string };
 /** `job.ended` (v1): a background command ended */

@@ -106,6 +106,7 @@ mod tests {
             machine: None,
             truncated: false,
             unseen: false,
+            no_effect: false,
         }
     }
 

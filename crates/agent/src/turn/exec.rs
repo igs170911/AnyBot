@@ -11,7 +11,7 @@ use super::{Call, Turn, ms};
 use crate::error::Result;
 use crate::interject::thread_event;
 use crate::projection::queue_of;
-use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict, clip};
+use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict, clip, clipped};
 
 /// What the gate made of a call.
 pub(super) enum Admit {
@@ -64,7 +64,10 @@ impl Turn<'_> {
         let db = self.agent.db();
         let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
         self.replies.count_run();
-        let text = clip(&self.read_result_rules(text).await?);
+        let text = self.read_result_rules(text).await?;
+        // a result cut here is partial: a check that read only part of it checks nothing (INV-tool-4)
+        let cut = clipped(&text);
+        let text = clip(&text);
         let mut body = json!({
             "id": call.id,
             "name": call.name,
@@ -72,6 +75,9 @@ impl Turn<'_> {
             "text": text,
             "duration_ms": ms(began),
         });
+        if cut {
+            body["truncated"] = json!(true);
+        }
         let picture = self.picture_of(detail.as_ref(), &text).await?;
         if let Some(d) = detail {
             body["detail"] = d;

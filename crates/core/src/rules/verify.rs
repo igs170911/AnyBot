@@ -29,6 +29,8 @@ pub struct Run {
     pub truncated: bool,
     /// The outcome was never reported (an external agent's call that never came back): it may have changed things.
     pub unseen: bool,
+    /// A page step that left the page as it was: it did not make the change it was for (INV-tool-5).
+    pub no_effect: bool,
 }
 
 /// A change the turn made that no later check cleared: what it touched, and the event that recorded it.
@@ -155,37 +157,58 @@ pub(super) fn looks(r: &Run) -> bool {
     }
 }
 
-/// The changes of the turn that no later check cleared, oldest first.
+/// The changes of the turn that no later check cleared, oldest first. A page step that changed nothing
+/// stays open until a step on that page does change something: looking at the same page clears nothing (INV-tool-5).
 pub fn open_changes(runs: &[Run]) -> Vec<OpenChange> {
-    let mut open: Vec<(Subject, Option<u64>)> = Vec::new();
+    let mut open: Vec<Open> = Vec::new();
     for r in runs.iter().filter(|r| r.ok) {
         if is_command(r) {
             if !r.truncated {
-                open.retain(|(s, _)| !names(r, s));
+                open.retain(|o| !names(r, &o.subject));
             }
         } else if r.pictured && r.name == "computer" {
             if !r.truncated {
-                open.retain(|(s, _)| !(s.kind == Kind::Screen && s.machine == r.machine));
+                open.retain(|o| {
+                    !(o.subject.kind == Kind::Screen && o.subject.machine == r.machine)
+                });
             }
         } else if looks(r) {
             if !r.truncated
                 && let Some(s) = subject(r)
             {
-                open.retain(|(o, _)| *o != s);
+                open.retain(|o| o.subject != s || o.stuck);
             }
         } else if changes(r)
             && let Some(s) = subject(r)
-            && !open.iter().any(|(o, _)| *o == s)
         {
-            open.push((s, r.seq));
+            match open.iter_mut().find(|o| o.subject == s) {
+                Some(o) => {
+                    if !r.no_effect {
+                        o.stuck = false;
+                    }
+                }
+                None => open.push(Open {
+                    subject: s,
+                    seq: r.seq,
+                    stuck: r.no_effect,
+                }),
+            }
         }
     }
     open.into_iter()
-        .map(|(s, seq)| OpenChange {
-            target: target_name(&s),
-            seq,
+        .map(|o| OpenChange {
+            target: target_name(&o.subject),
+            seq: o.seq,
         })
         .collect()
+}
+
+/// A change no check has cleared yet: what it touched, the event that recorded it, and whether
+/// the step that opened it changed nothing (so only a step that does change something can settle it).
+struct Open {
+    subject: Subject,
+    seq: Option<u64>,
+    stuck: bool,
 }
 
 pub(super) fn target_name(s: &Subject) -> String {
@@ -224,6 +247,7 @@ mod tests {
             machine: None,
             truncated: false,
             unseen: false,
+            no_effect: false,
         }
     }
 
@@ -330,6 +354,32 @@ mod tests {
         // a command alone is not a change: it ends well or it says why
         assert!(!unverified(&[command("echo ok")], "ok"));
         assert!(!unverified(&[command("echo ok"), command("pwd")], "ok"));
+    }
+
+    // INV-tool-5
+    #[test]
+    fn a_click_that_changed_nothing_is_not_cleared_by_looking_at_the_page() {
+        let click = Run {
+            no_effect: true,
+            ..run("browser", Some("click"), true)
+        };
+        assert!(unverified(
+            &[click.clone(), run("browser", Some("read"), true)],
+            "ok"
+        ));
+        let effective = run("browser", Some("click"), true);
+        assert!(unverified(&[click.clone(), effective.clone()], "ok"));
+        assert!(!unverified(
+            &[click, effective, run("browser", Some("read"), true)],
+            "ok"
+        ));
+        assert!(!unverified(
+            &[
+                run("browser", Some("click"), true),
+                run("browser", Some("read"), true)
+            ],
+            "ok"
+        ));
     }
 
     // INV-rule-1
