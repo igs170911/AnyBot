@@ -224,7 +224,7 @@ const TOOL: [EventDef; 7] = [
             f("name", Str),
             f(
                 "outcome",
-                Ts("\"done\" | \"failed\" | \"denied\" | \"stopped\""),
+                Ts("\"done\" | \"failed\" | \"denied\" | \"stopped\" | \"unknown\""),
             ),
             f("text", Str),
             f("duration_ms", Int),

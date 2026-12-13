@@ -124,6 +124,7 @@ export const chat: Messages["chat"] = {
     failed: "Failed",
     denied: "Denied",
     stopped: "Stopped",
+    unknown: "Unknown",
     hide: "Hide steps",
     show: "Show steps ({n})",
     maybeDone: "This step may already have run: {name}",

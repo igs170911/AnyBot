@@ -89,3 +89,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前先跑新測試（紅燈）：`cargo test -p anybot-agent -- parallel_tests` 三個順序測試失敗（`a_shell_after_a_write…`、`a_write_after_a_shell…`、`the_same_file_spelled_two_ways…`）；`exec_tests::several_json…` 與 `a_call_that_breaks_its_schema…` 失敗（`{"lines":2}` 還是跑了）。修之後：`cargo test -p anybot-agent` 426 通過、7 忽略（真服務的測試）；`make check-fast` 通過（check-invariants 57 條）。</p>
 <p><b>commit</b>：8ccc8ade（分支 cursor/m1-strict-args-deps-30d5）</p>
 <p><b>給你驗收</b>：M1 的 S-3、S-4 已完成，請審閱並合併此 PR；合併後接續 S-5（ACP 權限與實際效果語意）。</p>
+
+## 待搬：Master Plan M1 (S-5) — ACP 權限與實際效果語意
+
+**狀態**：S-5 已完成，可交驗收。S-5b（工具結果的可信中繼資料）與 S-6 尚未開始。
+
+<p><b>改了</b>：`crates/provider/src/acp/host.rs`（新增 `HostCall::Settled` 與 `HostLink::settled`）、`crates/provider/src/acp/permission.rs`（`settled` 從 `tool_call_update` 讀出完成或失敗）、`crates/provider/src/acp/turn.rs`（`host_update` 拆出；允許的動作由代理回報後才送 settle）、`crates/provider/tests/{acp_host,acp_every_action,real_acp}.rs`（比對補上 `Settled`）、`crates/agent/src/turn/host.rs`（`allowed_to_run`、`report_outcome`、`report_queued`、`close_unseen`；允許的動作要等代理回報，沒回報就是 `unknown`）、`crates/agent/src/turn/call.rs`（`attempt_once` 結束後先排空佇列的 settle，再關掉未回報的動作；`serve_host_call` 處理 settle 時不先排空代理的文字，避免事件流裡的 Done 把回合提前結束）、`crates/agent/src/turn.rs`／`turn/start.rs`（`awaiting` 記錄等待回報的呼叫；`base_of` 拆出來讓 `run` 不超過 80 行）、`crates/agent/src/turn/host_tests.rs`（INV-tool-3 的 5 個測試，並把兩個「代理自己做、沒回報」的期望改成 `unknown`）、`crates/core/src/rules/verify.rs`（`Run.unseen`）、`crates/core/src/rules/ledger.rs`（未回報的修改算作未解除）、`crates/agent/src/turn/reply/runs.rs`、`crates/core/src/events/kinds.rs`（`tool.finished` 的 outcome 新增 `unknown`）、`web/src/lib/generated/events.ts`（`make gen-types`）、`web/src/lib/chatTypes.ts`、`web/src/features/chat/stepState.ts`（`unknown` 顯示為「結果不明」，狀態色為未測試）、`web/src/i18n/{zh,en}/chat.ts`、`docs/INVARIANTS.md`（INV-tool-3）。</p>
+<p><b>決定</b>：ACP 的允許只代表「可以做」，不代表做成；只有代理回報 `completed` 才是 `done`，回報 `failed` 是 `failed`，允許了卻沒回報（回合結束、被停止、斷線）是 `unknown`。`unknown` 的修改算作未解除，讓回合不會被評為已驗證。`unknown` 在網頁上不顯示成失敗也不顯示成成功，而是「結果不明」。</p>
+<p><b>舊版對照</b>：未參考舊版（規格在主計畫 S-5 與 INV-tool-3）。</p>
+<p><b>驗證</b>：修之前（改寫 settle 排序前）`a_reported_failure_is_failed_not_done` 得到 `unknown` 而不是 `failed`（紅燈）；修之後 `cargo test -p anybot-agent` 432 通過、7 忽略；`cargo test -p anybot-core` 92 通過；`cargo test -p anybot-provider` 全部通過（acp_host 20、acp_every_action 等）；`npm exec --no -- vitest run src/features/chat src/i18n src/lib/chatEvents` 59 檔 312 測試通過；`make check-fast` 通過（check-invariants 58 條）。</p>
+<p><b>commit</b>：bcfe5dd4（分支 cursor/m1-acp-status-semantics-30d5）</p>
+<p><b>給你驗收</b>：S-5 已完成，請審閱並合併；合併後接續 S-5b（工具結果的可信中繼資料）與 S-6。</p>

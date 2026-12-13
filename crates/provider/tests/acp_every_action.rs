@@ -87,6 +87,7 @@ async fn run(acp: &Acp, text: &str, listening: bool) -> Seen {
                     seen.reached.push("acted".into());
                     let _ = reply.send(Acting::Go);
                 }
+                HostCall::Settled { .. } => {}
             },
             e = rx.recv() => match e {
                 Some(Event::TextDelta { text }) => seen.said.push_str(&text),

@@ -113,6 +113,7 @@ describe("the chat in english", () => {
       "failed",
       "denied",
       "stopped",
+      "unknown",
     ] as const;
     const { container } = render(
       <Steps

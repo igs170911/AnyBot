@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use anybot_provider::{Acting, HostCall, Part, PermissionAsk, ToolImage, ToolReply};
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
 use super::exec::Ran;
 use super::machine::Phase;
@@ -69,6 +70,10 @@ impl Turn<'_> {
                 };
                 let _ = reply.send(answer);
                 self.after_host_step(hosted).await
+            }
+            HostCall::Settled { id, ok } => {
+                self.report_outcome(&format!("acp-{id}"), ok).await?;
+                Ok(Hosted::Go)
             }
             HostCall::Permission { ask, reply } => {
                 if !room {
@@ -164,28 +169,67 @@ impl Turn<'_> {
                 v = gate.check(&gate_call) => Some(v),
             },
         };
-        let (outcome, text, allowed) = match verdict {
-            None => ("stopped", "stopped".to_owned(), false),
-            Some(Verdict::Deny(why)) => ("denied", why, false),
+        let (outcome, text) = match verdict {
             Some(Verdict::Allow(_)) => {
-                self.emit_step("tool.started", json!({ "id": call.id }))
-                    .await?;
-                ("done", String::new(), true)
+                self.allowed_to_run(call, began).await?;
+                return Ok((true, Hosted::Go));
             }
+            None => ("stopped", "stopped".to_owned()),
+            Some(Verdict::Deny(why)) => ("denied", why),
         };
-        self.tracker.record(
-            &call.name,
-            &call.args_json,
-            (!allowed).then_some(text.as_str()),
-            false,
-        );
+        self.tracker
+            .record(&call.name, &call.args_json, Some(text.as_str()), false);
         let ran = self.finished(&call, outcome, &text, began).await?;
         let hosted = if matches!(ran, Ran::Stopped) {
             Hosted::Over
         } else {
             Hosted::Go
         };
-        Ok((allowed, hosted))
+        Ok((false, hosted))
+    }
+
+    /// The agent may act: it is shown as running until the agent reports how
+    /// it came out. The loop does not know the outcome before then (S-5).
+    async fn allowed_to_run(&mut self, call: Call, began: Instant) -> Result<()> {
+        self.emit_step("tool.started", json!({ "id": call.id }))
+            .await?;
+        self.tracker
+            .record(&call.name, &call.args_json, None, false);
+        self.awaiting.insert(call.id.clone(), (call, began));
+        Ok(())
+    }
+
+    /// The agent reported how a call it was allowed to make came out.
+    async fn report_outcome(&mut self, id: &str, ok: bool) -> Result<()> {
+        let Some((call, began)) = self.awaiting.remove(id) else {
+            return Ok(());
+        };
+        let outcome = if ok { "done" } else { "failed" };
+        self.finished(&call, outcome, "", began).await?;
+        Ok(())
+    }
+
+    /// Reports the agent sent just before the attempt ended, still queued.
+    pub(super) async fn report_queued(
+        &mut self,
+        host_rx: &mut mpsc::Receiver<HostCall>,
+    ) -> Result<()> {
+        while let Ok(call) = host_rx.try_recv() {
+            if let HostCall::Settled { id, ok } = call {
+                self.report_outcome(&format!("acp-{id}"), ok).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Calls the agent was allowed to make and never reported on: their
+    /// outcome is unknown, so they may have changed things.
+    pub(super) async fn close_unseen(&mut self) -> Result<()> {
+        for (_, (call, began)) in std::mem::take(&mut self.awaiting) {
+            self.finished(&call, "unknown", crate::words::NOT_REPORTED, began)
+                .await?;
+        }
+        Ok(())
     }
 
     fn gate_call_of(&self, call: &Call, ask: &PermissionAsk) -> GateCall {
@@ -218,13 +262,11 @@ impl Turn<'_> {
         let allowed = ask.own
             || gate.would_allow(&gc).await
             || (only_reads(&ask.tool) && !gate.would_block(&gc).await);
-        self.tracker
-            .record(&call.name, &call.args_json, None, false);
         if allowed {
-            self.emit_step("tool.started", json!({ "id": call.id }))
-                .await?;
-            self.finished(&call, "done", "", began).await?;
+            self.allowed_to_run(call, began).await?;
         } else {
+            self.tracker
+                .record(&call.name, &call.args_json, None, false);
             let why = "the agent did this without asking, and the rules would not allow it unasked";
             self.replies.guarded = true;
             self.finished(&call, "denied", why, began).await?;

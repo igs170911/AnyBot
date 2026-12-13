@@ -86,6 +86,12 @@ impl Ledger {
 
         for r in runs {
             if !r.ok {
+                if r.unseen
+                    && changes(r)
+                    && let Some(s) = subject(r)
+                {
+                    apply_change(r, s, &mut revisions, &mut effects, &mut open);
+                }
                 record_non_ok(r, &mut checks);
                 continue;
             }
@@ -267,6 +273,17 @@ fn apply_change(
 mod tests {
     use super::*;
 
+    // INV-tool-3
+    #[test]
+    fn a_change_whose_outcome_was_never_reported_is_open_until_checked() {
+        let mut edit = file_run("edit_file", "a.txt", None, 1);
+        edit.ok = false;
+        edit.unseen = true;
+        let ledger = Ledger::from_runs(&[edit]);
+        assert_eq!(ledger.open.len(), 1);
+        assert_eq!(ledger.open[0].target, "a.txt");
+    }
+
     fn file_run(name: &str, path: &str, machine: Option<&str>, seq: u64) -> Run {
         Run {
             name: name.to_owned(),
@@ -279,6 +296,7 @@ mod tests {
             call_id: Some(format!("c{seq}")),
             machine: machine.map(str::to_owned),
             truncated: false,
+            unseen: false,
         }
     }
 
@@ -337,6 +355,7 @@ mod tests {
             call_id: Some("c2".to_owned()),
             machine: None,
             truncated: false,
+            unseen: false,
         };
         let ledger = Ledger::from_runs(&[edit, unknown]);
         assert_eq!(ledger.open.len(), 1);

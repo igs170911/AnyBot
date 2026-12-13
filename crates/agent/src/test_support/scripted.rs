@@ -37,6 +37,9 @@ pub enum Ask {
     Acted(&'static str),
     /// Like `Acted`, on a file in the agent's own working folder.
     ActedOwn(&'static str),
+    /// A permission question; when the loop allows it, the agent reports the
+    /// call's result (`true` when it completed).
+    Settled(&'static str, Value, bool),
 }
 
 impl Reply {
@@ -432,6 +435,15 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
             let mut q = question(tool, json!({ "path": "draft.md" }));
             q.own = true;
             format!("acted:{:?}", link.acted(q).await)
+        }
+        Ask::Settled(tool, args, ok) => {
+            let q = question(tool, args);
+            let id = q.id.clone();
+            let allowed = link.permission(q).await;
+            if allowed {
+                link.settled(id, ok).await;
+            }
+            format!("permission:{allowed}")
         }
     }
 }

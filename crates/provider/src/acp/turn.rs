@@ -229,15 +229,10 @@ async fn step(
     match msg {
         Incoming::Notification { method, params } if method == "session/update" => {
             let update = params.get("update").unwrap_or(&Value::Null);
-            if let Some(host) = host {
-                // the loop sees what the agent does; nothing is cut off here
-                if let Some(mut ask) = permission::acted(update, &mut live.calls) {
-                    ask.own = live.confined || permission::inside(&ask, &live.cwd);
-                    return serve::acted(live, spec, host, ask, id, tx).await;
-                }
-                if classify(update) == Update::Acted {
-                    return Step::Go;
-                }
+            if let Some(host) = host
+                && let Some(next) = host_update(live, spec, host, update, id, tx).await
+            {
+                return next;
             }
             let ev = match classify(update) {
                 Update::Text(text) => Event::TextDelta { text },
@@ -285,6 +280,37 @@ async fn step(
             Step::Over(Ended::over(false))
         }
         _ => Step::Go,
+    }
+}
+
+/// What the loop must see of an update before it goes on as text or a plan:
+/// the agent's own actions and how the calls it was allowed came out. `None`
+/// when the update is not for the loop.
+async fn host_update(
+    live: &mut Live,
+    spec: &AgentSpec,
+    host: &HostLink,
+    update: &Value,
+    id: u64,
+    tx: &mpsc::Sender<Event>,
+) -> Option<Step> {
+    // the loop sees what the agent does; nothing is cut off here
+    if let Some(mut ask) = permission::acted(update, &mut live.calls) {
+        ask.own = live.confined || permission::inside(&ask, &live.cwd);
+        let next = serve::acted(live, spec, host, ask, id, tx).await;
+        if matches!(next, Step::Go) {
+            settle(host, update).await;
+        }
+        return Some(next);
+    }
+    settle(host, update).await;
+    (classify(update) == Update::Acted).then_some(Step::Go)
+}
+
+/// Tell the loop how a call the agent made came out, when the update says so.
+async fn settle(host: &HostLink, update: &Value) {
+    if let Some((id, ok)) = permission::settled(update) {
+        host.settled(id, ok).await;
     }
 }
 

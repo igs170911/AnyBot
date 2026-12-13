@@ -147,6 +147,7 @@ export const chat = {
     failed: "失敗",
     denied: "被拒絕",
     stopped: "已停止",
+    unknown: "結果不明",
     hide: "收起步驟",
     show: "顯示步驟（{n}）",
     maybeDone: "這一步可能已經執行過：{name}",

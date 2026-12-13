@@ -123,6 +123,7 @@ async fn turn_with(acp: &Acp, r: &Real, text: &str, tools: Vec<Tool>) -> Turn {
                     t.asked.push(format!("acted:{}{own}", ask.tool));
                     let _ = reply.send(anybot_provider::Acting::Go);
                 }
+                HostCall::Settled { .. } => {}
                 HostCall::Tool { name, reply, .. } => {
                     t.asked.push(format!("tool:{name}"));
                     let (text, is_error) = if name == LENT {

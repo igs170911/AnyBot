@@ -79,6 +79,7 @@ mod verify_tests;
 #[cfg(test)]
 mod vision_tests;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -160,6 +161,8 @@ struct Turn<'a> {
     /// Place in the round, as `(nth, total)`.
     place: Option<(usize, usize)>,
     outcome: Outcome,
+    /// Calls an external agent was allowed to make, by call id, whose result it has not reported yet.
+    awaiting: BTreeMap<String, (Call, Instant)>,
     /// Error kind to log for the call although it ended as an answer (an
     /// external agent was stopped for acting without asking).
     call_error: Option<&'static str>,
