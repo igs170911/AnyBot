@@ -47,6 +47,14 @@ async fn text_a_keyboard_has_no_keys_for_is_pasted_and_the_persons_clipboard_com
     });
     let n = native(&d, Some(input.clone()));
     assert!(n.act(type_into_field("你好")).await.is_ok());
+    if !cfg!(target_os = "linux") {
+        assert_eq!(
+            input.calls(),
+            ["click (120, 210) Left x1 mods=0", "type 你好"]
+        );
+        assert!(calls_of(&d, "clipboard_write").is_empty());
+        return;
+    }
     // the field is clicked and the paste key pressed (ctrl+v); no character is typed key by key
     assert_eq!(
         input.calls(),
@@ -106,6 +114,10 @@ async fn the_persons_clipboard_comes_back_when_the_field_could_not_be_reached() 
     assert!(matches!(r, Err(Error::Failed(why)) if why == "no click"));
     // nothing was pasted or typed, and the clipboard holds the person's text again
     assert!(input.calls().is_empty(), "{:?}", input.calls());
+    if !cfg!(target_os = "linux") {
+        assert!(calls_of(&d, "clipboard_write").is_empty());
+        return;
+    }
     assert_eq!(
         calls_of(&d, "clipboard_write").last().map(String::as_str),
         Some(r#"clipboard_write {"text":"mine"}"#)
@@ -131,7 +143,12 @@ async fn a_clipboard_that_cannot_be_filled_leaves_the_text_to_be_typed() {
 #[tokio::test]
 async fn a_browser_that_is_not_installed_is_replaced_by_the_first_one_that_is() {
     let d = dir("browser-other");
-    tell_driver(&d, "programs-missing", &["firefox", "google-chrome"]);
+    let names = if cfg!(target_os = "macos") {
+        ["Firefox", "Google Chrome", "Chromium"]
+    } else {
+        ["firefox", "google-chrome", "chromium"]
+    };
+    tell_driver(&d, "programs-missing", &names[..2]);
     let input = Arc::new(FakeInput::default());
     let n = native(&d, Some(input.clone()));
     let open = |name: &str| Act::OpenApp {
@@ -142,9 +159,9 @@ async fn a_browser_that_is_not_installed_is_replaced_by_the_first_one_that_is() 
     let launched = calls_of(&d, "launch_app");
     // the one asked for, then the others in order until one starts; the page goes along
     assert_eq!(launched.len(), 3, "{launched:?}");
-    assert!(launched[0].contains(r#""name":"firefox""#));
-    assert!(launched[1].contains(r#""name":"google-chrome""#));
-    assert!(launched[2].contains(r#""name":"chromium""#));
+    for (call, name) in launched.iter().zip(names) {
+        assert!(call.contains(&format!(r#""name":"{name}""#)), "{call}");
+    }
     assert!(launched[2].contains(r#""additional_arguments":["https://example.com"]"#));
     // opening a program presses nothing
     assert!(input.calls().is_empty());
@@ -153,28 +170,25 @@ async fn a_browser_that_is_not_installed_is_replaced_by_the_first_one_that_is() 
 #[tokio::test]
 async fn with_no_browser_at_all_the_failure_names_the_one_asked_for() {
     let d = dir("browser-none");
-    let all = [
-        "google-chrome",
-        "chromium",
-        "chromium-browser",
-        "microsoft-edge",
-        "brave-browser",
-        "firefox",
-        "gimp",
-    ];
-    tell_driver(&d, "programs-missing", &all);
+    let names = if cfg!(target_os = "macos") {
+        "Google Chrome|Chromium|Microsoft Edge|Brave Browser|Firefox|gimp"
+    } else {
+        "google-chrome|chromium|chromium-browser|microsoft-edge|brave-browser|firefox|gimp"
+    };
+    let missing: Vec<_> = names.split('|').collect();
+    tell_driver(&d, "programs-missing", &missing);
     let n = native(&d, None);
     let open = |name: &str| Act::OpenApp {
         name: name.into(),
         file: None,
     };
     let r = n.act(open("chromium")).await;
-    assert!(matches!(r, Err(Error::Failed(why)) if why.contains("'chromium'")));
-    assert_eq!(calls_of(&d, "launch_app").len(), 6);
+    assert!(matches!(r, Err(Error::Failed(why)) if why.to_lowercase().contains("'chromium'")));
+    assert_eq!(calls_of(&d, "launch_app").len(), missing.len() - 1);
     // a program that is not a browser has no stand-in; nothing installed fits it either (#699)
     let r = n.act(open("gimp")).await;
     assert!(matches!(r, Err(Error::Failed(why)) if why.contains("gimp")));
-    assert_eq!(calls_of(&d, "launch_app").len(), 7);
+    assert_eq!(calls_of(&d, "launch_app").len(), missing.len());
 }
 
 #[tokio::test]
@@ -412,6 +426,14 @@ async fn multiline_chinese_pastes_line_by_line_with_return_and_restores_clipboar
         .is_ok()
     );
     let calls = input.calls();
+    if !cfg!(target_os = "linux") {
+        assert!(
+            calls.iter().any(|c| c == "type 第一行\n第二行"),
+            "{calls:?}"
+        );
+        assert!(calls_of(&d, "clipboard_write").is_empty());
+        return;
+    }
     assert!(calls.iter().filter(|c| c.starts_with("key ")).count() >= 3);
     let l = log(&d);
     assert!(l.contains("clipboard_write") && l.contains("第二行"));

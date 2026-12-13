@@ -56,6 +56,15 @@ async fn letters_typed_key_by_key_go_past_the_persons_input_method_which_comes_b
         .await;
     assert!(typed.is_ok(), "{typed:?}");
     assert_eq!(input.calls(), ["type hi a"]);
+    if !cfg!(target_os = "linux") {
+        assert!(
+            DESKTOP
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_empty()
+        );
+        return;
+    }
     assert_eq!(
         *DESKTOP.lock().unwrap_or_else(PoisonError::into_inner),
         [

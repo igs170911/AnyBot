@@ -90,7 +90,18 @@ fn other_browsers(name: &str) -> Vec<&'static str> {
     if !is_browser(&lower) {
         return Vec::new();
     }
-    BROWSERS.iter().copied().filter(|b| *b != lower).collect()
+    let mut alternatives = Vec::new();
+    for &candidate in BROWSERS {
+        let app = if cfg!(target_os = "macos") {
+            mac_app_name(candidate)
+        } else {
+            candidate
+        };
+        if !app.eq_ignore_ascii_case(name) && !alternatives.contains(&app) {
+            alternatives.push(app);
+        }
+    }
+    alternatives
 }
 
 impl Native {
@@ -295,12 +306,13 @@ impl Native {
         if !not_installed(why) {
             return first;
         }
-        for other in other_browsers(name) {
+        let alternatives = other_browsers(name);
+        for other in &alternatives {
             if self.launch(other, file).await.is_ok() {
                 return Ok(());
             }
         }
-        if !other_browsers(name).is_empty() {
+        if !alternatives.is_empty() {
             return first;
         }
         // a guessed name ("gnome-calculator", "計算機"): the program this computer has for it, or the ones to choose from
@@ -448,9 +460,14 @@ mod tests {
     #[test]
     fn a_browser_that_is_not_here_is_replaced_by_the_others_and_nothing_else_is() {
         let others = super::other_browsers("chromium");
-        assert_eq!(others.first(), Some(&"google-chrome"));
-        assert!(!others.contains(&"chromium"));
-        assert!(super::other_browsers("Google Chrome").contains(&"firefox"));
+        let (chrome, firefox) = if cfg!(target_os = "macos") {
+            ("Google Chrome", "Firefox")
+        } else {
+            ("google-chrome", "firefox")
+        };
+        assert_eq!(others.first(), Some(&chrome));
+        assert!(!others.iter().any(|s| s.eq_ignore_ascii_case("chromium")));
+        assert!(super::other_browsers("Google Chrome").contains(&firefox));
         assert!(super::other_browsers("libreoffice").is_empty());
         assert!(super::not_installed(
             "cua-driver: Failed to launch: 'chromium' is not an executable on PATH and matches no installed .desktop application."
