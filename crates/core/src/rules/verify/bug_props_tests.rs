@@ -22,7 +22,9 @@ fn run() -> impl Strategy<Value = Run> {
             Just(None),
             Just(Some("cat a.txt")),
             Just(Some("echo ok")),
-            Just(Some("cat b.txt"))
+            Just(Some("cat b.txt")),
+            Just(Some("echo a.txt")),
+            Just(Some("printf a.txt")),
         ],
         any::<bool>(),
         any::<bool>(),
@@ -54,9 +56,11 @@ fn is_change(r: &Run) -> bool {
 fn checks(r: &Run, s: &Subject) -> bool {
     if matches!(r.name.as_str(), "shell" | "terminal") {
         return s.kind == Kind::File
-            && s.path
-                .as_deref()
-                .is_some_and(|p| r.command.as_deref().is_some_and(|c| c.contains(p)));
+            && s.path.as_deref().is_some_and(|p| {
+                r.command
+                    .as_deref()
+                    .is_some_and(|c| c.starts_with("cat ") && c.contains(p))
+            });
     }
     if r.pictured && r.name == "computer" {
         return s.kind == Kind::Screen;
@@ -67,6 +71,22 @@ fn checks(r: &Run, s: &Subject) -> bool {
             | ("browser", Some("read"))
             | ("computer", Some("screenshot"))
     ) && subject(r).as_ref() == Some(s)
+}
+
+fn run_named(name: &str) -> Run {
+    Run {
+        name: name.to_owned(),
+        action: None,
+        ok: true,
+        pictured: false,
+        path: None,
+        command: None,
+        seq: None,
+        call_id: None,
+        machine: None,
+        truncated: false,
+        unseen: false,
+    }
 }
 
 proptest! {
@@ -87,6 +107,23 @@ proptest! {
             !ok[i + 1..].iter().any(|later| checks(later, &s))
         });
         prop_assert_eq!(unverified(&runs, "done"), open, "{:?}", runs);
+    }
+
+    // INV-rule-1
+    #[test]
+    fn writing_a_files_name_is_never_reading_it(
+        name in "[a-z]{1,8}\\.txt",
+        writer in prop_oneof![Just("echo"), Just("printf"), Just("printf '%s\\n'")],
+    ) {
+        let edit = Run {
+            path: Some(name.clone()),
+            ..run_named("edit_file")
+        };
+        let echo = Run {
+            command: Some(format!("{writer} {name}")),
+            ..run_named("shell")
+        };
+        prop_assert!(unverified(&[edit, echo], "done"));
     }
 
     // bug: cad8e2a6

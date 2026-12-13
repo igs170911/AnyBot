@@ -100,3 +100,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修之前（改寫 settle 排序前）`a_reported_failure_is_failed_not_done` 得到 `unknown` 而不是 `failed`（紅燈）；修之後 `cargo test -p anybot-agent` 432 通過、7 忽略；`cargo test -p anybot-core` 92 通過；`cargo test -p anybot-provider` 全部通過（acp_host 20、acp_every_action 等）；`npm exec --no -- vitest run src/features/chat src/i18n src/lib/chatEvents` 59 檔 312 測試通過；`make check-fast` 通過（check-invariants 58 條）。</p>
 <p><b>commit</b>：bcfe5dd4（分支 cursor/m1-acp-status-semantics-30d5）</p>
 <p><b>給你驗收</b>：S-5 已完成，請審閱並合併；合併後接續 S-5b（工具結果的可信中繼資料）與 S-6。</p>
+
+## 待搬：Master Plan M1 (S-5b，第一步) — 指令只有讀取該檔案時才算檢查
+
+**狀態**：S-5b 進行中。第一步（echo 寫出檔名不再算成「檢查」）已完成；可信工具結果中繼資料（前後雜湊、partial／empty 標記、瀏覽器點擊無效果的判斷）尚未開始，列為 S-5b 第二步。
+
+<p><b>改了</b>：`crates/core/src/rules/verify.rs`（`READS` 清單與 `shows`；`names` 改為只有讀取類程式（cat、head、tail、sed、awk、grep、rg、diff、cmp、wc、sha256sum、md5sum、stat、less、more、nl）且該段含檔名才算檢查；以 `|`、`;`、`&`、換行切段，跳過前置的 `VAR=…`）、`crates/core/src/rules/verify/bug_props_tests.rs`（oracle 改成同一規則；新增屬性 `writing_a_files_name_is_never_reading_it`；產生器加入 `echo a.txt`、`printf a.txt`）。</p>
+<p><b>決定</b>：這一步只收窄「指令算檢查」的條件，不改 `ok`（exit 0 仍是 done）。讀取類清單是保守的：只列會把檔案內容顯示出來的程式，`echo`／`printf` 不在內。`grep PAT a.txt` 這類以檔名當 pattern 的罕見寫法仍會被算為檢查，這是已知限制。瀏覽器點擊無效果的判斷需要前後雜湊，留到第二步，不在這一步假裝完成。</p>
+<p><b>舊版對照</b>：未參考舊版（規格在主計畫 S-5b）。</p>
+<p><b>驗證</b>：修之前 `cargo test -p anybot-core an_echo_that_names_the_file_does_not_check_it` 失敗（`echo a.txt` 被算為檢查，紅燈）；修之後 `cargo test -p anybot-core` 94 通過；`cargo test -p anybot-agent` 432 通過、7 忽略；`make check-fast` 通過（check-invariants 58 條）。</p>
+<p><b>commit</b>：d10ea8e1（分支 cursor/m1-trusted-result-meta-30d5）</p>
+<p><b>給你驗收</b>：S-5b 第一步已完成，可審閱；第二步（工具結果的前後雜湊、partial／empty、瀏覽器點擊無效果）接著做，整個 S-5b 完成前不設票為 2。</p>
