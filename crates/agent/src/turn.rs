@@ -4,6 +4,8 @@
 mod args;
 mod batch;
 #[cfg(test)]
+mod batch_tests;
+#[cfg(test)]
 mod bug_flows_tests;
 mod call;
 #[cfg(test)]
@@ -26,6 +28,7 @@ mod describe_tests;
 mod exec;
 #[cfg(test)]
 mod exec_tests;
+mod footprint;
 mod go_on;
 mod goal_end;
 mod host;
@@ -46,8 +49,6 @@ mod mention;
 mod model_use;
 #[cfg(test)]
 mod own_tools_tests;
-#[cfg(test)]
-mod parallel_tests;
 mod pause;
 #[cfg(test)]
 mod pause_tests;
