@@ -35,6 +35,7 @@ export interface UiSurfaceSpec {
   root: string;
   nodes: UiNodeSpec[];
   data?: Record<string, unknown>;
+  source_refs?: { label: string; origin?: string; event_seq?: number | null }[];
 }
 
 export type CalculatorFormula =
@@ -133,6 +134,12 @@ export function validateSurfaceClient(spec: unknown): UiSurfaceSpec | null {
   } catch {
     return null;
   }
+  if (
+    s.source_refs !== undefined &&
+    (!Array.isArray(s.source_refs) ||
+      !s.source_refs.every((ref) => typeof ref?.label === "string"))
+  )
+    return null;
   const ids = new Map<string, string[]>();
   for (const raw of s.nodes) {
     if (raw === null || typeof raw !== "object") return null;

@@ -10,6 +10,7 @@ import {
   validateSurfaceClient,
 } from "../lib/uiSurface";
 import { Button } from "./Button";
+import { Diagram } from "./markdown/diagram/Diagram";
 import { Table } from "./markdown/Table";
 import "./UiSurfaceView.css";
 
@@ -332,17 +333,67 @@ function renderNode(
           })}
         />
       );
-    case "chart":
-    case "evidence":
+    case "chart": {
+      const values = surfaceData(surface.data, node.props?.data_ref);
+      const labels = node.props?.labels;
+      const summary =
+        typeof node.props?.summary === "string"
+          ? node.props.summary
+          : surface.fallback_text;
+      if (
+        !values.length ||
+        !values.every(Number.isFinite) ||
+        !Array.isArray(labels) ||
+        labels.length !== values.length ||
+        !labels.every((label) => typeof label === "string")
+      )
+        return (
+          <>
+            {summary && <p>{summary}</p>}
+            {children}
+          </>
+        );
+      const code = JSON.stringify({
+        tooltip: { trigger: "axis" },
+        xAxis: { type: "category", data: labels },
+        yAxis: { type: "value" },
+        series: [
+          { type: node.props?.type === "line" ? "line" : "bar", data: values },
+        ],
+      });
       return (
-        <div className="ui-surf-card">
-          <span className="ui-surf-badge">{node.type}</span>
+        <div className="md">
+          <Diagram kind="chart" lang="chart" code={code} />
+          {summary && <p>{summary}</p>}
+          {children}
+        </div>
+      );
+    }
+    case "evidence": {
+      const labels = [
+        ...new Set(
+          surface.source_refs?.map((ref) => ref.label.trim()).filter(Boolean),
+        ),
+      ];
+      return (
+        <div className="ui-surf-stack">
           {typeof node.props?.summary === "string" && (
-            <p className="ui-surf-fallback">{node.props.summary}</p>
+            <p>{node.props.summary}</p>
+          )}
+          {labels.length > 0 ? (
+            <ul className="ui-surf-sources">
+              {labels.map((label) => (
+                <li key={label}>{label}</li>
+              ))}
+            </ul>
+          ) : (
+            !children.length &&
+            !node.props?.summary && <p>{surface.fallback_text}</p>
           )}
           {children}
         </div>
       );
+    }
     default: {
       const _exhaustive: never = node.type;
       return _exhaustive;

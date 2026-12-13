@@ -134,3 +134,29 @@ it("lets people complete checklist items and switch panels without leaving chat"
       .checked,
   ).toBe(true);
 });
+
+it("shows the actual evidence and a readable summary instead of raw node kinds", () => {
+  render(
+    <UiSurfaceView
+      spec={{
+        ...TABLE_SPEC,
+        source_refs: [
+          { label: "Invoice 42", origin: "observed", event_seq: 42 },
+        ],
+        nodes: [
+          { id: "root", type: "stack", children: ["plot", "sources"] },
+          { id: "plot", type: "chart", props: { data_ref: "/missing" } },
+          {
+            id: "sources",
+            type: "evidence",
+            props: { summary: "Source invoices" },
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("Invoice 42")).toBeTruthy();
+  expect(screen.getByText("Plans fallback")).toBeTruthy();
+  expect(screen.queryByText("chart")).toBeNull();
+  expect(screen.queryByText("evidence")).toBeNull();
+});

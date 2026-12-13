@@ -128,6 +128,35 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
     await page.screenshot({
       path: path.join(screensDir, "ui-surface-phone.png"),
     });
+
+    const chart = await context.request.post(
+      `/api/threads/${thread.id}/surfaces`,
+      {
+        data: {
+          ...spec,
+          surface_id: "chart-prices",
+          title: "Monthly",
+          actions: [],
+          nodes: [
+            {
+              id: "root",
+              type: "chart",
+              props: {
+                data_ref: "/values",
+                labels: ["Plan A", "Plan B", "Plan C"],
+              },
+            },
+          ],
+          data: { values: [120, 180, 150] },
+        },
+      },
+    );
+    expect(chart.ok()).toBe(true);
+    const plot = page.getByTestId("ui-surface-chart-prices");
+    await expect(plot.locator("canvas")).toBeVisible();
+    await plot.screenshot({
+      path: path.join(screensDir, "ui-surface-chart.png"),
+    });
     await expect(page.getByTestId("ui-surface-e2e-plans")).toBeVisible();
   } finally {
     await context.request.delete(`/api/bots/${bot.id}`);

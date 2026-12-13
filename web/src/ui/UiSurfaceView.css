@@ -136,6 +136,21 @@
   background: var(--card);
   box-shadow: 0 1px 2px var(--line);
 }
+.ui-surf-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ui-surf-sources li {
+  border-radius: var(--rpill);
+  background: var(--raise);
+  padding: var(--s1) var(--s2);
+  font-size: var(--fs-caption);
+}
+
 .ui-surf-tasks {
   list-style: none;
   padding: 0;
