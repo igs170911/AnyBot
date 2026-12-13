@@ -1,9 +1,80 @@
-# AnyBot2
+# AnyBot
 
-AnyBot 的新版：一個執行檔（`anybot`），在自己的電腦上跑，用網頁跟你的 Bot 聊天。
-Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都先經過權限閘，所有事情都記在一張 SQLite 事件表裡。
+**在自己的電腦上，養一個能動手幫你工作的 AI 助理。** 你用網頁或桌面程式交代事情，Bot 可以讀檔案、查網頁、整理筆記，還能把重複的工作排成定時任務。你決定它可以用哪些工具、碰哪些資料，哪些動作需要先問你。
 
-## 怎麼跑
+[第一次使用](#start) · [交給安裝助手](#agent) · [一則訊息怎麼變成行動](#flow) · [開發與測試](#dev)
+
+## 可以拿來做什麼？
+
+| 你可以直接說 | Bot 能怎麼幫忙 |
+| --- | --- |
+| 「讀這份會議紀錄，列出誰要做什麼。」 | 整理成能勾選的待辦。重要回覆可從訊息選單存成能搜尋的筆記。 |
+| 「比較這三份報價，讓我調整數量看總價。」 | 在對話中放比較表和試算工具，適合反覆使用的結果可保留成互動頁面。 |
+| 「每週五整理工作資料夾的進度，先給我看草稿。」 | 用工作流串起讀檔、整理和確認，再設定排程。 |
+
+對話和設定由自己的主機保存。**使用雲端模型時，送給模型的內容會離開這台電腦**，包含它處理任務需要的檔案內容。第一次試用建議用公開資料和專用工作資料夾。
+
+<a id="start"></a>
+## 第一次使用
+
+1. 在準備長期執行 Bot 的 Mac 或 Linux 電腦上打開終端機，執行下面三行。已有這份原始碼就進入專案資料夾，只執行最後一行。
+
+   ```sh
+   git clone https://github.com/igs170911/AnyBot.git
+   cd AnyBot
+   sh install.sh app
+   ```
+
+2. 跟著安裝程式確認需要補裝的工具。從應用程式打開 **AnyBot**，設定登入密碼，依畫面連接模型服務，建立第一個 Bot。模型服務可能需要自己的金鑰或另計費。
+3. 試著傳「把買牛奶、寄包裹、訂車票整理成待辦清單」。確認能收到回覆，再按需要開放資料夾或其他工具。
+
+一台電腦就能開始。想讓同一個 Bot 操作另一台電腦時，才需要把那台電腦配對成「手腳」。
+
+<a id="agent"></a>
+## 給安裝助手（Agent）
+
+在 repo 根目錄執行。先辨識本機，再預演，確認使用者需要哪種安裝。
+
+```sh
+sh install.sh --print
+sh install.sh app --dry-run
+```
+
+讀取 JSON 的 `os`、`arch`、`missing` 和 `recommended`。依使用者授權選 **一種** 模式。
+
+| 目的 | 指令 |
+| --- | --- |
+| 這台當主機，含桌面程式 | `sh install.sh app --yes` |
+| 只補齊依賴 | `sh install.sh needs --yes` |
+| 這台連到現有主機 | `sh install.sh hands <主機位址> <配對碼> --yes`，用主機顯示的實際值替換兩個佔位符 |
+
+安裝可能需要系統管理員權限。配對碼和金鑰不要寫進版本庫或報告。主機安裝後開啟 AnyBot 確認能看到設定或登入頁，手腳則到主機的機器清單確認已上線。`--print` 只檢查環境，不能證明服務已啟動。
+
+<a id="flow"></a>
+## 給工程師，一則訊息怎麼變成行動？
+
+```mermaid
+flowchart TD
+  UI[聊天畫面] -->|HTTP| API[server 驗證與路由]
+  API --> DB[(store 寫入 SQLite 事件)]
+  DB --> A[agent 組合對話、記憶、技能與工具]
+  A --> P[provider 呼叫模型]
+  P -->|要求工具| G{gate 檢查權限}
+  G -->|需核准| U[使用者確認]
+  U -->|核准| T[工具執行]
+  G -->|允許| T
+  T -->|工具結果| A
+  P -->|回覆| DB
+  DB -->|SSE| UI
+```
+
+1. **接收訊息**。從 [ChatView](web/src/features/chat/ChatView.tsx) 追到 [HTTP 路由](crates/server/src/api.rs)。[store](crates/store/src) 負責 SQL，用單一寫入者記錄事件。
+2. **決定下一步**。[prompt.rs](crates/agent/src/prompt.rs) 準備模型上下文，[一輪對話的狀態機](crates/agent/src/turn/machine.rs) 處理串流、工具結果、插話與停止。[provider](crates/provider/src) 隔離不同模型協定。
+3. **執行與核准**。[gate](crates/gate/src) 判斷允許、拒絕或等待核准。需要憑證的工具會在動手前驗證。讀檔、操作瀏覽器和跑指令分別由專門的模組執行，結果回到對話迴圈。
+4. **更新畫面**。[事件串流](web/src/lib/eventStream.ts) 更新前端。[Markdown](web/src/ui/markdown/Markdown.tsx) 處理回覆裡的圖表和 widget，[UiSurfaceView](web/src/ui/UiSurfaceView.tsx) 顯示結構化的互動元件。要查跨模組約束，見[架構說明](docs/ARCHITECTURE.md)和[系統不變量](docs/INVARIANTS.md)。
+
+<a id="dev"></a>
+## 開發與測試
 
 需要 Rust（版本釘在 `rust-toolchain.toml`）和 Node.js／npm。
 
