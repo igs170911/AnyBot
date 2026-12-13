@@ -142,7 +142,7 @@ async fn actions_reject_stale_revision_and_unconfirmed_external_effect() {
     let listed = c.get(&url).await;
     assert_eq!(listed.json["surfaces"][0]["state"]["rate"], 2.1);
 
-    // Unconfirmed external_effect rejected with 403
+    // External_effect cannot be bypassed by client-supplied confirmed=true (INV-ui-6)
     let denied = c
         .post(
             &act_url,
@@ -151,12 +151,66 @@ async fn actions_reject_stale_revision_and_unconfirmed_external_effect() {
         .await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
 
-    // Confirmed external_effect succeeds
-    let confirmed = c
+    let spoofed = c
         .post(
             &act_url,
             json!({"action_id": "apply_loan", "revision": 2, "confirmed": true}),
         )
         .await;
-    assert_eq!(confirmed.status, StatusCode::OK);
+    assert_eq!(spoofed.status, StatusCode::FORBIDDEN);
+}
+
+// INV-ui-6
+#[tokio::test]
+async fn actions_enforce_client_action_id_idempotency_and_conflict() {
+    let (mut c, thread) = setup_thread("ui-surf-idem").await;
+    let url = format!("/api/threads/{thread}/surfaces");
+    assert_eq!(
+        c.post(&url, sample_surface(1)).await.status,
+        StatusCode::CREATED
+    );
+    let act_url = format!("/api/threads/{thread}/surfaces/loan-calc-1/actions");
+    let first = c
+        .post(
+            &act_url,
+            json!({
+                "action_id": "save_inputs",
+                "client_action_id": "req-001",
+                "revision": 1,
+                "payload": {"rate": 2.5}
+            }),
+        )
+        .await;
+    assert_eq!(first.status, StatusCode::OK);
+    let first_seq = first.json["seq"].as_u64().unwrap();
+
+    // Exact replay returns the same seq without appending a duplicate event
+    let replay = c
+        .post(
+            &act_url,
+            json!({
+                "action_id": "save_inputs",
+                "client_action_id": "req-001",
+                "revision": 1,
+                "payload": {"rate": 2.5}
+            }),
+        )
+        .await;
+    assert_eq!(replay.status, StatusCode::OK);
+    assert_eq!(replay.json["seq"].as_u64().unwrap(), first_seq);
+    assert_eq!(replay.json["idempotent_replay"], true);
+
+    // Same client_action_id with different payload -> 409 Conflict
+    let conflict = c
+        .post(
+            &act_url,
+            json!({
+                "action_id": "save_inputs",
+                "client_action_id": "req-001",
+                "revision": 1,
+                "payload": {"rate": 9.9}
+            }),
+        )
+        .await;
+    assert_eq!(conflict.status, StatusCode::CONFLICT);
 }
