@@ -165,3 +165,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：無（主計畫 S-6）。</p>
 <p><b>驗證</b>：`every_call_says_whether_it_only_looks_or_acts` 通過（kind observe／act）；`a_read_of_what_an_act_changed_is_a_verify_that_points_at_the_act` 通過（kind verify，depends_on 是 c1，evidence_refs 是 act 的 tool.finished 事件 seq）；`a_refused_call_is_denied_and_the_rest_of_the_step_is_cancelled_unrun` 通過（被取消的 tool.call 帶 step）；core `steps` 測試 5 條通過（含屬性）；`cargo test -p anybot-agent` 440 通過、7 忽略；`cargo test -p anybot-core` 102 通過；`make check-fast` 通過（invariants 64 條，loop core 500 行）。</p>
 <p><b>commit</b>：見 PR（分支 cursor/m1-s6-step-rest-30d5）</p>
+
+## 待搬：Master Plan M2 (S-7，第一步) — 進展分類（影子模式，只記錄）
+
+**狀態**：每個真的跑過的呼叫在 `tool.finished` 帶 `progress`（`class` 與 `new`）。class 是 advanced／exploring／no_progress／unknown／failed，只記錄，不影響迴圈（影子模式）。是否用它改迴圈要等記錄的資料夠了再決定。票不設 2。
+
+<p><b>改了</b>：`crates/core/src/evidence.rs`（新增：`normalize` 去掉時間、日期、耗時，`fingerprint`，`Progress`，`progress`）、`crates/core/src/evidence/props_tests.rs`（屬性：時間和空白不會讓結果變成新的）、`crates/core/src/lib.rs`（`pub mod evidence`）、`crates/core/src/events/kinds.rs`（`tool.finished` 選填 `progress`）、`crates/agent/src/turn/step_log.rs`（`progress_of`，回合內已見過的結果集合）、`crates/agent/src/turn/exec.rs`（`finished_with` 在 `ran` 時寫 `progress`）、`crates/agent/src/turn/exec_tests.rs` 與新檔 `crates/agent/src/turn/exec_tests/steps_tests.rs`（步驟相關測試搬出，檔案回到 500 行以下）、`web/src/lib/generated/events.ts`（`make gen-types`）、`docs/INVARIANTS.md`（INV-prog-1）。</p>
+<p><b>決定</b>：(1) `new` 只看 `done` 的結果，且用正規化後的指紋；失敗或被停止的結果不算新。(2) 只有真的跑過的呼叫才有 `progress`。(3) 分類規則：Deliver 永遠算 advanced；Act／Verify 有新結果是 advanced，沒新結果是 no_progress；Observe 有新結果是 exploring，沒有是 no_progress。(4) 影子模式：這一版不改迴圈，`looping/stuck.rs` 也不動。</p>
+<p><b>舊版對照</b>：無（主計畫 S-7）。</p>
+<p><b>驗證</b>：修之前：`a_look_that_says_what_an_earlier_one_said_makes_no_progress` 失敗（沒有 `progress`，紅燈）。修之後：該測試通過；core `evidence` 測試 4 條通過（含屬性）；`cargo test -p anybot-agent turn::` 208 通過、6 忽略；`make check-fast` 通過（invariants 65 條）。</p>
+<p><b>未做</b>：依進展分類改迴圈（要等影子資料）；`budget_ref`、`target_refs`；`prerequisite` 類別。</p>
+<p><b>commit</b>：見 PR（分支 cursor/m1-m3-trust-context-30d5）</p>

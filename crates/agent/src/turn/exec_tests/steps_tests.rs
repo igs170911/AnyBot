@@ -1,0 +1,121 @@
+//! 步驟紀錄的測試：每個呼叫說自己是看或做、看的是不是剛做的結果、有沒有進展。
+
+use super::*;
+
+// INV-step-2
+#[tokio::test]
+async fn every_call_says_whether_it_only_looks_or_acts() {
+    let look = Probe::new("read_file", |_| ToolOutput::ok("x"));
+    let act = Probe::new("act", |_| ToolOutput::ok("做好了"));
+    let l = lp("exec-step", vec![look.clone(), act.clone()], None, {
+        let first = std::sync::Mutex::new(Some(Reply::calls(&[
+            ("c1", "read_file", json!({ "path": "a.txt" })),
+            ("c2", "act", json!({})),
+        ])));
+        move |r: &Request| {
+            if results_in(r) == 0 {
+                first
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .unwrap_or_else(|| Reply::text("好"))
+            } else {
+                Reply::text("好")
+            }
+        }
+    })
+    .await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let calls = l.bodies("tool.call").await;
+    let c1 = finished(&calls, "c1");
+    let c2 = finished(&calls, "c2");
+    assert_eq!(
+        (c1["step"]["id"].as_str(), c1["step"]["kind"].as_str()),
+        (Some("c1"), Some("observe"))
+    );
+    assert_eq!(
+        (c2["step"]["id"].as_str(), c2["step"]["kind"].as_str()),
+        (Some("c2"), Some("act"))
+    );
+}
+
+// INV-step-3
+#[tokio::test]
+async fn a_read_of_what_an_act_changed_is_a_verify_that_points_at_the_act() {
+    let (edit, read) = (Probe::ok("edit_file"), Probe::ok("read_file"));
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c1", "edit_file", json!({ "path": "a.txt" }))]),
+        1 => Reply::calls(&[("c2", "read_file", json!({ "path": "a.txt" }))]),
+        _ => Reply::text("好"),
+    };
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![edit.clone(), read.clone()];
+    let l = lp("exec-verify", tools, None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let calls = l.bodies("tool.call").await;
+    let act_end = l
+        .events()
+        .await
+        .into_iter()
+        .find(|e| {
+            e.data.kind == "tool.finished"
+                && serde_json::from_str::<Value>(&e.data.body).unwrap()["id"] == "c1"
+        })
+        .map(|e| e.seq)
+        .unwrap();
+    let second = finished(&calls, "c2");
+    assert_eq!(second["step"]["kind"], "verify");
+    assert_eq!(second["step"]["depends_on"], json!(["c1"]));
+    assert_eq!(
+        second["step"]["evidence_refs"],
+        json!([format!("event:{act_end}")])
+    );
+    assert_eq!(finished(&calls, "c1")["step"]["kind"], "act");
+}
+
+// INV-prog-1
+#[tokio::test]
+async fn a_look_that_says_what_an_earlier_one_said_makes_no_progress() {
+    let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let n = reads.clone();
+    let read = Probe::new("read_file", move |_| {
+        match n.fetch_add(1, std::sync::atomic::Ordering::Relaxed) {
+            0 => ToolOutput::ok("價格 100 更新 12:00:01"),
+            1 => ToolOutput::ok("價格 100 更新 12:00:09"),
+            _ => ToolOutput::ok("價格 101"),
+        }
+    });
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c1", "read_file", json!({ "path": "a.txt", "limit": 1 }))]),
+        1 => Reply::calls(&[("c2", "read_file", json!({ "path": "a.txt", "limit": 2 }))]),
+        2 => Reply::calls(&[("c3", "read_file", json!({ "path": "a.txt", "limit": 3 }))]),
+        _ => Reply::text("好"),
+    };
+    let l = lp("exec-progress", vec![read.clone()], None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let done = l.bodies("tool.finished").await;
+    let progress = |id: &str| finished(&done, id)["progress"].clone();
+    assert_eq!(
+        (
+            progress("c1")["class"].as_str(),
+            progress("c1")["new"].as_bool()
+        ),
+        (Some("exploring"), Some(true))
+    );
+    assert_eq!(
+        (
+            progress("c2")["class"].as_str(),
+            progress("c2")["new"].as_bool()
+        ),
+        (Some("no_progress"), Some(false))
+    );
+    assert_eq!(
+        (
+            progress("c3")["class"].as_str(),
+            progress("c3")["new"].as_bool()
+        ),
+        (Some("exploring"), Some(true))
+    );
+}

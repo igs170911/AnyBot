@@ -232,6 +232,7 @@ const TOOL: [EventDef; 7] = [
             opt("detail", Any),
             opt("cancelled", Bool),
             opt("truncated", Bool),
+            opt("progress", Any),
         ],
     },
     ev(

@@ -1,10 +1,11 @@
 //! The steps of one turn's tool calls (S-6): each call's step is worked out before it runs, and a step that ran
 //! is kept so that a later check of what it changed can point at it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use anybot_core::evidence::{fingerprint, progress};
 use anybot_core::steps::{Intent, Ran, intent};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::Turn;
 use crate::error::Result;
@@ -14,6 +15,8 @@ use crate::error::Result;
 pub(super) struct StepLog {
     ran: Vec<Ran>,
     pending: BTreeMap<String, Intent>,
+    /// Fingerprints of the done results so far in the turn (S-7).
+    seen: BTreeSet<u64>,
 }
 
 impl Turn<'_> {
@@ -31,6 +34,15 @@ impl Turn<'_> {
         let shown = step.to_json(call_id);
         log.pending.insert(call_id.to_owned(), step);
         Ok(shown)
+    }
+
+    /// The progress class of a call that ran (S-7, shadow data): whether its result says something this turn has
+    /// not, once what changes on every run is taken out.
+    pub(super) fn progress_of(&self, call_id: &str, outcome: &str, text: &str) -> Option<Value> {
+        let mut log = crate::agent::lock(&self.steps);
+        let kind = log.pending.get(call_id)?.kind;
+        let new = outcome == "done" && log.seen.insert(fingerprint(text));
+        Some(json!({ "class": progress(kind, outcome, new).as_str(), "new": new }))
     }
 
     /// A call has ended. `ended_at` is the event that ended it when the call ran; a call that never ran (refused,

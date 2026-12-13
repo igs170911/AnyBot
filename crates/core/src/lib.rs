@@ -6,6 +6,7 @@ mod catalog;
 mod chinese;
 mod coded;
 mod events;
+pub mod evidence;
 mod face;
 mod gate;
 mod looks;
