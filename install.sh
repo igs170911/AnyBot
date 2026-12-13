@@ -75,7 +75,10 @@ done
 case $SUDO_MODE in auto|sudo|pkexec|none) ;; *) printf 'unknown --sudo: %s\n' "$SUDO_MODE" >&2; exit 2 ;; esac
 
 # ---------- this computer ----------
-case $(uname -s 2>/dev/null || echo unknown) in
+# An alternate Linux root describes the target independently of the build host.
+platform=$(uname -s 2>/dev/null || echo unknown)
+if [ -n "$R" ] && [ -f "$R/etc/os-release" ]; then platform=Linux; fi
+case $platform in
   Linux) OS=linux ;;
   Darwin) OS=macos ;;
   *) printf 'this script is for Linux and macOS\n' >&2; exit 1 ;;

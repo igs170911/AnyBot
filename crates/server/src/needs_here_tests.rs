@@ -31,6 +31,8 @@ fn fake(name: &str) -> (Probe, PathBuf, PathBuf) {
         desktop: false,
     };
     std::fs::create_dir_all(&probe.home).unwrap();
+    std::fs::create_dir_all(probe.root.join("etc")).unwrap();
+    std::fs::write(probe.root.join("etc/os-release"), "ID=arch\n").unwrap();
     let bin = probe.root.join("usr/bin");
     program(&bin.join("pacman"), &format!("echo \"pacman $*\" >> {log}"));
     program(
