@@ -45,3 +45,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：`cargo test -p anybot-core rules::` 28 通過（含新增的 `an_open_change_names_the_event_that_recorded_it`）；`cargo test -p anybot-agent turn::reply` 24 通過（含新增的 `a_run_names_the_event_that_ended_it`）；`make check-fast` 通過（check-invariants 54 條）。</p>
 <p><b>commit</b>：d3ee8a63（功能：未確認的改動記下是哪一筆事件留下的（INV-rule-1、INV-rule-2））</p>
 <p><b>給你驗收</b>：尚未，Slice A 還沒完成。</p>
+
+## 待搬：可靠性計畫 Slice A（A1 完整帳本＋A3 反例收尾）— Master Plan M1 R-A
+
+**狀態**：Slice A（R-A：具資源關聯的型別化證據帳本＋A3 反例測試）已完成，可交驗收。接下來進入 Master Plan M1 的 R-B（Task Contract 與 Completion Gate）。
+
+<p><b>改了</b>：`crates/core/src/rules/ledger.rs`（新檔：`EffectKind`、`ObservationStatus`、`CheckStatus`、`EvidenceRef`、`EffectRecord`、`CheckRecord`、`Ledger::from_runs`，追蹤 `(machine, target)` 的 revision 與 open effects）、`crates/core/src/rules/verify.rs`（`Run` 新增 `call_id`、`machine`、`truncated`；`Subject` 納入 `machine`；截斷檢查不可解除 open）、`crates/core/src/rules.rs`、`crates/core/src/lib.rs`、`crates/agent/src/turn/reply/runs.rs`（依 `seq` 排序與去重、填入 `call_id`/`machine`/`truncated`、補亂序重複重播與 cancel/timeout/truncated 測試）、`crates/agent/src/turn/reply/check_unverified_tests.rs`（補未知工具、第二次改動重開、截斷讀取反例）。</p>
+<p><b>決定</b>：以事件表為唯一真相，`Ledger::from_runs` 為純投影，不另開資料庫表。跨 machine 同名檔案互不清除；同一資源再次修改遞增 revision 並重開；`detail.truncated == true` 或非 `done`（`failed`/`denied`/`stopped`/unknown）一律不得清除未驗證變更；亂序或重複 `seq` 事件重播結果一致。</p>
+<p><b>舊版對照</b>：未參考舊版。</p>
+<p><b>驗證</b>：`cargo test -p anybot-core rules::` 32 通過；`cargo test -p anybot-agent turn::reply` 29 通過；`make check-fast` 通過（check-invariants 54 條）。</p>
+<p><b>commit</b>：9867f170（PR #16，分支 cursor/reliability-ledger-a1-30d5）</p>
+<p><b>給你驗收</b>：Slice A（R-A）已完成，請審閱並合併 PR #16；合併後接續 Master Plan M1 的 R-B（Execution Contract + Completion Gate）。</p>
