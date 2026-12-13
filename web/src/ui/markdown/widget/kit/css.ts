@@ -81,11 +81,24 @@ const PARTS =
   "ab-table{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
   "padding:var(--s2);margin:0 0 var(--s1);overflow-x:auto}" +
   "ab-table table{margin:0}" +
-  ".ab-table-search{width:100%;margin:0 0 var(--s2)}" +
+  ".ab-table-tools{display:flex;gap:var(--s1);align-items:center;margin:0 0 var(--s2)}" +
+  ".ab-table-search{flex:1;min-width:0}" +
+  ".ab-table-export{font-size:var(--fs-caption);white-space:nowrap}" +
   "ab-table th[data-sortable]{cursor:pointer;user-select:none}" +
   "ab-table th[data-sortable]:hover{color:var(--ink)}" +
   "ab-table th[data-sort=asc]::after{content:' ▲';color:var(--acc)}" +
-  "ab-table th[data-sort=desc]::after{content:' ▼';color:var(--acc)}";
+  "ab-table th[data-sort=desc]::after{content:' ▼';color:var(--acc)}" +
+  "ab-checklist{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);" +
+  "padding:var(--s2);margin:0 0 var(--s1)}" +
+  ".ab-check-count{font-size:var(--fs-caption);color:var(--sub);margin:0 0 var(--s1);font-variant-numeric:tabular-nums}" +
+  ".ab-check-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1)}" +
+  ".ab-check-row{display:flex;align-items:center;gap:var(--s1);cursor:pointer}" +
+  ".ab-check-row[data-done] .ab-check-text{text-decoration:line-through;color:var(--sub)}" +
+  "ab-slider{display:block;margin:0 0 var(--s2)}" +
+  ".ab-slider-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--s1)}" +
+  ".ab-slider-label{font-size:var(--fs-caption);color:var(--sub)}" +
+  ".ab-slider-val{font-weight:600;font-variant-numeric:tabular-nums}" +
+  ".ab-slider-range{width:100%;accent-color:var(--acc);cursor:pointer;padding:0;border:0;background:transparent}";
 
 /** Everything the widget page is styled with. */
 export const KIT_CSS = PLAIN + PARTS;

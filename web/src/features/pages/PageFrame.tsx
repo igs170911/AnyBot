@@ -1,8 +1,17 @@
-import { Check, Code2, Copy, Download, Eye, RotateCcw } from "lucide-react";
+import {
+  BookmarkPlus,
+  Check,
+  Code2,
+  Copy,
+  Download,
+  Eye,
+  RotateCcw,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { PageDetail } from "../../lib/api/pages";
 import { copyText } from "../../lib/clipboard";
+import { memoryApi } from "../../lib/memoryApi";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import { useThemeName } from "../../ui/markdown/diagram/tokens";
@@ -13,10 +22,26 @@ import {
   THEME_TYPE,
 } from "../../ui/markdown/widget/srcdoc";
 import { Select } from "../../ui/Select";
+import { saving } from "../../ui/toastStore";
 import "./pages.css";
 
 const MAX_SEND_TEXT = 2000;
 const SEND_GAP_MS = 1500;
+
+function extractPageText(page: PageDetail): string {
+  const parts: string[] = [];
+  if (page.summary.trim()) parts.push(page.summary.trim());
+  const doc = new DOMParser().parseFromString(page.code, "text/html");
+  for (const el of doc.querySelectorAll("script,style")) el.remove();
+  const text = (doc.body.textContent ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+  if (text) parts.push(text);
+  parts.push(`Page: #/pages/${page.id} (v${page.version})`);
+  return parts.join("\n\n");
+}
 
 function downloadHtml(title: string, html: string) {
   const safe = (title || "page").replace(/[^\w\u4e00-\u9fff-]+/g, "_");
@@ -49,6 +74,7 @@ export function PageFrame({
   sendRef.current = onSend;
   const [showSource, setShowSource] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savedNote, setSavedNote] = useState(false);
   const [pickedVersion, setPickedVersion] = useState(String(page.version));
   const theme = useThemeName();
 
@@ -133,6 +159,23 @@ export function PageFrame({
               void copyText(page.code).then(() => {
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          />
+          <IconButton
+            icon={savedNote ? Check : BookmarkPlus}
+            label={t(savedNote ? "pages.savedNote" : "pages.saveAsNote")}
+            onClick={() => {
+              void saving(() =>
+                memoryApi.create(
+                  page.title,
+                  extractPageText(page),
+                  page.bot_id ?? undefined,
+                ),
+              ).then((ok) => {
+                if (!ok) return;
+                setSavedNote(true);
+                window.setTimeout(() => setSavedNote(false), 1800);
               });
             }}
           />

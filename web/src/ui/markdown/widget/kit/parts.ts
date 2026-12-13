@@ -196,27 +196,64 @@ export function kitParts(win: Window): void {
     pick(null);
   });
 
-  // interactive table wrapper: optional search box and clickable column sorting
+  // interactive table wrapper: optional search box, clickable column sorting and CSV export
   define("ab-table", (el) => {
     const table = el.querySelector("table");
     if (!table) return;
     const tbody = table.tBodies[0] ?? table;
     const rows = () =>
       [...tbody.querySelectorAll("tr")].filter((r) => !r.querySelector("th"));
-    if (el.hasAttribute("search")) {
-      const input = h("input", {
-        type: "search",
-        class: "ab-table-search",
-        placeholder: el.getAttribute("placeholder") || "Filter...",
-      }) as HTMLInputElement;
-      input.addEventListener("input", () => {
-        const q = input.value.trim().toLowerCase();
-        for (const r of rows()) {
-          const text = (r.textContent ?? "").toLowerCase();
-          r.hidden = q !== "" && !text.includes(q);
-        }
-      });
-      el.prepend(input);
+    const hasSearch = el.hasAttribute("search");
+    const hasExport = el.hasAttribute("export");
+    if (hasSearch || hasExport) {
+      const tools = h("div", { class: "ab-table-tools" });
+      if (hasSearch) {
+        const input = h("input", {
+          type: "search",
+          class: "ab-table-search",
+          placeholder: el.getAttribute("placeholder") || "Filter...",
+        }) as HTMLInputElement;
+        input.addEventListener("input", () => {
+          const q = input.value.trim().toLowerCase();
+          for (const r of rows()) {
+            const text = (r.textContent ?? "").toLowerCase();
+            r.hidden = q !== "" && !text.includes(q);
+          }
+        });
+        tools.append(input);
+      }
+      if (hasExport) {
+        const btn = h("button", { type: "button", class: "ab-table-export" }, [
+          "CSV",
+        ]);
+        btn.addEventListener("click", () => {
+          const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
+          const head = [...table.querySelectorAll("thead th")].map((c) =>
+            esc((c.textContent ?? "").trim()),
+          );
+          const body = rows()
+            .filter((r) => !r.hidden)
+            .map((r) =>
+              [...r.cells]
+                .map((c) => esc((c.textContent ?? "").trim()))
+                .join(","),
+            );
+          const csv =
+            "\uFEFF" +
+            (head.length ? [head.join(","), ...body] : body).join("\n");
+          const url = URL.createObjectURL(
+            new Blob([csv], { type: "text/csv;charset=utf-8" }),
+          );
+          const a = h("a", {
+            href: url,
+            download: "table.csv",
+          }) as HTMLAnchorElement;
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+        tools.append(btn);
+      }
+      el.prepend(tools);
     }
     if (el.hasAttribute("sort")) {
       const ths = [...table.querySelectorAll("thead th")];
@@ -258,5 +295,70 @@ export function kitParts(win: Window): void {
         });
       });
     }
+  });
+
+  // interactive checklist: click items to toggle done state with live counter (0 token)
+  define("ab-checklist", (el) => {
+    const items = [...el.querySelectorAll("li")];
+    if (!items.length) return;
+    const count = h("div", { class: "ab-check-count" });
+    const list = h("ul", { class: "ab-check-list" });
+    const update = () => {
+      const done = list.querySelectorAll("input:checked").length;
+      count.textContent = `${done} / ${items.length}`;
+    };
+    for (const li of items) {
+      const checked = li.hasAttribute("done");
+      const box = h("input", { type: "checkbox" }) as HTMLInputElement;
+      box.checked = checked;
+      const text = h("span", { class: "ab-check-text" }, [
+        li.textContent ?? "",
+      ]);
+      const row = h("label", { class: "ab-check-row" }, [box, text]);
+      if (checked) row.setAttribute("data-done", "");
+      box.addEventListener("change", () => {
+        row.toggleAttribute("data-done", box.checked);
+        update();
+      });
+      list.append(h("li", {}, [row]));
+    }
+    el.replaceChildren(count, list);
+    update();
+  });
+
+  // interactive slider: shows live formatted value and dispatches input events for zero-token calculators
+  define("ab-slider", (el) => {
+    const label = el.getAttribute("label") ?? "";
+    const min = el.getAttribute("min") ?? "0";
+    const max = el.getAttribute("max") ?? "100";
+    const step = el.getAttribute("step") ?? "1";
+    const init = el.getAttribute("value") ?? min;
+    const unit = el.getAttribute("unit") ?? "";
+    const valEl = h("span", { class: "ab-slider-val" });
+    const input = h("input", {
+      type: "range",
+      class: "ab-slider-range",
+      min,
+      max,
+      step,
+      value: init,
+    }) as HTMLInputElement;
+    const show = () => {
+      const n = Number(input.value);
+      valEl.textContent = `${Number.isFinite(n) ? n.toLocaleString() : input.value}${unit}`;
+      el.setAttribute("value", input.value);
+    };
+    input.addEventListener("input", () => {
+      show();
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    el.replaceChildren(
+      h("div", { class: "ab-slider-head" }, [
+        h("span", { class: "ab-slider-label" }, [label]),
+        valEl,
+      ]),
+      input,
+    );
+    show();
   });
 }

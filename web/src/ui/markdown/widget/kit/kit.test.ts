@@ -196,6 +196,46 @@ describe("widget kit", () => {
     expect(vis).toEqual([false, true, false]);
   });
 
+  it("a_table_with_export_renders_a_csv_button", () => {
+    const box = put(
+      "<ab-table export><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></ab-table>",
+    );
+    expect(box.querySelector(".ab-table-export")?.textContent).toBe("CSV");
+  });
+
+  it("a_checklist_toggles_items_and_updates_the_live_counter", () => {
+    const box = put(
+      "<ab-checklist><li done>First</li><li>Second</li></ab-checklist>",
+    );
+    const count = box.querySelector(".ab-check-count");
+    const checks = [...box.querySelectorAll<HTMLInputElement>("input")];
+    expect(count?.textContent).toBe("1 / 2");
+    checks[1]?.click();
+    expect(count?.textContent).toBe("2 / 2");
+    expect(checks[1]?.closest(".ab-check-row")?.hasAttribute("data-done")).toBe(
+      true,
+    );
+  });
+
+  it("a_slider_shows_its_formatted_value_and_dispatches_input", () => {
+    const box = put(
+      '<ab-slider label="Rate" min="0" max="20" value="7" unit="%"></ab-slider>',
+    );
+    const slider = box.querySelector("ab-slider");
+    const range = box.querySelector<HTMLInputElement>("input[type=range]");
+    const val = box.querySelector(".ab-slider-val");
+    const onInput = vi.fn();
+    slider?.addEventListener("input", onInput);
+    expect(val?.textContent).toBe("7%");
+    if (range) {
+      range.value = "12";
+      range.dispatchEvent(new Event("input"));
+    }
+    expect(val?.textContent).toBe("12%");
+    expect(slider?.getAttribute("value")).toBe("12");
+    expect(onInput).toHaveBeenCalledTimes(1);
+  });
+
   // each part is copied into the widget page as text: it must run there with nothing from this module
   it("the_kit_runs_from_its_source_text_inside_a_widget_page", async () => {
     const html =
