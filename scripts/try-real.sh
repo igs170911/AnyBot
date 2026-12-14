@@ -29,7 +29,13 @@ stop() {
   fi
   pid=$(cat "$pidf")
   # only the AnyBot this script started: its command line names our data folder
-  if ! tr '\0' ' ' <"/proc/$pid/cmdline" | grep -qF -- "--data $data"; then
+  if [ "$(uname)" = Darwin ]; then
+    cmd=$(ps -ww -p "$pid" -o command=) || return 1
+  else
+    cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline") || return 1
+    cmd=${cmd% }
+  fi
+  if [[ "$cmd" != *" --data $data" ]]; then
     echo "try-real: PID $pid is not the copy's AnyBot; not stopping it" >&2
     exit 1
   fi
