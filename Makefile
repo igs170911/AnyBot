@@ -179,13 +179,13 @@ package-mac:
 	$(MAKE) desktop-build
 	sh scripts/native/mac.sh
 
-.PHONY: package-deb package-deb-desktop
-package-deb:
+.PHONY: package-deb package-deb-desktop package-rpm package-rpm-desktop
+package-deb package-rpm:
 	@test "$$(uname)" = Linux
 	$(MAKE) release
-	sh scripts/native/deb.sh server
+	sh scripts/native/deb.sh server $(if $(findstring rpm,$@),rpm,deb)
 
-package-deb-desktop:
+package-deb-desktop package-rpm-desktop:
 	@test "$$(uname)" = Linux
 	$(MAKE) desktop-build
-	sh scripts/native/deb.sh desktop
+	sh scripts/native/deb.sh desktop $(if $(findstring rpm,$@),rpm,deb)

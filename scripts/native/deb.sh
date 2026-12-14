@@ -2,7 +2,7 @@
 set -eu
 [ "$(uname)" = Linux ] || exit 1
 version=$(node -p 'require("./desktop/tauri.conf.json").version')
-arch=$(dpkg --print-architecture)
+
 mkdir -p target/native
 root=$(mktemp -d "$PWD/target/native/deb.XXXXXX")
 trap 'rm -rf "$root"' EXIT
@@ -105,6 +105,11 @@ else
   sed -i '/^\[Unit\]/a PartOf=graphical-session.target' "$root/usr/lib/systemd/$scope/anybot-native-hand.service"
 fi
 sh -n "$root/usr/bin/anybot"
+if [ "${2:-deb}" = rpm ]; then
+  sh scripts/native/rpm.sh "$root" "$package" "$version" "$conflicts"
+  exit 0
+fi
+arch=$(dpkg --print-architecture)
 cat > "$root/DEBIAN/control" <<EOF
 Package: $package
 Version: $version

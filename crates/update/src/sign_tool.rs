@@ -50,6 +50,17 @@ pub fn run(args: &[String]) -> Result<String, String> {
     };
     let text = release_text(&release);
     let sig = sign(&key, &text).map_err(|e| e.to_string())?;
+    if let Some(required) = opts.get("require-key") {
+        if *required != "release" || version != crate::CURRENT {
+            return Err("expected the current release version and release key".into());
+        }
+        crate::Signed {
+            text: text.clone(),
+            sig: sig.clone(),
+        }
+        .open(&[crate::keys::RELEASE])
+        .map_err(|e| e.to_string())?;
+    }
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     std::fs::write(out.join("latest.json"), &text).map_err(|e| e.to_string())?;
     std::fs::write(out.join("latest.json.sig"), &sig).map_err(|e| e.to_string())?;
@@ -143,6 +154,24 @@ mod tests {
             &spec,
         ]))
         .unwrap();
+        let refused = d.join("not-released");
+        assert!(
+            run(&s(&[
+                "--key",
+                key.to_str().unwrap(),
+                "--version",
+                crate::CURRENT,
+                "--base",
+                "https://example.test",
+                "--out",
+                refused.to_str().unwrap(),
+                "--require-key",
+                "release",
+                &spec,
+            ]))
+            .is_err()
+        );
+        assert!(!refused.exists());
         let signed = Signed {
             text: std::fs::read_to_string(out.join("latest.json")).unwrap(),
             sig: std::fs::read_to_string(out.join("latest.json.sig")).unwrap(),

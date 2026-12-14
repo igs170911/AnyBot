@@ -20,6 +20,7 @@ Name: "login"; Description: "Start AnyBot at sign in"
 Name: "shortcut"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
+Source: "..\..\target\native\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 Source: "..\..\target\release\anybot.exe"; DestDir: "{app}"; DestName: "anybot-host.exe"; Flags: ignoreversion
 Source: "..\..\target\desktop\release\anybot-desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "anybot.cmd"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,6 +39,28 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\anybot-desktop.exe"; Description: "Open AnyBot"; Flags: postinstall nowait skipifsilent
 
 [Code]
+function HasRuntime(Root: Integer): Boolean;
+var
+  Version: String;
+begin
+  Result := RegQueryStringValue(Root,
+    'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+    'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Result := '';
+  if HasRuntime(HKLM32) or HasRuntime(HKCU) then exit;
+  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
+  if not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install',
+      '', SW_HIDE, ewWaitUntilTerminated, Code) or
+      not (HasRuntime(HKLM32) or HasRuntime(HKCU)) then
+    Result := 'WebView2 Runtime is required. Check your connection or install it offline and retry.';
+end;
+
 procedure ChangePath(Add: Boolean);
 var
   Current, Folder, Marker: String;
