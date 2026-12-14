@@ -14,6 +14,12 @@ export const update: Messages["update"] = {
   install: "Update",
   installing: "Updating…",
   confirmTitle: "Update to {version}?",
+  packageConfirm:
+    "AnyBot will verify the installer and back up your data. Complete installation on the host and restart AnyBot.",
+  packageReady:
+    "The installer opened on the host. Restart AnyBot after installation. Installer saved to {path}",
+  packageLinux:
+    "Verified package saved to {path} on the host. Install it with your system package manager.",
   confirmBody:
     "A backup is made first, then the new version takes over and AnyBot restarts; work in progress goes on after the restart.",
   failed: "The update failed; the version before is back ({why})",

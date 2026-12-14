@@ -7,6 +7,7 @@
 mod hands;
 #[cfg(test)]
 mod hands_tests;
+pub(crate) mod native;
 #[cfg(test)]
 mod tests;
 
@@ -95,6 +96,7 @@ pub(crate) async fn status(db: &Db) -> Value {
         .is_some_and(|v| anybot_update::newer(v, CURRENT));
     json!({
         "current": CURRENT,
+        "package": native::current(),
         "source_set": !source(db).await.is_empty(),
         "auto_check": setting(db, "update.auto_check").await.as_bool().unwrap_or(true),
         "checked": checked,
@@ -157,7 +159,10 @@ impl From<Error> for Refused {
 
 /// Put the latest release in place of `exe`: checked, run once, a backup
 /// first, the program before kept; the caller then restarts. The version put in place.
-pub(crate) async fn install(db: &Db, run: &crate::runtime::Run) -> Result<String, Refused> {
+pub(crate) async fn install(
+    db: &Db,
+    run: &crate::runtime::Run,
+) -> Result<(String, Option<PathBuf>), Refused> {
     let Some(_one) = run.try_updating() else {
         return Err(Refused::Busy);
     };
@@ -167,6 +172,14 @@ pub(crate) async fn install(db: &Db, run: &crate::runtime::Run) -> Result<String
     let (signed, release) = check(db, false).await?;
     if !anybot_update::newer(&release.version, CURRENT) {
         return Err(Refused::None);
+    }
+    if let Some(kind) = native::kind(&exe) {
+        let package = native::download(&updates_dir(db), &release, kind).await?;
+        crate::backup::back_up(db, false)
+            .await
+            .map_err(Refused::Backup)?;
+        native::open(&package)?;
+        return Ok((release.version, Some(package)));
     }
     let file = program_for(db, (&signed, &release), anybot_update::platform()).await?;
     anybot_update::check_runs(&file, &release.version).await?;
@@ -185,7 +198,7 @@ pub(crate) async fn install(db: &Db, run: &crate::runtime::Run) -> Result<String
         backup: Some(made.info.path.display().to_string()),
     };
     anybot_update::write_pending(&updates, &pending).map_err(|e| Error::Replace(e.to_string()))?;
-    Ok(release.version)
+    Ok((release.version, None))
 }
 
 /// After the server started: write down how the last update went.
@@ -256,8 +269,16 @@ impl OtherJob for DailyCheck {
     fn run(&self) -> BoxFuture<'static, ()> {
         let db = self.db.clone();
         Box::pin(async move {
-            if let Err(e) = check(&db, true).await {
-                eprintln!("the daily update check failed: {e}");
+            match check(&db, true).await {
+                Err(e) => eprintln!("the daily update check failed: {e}"),
+                Ok((_, release)) if anybot_update::newer(&release.version, CURRENT) => {
+                    if let Some(kind) = native::current()
+                        && let Err(e) = native::download(&updates_dir(&db), &release, kind).await
+                    {
+                        eprintln!("package download failed: {e}");
+                    }
+                }
+                Ok(_) => {}
             }
         })
     }

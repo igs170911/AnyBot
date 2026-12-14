@@ -189,7 +189,14 @@ pub(crate) async fn sha_of_file(path: &Path) -> Option<String> {
 /// The program of `entry` in `dir`: the one already there when its checksum
 /// matches, otherwise downloaded now and checked.
 pub async fn fetch_file(entry: &FileEntry, dir: &Path) -> Result<PathBuf> {
-    let name = format!("anybot-{}-{}", entry.os, entry.arch);
+    let suffix = match entry.os.as_str() {
+        "macos-pkg" => ".pkg",
+        "windows-setup" => ".exe",
+        "linux-deb" | "linux-desktop-deb" => ".deb",
+        "linux-rpm" | "linux-desktop-rpm" => ".rpm",
+        _ => "",
+    };
+    let name = format!("anybot-{}-{}{suffix}", entry.os, entry.arch);
     let path = dir.join(&name);
     if sha_of_file(&path)
         .await

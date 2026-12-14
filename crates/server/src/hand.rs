@@ -240,12 +240,14 @@ async fn paired_or_saved(
 /// The host's version comes over the same connection and is checked here (FR-set-27).
 fn with_update(hand: Hand, dir: &Path, host_name: String) -> Hand {
     match std::env::current_exe() {
-        Ok(exe) => hand.with_self_update(Arc::new(crate::update::HandUpdate {
-            dir: dir.to_path_buf(),
-            exe,
-            host_name,
-        })),
-        Err(_) => hand,
+        Ok(exe) if crate::update::native::kind(&exe).is_none() => {
+            hand.with_self_update(Arc::new(crate::update::HandUpdate {
+                dir: dir.to_path_buf(),
+                exe,
+                host_name,
+            }))
+        }
+        _ => hand,
     }
 }
 

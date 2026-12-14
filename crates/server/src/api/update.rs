@@ -45,7 +45,7 @@ async fn check(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
 
 /// Put the newer version in place and start again as it (the answer goes out first).
 async fn install(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let to = crate::update::install(state.db(), state.run())
+    let (to, package) = crate::update::install(state.db(), state.run())
         .await
         .map_err(|r| match r {
             Refused::Busy => ApiError::clash("update_busy"),
@@ -53,6 +53,11 @@ async fn install(State(state): State<AppState>) -> Result<Json<Value>, ApiError>
             Refused::Backup(e) => e.into(),
             Refused::Update(e) => update_error(&e),
         })?;
+    if let Some(path) = package {
+        return Ok(Json(
+            json!({ "restarting": false, "to": to, "package": path }),
+        ));
+    }
     state.run().request_restart();
     Ok(Json(json!({ "restarting": true, "to": to })))
 }

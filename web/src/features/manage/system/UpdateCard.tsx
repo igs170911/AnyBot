@@ -81,6 +81,7 @@ export function UpdateCard() {
   const [checking, setChecking] = useState(false);
   const [asking, setAsking] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [installer, setInstaller] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
@@ -113,6 +114,12 @@ export function UpdateCard() {
     setInstalling(true);
     setError("");
     try {
+      if (s?.package) {
+        const result = await api.installUpdate();
+        setInstaller(result.package ?? "");
+        setInstalling(false);
+        return;
+      }
       await restartAndReturn(
         (url) => window.location.assign(url),
         () => window.location.reload(),
@@ -176,6 +183,16 @@ export function UpdateCard() {
                 >
                   {installing ? t("update.installing") : t("update.install")}
                 </Button>
+                {installer ? (
+                  <Note>
+                    {t(
+                      s.package?.startsWith("linux-")
+                        ? "update.packageLinux"
+                        : "update.packageReady",
+                      { path: installer },
+                    )}
+                  </Note>
+                ) : null}
                 {error ? (
                   <p className="error" role="alert">
                     {error}
@@ -195,7 +212,7 @@ export function UpdateCard() {
             onClick: () => void install(),
           }}
         >
-          <p>{t("update.confirmBody")}</p>
+          <p>{t(s.package ? "update.packageConfirm" : "update.confirmBody")}</p>
         </Dialog>
       ) : null}
     </div>

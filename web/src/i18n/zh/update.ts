@@ -12,6 +12,11 @@ export const update = {
   install: "更新",
   installing: "更新中…",
   confirmTitle: "更新到 {version}？",
+  packageConfirm:
+    "會驗證完整安裝包並備份資料。請在主機上完成安裝，再重新啟動 AnyBot。",
+  packageReady:
+    "已在主機開啟安裝程式。完成後請重新啟動 AnyBot。安裝包位置為 {path}",
+  packageLinux: "安裝包已驗證並存到主機的 {path}。請使用系統套件管理員安裝。",
   confirmBody:
     "會先備份一次，再換成新版並重新啟動；進行中的工作重新啟動後接著做。",
   failed: "更新失敗，已經回到原本的版本（{why}）",

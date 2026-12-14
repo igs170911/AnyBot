@@ -57,6 +57,30 @@ describe("UpdateCard", () => {
     );
   });
 
+  it("shows the verified package location without restarting a managed host", async () => {
+    const path = "/var/lib/anybot/updates/installer/anybot.deb";
+    fakeApi({
+      "GET /system/update": { ...newer, package: "linux-deb" },
+      "POST /system/update/install": {
+        restarting: false,
+        to: "0.2.0",
+        package: path,
+      },
+    });
+    render(<UpdateCard />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("update.install") }),
+    );
+    expect(await screen.findByText(t("update.packageConfirm"))).toBeTruthy();
+    const buttons = screen.getAllByRole("button", {
+      name: t("update.install"),
+    });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(
+      await screen.findByText(t("update.packageLinux", { path })),
+    ).toBeTruthy();
+  });
+
   // FR-set-26: installs only when asked, after saying a backup comes first
   it("asks_before_updating_and_then_installs", async () => {
     const api = fakeApi({
