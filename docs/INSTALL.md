@@ -43,7 +43,7 @@ Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）�
 
 macOS 和 Windows 安裝時請先離開舊版，完成後在新終端機輸入 `anybot` 開啟 App。初次開啟選擇這台電腦，即可使用本機主機與已授權的工具。操作另一台電腦仍要配對。Mac 登入項目只為安裝當下登入的使用者設定。
 
-Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟動的桌面，在登入後啟動。伺服器版使用獨立帳號與 `/var/lib/anybot`，不會搬移個人資料。先在受信任網路完成首次密碼設定。兩版都可用 `anybot logs` 看日誌，伺服器版用 `sudo anybot restart` 重啟。若先前用 install.sh 安裝，先移除舊的使用者服務與捷徑，避免它們優先於系統套件。尚未提供 APT 套件庫。
+Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟動的桌面，在登入後啟動。伺服器版用 `sudo dpkg -i`、`sudo apt install` 或圖形安裝程式安裝時，會用安裝者自己的帳號執行，資料在 `~/.local/share/anybot`，所以看得到這台已經登入好的 Claude Code、Codex、Gemini 等；直接用 root 安裝則用獨立帳號 `anybot` 與 `/var/lib/anybot`。之後要換帳號用 `sudo anybot run-as <帳號>`（舊資料會複製過去，不會刪除）。兩版的服務都會帶上使用者登入 shell 的 PATH 和 `~/.local/bin`、nvm 等常見位置。先在受信任網路完成首次密碼設定。兩版都可用 `anybot logs` 看日誌，伺服器版用 `sudo anybot restart` 重啟。若先前用 install.sh 安裝，先移除舊的使用者服務與捷徑，避免它們優先於系統套件。尚未提供 APT 套件庫。
 
 ### 手腳常駐與更新
 

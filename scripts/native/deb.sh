@@ -8,6 +8,8 @@ root=$(mktemp -d "$PWD/target/native/deb.XXXXXX")
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/DEBIAN" "$root/usr/bin"
 install -Dm755 target/release/anybot "$root/usr/lib/anybot/anybot-host"
+# every service starts through it, so the host finds the person's own programs (Claude Code…)
+install -m755 scripts/native/anybot-run "$root/usr/lib/anybot/anybot-run"
 case "$1" in
 server)
   package=anybot
@@ -23,7 +25,7 @@ User=anybot
 StateDirectory=anybot
 StateDirectoryMode=0700
 WorkingDirectory=/var/lib/anybot
-ExecStart=/usr/lib/anybot/anybot-host --data /var/lib/anybot
+ExecStart=/usr/lib/anybot/anybot-run --data /var/lib/anybot
 Restart=on-failure
 RestartSec=5
 [Install]
@@ -37,9 +39,9 @@ if ! getent passwd anybot >/dev/null; then
   adduser --system --group --no-create-home --home /var/lib/anybot anybot
 fi
 [ "$(id -u anybot)" != 0 ] && [ "$(getent passwd anybot | cut -d: -f6)" = /var/lib/anybot ] || exit 1
-systemctl daemon-reload
-if [ -z "${2:-}" ]; then systemctl enable --now anybot.service
-else systemctl try-restart anybot.service anybot-native-hand.service; fi
+# installed with sudo: run as that person (anybot run-as), with their sign-ins and programs
+if [ -z "${2:-}" ]; then /usr/bin/anybot __installed fresh
+else /usr/bin/anybot __installed upgrade; fi
 SCRIPT
   cat > "$root/DEBIAN/prerm" <<'SCRIPT'
 #!/bin/sh
@@ -61,7 +63,7 @@ Description=AnyBot Desktop Host
 After=graphical-session-pre.target
 PartOf=graphical-session.target
 [Service]
-ExecStart=/usr/lib/anybot/anybot-host
+ExecStart=/usr/lib/anybot/anybot-run
 Restart=on-failure
 RestartSec=5
 UNIT
@@ -93,7 +95,7 @@ cat > "$root/usr/lib/systemd/$scope/anybot-native-hand.service" <<UNIT
 Description=AnyBot paired hand
 ConditionPathExists=$data/hand.json
 [Service]
-ExecStart=/usr/lib/anybot/anybot-host join --data $data
+ExecStart=/usr/lib/anybot/anybot-run join --data $data
 Restart=on-failure
 RestartSec=5
 [Install]
