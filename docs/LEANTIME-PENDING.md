@@ -675,3 +675,11 @@ Leantime 可連線但本機缺 API 金鑰。驗收 macOS pkg 展開核對 App、
 <p><b>驗證</b>：sign_tool 1 passed，非正式金鑰被拒絕。release_test.py 用真實 pkg 核對複製與重複拒絕，sh scripts/native/test.sh 通過。各次 commit 靜態檢查通過。</p>
 <p><b>commit</b>：9a59a99a</p>
 <p><b>卡住</b>：本機沒有 Linux / Windows 建置和登入環境，尚未實機安裝與重開機。缺 Apple、Windows 簽章身分、正式發行私鑰及更新來源。已驗 Mac 本機包，未覆蓋現有安裝、未送公證或上傳。</p>
+
+## 待搬 M6-聊天排版.1（給你驗收）
+<p>Leantime 本機缺金鑰。使用者截圖顯示長回答擠成一段。驗收長回答分段且文字、程式碼不變，桌機及手機驗證 see-how.spec.ts。</p>
+<p><b>改了</b>：Reply、chat.css、Markdown、remarkReading、Reply.reading.test.tsx、see-how.spec.ts。</p>
+<p><b>決定</b>：只分聊天回答的頂層段落，原換行保留，過長時在句末加段距。避免改到原文、複製、程式碼、清單及其他頁面。沒有推測哪些句子可以隱藏。</p>
+<p><b>舊版對照</b>：本機無舊版，以使用者截圖與現有看過程行為為準。</p>
+<p><b>驗證</b>：改前兩項皆失敗，長文只有 1 段。改後含 fast-check 共 14 項通過，see-how.spec.ts 4 項通過，target/screens/reply-reading-1440.png 與 reply-reading-390.png 各 3 段正文及分行條件。真資料複本 Chrome 顯示 4 段、overflow false，已停止。check-fast 通過。</p>
+<p><b>commit</b>：c73ecf51</p>
