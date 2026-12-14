@@ -113,7 +113,8 @@ uninstall:
 DESKTOP_OUT := $(CURDIR)/target/desktop/release
 # where a Mac's build is put (make desktop MAC_APPS=<dir> to try it elsewhere)
 MAC_APPS ?= /Applications
-desktop: desktop-deps release
+.PHONY: desktop-build
+desktop-build: desktop-deps release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
 ifeq ($(shell uname),Darwin)
@@ -122,6 +123,10 @@ ifeq ($(shell uname),Darwin)
 	# hash), so the switches the user turned on in System Settings still count after a rebuild
 	codesign --force -s - --identifier com.anybot.desktop.host -r='designated => identifier "com.anybot.desktop.host"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
 	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
+endif
+
+desktop: desktop-build
+ifeq ($(shell uname),Darwin)
 	# put it in 應用程式 as "AnyBot" (an older AnyBot.app there is replaced; a leftover "AnyBot 2.app" removed); without
 	# the rights to /Applications, in the user's own ~/Applications
 	@apps="$(MAC_APPS)"; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
@@ -166,3 +171,21 @@ stop:
 # Write web/src/lib/generated/*.ts from the Rust types (a test fails when they are out of date).
 gen-types:
 	cargo run -q -p anybot-app --bin gen-types
+
+.PHONY: package-mac
+package-mac:
+	@test "$$(uname)" = Darwin
+	mkdir -p target/native
+	$(MAKE) desktop-build
+	sh scripts/native/mac.sh
+
+.PHONY: package-deb package-deb-desktop
+package-deb:
+	@test "$$(uname)" = Linux
+	$(MAKE) release
+	sh scripts/native/deb.sh server
+
+package-deb-desktop:
+	@test "$$(uname)" = Linux
+	$(MAKE) desktop-build
+	sh scripts/native/deb.sh desktop

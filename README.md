@@ -30,6 +30,21 @@
 
 一台電腦就能開始。想讓同一個 Bot 操作另一台電腦時，才需要把那台電腦配對成「手腳」。
 
+## 原生安裝包（開發預覽）
+
+從原始碼打包時，在相應平台執行下表指令。成品在 `target/native/`，打包不會安裝或啟動服務。使用成品的電腦不需要 Rust 或 Node.js。
+
+| 平台 | 開發者打包 | 使用者安裝 |
+| --- | --- | --- |
+| macOS | `make package-mac` | 雙擊對應架構的 `.pkg`，安裝到啟動磁碟。僅供本機測試，尚未公證 |
+| Debian / Ubuntu 桌面 | `make package-deb-desktop` | 在成品目錄執行 `sudo apt install ./anybot-desktop_*.deb`，從選單開啟 |
+| Debian / Ubuntu 伺服器 | `make package-deb` | 在成品目錄執行 `sudo apt install ./anybot_*.deb`，用 `anybot status` 確認開機常駐 |
+| Windows | Inno Setup 6 的 ISCC.exe 加入 PATH 後執行 `.\\scripts\\native\\windows.ps1` | 雙擊 `AnyBot-Setup.exe`，需 WebView2 Runtime |
+
+macOS 和 Windows 安裝時請先離開舊版，完成後在新終端機輸入 `anybot` 開啟 App。初次開啟選擇這台電腦，即可使用本機主機與已授權的工具。操作另一台電腦仍要配對。Mac 登入項目只為安裝當下登入的使用者設定。
+
+Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟動的桌面，在登入後啟動。伺服器版使用獨立帳號與 `/var/lib/anybot`，不會搬移個人資料。先在受信任網路完成首次密碼設定。兩版都可用 `anybot logs` 看日誌，伺服器版用 `sudo anybot restart` 重啟。若先前用 install.sh 安裝，先移除舊的使用者服務與捷徑，避免它們優先於系統套件。尚未提供 APT 套件庫。
+
 <a id="agent"></a>
 ## 給安裝助手（Agent）
 
