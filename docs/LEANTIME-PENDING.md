@@ -645,3 +645,33 @@ Leantime 可連線但本機缺 API 金鑰。驗收 macOS pkg 展開核對 App、
 <p><b>驗證</b>：make package-mac 產生 44 MB AnyBot-arm64.pkg。展開後 cmp 兩個執行檔、codesign --verify --deep --strict、plutil、sh scripts/native/test.sh 和 commit 靜態檢查通過。</p>
 <p><b>commit</b>：72f26810</p>
 <p><b>卡住</b>：尚未實際覆蓋本機安裝或驗證登入，缺 Linux 與 Windows 原生測試環境。尚未做發行簽章、公證、套件庫及遠端手腳常駐。</p>
+
+## 待搬 M6-安裝.2～5（待跨平台與正式發行驗收）
+<p>Leantime 缺本機金鑰。完成條件：安裝版的 join 和主機資料分離、登入或開機復原、簽章更新走原生安裝包，補 RPM 與發行入口，跑相關測試、重新建置 pkg。排除 APT 套件庫。決定沿用既有配對與更新驗證。卡住兩次驗共同假設，15 分鐘記錄阻礙。</p>
+<p><b>改了</b>：app、server 的配對，desktop 啟動與 scripts/native 三平台入口。</p>
+<p><b>決定</b>：安裝版交作業系統啟動手腳，獨立資料夾避免主機鎖定，配對碼只用一次。</p>
+<p><b>舊版對照</b>：沿用 hand.rs 配對與 Saved。舊版不在本機。</p>
+<p><b>驗證</b>：cargo test -p anybot-app --test join native_service 真實主機收到兩次上線。server hand:: 3 項、desktop local:: 4 項及安裝腳本檢查通過。</p>
+<p><b>commit</b>：8297b120</p>
+
+### 待搬 M6-安裝.3
+<p><b>改了</b>：server/update、api/update、hand、update/fetch、網頁 UpdateCard、API 型別、兩語系與測試。</p>
+<p><b>決定</b>：排程預抓整包，明確確認後再備份、開啟安裝程式，Linux 交管理員。原生手腳隨套件更新，避免覆寫簽章內的執行檔。</p>
+<p><b>舊版對照</b>：沿用 FR-set-26 的簽章及備份，舊版不在本機。</p>
+<p><b>驗證</b>：server update:: 14 項、update fetch:: 5 項、UpdateCard 6 項通過。首次 e2e 與打包重建 dist 撞期，分開後 update.spec.ts 2 passed。Mac 以 Python fcntl.flock 鎖住原有描述符。截圖 target/screens/update-card-1440.png、update-card-390.png、target/native/real-update-card.png。</p>
+<p><b>commit</b>：203a0d7d</p>
+
+### 待搬 M6-安裝.4
+<p><b>改了</b>：scripts/try-real.sh、scripts/native/try-real-test.sh。</p>
+<p><b>決定</b>：在 Mac 用 ps 比對複本路徑才停 PID。</p>
+<p><b>舊版對照</b>：原腳本只支援 Linux /proc。</p>
+<p><b>驗證</b>：修前複本能登入但 stop 報 /proc 不存在。修後以 Mac 真資料複本啟動和停止成功。再從 pkg 解出主機，版本 0.1.0，Chrome 顯示更新卡，API 回 macos-pkg，測完停止。</p>
+<p><b>commit</b>：f7caf180</p>
+
+### 待搬 M6-安裝.5
+<p><b>改了</b>：Makefile、README、scripts/native、update/sign_tool。</p>
+<p><b>決定</b>：RPM 與 DEB 共用啟動設定，Windows 建置檢查 WebView2 來源簽章，發行清單須用對應內建公鑰的私鑰，不上傳。不建 APT 套件庫。</p>
+<p><b>舊版對照</b>：沿用 sign-release，舊版不在本機。</p>
+<p><b>驗證</b>：sign_tool 1 passed，非正式金鑰被拒絕。release_test.py 用真實 pkg 核對複製與重複拒絕，sh scripts/native/test.sh 通過。各次 commit 靜態檢查通過。</p>
+<p><b>commit</b>：9a59a99a</p>
+<p><b>卡住</b>：本機沒有 Linux / Windows 建置和登入環境，尚未實機安裝與重開機。缺 Apple、Windows 簽章身分、正式發行私鑰及更新來源。已驗 Mac 本機包，未覆蓋現有安裝、未送公證或上傳。</p>
