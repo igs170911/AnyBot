@@ -83,3 +83,44 @@ for (const [w, h] of [
     }
   });
 }
+
+test("long replies keep the original lines and separate complete sentences", async ({
+  page,
+  context,
+}) => {
+  const text = [
+    "我查了號牌標售公告，也對照了下載的試算表。這份表只列出重複號牌，沒有完整的標售底價，所以還要核對官方公告。車種只看「電動自小客」，其他車種不列入。",
+    "查詢時，先把管轄單位改為全國，再把車牌類別設成電動自小客。部分資料雖然也列出相同的車牌字首，但起標日期不同，不能直接算進這次結果。",
+    "還有一點要注意，公告日期和起標日期是兩個欄位。如果只用公告日期篩選，會把其他梯次一起算進來。以下只保留已經確認車種及起標時間的資料。",
+    "\n\n**查詢條件**\n起標日期：12 月 15 日\n車種：電動自小客",
+  ].join("");
+  const svc = await loopService((s) =>
+    s.results
+      ? { say: text }
+      : { call: [{ name: "now", args: {} }], say: "我先核對日期。" },
+  );
+  await login(context);
+  const bot = await loopBot(context, "號牌查詢", svc);
+  try {
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("只看電動自小客就好");
+    await page.getByLabel("訊息").press("Enter");
+    const reply = page.locator(".reply .text").last();
+    await expect(reply).toContainText("車種：電動自小客");
+    const blocks = reply.locator(".md > p");
+    expect(await blocks.count()).toBeGreaterThanOrEqual(4);
+    await expect(blocks.last()).toHaveCSS("white-space", "pre-line");
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await reply.scrollIntoViewIfNeeded();
+      expect(await spills(page)).toEqual([]);
+      await page.screenshot({ path: `${SCREENS}/reply-reading-${width}.png` });
+    }
+  } finally {
+    await context.request.delete(`/api/bots/${bot}`);
+    await svc.stop();
+  }
+});

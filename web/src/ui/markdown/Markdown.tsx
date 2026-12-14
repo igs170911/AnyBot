@@ -29,6 +29,7 @@ import { diagramKind } from "./diagram/kind";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
 import { MENTION_HREF, remarkMention } from "./remarkMention";
+import { remarkReading } from "./remarkReading";
 import { Table, Th } from "./Table";
 import { Widget } from "./widget/Widget";
 import { WidgetDrawing } from "./widget/WidgetDrawing";
@@ -202,6 +203,8 @@ export const Markdown = memo(function Markdown(props: {
   text: string;
   /** The text is still arriving. */
   streaming?: boolean;
+  /** Give long chat answers paragraph breaks without editing their source. */
+  reading?: boolean;
 }): ReactNode {
   const { text, streaming = false } = props;
   const rendered = useMemo(() => wrapLooseWidgets(text), [text]);
@@ -229,6 +232,7 @@ export const Markdown = memo(function Markdown(props: {
             remarkAlert,
             mention,
             ...(math?.remark ?? []),
+            ...(props.reading ? [remarkReading] : []),
           ]}
           rehypePlugins={math?.rehype}
           components={parts}

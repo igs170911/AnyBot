@@ -40,6 +40,15 @@
   overflow-wrap: anywhere;
 }
 
+.reply-live > .md > p,
+.reply .text > .md > p {
+  white-space: pre-line;
+}
+
+.reply .text > .md > p + p {
+  margin-top: 1em;
+}
+
 .versions {
   display: inline-flex;
   align-items: center;
