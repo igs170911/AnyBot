@@ -1,0 +1,60 @@
+# How to Install
+
+[Back to README](../README.en.md) · [繁體中文](INSTALL.md)
+
+```mermaid
+flowchart TD
+  start{"How do you want to install?"} -->|have the source code, Mac or Linux| src["sh install.sh app<br/>fills in what is missing, builds the host and desktop app"]
+  start -->|got an installer| pkg{"Which platform?"}
+  pkg --> mac[".pkg → double-click"]
+  pkg --> deb[".deb → sudo apt install"]
+  pkg --> rpm[".rpm → sudo dnf install"]
+  pkg --> win["AnyBot-Setup.exe → double-click"]
+  start -->|just one executable| bin["make release<br/>target/release/anybot"]
+  start -->|make this computer a hand| hand["anybot join host pairing-code"]
+```
+
+## install.sh options
+
+| Command | What it does |
+|---|---|
+| `sh install.sh app` | Make this computer a host, with the desktop app (same as `make install`; `make uninstall` removes it) |
+| `sh install.sh hands <host> <pairing-code>` | Make this computer a hand |
+| `sh install.sh needs` | Only install the tools that are needed |
+| `sh install.sh --print` | Print this computer's state as JSON, change nothing |
+| `--dry-run` | Only show what it would do |
+| `--yes` | Stop asking for confirmation each time |
+| `--bin <executable>` / `--from <release-url>` | Use an existing executable, or download from a release source (reads the same `latest.json` as auto-update, and checks SHA-256) |
+
+Linux: "AnyBot" appears in the app menu, the host runs in the background (starts at login), and you get the `anybot` command. Mac: "AnyBot" goes into Applications. Windows uses `install.ps1`.
+`make desktop` builds only the desktop app (`AnyBot.app` on Mac, `anybot-desktop` on Linux) in `target/desktop/release/`, with the host program `anybot-host` next to it. If no AnyBot is running on this computer, the desktop app starts it by itself.
+The list of needed tools is in `crates/core/src/needs.rs`. After you change it, run `make gen-types` to update that section in `install.sh`.
+
+## Native installers (developer preview)
+
+When packaging from source, run the command in the table on the matching platform. The output is in `target/native/`. Packaging does not install or start any service. A computer that uses the output does not need Rust or Node.js.
+
+| Platform | Developer packaging | User install |
+| --- | --- | --- |
+| macOS | `make package-mac` | Double-click the `.pkg` for your architecture. It installs to the startup disk. For local testing only. Not notarized yet |
+| Debian / Ubuntu desktop | `make package-deb-desktop` | In the output folder, run `sudo apt install ./anybot-desktop_*.deb`, then open it from the menu |
+| Debian / Ubuntu server | `make package-deb` | In the output folder, run `sudo apt install ./anybot_*.deb`, then use `anybot status` to confirm it runs at boot |
+| Windows | Add Inno Setup 6's ISCC.exe to PATH, then run `.\\scripts\\native\\windows.ps1` | Double-click `AnyBot-Setup.exe`. If WebView2 is missing, it is installed over the network |
+
+On macOS and Windows, remove the old version before installing. When it finishes, type `anybot` in a new terminal to open the app. On first launch, choose this computer. Then you can use the local host and the tools you have allowed. Using another computer still needs pairing. The Mac login item is set only for the user who was logged in during install.
+
+For Linux, pick one of the two packages. Both need systemd. The desktop package needs a desktop that supports XDG autostart, and it starts after login. The server package uses its own account and `/var/lib/anybot`. It does not move personal data. Do the first password setup on a trusted network. With both, `anybot logs` shows the logs. With the server package, `sudo anybot restart` restarts it. If you installed with install.sh before, remove the old user service and shortcuts first, so they do not take priority over the system package. There is no APT repository yet.
+
+### Hands that keep running, and updates
+
+On the host, open "Manage → Machines" to get the pairing command. On the installed computer, run `anybot join <host> <pairing-code>`. On the Linux server package, add `sudo`. After pairing works, you can close the terminal. It reconnects by itself: with a LaunchAgent on macOS, systemd on Linux, and a login item on Windows (tick "start at login" during Windows install). Desktop control still needs the user to be logged in and to give permission. Pairing data is kept apart from the Host. The old foreground mode with `--data` still works.
+
+- On macOS and Linux, `anybot hand-status` checks it, `anybot hand-stop` stops it and cancels auto-start, and `anybot join` brings it back with the old pairing. Stop the hand before you remove the app. On Windows, you can turn off AnyBot Hand in Startup apps.
+- For a Fedora desktop, use `make package-rpm-desktop`. For a server, use `make package-rpm`. You need rpmbuild. Install the output with `sudo dnf install ./<file>.rpm`. If there is no package manager, use the single file `target/release/anybot` made by `make release`. The single file does not register a service by itself.
+- After you set an update source and turn on the daily check, the host downloads the matching new installer by itself. It checks the Ed25519 signature, size, and SHA-256. After you confirm the update, it backs up first. On Mac and Windows, the host opens the installer. On Linux, it shows the verified local path, and an admin installs it with apt or dnf. After the update, log in again or restart the service. A standalone executable keeps its own update and rollback. An installed hand updates along with the local package.
+
+### For publishers
+
+- For an official Mac release, use `sh scripts/native/sign-mac.sh <app-signing-identity> <installer-signing-identity> <notarization-profile-name>`. It sends the build to Apple for notarization and checks the ticket. For Windows, use `scripts/native/windows.ps1 -CertificateThumbprint <thumbprint> -TimestampUrl <timestamp-url>`. It needs signtool from the Windows SDK. The Windows build downloads and checks Microsoft's WebView2 installer tool. If the target computer lacks the runtime, it installs it over the network.
+- Each platform builds its own architecture on its own build machine. Put the same-version outputs together, then run `python3 -I scripts/native/release.py <update-source-HTTPS-url> <type>:<arch>:<file> ...`. You can add `--notes-zh` and `--notes-en` to point at release notes. The types are `macos-pkg`, `windows-setup`, `linux-deb`, `linux-desktop-deb`, `linux-rpm`, `linux-desktop-rpm`. For a single file, use `linux`, `windows`, `macos`. The architecture is `aarch64` or `x86_64`.
+- The tool reads the release private key that is already on this computer, and checks that it matches the public key inside the program. The output goes to `target/native/feed-<version>/`. Publish the version folder first, then the list and its signature. The tool never uploads by itself.

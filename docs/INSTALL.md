@@ -1,0 +1,61 @@
+# 安裝方式
+
+[回 README](../README.md) · [English](INSTALL.en.md)
+
+```mermaid
+flowchart TD
+  start{"你要怎麼裝？"} -->|有原始碼、Mac 或 Linux| src["sh install.sh app<br/>缺什麼自己補、建好主機和桌面程式"]
+  start -->|拿到安裝包| pkg{"哪個平台？"}
+  pkg --> mac[".pkg → 雙擊"]
+  pkg --> deb[".deb → sudo apt install"]
+  pkg --> rpm[".rpm → sudo dnf install"]
+  pkg --> win["AnyBot-Setup.exe → 雙擊"]
+  start -->|只要一個執行檔| bin["make release<br/>target/release/anybot"]
+  start -->|這台當手腳| hand["anybot join 主機 配對碼"]
+```
+
+## install.sh 的選項
+
+| 指令 | 做什麼 |
+|---|---|
+| `sh install.sh app` | 這台當主機，含桌面程式（同 `make install`，`make uninstall` 移除） |
+| `sh install.sh hands <主機> <配對碼>` | 這台當手腳 |
+| `sh install.sh needs` | 只補需要的工具 |
+| `sh install.sh --print` | 用 JSON 印出這台的狀況，不動手 |
+| `--dry-run` | 只看會做什麼 |
+| `--yes` | 不再一一確認 |
+| `--bin <執行檔>`／`--from <發行網址>` | 用現成的執行檔，或從發行來源下載（讀和自動更新同一份 `latest.json`，核對 SHA-256） |
+
+Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 用 `install.ps1`。
+`make desktop` 只建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），在 `target/desktop/release/`，旁邊放主機程式 `anybot-host`：這台沒有 AnyBot 在跑時，桌面程式會自己啟動它。
+需要的工具清單在 `crates/core/src/needs.rs`，改了要跑 `make gen-types` 更新 `install.sh` 裡那一段。
+
+## 原生安裝包（開發預覽）
+
+從原始碼打包時，在相應平台執行下表指令。成品在 `target/native/`，打包不會安裝或啟動服務。使用成品的電腦不需要 Rust 或 Node.js。
+
+| 平台 | 開發者打包 | 使用者安裝 |
+| --- | --- | --- |
+| macOS | `make package-mac` | 雙擊對應架構的 `.pkg`，安裝到啟動磁碟。僅供本機測試，尚未公證 |
+| Debian / Ubuntu 桌面 | `make package-deb-desktop` | 在成品目錄執行 `sudo apt install ./anybot-desktop_*.deb`，從選單開啟 |
+| Debian / Ubuntu 伺服器 | `make package-deb` | 在成品目錄執行 `sudo apt install ./anybot_*.deb`，用 `anybot status` 確認開機常駐 |
+| Windows | Inno Setup 6 的 ISCC.exe 加入 PATH 後執行 `.\\scripts\\native\\windows.ps1` | 雙擊 `AnyBot-Setup.exe`，缺 WebView2 時會連網安裝 |
+
+macOS 和 Windows 安裝時請先離開舊版，完成後在新終端機輸入 `anybot` 開啟 App。初次開啟選擇這台電腦，即可使用本機主機與已授權的工具。操作另一台電腦仍要配對。Mac 登入項目只為安裝當下登入的使用者設定。
+
+Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟動的桌面，在登入後啟動。伺服器版使用獨立帳號與 `/var/lib/anybot`，不會搬移個人資料。先在受信任網路完成首次密碼設定。兩版都可用 `anybot logs` 看日誌，伺服器版用 `sudo anybot restart` 重啟。若先前用 install.sh 安裝，先移除舊的使用者服務與捷徑，避免它們優先於系統套件。尚未提供 APT 套件庫。
+
+### 手腳常駐與更新
+
+在主機的「管理 → 機器」取得配對指令，在已安裝的電腦執行 `anybot join <主機> <配對碼>`。Linux 伺服器版請加 `sudo`。配對成功後可關閉終端機。macOS 由 LaunchAgent、Linux 由 systemd、Windows 由登入項目恢復連線（Windows 安裝時需勾選登入啟動）。桌面操作仍需使用者登入並授權。配對資料與 Host 分開，舊版手動指定 `--data` 的前景模式仍可用。
+
+- macOS 和 Linux 用 `anybot hand-status` 查詢，`anybot hand-stop` 停止並取消自動啟動，`anybot join` 用原配對恢復。移除 App 前先停手腳。Windows 可在啟動應用程式停用 AnyBot Hand。
+- Fedora 桌面用 `make package-rpm-desktop`，伺服器用 `make package-rpm`，需要 rpmbuild。成品可用 `sudo dnf install ./檔名.rpm` 安裝。無套件管理員可用 `make release` 產生的單檔 `target/release/anybot`，單檔本身不會註冊服務。
+- 設定更新來源並開啟每天自動檢查後，主機會自動下載適用的新版安裝包，核對 Ed25519 簽章、大小和 SHA-256。確認更新後會先備份。Mac 和 Windows 在主機開啟安裝程式，Linux 顯示已驗證的本機路徑，由管理員用 apt 或 dnf 安裝。更新後重新登入或重啟服務。獨立執行檔保留原有更新和回退機制。安裝版手腳跟著本機套件更新。
+
+### 發行者
+
+- Mac 正式發行用 `sh scripts/native/sign-mac.sh <應用程式簽章身分> <安裝包簽章身分> <公證設定名稱>`，會送 Apple 公證並驗證票證。Windows 用 `scripts/native/windows.ps1 -CertificateThumbprint <指紋> -TimestampUrl <時間戳網址>`，需要 Windows SDK 的 signtool。Windows 建置會下載並驗證 Microsoft 的 WebView2 安裝工具，目標電腦缺執行環境時會連網補裝。
+- 每個平台在自己的建置機產出對應架構。把同版本成品集中後執行 `python3 -I scripts/native/release.py <更新來源HTTPS網址> <類型>:<架構>:<檔案> ...`，可加 `--notes-zh` 和 `--notes-en` 指向發行說明。類型有 `macos-pkg`、`windows-setup`、`linux-deb`、`linux-desktop-deb`、`linux-rpm`、`linux-desktop-rpm`，單檔用 `linux`、`windows`、`macos`。架構用 `aarch64` 或 `x86_64`。
+- 工具讀取本機既有的發行私鑰，驗證與程式內的公鑰相符。輸出在 `target/native/feed-版本/`。先發佈版本資料夾，再發布清單和簽章。工具不會自行上傳。
+
