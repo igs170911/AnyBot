@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+user=$(stat -f %Su /dev/console)
+case "$user" in root|loginwindow|_mbsetupuser) exit 0;; esac
+uid=$(id -u "$user")
+# Write only as the logged-in user, including on upgrades from install.sh.
+launchctl asuser "$uid" sudo -H -u "$user" /bin/sh -s <<'USER'
+set -eu
+agent="$HOME/Library/LaunchAgents/com.anybot.desktop.plist"
+mkdir -p "$(dirname "$agent")"
+cat > "$agent" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>com.anybot.desktop</string>
+<key>ProgramArguments</key><array>
+<string>/Applications/AnyBot.app/Contents/MacOS/anybot-desktop</string>
+<string>--background</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+PLIST
+open /Applications/AnyBot.app
+USER

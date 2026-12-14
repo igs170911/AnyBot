@@ -3,6 +3,7 @@ import type { UiSurfaceSpec } from "../uiSurface";
 
 export interface ProjectedSurface {
   surface: UiSurfaceSpec;
+  by_action?: Record<string, Record<string, unknown>>;
   state: Record<string, unknown>;
 }
 

@@ -15,6 +15,16 @@ mod tray;
 mod trust;
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--hand")) {
+        if let Some(dir) = std::env::args_os().nth(2) {
+            if let Err(e) = local::resume_hand(std::path::Path::new(&dir)) {
+                eprintln!("cannot resume hand: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     // asked by the shell itself in a new process: what macOS gives this app now
     if std::env::args().nth(1).as_deref() == Some(access::FLAG) {
         println!("{}", access::here().json());

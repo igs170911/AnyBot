@@ -215,6 +215,8 @@ fn the_render_note_names_every_part_of_the_widget_kit() {
         include_str!("../../../../web/src/ui/markdown/widget/kit/parts.ts"),
         include_str!("../../../../web/src/ui/markdown/widget/kit/interactive.ts"),
         include_str!("../../../../web/src/ui/markdown/widget/kit/chart.ts"),
+        include_str!("../../../../web/src/ui/markdown/widget/kit/fields.ts"),
+        include_str!("../../../../web/src/ui/markdown/widget/kit/extras.ts"),
     ]
     .concat();
     let defined: Vec<&str> = kit

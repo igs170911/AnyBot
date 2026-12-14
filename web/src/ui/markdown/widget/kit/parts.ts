@@ -68,6 +68,8 @@ export function kitParts(win: Window): void {
     const pick = (i: number) =>
       panes.forEach((p, j) => {
         (p as HTMLElement).hidden = i !== j;
+        p.setAttribute("role", "tabpanel");
+        bar.children[j]?.setAttribute("tabindex", i === j ? "0" : "-1");
         bar.children[j]?.setAttribute("aria-selected", String(i === j));
       });
     panes.forEach((p, i) => {
@@ -75,6 +77,19 @@ export function kitParts(win: Window): void {
         p.getAttribute("title") ?? String(i + 1),
       ]);
       b.addEventListener("click", () => pick(i));
+      b.addEventListener("keydown", (e) => {
+        const n = panes.length;
+        const next = new Map([
+          ["ArrowRight", (i + 1) % n],
+          ["ArrowLeft", (i + n - 1) % n],
+          ["Home", 0],
+          ["End", n - 1],
+        ]).get(e.key);
+        if (next === undefined) return;
+        e.preventDefault();
+        pick(next);
+        (bar.children[next] as HTMLElement)?.focus();
+      });
       bar.append(b);
     });
     el.prepend(bar);
@@ -92,7 +107,9 @@ export function kitParts(win: Window): void {
     el.setAttribute("tabindex", "0");
     const choose = () => {
       const say = el.getAttribute("send") ?? el.textContent?.trim() ?? "";
-      for (const c of el.ownerDocument.querySelectorAll("ab-choice"))
+      for (const c of el.parentElement?.querySelectorAll(
+        ":scope > ab-choice",
+      ) ?? [])
         c.removeAttribute("data-picked");
       el.setAttribute("data-picked", "");
       const bridge = (
@@ -159,7 +176,7 @@ export function kitParts(win: Window): void {
       }
     }
     if (!tags.length) return;
-    const allLabel = el.getAttribute("all") || "All";
+    const allLabel = el.getAttribute("all") || kit.words.all;
     const bar = h("div", { class: "ab-filter-bar", role: "group" });
     const btns: HTMLElement[] = [];
     const pick = (chosen: string | null) => {

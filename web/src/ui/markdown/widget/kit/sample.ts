@@ -37,6 +37,7 @@ export function kitSample(w: SampleWords): string {
     `<ab-chart type="bar" title="${esc(w.reach)}">${esc(JSON.stringify(reach))}</ab-chart>` +
     `<ab-steps><li done>${s1}</li><li now>${s2}</li><li>${s3}</li></ab-steps>` +
     `<h3>${esc(w.pick)}</h3>` +
+    `<ab-grid cols="2"><ab-stepper label="${esc(w.goal)}" min="1" value="18"></ab-stepper><ab-rating label="${esc(w.pick)}"></ab-rating></ab-grid>` +
     `<ab-grid cols="2">` +
     `<ab-choice title="${esc(w.v1)}" send="${esc(`${w.use}: ${w.v1}`)}">${esc(w.v1Body)}</ab-choice>` +
     `<ab-choice title="${esc(w.v2)}" send="${esc(`${w.use}: ${w.v2}`)}">${esc(w.v2Body)}</ab-choice>` +

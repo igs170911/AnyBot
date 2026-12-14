@@ -34,6 +34,7 @@ export interface UiSurfaceSpec {
   fallback_text: string;
   root: string;
   nodes: UiNodeSpec[];
+  actions?: { id: string; kind: string; label?: string }[];
   data?: Record<string, unknown>;
   source_refs?: { label: string; origin?: string; event_seq?: number | null }[];
 }
@@ -174,6 +175,14 @@ export function validateSurfaceClient(spec: unknown): UiSurfaceSpec | null {
       return null;
     ids.set(node.id, children);
   }
+  if (
+    s.actions !== undefined &&
+    (!Array.isArray(s.actions) ||
+      !s.actions.every(
+        (a) => a && typeof a.id === "string" && typeof a.kind === "string",
+      ))
+  )
+    return null;
   if (!validTree(s.root, ids)) return null;
   if (hasUnsafeValue(s.data) || hasUnsafeValue(s.nodes)) return null;
   return spec as UiSurfaceSpec;

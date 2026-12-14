@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+[ "$3" = / ] || { echo "Install on the startup disk." >&2; exit 1; }
+cli=/usr/local/bin/anybot
+if [ -e "$cli" ] || [ -L "$cli" ]; then
+  grep -qxF '# AnyBot Desktop launcher' "$cli" 2>/dev/null ||
+    { echo "Existing $cli belongs to another installation." >&2; exit 1; }
+fi

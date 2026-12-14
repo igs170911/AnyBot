@@ -23,7 +23,7 @@ export function kitInteractive(win: Window): void {
         const input = h("input", {
           type: "search",
           class: "ab-table-search",
-          placeholder: el.getAttribute("placeholder") || "Filter...",
+          placeholder: el.getAttribute("placeholder") || kit.words.filter,
         }) as HTMLInputElement;
         input.addEventListener("input", () => {
           const q = input.value.trim().toLowerCase();
@@ -39,29 +39,13 @@ export function kitInteractive(win: Window): void {
           "CSV",
         ]);
         btn.addEventListener("click", () => {
-          const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-          const head = [...table.querySelectorAll("thead th")].map((c) =>
-            esc((c.textContent ?? "").trim()),
+          const header = [...table.querySelectorAll("thead th")].map(
+            (c) => c.textContent ?? "",
           );
           const body = rows()
             .filter((r) => !r.hidden)
-            .map((r) =>
-              [...r.cells]
-                .map((c) => esc((c.textContent ?? "").trim()))
-                .join(","),
-            );
-          const csv =
-            "\uFEFF" +
-            (head.length ? [head.join(","), ...body] : body).join("\n");
-          const url = URL.createObjectURL(
-            new Blob([csv], { type: "text/csv;charset=utf-8" }),
-          );
-          const a = h("a", {
-            href: url,
-            download: "table.csv",
-          }) as HTMLAnchorElement;
-          a.click();
-          URL.revokeObjectURL(url);
+            .map((r) => [...r.cells].map((c) => c.textContent ?? ""));
+          kit.csv(header.length ? [header, ...body] : body);
         });
         tools.append(btn);
       }
@@ -160,10 +144,18 @@ export function kitInteractive(win: Window): void {
       valEl.textContent = `${Number.isFinite(n) ? n.toLocaleString() : input.value}${unit}`;
       el.setAttribute("value", input.value);
     };
-    input.addEventListener("input", () => {
+    input.name = el.getAttribute("name") ?? "";
+    if (label) input.setAttribute("aria-label", label);
+    input.addEventListener("input", (event) => {
       show();
-      el.dispatchEvent(new Event("input", { bubbles: true }));
+      if (!event.bubbles)
+        el.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    el.closest("ab-form, form")?.addEventListener(
+      "reset",
+      () => queueMicrotask(show),
+      true,
+    );
     el.replaceChildren(
       h("div", { class: "ab-slider-head" }, [
         h("span", { class: "ab-slider-label" }, [label]),
@@ -176,21 +168,30 @@ export function kitInteractive(win: Window): void {
 
   // interactive form: validates required fields, supports reset, prevents duplicate submits, sends via anybot.send
   define("ab-form", (el) => {
-    const form = h("form", { class: "ab-form", novalidate: "" });
+    const form = h("form", {
+      class: "ab-form",
+      novalidate: "",
+    }) as HTMLFormElement;
     while (el.firstChild) form.append(el.firstChild);
     const err = h("div", { class: "ab-form-err", role: "alert" });
     err.hidden = true;
     const submitBtn = h("button", { type: "submit", class: "primary" }, [
-      el.getAttribute("submit") || "Submit",
+      el.getAttribute("submit") || kit.words.submit,
     ]) as HTMLButtonElement;
     const resetBtn = h("button", { type: "reset" }, [
-      el.getAttribute("reset") || "Reset",
+      el.getAttribute("reset") || kit.words.reset,
     ]);
     const actions = h("div", { class: "ab-form-actions" }, [
       submitBtn,
       resetBtn,
     ]);
     form.append(err, actions);
+    // A sandbox without allow-forms blocks native submission before the submit event.
+    // Keep native button/Enter handling and run only the local event handler.
+    submitBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    });
     let sent = false;
     form.addEventListener("input", () => {
       sent = false;
@@ -210,28 +211,45 @@ export function kitInteractive(win: Window): void {
           HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
         >("input[name],select[name],textarea[name]"),
       ];
-      const missing: string[] = [];
-      const data: Record<string, string> = {};
+      const missing = new Set<string>();
+      const data = new Map<string, string[]>();
       for (const f of fields) {
-        const val =
-          f instanceof HTMLInputElement && f.type === "checkbox"
-            ? f.checked
-              ? "true"
-              : ""
-            : f.value.trim();
-        if (f.hasAttribute("required") && !val) missing.push(f.name);
-        else data[f.name] = val;
+        if (f.matches(":disabled") || !f.name) continue;
+        if (!f.validity.valid || (f.required && !f.value.trim()))
+          missing.add(f.name);
+        if (f instanceof HTMLInputElement) {
+          if (
+            ["file", "password", "button", "submit", "reset", "image"].includes(
+              f.type,
+            )
+          )
+            continue;
+          if (f.hasAttribute("data-switch") && !f.checked) {
+            data.set(f.name, ["false"]);
+            continue;
+          }
+          if ((f.type === "radio" || f.type === "checkbox") && !f.checked)
+            continue;
+        }
+        const values = data.get(f.name) ?? [];
+        if (f instanceof HTMLSelectElement) {
+          for (const opt of f.selectedOptions)
+            if (!opt.matches(":disabled")) values.push(opt.value.trim());
+        } else if (f.type === "checkbox" && !f.hasAttribute("value"))
+          values.push("true");
+        else values.push(f.value.trim());
+        data.set(f.name, values);
       }
-      if (missing.length) {
-        err.textContent = `Required: ${missing.join(", ")}`;
+      if (missing.size) {
+        err.textContent = `${kit.words.invalid}: ${[...missing].join(", ")}`;
         err.hidden = false;
         return;
       }
       sent = true;
       submitBtn.disabled = true;
       const prefix = el.getAttribute("send") ?? "";
-      const summary = Object.entries(data)
-        .map(([k, v]) => `${k}=${v}`)
+      const summary = [...data]
+        .map(([k, v]) => `${k}=${v.join(" / ")}`)
         .join(", ");
       const bridge = (
         win as unknown as { anybot?: { send: (s: string) => void } }

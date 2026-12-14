@@ -125,6 +125,7 @@ export function Reply(props: {
       {parts.answer ? (
         <div className="text">
           <Markdown
+            reading
             text={parts.answer}
             streaming={shown.status === "running"}
           />

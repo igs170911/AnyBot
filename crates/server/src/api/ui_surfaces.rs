@@ -31,6 +31,7 @@ struct Projected {
     revision: u32,
     actions: Vec<(String, String)>,
     state: Value,
+    by_action: BTreeMap<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -118,10 +119,10 @@ fn apply_surface(map: &mut BTreeMap<String, Projected>, body: &Value) {
         .iter()
         .map(|a| (a.id.clone(), a.kind.as_str().to_owned()))
         .collect();
-    let prev_state = map
-        .get(&parsed.surface_id)
-        .map(|p| p.state.clone())
-        .unwrap_or_else(|| json!({}));
+    let (prev_state, by_action) = map
+        .remove(&parsed.surface_id)
+        .map(|p| (p.state, p.by_action))
+        .unwrap_or_else(|| (json!({}), BTreeMap::new()));
     map.insert(
         parsed.surface_id.clone(),
         Projected {
@@ -129,6 +130,7 @@ fn apply_surface(map: &mut BTreeMap<String, Projected>, body: &Value) {
             revision: parsed.revision,
             actions,
             state: prev_state,
+            by_action,
         },
     );
 }
@@ -144,6 +146,9 @@ fn apply_action(map: &mut BTreeMap<String, Projected>, body: &Value) {
         && let Some(payload) = body.get("payload")
     {
         entry.state = payload.clone();
+        if let Some(action) = body.get("action_id").and_then(Value::as_str) {
+            entry.by_action.insert(action.to_owned(), payload.clone());
+        }
     }
 }
 
@@ -187,6 +192,7 @@ async fn list(
             json!({
                 "surface": p.surface,
                 "state": p.state,
+                "by_action": p.by_action,
             })
         })
         .collect();

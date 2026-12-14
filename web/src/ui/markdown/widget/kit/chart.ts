@@ -209,25 +209,13 @@ export function kitChart(win: Window): void {
         ]);
         btn.addEventListener("click", () => {
           const vis = active();
-          const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-          const header = ["Label", ...vis.map((s) => s.name || "Value")].map(
-            esc,
-          );
-          const rows = labels.map((l, i) =>
-            [l, ...vis.map((s) => String(s.values[i] ?? ""))]
-              .map(esc)
-              .join(","),
-          );
-          const csv = `\uFEFF${[header.join(","), ...rows].join("\n")}`;
-          const url = URL.createObjectURL(
-            new Blob([csv], { type: "text/csv;charset=utf-8" }),
-          );
-          const a = h("a", {
-            href: url,
-            download: "chart.csv",
-          }) as HTMLAnchorElement;
-          a.click();
-          URL.revokeObjectURL(url);
+          kit.csv([
+            ["Label", ...vis.map((s) => s.name || "Value")],
+            ...labels.map((l, i) => [
+              l,
+              ...vis.map((s) => String(s.values[i] ?? "")),
+            ]),
+          ]);
         });
         head.append(btn);
       }

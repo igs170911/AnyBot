@@ -20,6 +20,22 @@ pub const HOST_EXE: &str = "anybot-host.exe";
 const START_WAIT: Duration = Duration::from_secs(30);
 const STEP: Duration = Duration::from_millis(300);
 
+#[cfg(windows)]
+pub fn resume_hand(dir: &Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    if !dir.join("hand.json").is_file() {
+        return Ok(());
+    }
+    let host = std::env::current_exe()?.with_file_name(HOST_EXE);
+    Command::new(host)
+        .arg("join")
+        .arg("--data")
+        .arg(dir)
+        .creation_flags(0x0800_0000)
+        .spawn()?;
+    Ok(())
+}
+
 /// Where this computer's AnyBot answers.
 pub fn here() -> Option<Url> {
     Url::parse(&format!("http://127.0.0.1:{DEFAULT_PORT}/")).ok()

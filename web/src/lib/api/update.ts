@@ -25,6 +25,7 @@ export type UpdateResult = {
 /** The update card (FR-set-26), as `/api/system/update` reports it. */
 export type UpdateStatus = {
   current: string;
+  package?: string | null;
   source_set: boolean;
   auto_check: boolean;
   checked: UpdateCheck | null;
@@ -38,7 +39,7 @@ export const updateApi = {
   checkUpdate: () => request<UpdateStatus>("POST", "/system/update/check"),
   /** Back up, put the new version in place, start again as it. */
   installUpdate: () =>
-    request<{ restarting: boolean; to: string }>(
+    request<{ restarting: boolean; to: string; package?: string }>(
       "POST",
       "/system/update/install",
     ),

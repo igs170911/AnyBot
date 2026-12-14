@@ -18,6 +18,7 @@ export interface UiSurfaceViewProps {
   spec: unknown;
   fallbackText?: string;
   selection?: unknown;
+  selections?: Record<string, Record<string, unknown>>;
   onAction?: (actionId: string, payload: Record<string, unknown>) => void;
 }
 
@@ -219,11 +220,69 @@ function Panels({
   );
 }
 
+function SurfaceControl({
+  node,
+  saved,
+  onChange,
+}: {
+  node: UiNodeSpec;
+  saved: unknown;
+  onChange?: (value: unknown) => void;
+}) {
+  const props = node.props ?? {};
+  const [local, setLocal] = useState<unknown>(props.value);
+  const current = onChange ? (saved ?? props.value) : local;
+  const change = onChange ?? setLocal;
+  if (node.type === "checklist") {
+    const checked = Array.isArray(current) ? current : [];
+    const items = (props.items ?? []) as string[];
+    return (
+      <ul className="ui-surf-tasks">
+        {items.map((item) => (
+          <li key={item}>
+            <label>
+              <input
+                type="checkbox"
+                checked={checked.includes(item)}
+                onChange={(e) =>
+                  change(
+                    e.target.checked
+                      ? [...checked, item]
+                      : checked.filter((v) => v !== item),
+                  )
+                }
+              />
+              <span>{item}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const options = (props.options ??
+    (typeof props.label === "string" ? [props.label] : [])) as string[];
+  return (
+    <div className="ui-surf-table-tools">
+      {options.map((opt) => (
+        <Button
+          key={opt}
+          aria-pressed={current === opt}
+          variant="ghost"
+          onClick={() => change(opt)}
+        >
+          {opt}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function renderNode(
   node: UiNodeSpec,
   byId: Map<string, UiNodeSpec>,
   surface: UiSurfaceSpec,
   selection: unknown,
+  selections: UiSurfaceViewProps["selections"],
   onAction?: (actionId: string, payload: Record<string, unknown>) => void,
 ): ReactNode {
   const children = (node.children ?? [])
@@ -231,13 +290,23 @@ function renderNode(
     .filter((n): n is UiNodeSpec => n !== undefined)
     .map((child) => (
       <div key={child.id}>
-        {renderNode(child, byId, surface, selection, onAction)}
+        {renderNode(child, byId, surface, selection, selections, onAction)}
       </div>
     ));
 
   switch (node.type) {
     case "stack":
-      return <div className="ui-surf-stack">{children}</div>;
+      return (
+        <div
+          className={
+            node.props?.direction === "horizontal"
+              ? "ui-surf-table-tools"
+              : "ui-surf-stack"
+          }
+        >
+          {children}
+        </div>
+      );
     case "grid":
       return <div className="ui-surf-grid">{children}</div>;
     case "card":
@@ -272,44 +341,23 @@ function renderNode(
       return <LocalTable node={node} data={surface.data} />;
     case "calculator":
       return <LocalCalculator node={node} />;
-    case "choice": {
-      const options = Array.isArray(node.props?.options)
-        ? (node.props.options as string[])
-        : [];
-      const actionId =
+    case "choice":
+    case "checklist": {
+      const id =
         typeof node.props?.action_id === "string"
           ? node.props.action_id
           : node.id;
+      const kind = surface.actions?.find((a) => a.id === id)?.kind;
+      const local =
+        surface.actions !== undefined && (!kind || kind === "local");
       return (
-        <div className="ui-surf-table-tools">
-          {options.map((opt) => (
-            <Button
-              key={opt}
-              aria-pressed={selection === opt}
-              variant="ghost"
-              onClick={() => onAction?.(actionId, { value: opt })}
-            >
-              {opt}
-            </Button>
-          ))}
-        </div>
-      );
-    }
-    case "checklist": {
-      const items = Array.isArray(node.props?.items)
-        ? (node.props.items as string[])
-        : [];
-      return (
-        <ul className="ui-surf-tasks">
-          {items.map((item) => (
-            <li key={item}>
-              <label>
-                <input type="checkbox" />
-                <span>{item}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <SurfaceControl
+          node={node}
+          saved={selections ? selections[id]?.value : selection}
+          onChange={
+            local || !onAction ? undefined : (value) => onAction(id, { value })
+          }
+        />
       );
     }
     case "disclosure":
@@ -406,6 +454,7 @@ export function UiSurfaceView({
   spec,
   fallbackText,
   selection,
+  selections,
   onAction,
 }: UiSurfaceViewProps) {
   const valid = useMemo(() => validateSurfaceClient(spec), [spec]);
@@ -431,7 +480,7 @@ export function UiSurfaceView({
         <h3 className="ui-surf-title">{valid.title}</h3>
         <span className="ui-surf-badge">v{valid.revision}</span>
       </header>
-      {renderNode(root, byId, valid, selection, onAction)}
+      {renderNode(root, byId, valid, selection, selections, onAction)}
     </section>
   );
 }
