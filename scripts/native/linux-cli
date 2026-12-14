@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+host=/usr/lib/anybot/anybot-host
+if [ -x /usr/lib/anybot/anybot-desktop ]; then
+  scope=--user
+  unit=anybot2.service
+  hand="$HOME/.local/share/anybot-hand"
+else
+  scope=--system
+  unit=anybot.service
+  hand=/var/lib/anybot-hand
+fi
+case "${1:-}" in
+  --version) exec "$host" __anybot_version ;;
+  doctor)
+    "$host" __anybot_version
+    systemctl "$scope" is-active "$unit"
+    systemctl "$scope" show "$unit" -p MainPID -p NRestarts -p ExecMainStatus ;;
+  status|start|stop|restart) exec systemctl "$scope" "$1" "$unit" ;;
+  logs) exec journalctl "$scope" -u "$unit" -f ;;
+  hand-status) exec systemctl "$scope" status anybot-native-hand.service ;;
+  hand-stop) exec systemctl "$scope" disable --now anybot-native-hand.service ;;
+  join)
+    if [ "$#" = 3 ]; then
+      if [ "$scope" = --system ]; then
+        install -d -o anybot -g anybot -m 700 "$hand"
+        runuser -u anybot -- "$host" __anybot_pair "$2" "$3" "$hand"
+      else
+        "$host" __anybot_pair "$2" "$3" "$hand"
+      fi
+    elif [ "$#" != 1 ]; then
+      exec "$host" "$@"
+    fi
+    test -f "$hand/hand.json" || { echo 'Pair first: anybot join <host> <code>' >&2; exit 1; }
+    exec systemctl "$scope" enable --now anybot-native-hand.service ;;
+  reset-password)
+    if [ "$scope" = --system ]; then
+      exec runuser -u anybot -- "$host" reset-password --data /var/lib/anybot
+    fi
+    exec "$host" "$@" ;;
+  ''|--background)
+    if [ "$scope" = --system ]; then exec systemctl status "$unit"; fi
+    systemctl --user start "$unit"
+    exec /usr/lib/anybot/anybot-desktop "$@" ;;
+  *) exec "$host" "$@" ;;
+esac

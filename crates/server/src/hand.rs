@@ -118,6 +118,19 @@ fn keep_running(dir: &Path, host_name: &str) -> Option<String> {
     }
 }
 
+/// Pair for a native service. The service takes over only after the folder lock is released.
+pub async fn pair_service(dir: &Path, addr: &str, code: &str) -> Result<(), String> {
+    let db = Db::open(dir).map_err(|e| e.to_string())?;
+    let vault = Vault::for_data_dir(dir);
+    let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
+    let screen = crate::screen_here::backend_in(dir);
+    let caps = crate::screen_here::caps_now(engine.available(), screen.as_ref()).await;
+    pair(addr, code, &hostname(), caps, (&db, &vault, dir))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Pair with the host at `host` using `code` (when given), then stay connected
 /// and run the host's tools until `stop` resolves or the host sends this
 /// computer away. Messages go to the command line, so they are English.

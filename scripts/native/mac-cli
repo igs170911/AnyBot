@@ -1,0 +1,50 @@
+#!/bin/sh
+# AnyBot Desktop launcher
+set -eu
+app=/Applications/AnyBot.app
+host="$app/Contents/MacOS/anybot-host"
+hand="$HOME/Library/Application Support/AnyBot-Hand"
+label=com.anybot.desktop.hand
+domain=gui/$(id -u)
+agent="$HOME/Library/LaunchAgents/$label.plist"
+write_agent() {
+    plutil -create xml1 "$agent"
+    plutil -insert Label -string "$label" "$agent"
+    plutil -insert ProgramArguments -xml '<array/>' "$agent"
+    i=0
+    for arg in "$host" join --data "$hand"; do
+      plutil -insert "ProgramArguments.$i" -string "$arg" "$agent"
+      i=$((i+1))
+    done
+    plutil -insert RunAtLoad -bool true "$agent"
+    plutil -insert KeepAlive -xml '<dict><key>SuccessfulExit</key><false/></dict>' "$agent"
+    plutil -insert ThrottleInterval -integer 10 "$agent"
+    plutil -insert StandardErrorPath -string "$hand/hand.log" "$agent"
+}
+case "${1:-}" in
+  '') exec open "$app" ;;
+  --version) exec "$host" __anybot_version ;;
+  join)
+    if [ "$#" = 3 ]; then
+      "$host" __anybot_pair "$2" "$3" "$hand"
+    elif [ "$#" != 1 ]; then
+      exec "$host" "$@"
+    fi
+    test -f "$hand/hand.json" || { echo 'Pair first: anybot join <host> <code>' >&2; exit 1; }
+    mkdir -p "$(dirname "$agent")"
+    if launchctl print "$domain/$label" >/dev/null 2>&1; then
+      exec launchctl kickstart "$domain/$label"
+    fi
+    write_agent
+    exec launchctl bootstrap "$domain" "$agent" ;;
+  hand-status) exec launchctl print "$domain/$label" ;;
+  hand-stop)
+    if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
+    rm -f "$agent" ;;
+  status|doctor)
+    "$host" __anybot_version
+    codesign --verify --deep --strict "$app"
+    curl -fsS --max-time 3 http://127.0.0.1:7700/api/auth/state >/dev/null
+    echo 'Host ready on localhost:7700' ;;
+  *) exec "$host" "$@" ;;
+esac

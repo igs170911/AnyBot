@@ -39,23 +39,14 @@ fi
 [ "$(id -u anybot)" != 0 ] && [ "$(getent passwd anybot | cut -d: -f6)" = /var/lib/anybot ] || exit 1
 systemctl daemon-reload
 if [ -z "${2:-}" ]; then systemctl enable --now anybot.service
-else systemctl try-restart anybot.service; fi
+else systemctl try-restart anybot.service anybot-native-hand.service; fi
 SCRIPT
   cat > "$root/DEBIAN/prerm" <<'SCRIPT'
 #!/bin/sh
 set -eu
-if [ "$1" = remove ]; then systemctl disable --now anybot.service; fi
+if [ "$1" = remove ]; then systemctl disable --now anybot.service anybot-native-hand.service; fi
 SCRIPT
   chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm"
-  cat > "$root/usr/bin/anybot" <<'CLI'
-#!/bin/sh
-case "${1:-status}" in
-  status|start|stop|restart) exec systemctl "${1:-status}" anybot.service ;;
-  logs) exec journalctl -u anybot.service -f ;;
-  reset-password) exec runuser -u anybot -- /usr/lib/anybot/anybot-host reset-password --data /var/lib/anybot ;;
-  *) exec /usr/lib/anybot/anybot-host "$@" ;;
-esac
-CLI
   ;;
 desktop)
   package=anybot-desktop
@@ -74,18 +65,6 @@ ExecStart=/usr/lib/anybot/anybot-host
 Restart=on-failure
 RestartSec=5
 UNIT
-  cat > "$root/usr/bin/anybot" <<'CLI'
-#!/bin/sh
-set -eu
-case "${1:-}" in
-  status|start|stop|restart) exec systemctl --user "$1" anybot2.service ;;
-  logs) exec journalctl --user -u anybot2.service -f ;;
-  ''|--background)
-    systemctl --user start anybot2.service
-    exec /usr/lib/anybot/anybot-desktop "$@" ;;
-  *) exec /usr/lib/anybot/anybot-host "$@" ;;
-esac
-CLI
   cat > "$root/usr/share/applications/anybot.desktop" <<'ENTRY'
 [Desktop Entry]
 Type=Application
@@ -99,7 +78,32 @@ ENTRY
   ;;
 *) exit 1 ;;
 esac
-chmod 755 "$root/usr/bin/anybot"
+install -m 755 scripts/native/linux-cli "$root/usr/bin/anybot"
+if [ "$1" = server ]; then
+  scope=system
+  data=/var/lib/anybot-hand
+  target=multi-user.target
+else
+  scope=user
+  target=graphical-session.target
+  data=%h/.local/share/anybot-hand
+fi
+cat > "$root/usr/lib/systemd/$scope/anybot-native-hand.service" <<UNIT
+[Unit]
+Description=AnyBot paired hand
+ConditionPathExists=$data/hand.json
+[Service]
+ExecStart=/usr/lib/anybot/anybot-host join --data $data
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=$target
+UNIT
+if [ "$scope" = system ]; then
+  sed -i '/^\[Service\]/a User=anybot' "$root/usr/lib/systemd/$scope/anybot-native-hand.service"
+else
+  sed -i '/^\[Unit\]/a PartOf=graphical-session.target' "$root/usr/lib/systemd/$scope/anybot-native-hand.service"
+fi
 sh -n "$root/usr/bin/anybot"
 cat > "$root/DEBIAN/control" <<EOF
 Package: $package

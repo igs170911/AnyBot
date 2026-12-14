@@ -34,13 +34,38 @@ fn main() -> ExitCode {
         println!("{}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    match run(std::env::args_os().skip(1)) {
+    let result = if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == "__anybot_pair")
+    {
+        pair_service(&rest)
+    } else {
+        run(std::env::args_os().skip(1))
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {
             eprintln!("{msg}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn pair_service(args: &[std::ffi::OsString]) -> Result<(), String> {
+    let [addr, code, dir] = args else {
+        return Err("usage: anybot join <host> <code>".into());
+    };
+    let dir = std::path::absolute(dir).map_err(|e| e.to_string())?;
+    let opened = data_dir::open(&dir)?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(anybot_server::pair_service(
+            opened.path(),
+            &addr.to_string_lossy(),
+            &code.to_string_lossy(),
+        ))
 }
 
 fn run<I>(args: I) -> Result<(), String>

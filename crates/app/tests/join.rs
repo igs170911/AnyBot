@@ -191,6 +191,60 @@ mod real {
         host.wait().unwrap();
     }
 
+    // FR-mach-23: the native installer pairs once, then starts only with the saved folder.
+    #[tokio::test]
+    async fn native_service_resumes_twice_without_the_code() {
+        let host_dir = host_dir("service-host", free_port(), "183442").await;
+        let (mut host, mut out) = spawn(&[], &host_dir);
+        let mut banner = String::new();
+        out.read_line(&mut banner).unwrap();
+        let addr = format!("127.0.0.1:{}", banner.trim().rsplit(':').next().unwrap());
+        let hand_dir = dir("service-hand");
+        std::fs::create_dir_all(&hand_dir).unwrap();
+        std::fs::write(hand_dir.join("master.key"), "cd".repeat(32)).unwrap();
+        let pair = Command::new(ANYBOT)
+            .args(["__anybot_pair", &addr, "183442"])
+            .arg(&hand_dir)
+            .output()
+            .unwrap();
+        let db = Db::open(&host_dir).unwrap();
+        let mut seen = None;
+        let mut resumes = 0;
+        for _ in 0..2 {
+            let (mut hand, _out) = spawn(&["join"], &hand_dir);
+            let start = Instant::now();
+            let mut next = seen;
+            while next == seen && start.elapsed() < Duration::from_secs(8) {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                next = db
+                    .list_machines()
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .find(|m| !m.is_host)
+                    .and_then(|m| m.last_seen_ms);
+            }
+            if hand.try_wait().unwrap().is_none() {
+                term(&hand);
+            }
+            hand.wait().unwrap();
+            if next <= seen {
+                break;
+            }
+            seen = next;
+            resumes += 1;
+        }
+        term(&host);
+        host.wait().unwrap();
+        assert!(
+            pair.status.success(),
+            "{}",
+            String::from_utf8_lossy(&pair.stderr)
+        );
+        assert_eq!(resumes, 2);
+        assert!(!host_dir.join("hand.json").exists());
+    }
+
     #[test]
     fn an_unreachable_host_says_so() {
         let d = dir("join-unreachable");

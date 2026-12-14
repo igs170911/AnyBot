@@ -29,6 +29,8 @@ Name: "{userprograms}\AnyBot"; Filename: "{app}\anybot-desktop.exe"
 Name: "{userdesktop}\AnyBot"; Filename: "{app}\anybot-desktop.exe"; Tasks: shortcut
 
 [Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AnyBot Hand"; ValueData: """{app}\anybot-desktop.exe"" --hand ""{localappdata}\AnyBot-Hand"""; Flags: uninsdeletevalue; Tasks: login
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "AnyBot Hand"; Flags: deletevalue; Tasks: not login
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AnyBot"; ValueData: """{app}\anybot-desktop.exe"" --background"; Flags: uninsdeletevalue; Tasks: login
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "AnyBot"; Flags: deletevalue; Tasks: not login
 

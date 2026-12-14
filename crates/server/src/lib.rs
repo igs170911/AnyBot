@@ -45,7 +45,7 @@ pub use anybot_sandbox::{LAUNCH_ARG as SANDBOX_ARG, launch as sandbox_launch};
 pub use anybot_update::VERSION_ARG as UPDATE_VERSION_ARG;
 pub use api::ScanConfig;
 pub use auth::{ResetError, reset_password};
-pub use hand::join;
+pub use hand::{join, pair_service};
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
 pub use runtime::Run;

@@ -8,13 +8,7 @@ trap 'rm -rf "$work"' EXIT
 root=$work/root
 mkdir -p "$root/Applications" "$root/usr/local/bin"
 ditto "$app" "$root/Applications/AnyBot.app"
-cat > "$root/usr/local/bin/anybot" <<'CLI'
-#!/bin/sh
-# AnyBot Desktop launcher
-if [ "$#" -eq 0 ]; then exec open /Applications/AnyBot.app; fi
-exec /Applications/AnyBot.app/Contents/MacOS/anybot-host "$@"
-CLI
-chmod 755 "$root/usr/local/bin/anybot"
+install -m 755 scripts/native/mac-cli "$root/usr/local/bin/anybot"
 pkgbuild --analyze --root "$root" "$work/components.plist"
 plutil -replace 0.BundleIsRelocatable -bool false "$work/components.plist"
 out="$PWD/target/native/AnyBot-$(uname -m).pkg"
