@@ -5,7 +5,21 @@
  */
 
 /** What the kit puts on the widget's window for the other parts. */
+export type Words = Record<
+  | "submit"
+  | "reset"
+  | "filter"
+  | "invalid"
+  | "all"
+  | "prev"
+  | "next"
+  | "less"
+  | "more"
+  | "retry",
+  string
+>;
 export type Kit = {
+  words: Words;
   /** An HTML element with attributes and children. */
   h: (
     tag: string,
@@ -72,6 +86,18 @@ export function kitBase(win: Window): void {
       );
     });
   (win as KitWindow).abKit = {
+    words: (win as Window & { abWords?: Words }).abWords ?? {
+      submit: "Submit",
+      reset: "Reset",
+      filter: "Filter...",
+      invalid: "Required",
+      all: "All",
+      prev: "Previous",
+      next: "Next",
+      less: "Decrease",
+      more: "Increase",
+      retry: "Not sent",
+    },
     h,
     svg,
     color: (i) => `var(${COLORS[i % COLORS.length]})`,

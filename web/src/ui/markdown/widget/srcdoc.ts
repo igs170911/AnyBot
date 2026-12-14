@@ -1,3 +1,5 @@
+import { t } from "../../../i18n";
+import type { Words } from "./kit/base";
 /** The page a widget runs in: its CSP, the app theme as CSS variables, the bridge script and the kit. */
 import { KIT_CSS, KIT_SCRIPT } from "./kit/kit";
 
@@ -89,10 +91,22 @@ var v=e.data.vars||{};for(var k in v)document.documentElement.style.setProperty(
 
 /** The whole document for the iframe's `srcdoc`. */
 export function buildSrcdoc(html: string, vars: Vars): string {
+  const words: Words = {
+    prev: t("ui.md.prev"),
+    next: t("ui.md.next"),
+    submit: t("ui.md.widgetSubmit"),
+    reset: t("ui.md.widgetReset"),
+    filter: t("ui.md.widgetFilter"),
+    invalid: t("ui.md.widgetInvalid"),
+    all: t("ui.md.widgetAll"),
+    less: t("ui.md.widgetLess"),
+    more: t("ui.md.widgetMore"),
+    retry: t("ui.md.widgetRetry"),
+  };
   return (
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
     `<style>:root{${declarations(vars)}}${BASE_CSS}${KIT_CSS}</style>` +
-    `<script>${BRIDGE}\n${KIT_SCRIPT}</script></head><body>${html}</body></html>`
+    `<script>${BRIDGE}\nwindow.abWords=${JSON.stringify(words).replaceAll("<", "\\u003c")};\n${KIT_SCRIPT}</script></head><body>${html}</body></html>`
   );
 }
