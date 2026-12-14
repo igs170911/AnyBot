@@ -637,3 +637,11 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 ### 待搬 M6-體驗 批次驗收（1，卡住）
 <p><b>驗證</b>：前端 345 檔 1882 項通過。使用系統 Brave 和暫時設定跑 ui-surface.spec.ts，真伺服器 1 項通過。截圖在 target/screens/。各提交 check-fast 通過。README 同步一鍵書籤位置。</p>
 <p><b>卡住</b>：Leantime 缺 API 金鑰。make check-all 在安裝測試中斷，已分批重測修復項目。缺 husky 設定、真資料複本來源、flock 與預設瀏覽器，尚未完成真模型、真桌面、全套端對端（含 messages.spec.ts）、真資料試用和覆蓋率驗收。Brave 元件預覽只驗排版及操作，未驗模型產出。</p>
+## 待搬 M6-安裝.1 原生安裝包（待跨平台驗收）
+Leantime 可連線但本機缺 API 金鑰。驗收 macOS pkg 展開核對 App、主機、登入項目與 CLI，Linux deb 與 Windows 安裝腳本分平台驗證。決定沿用現有桌面程式，不改使用者目前安裝。兩種修法失敗先查共同假設，卡住 15 分鐘記錄原因。
+<p><b>改了</b>：Makefile、README.md、scripts/native/</p>
+<p><b>決定</b>：打包和安裝分開。沿用桌面首次選擇及本機工具權限。Debian 桌面、伺服器套件互斥，Windows 用 Inno Setup 6 打包，免讓使用者自行編譯。</p>
+<p><b>舊版對照</b>：本機無舊版，參考 install.sh、install.ps1 和 desktop/src/local.rs。</p>
+<p><b>驗證</b>：make package-mac 產生 44 MB AnyBot-arm64.pkg。展開後 cmp 兩個執行檔、codesign --verify --deep --strict、plutil、sh scripts/native/test.sh 和 commit 靜態檢查通過。</p>
+<p><b>commit</b>：72f26810</p>
+<p><b>卡住</b>：尚未實際覆蓋本機安裝或驗證登入，缺 Linux 與 Windows 原生測試環境。尚未做發行簽章、公證、套件庫及遠端手腳常駐。</p>
