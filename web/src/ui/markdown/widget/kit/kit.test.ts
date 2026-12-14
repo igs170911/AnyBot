@@ -286,16 +286,9 @@ describe("widget kit", () => {
   });
 
   it("a_table_exports_csv_and_sorts_by_keyboard", () => {
-    const createUrl = vi
-      .spyOn(URL, "createObjectURL")
-      .mockReturnValue("blob:csv");
-    const revokeUrl = vi
-      .spyOn(URL, "revokeObjectURL")
+    const post = vi
+      .spyOn(window, "postMessage")
       .mockImplementation(() => undefined);
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, "click")
-      .mockImplementation(() => undefined);
-
     const box = put(
       "<ab-table sort export><table><thead><tr><th>Name</th><th>Score</th></tr></thead>" +
         "<tbody><tr><td>B</td><td>10</td></tr><tr><td>A</td><td>2</td></tr></tbody></table></ab-table>",
@@ -311,9 +304,18 @@ describe("widget kit", () => {
     expect(ths[0]?.getAttribute("data-sort")).toBe("asc");
 
     box.querySelector<HTMLButtonElement>(".ab-table-export")?.click();
-    expect(createUrl).toHaveBeenCalledTimes(1);
-    expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(revokeUrl).toHaveBeenCalledWith("blob:csv");
+    expect(post).toHaveBeenCalledWith(
+      {
+        type: "anybot-widget",
+        kind: "csv",
+        rows: [
+          ["Name", "Score"],
+          ["A", "2"],
+          ["B", "10"],
+        ],
+      },
+      "*",
+    );
     vi.restoreAllMocks();
   });
 

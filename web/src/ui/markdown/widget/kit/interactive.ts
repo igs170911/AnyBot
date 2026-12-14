@@ -39,29 +39,13 @@ export function kitInteractive(win: Window): void {
           "CSV",
         ]);
         btn.addEventListener("click", () => {
-          const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-          const head = [...table.querySelectorAll("thead th")].map((c) =>
-            esc((c.textContent ?? "").trim()),
+          const header = [...table.querySelectorAll("thead th")].map(
+            (c) => c.textContent ?? "",
           );
           const body = rows()
             .filter((r) => !r.hidden)
-            .map((r) =>
-              [...r.cells]
-                .map((c) => esc((c.textContent ?? "").trim()))
-                .join(","),
-            );
-          const csv =
-            "\uFEFF" +
-            (head.length ? [head.join(","), ...body] : body).join("\n");
-          const url = URL.createObjectURL(
-            new Blob([csv], { type: "text/csv;charset=utf-8" }),
-          );
-          const a = h("a", {
-            href: url,
-            download: "table.csv",
-          }) as HTMLAnchorElement;
-          a.click();
-          URL.revokeObjectURL(url);
+            .map((r) => [...r.cells].map((c) => c.textContent ?? ""));
+          kit.csv(header.length ? [header, ...body] : body);
         });
         tools.append(btn);
       }

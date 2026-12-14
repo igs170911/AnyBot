@@ -108,3 +108,29 @@ describe("widget fence", () => {
     expect(done.container.querySelector("iframe")).not.toBeNull();
   });
 });
+
+it("offers CSV outside the sandbox only for a focused frame and explicit confirmation", () => {
+  const { frame, win } = setup();
+  const data = {
+    type: "anybot-widget",
+    kind: "csv",
+    rows: [
+      ["name", "amount"],
+      ["A", "-2"],
+    ],
+  };
+  post(win, data);
+  expect(document.querySelector(".widget-download")).toBeNull();
+  frame.focus();
+  post(win, data);
+  expect(document.querySelector(".widget-download")).toBeTruthy();
+});
+
+it("exports text only, quotes formulas and keeps negative numbers numeric", async () => {
+  const { widgetCsv } = await import("./exportCsv");
+  expect(widgetCsv([[" =SUM(A1)", "-1.5", "a,b"]])).toBe(
+    '\uFEFF\'=SUM(A1),-1.5,"a,b"',
+  );
+  expect(widgetCsv([[42]])).toBeNull();
+  expect(widgetCsv([["a".repeat(2000001)]])).toBeNull();
+});

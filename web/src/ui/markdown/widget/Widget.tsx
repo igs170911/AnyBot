@@ -1,7 +1,10 @@
 /** An interactive answer block: model-written HTML in a sandboxed, network-less iframe. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../../i18n";
+import { Button } from "../../Button";
 import { DiagramFrame } from "../diagram/Frame";
 import { useThemeName } from "../diagram/tokens";
+import { saveCsv, widgetCsv } from "./exportCsv";
 import { buildSrcdoc, MESSAGE_TYPE, readVars, THEME_TYPE } from "./srcdoc";
 import { useWidgetActions } from "./WidgetActions";
 import "./widget.css";
@@ -12,6 +15,8 @@ export const MAX_TEXT = 2000;
 export const SEND_GAP_MS = 1500;
 
 export function Widget({ code }: { code: string }) {
+  const t = useT();
+  const [csv, setCsv] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const actions = useWidgetActions();
   const send = useRef(actions?.send);
@@ -30,6 +35,10 @@ export function Widget({ code }: { code: string }) {
         const h = Number((d as { h?: unknown }).h);
         if (Number.isFinite(h) && h >= 0)
           setHeight(Math.min(Math.ceil(h), MAX_HEIGHT));
+      } else if (d.kind === "csv") {
+        if (document.activeElement !== frame.current) return;
+        const prepared = widgetCsv((d as { rows?: unknown }).rows);
+        if (prepared) setCsv(prepared);
       } else if (d.kind === "send") {
         const text = (d as { text?: unknown }).text;
         if (typeof text !== "string") return;
@@ -55,14 +64,32 @@ export function Widget({ code }: { code: string }) {
   return (
     <DiagramFrame kind="widget" code={code} lang="html">
       {() => (
-        <iframe
-          ref={frame}
-          className="md-widget-frame"
-          title="widget"
-          sandbox="allow-scripts"
-          srcDoc={srcdoc}
-          style={height > 0 ? { height } : undefined}
-        />
+        <>
+          <iframe
+            ref={frame}
+            className="md-widget-frame"
+            title="widget"
+            sandbox="allow-scripts"
+            srcDoc={srcdoc}
+            style={height > 0 ? { height } : undefined}
+          />
+          {csv && (
+            <div className="widget-download">
+              <Button
+                size="sm"
+                onClick={() => {
+                  saveCsv(csv);
+                  setCsv(null);
+                }}
+              >
+                {t("common.save")} CSV
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setCsv(null)}>
+                {t("common.cancel")}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </DiagramFrame>
   );
