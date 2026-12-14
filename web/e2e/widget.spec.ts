@@ -135,3 +135,91 @@ test("widget_kit_parts_draw_and_a_choice_card_sends_its_words", async ({
     await svc.stop();
   }
 });
+
+const PLAN = `<ab-tabs>
+<section title="偏好">
+<ab-form send="行程">
+<ab-grid cols="2"><ab-date name="出發日" value="2026-12-18"></ab-date><ab-stepper name="人數" min="1" max="8" value="2"></ab-stepper></ab-grid>
+<ab-radio name="步調" value="悠閒"><option>悠閒</option><option>緊湊</option></ab-radio>
+<ab-multi name="興趣" required><option>美食</option><option>自然</option><option>建築</option></ab-multi>
+<ab-switch name="避開人潮" checked></ab-switch>
+<ab-textarea name="備註" rows="2" placeholder="有其他想法嗎？"></ab-textarea>
+</ab-form></section>
+<section title="預覽"><ab-carousel><section><ab-timeline><li date="09:00">散步</li><li date="12:00">午餐</li></ab-timeline></section><section><ab-quiz label="幾點午餐？"><option>上午</option><option correct feedback="答對了">中午</option></ab-quiz></section></ab-carousel>
+<ab-table export search><table><thead><tr><th>項目</th><th>費用</th></tr></thead><tbody><tr><td>午餐</td><td>250</td></tr><tr><td>交通</td><td>90</td></tr></tbody></table></ab-table></section></ab-tabs>`;
+
+test("interactive itinerary validates, resets, exports filtered rows and sends once", async ({
+  page,
+  context,
+}) => {
+  const svc = await fakeService({
+    sequence: [
+      `選好偏好後，再送出行程。\n\n\`\`\`widget\n${PLAN}\n\`\`\``,
+      "收到偏好。",
+    ],
+  });
+  await login(context);
+  const bot = await makeBot(context, "行程規劃", [svc]);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("幫我排一日遊");
+    await page.getByLabel("訊息").press("Enter");
+    const f = page.frameLocator("iframe.md-widget-frame");
+    const submit = f.getByRole("button", { name: "送出" });
+    await submit.click({ timeout: 15000 });
+    await expect(f.getByRole("alert")).toContainText("興趣");
+    await f.getByRole("button", { name: "增加" }).click();
+    await f.getByRole("button", { name: "重設" }).click();
+    await expect(f.getByRole("spinbutton")).toHaveValue("2");
+    await f.getByRole("button", { name: "增加" }).click();
+    await f.getByLabel("美食").check();
+    await f.getByLabel("建築").check();
+    await f.getByLabel("備註").fill("想喝咖啡");
+    await page.screenshot({ path: `${SCREENS}/widget-plan-1440.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(f.getByLabel("備註")).toHaveValue("想喝咖啡");
+    expect(
+      await f
+        .locator("body")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy();
+    await page.screenshot({
+      animations: "disabled",
+      path: `${SCREENS}/widget-plan-390.png`,
+    });
+    await f.getByRole("tab", { name: "偏好" }).press("ArrowRight");
+    await f.getByRole("button", { name: "下一張" }).press("Enter");
+    await f.getByRole("button", { name: "中午" }).press("Enter");
+    await expect(f.locator("ab-quiz output")).toContainText("答對了");
+    await f.getByRole("searchbox").fill("交通");
+    await f.getByRole("button", { name: "CSV" }).click();
+    const downloading = page.waitForEvent("download", { timeout: 5000 });
+    await page
+      .locator(".widget-download")
+      .getByRole("button", { name: /CSV/ })
+      .click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe("anybot.csv");
+    const { readFile } = await import("node:fs/promises");
+    expect(await readFile(await download.path(), "utf8")).toBe(
+      "\uFEFF項目,費用\r\n交通,90",
+    );
+    await f.getByRole("tab", { name: "偏好" }).click();
+    await submit.click();
+    await expect(
+      page
+        .locator(".chat-col")
+        .getByText(
+          /人數=3, 步調=悠閒, 興趣=美食 \/ 建築, 避開人潮=true, 備註=想喝咖啡/,
+        ),
+    ).toHaveCount(1);
+    await expect(
+      page.locator(".chat-col").getByText("收到偏好。"),
+    ).toBeVisible();
+  } finally {
+    await context.request.delete(`/api/bots/${bot}`);
+    await svc.stop();
+  }
+});

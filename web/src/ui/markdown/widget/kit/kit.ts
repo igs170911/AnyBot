@@ -1,6 +1,9 @@
 /** The widget kit as the widget page runs it: its styles and its script (each part copied in as source text). */
+
 import { kitBase } from "./base";
 import { kitChart } from "./chart";
+import { kitExtras } from "./extras";
+import { kitFields } from "./fields";
 import { kitInteractive } from "./interactive";
 import { kitParts } from "./parts";
 
@@ -12,6 +15,8 @@ export const KIT_PARTS: ((win: Window) => void)[] = [
   kitParts,
   kitInteractive,
   kitChart,
+  kitFields,
+  kitExtras,
 ];
 
 /** The script that installs the kit in a widget page. */

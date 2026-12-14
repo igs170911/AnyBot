@@ -186,6 +186,12 @@ export function kitInteractive(win: Window): void {
       resetBtn,
     ]);
     form.append(err, actions);
+    // A sandbox without allow-forms blocks native submission before the submit event.
+    // Keep native button/Enter handling and run only the local event handler.
+    submitBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    });
     let sent = false;
     form.addEventListener("input", () => {
       sent = false;
@@ -218,6 +224,10 @@ export function kitInteractive(win: Window): void {
             )
           )
             continue;
+          if (f.hasAttribute("data-switch") && !f.checked) {
+            data.set(f.name, ["false"]);
+            continue;
+          }
           if ((f.type === "radio" || f.type === "checkbox") && !f.checked)
             continue;
         }

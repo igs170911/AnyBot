@@ -63,3 +63,58 @@ it("supports arrow keys and one tab stop per tab list", () => {
   expect(a?.tabIndex).toBe(-1);
   expect(b?.getAttribute("aria-selected")).toBe("true");
 });
+
+it("renders all typed controls and respects reset, bounds and required option groups", async () => {
+  const send = vi.fn();
+  vi.stubGlobal("anybot", { send });
+  const box =
+    mount(`<ab-form><ab-input name="title" required value="A"></ab-input><ab-textarea name="notes">hello</ab-textarea>
+ <ab-date name="date" value="2026-12-01"></ab-date><ab-time name="time" value="15:30"></ab-time><ab-color name="tone" value="#abcdef"></ab-color>
+ <ab-number name="min" min="0" value="3"></ab-number><ab-switch name="on"></ab-switch>
+ <ab-select name="pick" value="2"><option value="1">One</option><option value="2">Two</option></ab-select>
+ <ab-stepper name="qty" value="1" min="1" max="2"></ab-stepper>
+ <ab-radio name="size"><option selected>S</option><option>M</option></ab-radio>
+ <ab-multi name="extras" required><option>X</option><option>Y</option></ab-multi>
+ <ab-rating name="stars" value="4"></ab-rating></ab-form>`);
+  const form = box.querySelector("form");
+  if (!form) throw new Error("no form");
+  form.requestSubmit();
+  expect(send).not.toHaveBeenCalled();
+  box.querySelectorAll<HTMLInputElement>("ab-multi input")[1]?.click();
+  const plus = box.querySelector<HTMLButtonElement>(
+    "ab-stepper button:last-child",
+  );
+  plus?.click();
+  plus?.click();
+  form.requestSubmit();
+  expect(send).toHaveBeenCalledWith(
+    "title=A, notes=hello, date=2026-12-01, time=15:30, tone=#abcdef, min=3, on=false, pick=2, qty=2, size=S, extras=Y, stars=4",
+  );
+  form.reset();
+  await Promise.resolve();
+  expect(box.querySelector("ab-stepper")?.getAttribute("value")).toBe("1");
+  expect(box.querySelector("ab-multi")?.getAttribute("value")).toBe("");
+});
+
+it("keeps carousel state, displays dated events and gives local quiz feedback", () => {
+  const box =
+    mount(`<ab-carousel><section><ab-input name="note"></ab-input></section><section>B</section></ab-carousel>
+ <ab-timeline><li date="Mon">Start</li></ab-timeline><ab-sparkline>[1,1,1]</ab-sparkline>
+ <ab-quiz label="Pick"><option>No</option><option correct feedback="Yes">OK</option></ab-quiz>`);
+  const input = box.querySelector("input");
+  if (!input) throw new Error("missing control");
+  input.value = "saved";
+  const next = box.querySelector<HTMLButtonElement>(
+    ".ab-pages button:last-child",
+  );
+  next?.click();
+  expect(box.querySelector("section")?.hidden).toBe(true);
+  next?.click();
+  expect(box.querySelector("input")?.value).toBe("saved");
+  expect(box.querySelector("time")?.textContent).toBe("Mon");
+  expect(box.querySelector("polyline")?.getAttribute("points")).not.toContain(
+    "NaN",
+  );
+  box.querySelectorAll<HTMLButtonElement>("ab-quiz button")[1]?.click();
+  expect(box.querySelector("ab-quiz output")?.textContent).toBe("✓ Yes");
+});

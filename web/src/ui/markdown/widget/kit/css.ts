@@ -14,7 +14,7 @@ const PLAIN =
   "thead th{background:var(--raise);color:var(--sub);font-weight:600;font-size:var(--fs-caption)}" +
   "tbody tr:hover{background:var(--acc-soft)}" +
   "button{cursor:pointer;padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);" +
-  "background:var(--card);color:var(--ink);transition:border-color .15s,background .15s}" +
+  "background:var(--card);color:var(--ink);transition:border-color .15s}" +
   "button:hover{border-color:var(--acc)}" +
   "button.primary{background:var(--acc);border-color:var(--acc);color:var(--paper)}" +
   "input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);" +
@@ -122,4 +122,47 @@ const INLINE =
   "ab-card>ab-checklist:last-child{margin-bottom:0;padding-bottom:0}" +
   ".ab-check-row{padding-block:2px}.ab-check-row input{width:1.05em;height:1.05em;margin:0}";
 
-export const KIT_CSS = PLAIN + PARTS + INLINE;
+const CONTROLS = `
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea,fieldset,button{min-width:0;max-width:100%}
+button:disabled{cursor:default;opacity:.55}
+.ab-form{gap:var(--s2)}
+.ab-field,ab-quiz{display:grid;gap:var(--s1);min-inline-size:0;margin:0;border:0;padding:0}
+.ab-field>span,.ab-field>label,.ab-field legend{font-weight:600;padding:0}
+.ab-field legend{margin-bottom:var(--s1)}
+.ab-field>input,.ab-field>select,.ab-field>textarea{width:100%;min-height:2.6em}
+.ab-field>textarea{resize:vertical}
+.ab-field input[type=color]{padding:2px}
+ab-switch .ab-field{display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+ab-switch input[role=switch]{appearance:none;min-height:0;width:2.7em;height:1.6em;padding:2px;cursor:pointer;border-radius:2em;background:var(--raise);margin:0}
+ab-switch input:checked{background:var(--acc);border-color:var(--acc)}
+ab-switch input:before{content:"";display:block;height:100%;aspect-ratio:1;border-radius:50%;background:var(--sub)}
+ab-switch input:checked:before{margin-left:auto;background:var(--paper)}
+.ab-options,.ab-stepper,.ab-pages{display:flex;align-items:center;gap:var(--s1)}
+.ab-options{flex-wrap:wrap}
+.ab-options label{position:relative;cursor:pointer}
+.ab-options input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.ab-options span{display:block;border:1px solid var(--line);border-radius:2em;padding:var(--s1) var(--s2)}
+.ab-options input:checked+span,ab-quiz [aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.ab-options input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.ab-options input:disabled+span{opacity:.5}
+ab-rating .ab-options{gap:0}
+ab-rating .ab-options label span{font-size:var(--fs-section);color:var(--sub);padding:var(--s1);background:transparent;border-color:transparent}
+ab-rating .ab-options [data-lit] span{color:var(--amber)}
+.ab-stepper input{width:5em;text-align:center;appearance:textfield}
+.ab-stepper input::-webkit-inner-spin-button{appearance:none}
+.ab-stepper button,.ab-pages button{min-width:2.7em;min-height:2.7em}
+.ab-pages{margin-top:var(--s1);justify-content:center;font-variant-numeric:tabular-nums}
+ab-carousel,ab-sparkline,ab-timeline{display:block}
+ab-timeline{padding-left:var(--s1)}
+ab-timeline>li{display:block;position:relative;border-left:1px solid var(--line);padding:0 0 var(--s2) var(--s2)}
+ab-timeline>li:before{content:"";position:absolute;top:.55em;left:-.3em;width:.6em;height:.6em;border-radius:50%;background:var(--acc)}
+ab-timeline time{display:block;color:var(--sub);font-size:var(--fs-caption)}
+ab-sparkline svg{display:block;width:100%;max-height:6em}
+ab-quiz button{text-align:left}
+ab-quiz output[data-ok=true]{color:var(--ok)}
+ab-quiz output[data-ok=false]{color:var(--bad)}
+`;
+
+export const KIT_CSS = PLAIN + PARTS + INLINE + CONTROLS;
