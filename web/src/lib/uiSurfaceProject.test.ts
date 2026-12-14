@@ -64,3 +64,43 @@ describe("projectSurfacesFromEvents (history/live parity)", () => {
     expect(afterRemove).toHaveLength(0);
   });
 });
+
+import fc from "fast-check";
+
+// INV-ui-6
+it("keeps the last payload for each independent action across revisions", () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.tuple(fc.constantFrom("a", "b"), fc.integer()), {
+        minLength: 1,
+      }),
+      (changes) => {
+        const events: SurfaceEvent[] = [
+          { seq: 1, kind: "ui.surface.created", body: { spec: sampleSpec(1) } },
+        ];
+        const expected = new Map<string, { value: number }>();
+        for (const [action_id, value] of changes) {
+          expected.set(action_id, { value });
+          events.push({
+            seq: events.length + 1,
+            kind: "ui.action.recorded",
+            body: {
+              kind: "persist_state",
+              surface_id: "loan-1",
+              action_id,
+              payload: { value },
+            },
+          });
+        }
+        events.push({
+          seq: events.length + 1,
+          kind: "ui.surface.updated",
+          body: { spec: sampleSpec(2) },
+        });
+        expect(projectSurfacesFromEvents(events.reverse())[0]).toMatchObject({
+          by_action: Object.fromEntries(expected),
+        });
+      },
+    ),
+  );
+});

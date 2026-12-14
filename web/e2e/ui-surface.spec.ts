@@ -32,7 +32,12 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
         {
           id: "root",
           type: "stack",
-          children: ["tbl", "calc", "pick"],
+          children: ["tbl", "calc", "pick", "extras"],
+        },
+        {
+          id: "extras",
+          type: "checklist",
+          props: { items: ["Breakfast"], action_id: "add_extra" },
         },
         {
           id: "tbl",
@@ -67,6 +72,7 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
         ],
       },
       actions: [
+        { id: "add_extra", kind: "persist_state", label: "Extras" },
         { id: "choose_plan", kind: "persist_state", label: "Choose Plan" },
       ],
     };
@@ -113,12 +119,17 @@ test("ui_surface_renders_in_chat_filters_locally_and_survives_reload", async ({
     await expect(selected).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".empty-chat")).toBeHidden();
 
+    const breakfast = surface.getByRole("checkbox", { name: "Breakfast" });
+    await breakfast.click();
+    await expect(breakfast).toBeChecked();
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
     const screensDir = path.resolve("../target/screens");
     fs.mkdirSync(screensDir, { recursive: true });
     await page.screenshot({ path: path.join(screensDir, "ui-surface.png") });
 
     // Snapshot parity across full page reload.
     await page.reload();
+    await expect(breakfast).toBeChecked();
     await expect(selected).toHaveAttribute("aria-pressed", "true");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(surface).toBeVisible();

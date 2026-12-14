@@ -29,6 +29,7 @@ export function projectSurfacesFromEvents(
       const prev = map.get(parsed.surface_id);
       map.set(parsed.surface_id, {
         surface: parsed,
+        by_action: prev?.by_action ?? {},
         state: prev ? prev.state : {},
       });
     } else if (ev.kind === "ui.surface.removed") {
@@ -46,6 +47,11 @@ export function projectSurfacesFromEvents(
         !Array.isArray(ev.body.payload)
       ) {
         entry.state = ev.body.payload as Record<string, unknown>;
+        if (typeof ev.body.action_id === "string")
+          entry.by_action = {
+            ...entry.by_action,
+            [ev.body.action_id]: entry.state,
+          };
       }
     }
   }

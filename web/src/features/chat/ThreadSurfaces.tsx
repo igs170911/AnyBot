@@ -52,6 +52,7 @@ function OpenSurfaces({ threadId }: { threadId: number }) {
           key={`${item.surface.surface_id}-v${item.surface.revision}`}
           spec={item.surface}
           selection={item.state?.value}
+          selections={item.by_action}
           fallbackText={item.surface.fallback_text}
           onAction={(actionId, payload) => {
             const client_action_id = freshId();

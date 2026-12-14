@@ -683,3 +683,6 @@ Leantime 可連線但本機缺 API 金鑰。驗收 macOS pkg 展開核對 App、
 <p><b>舊版對照</b>：本機無舊版，以使用者截圖與現有看過程行為為準。</p>
 <p><b>驗證</b>：改前兩項皆失敗，長文只有 1 段。改後含 fast-check 共 14 項通過，see-how.spec.ts 4 項通過，target/screens/reply-reading-1440.png 與 reply-reading-390.png 各 3 段正文及分行條件。真資料複本 Chrome 顯示 4 段、overflow false，已停止。check-fast 通過。</p>
 <p><b>commit</b>：c73ecf51</p>
+
+## 待搬 M6-聊天元件.1～3（進行中）
+<p>本機缺 Leantime 金鑰。驗收表單、滑桿、鍵盤、匯出及新增控制項，Vitest、widget.spec.ts、提示詞預算、Mac 安裝包。沿用隔離 iframe 與既有訊息介面，不開放網路。兩種修法失敗先查共同假設，卡住 15 分鐘記錄。</p>

@@ -214,3 +214,32 @@ async fn actions_enforce_client_action_id_idempotency_and_conflict() {
         .await;
     assert_eq!(conflict.status, StatusCode::CONFLICT);
 }
+
+// INV-ui-6
+#[tokio::test]
+async fn independent_action_values_survive_updates() {
+    let (mut c, thread) = setup_thread("ui-independent").await;
+    let url = format!("/api/threads/{thread}/surfaces");
+    let mut spec = sample_surface(1);
+    spec["actions"][1]["kind"] = json!("persist_state");
+    assert_eq!(c.post(&url, spec.clone()).await.status, StatusCode::CREATED);
+    for (value, id) in ["save_inputs", "apply_loan", "save_inputs"]
+        .into_iter()
+        .enumerate()
+    {
+        let body = json!({"action_id":id,"revision":1,"client_action_id":format!("id-{value}"),"payload":{"value":value}});
+        assert_eq!(
+            c.post(&format!("{url}/loan-calc-1/actions"), body)
+                .await
+                .status,
+            StatusCode::OK
+        );
+    }
+    spec["revision"] = json!(2);
+    assert_eq!(c.post(&url, spec).await.status, StatusCode::CREATED);
+    let res = c.get(&url).await;
+    assert_eq!(
+        res.json["surfaces"][0]["by_action"],
+        json!({"save_inputs":{"value":2},"apply_loan":{"value":1}})
+    );
+}
