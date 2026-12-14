@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check the shell fragments that actually ship, including those inside heredocs.
 set -eu
-for f in scripts/native/*.sh scripts/native/*-cli scripts/native/mac/*; do sh -n "$f"; done
+for f in scripts/native/*.sh scripts/native/*-cli scripts/native/anybot-run scripts/native/mac/*; do sh -n "$f"; done
 for tag in SCRIPT CLI; do
   for source in scripts/native/deb.sh scripts/native/mac.sh; do
     awk -v tag="$tag" '

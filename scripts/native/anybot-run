@@ -1,0 +1,40 @@
+#!/bin/sh
+# Start AnyBot with the programs the person's own terminal finds. A service starts with only
+# /usr/bin and friends, so Claude Code in ~/.local/bin or Node from nvm counted as "not
+# installed" (old AnyBot: cloudbox::tool_path). The login shell's PATH comes first, then
+# the one this was started with, then the places installers usually put programs.
+set -u
+here=$(dirname "$0")
+found=
+add() {
+  [ -n "$1" ] && [ -d "$1" ] || return 0
+  case ":$found:" in
+    *":$1:"*) ;;
+    *) found=${found:+$found:}$1 ;;
+  esac
+}
+add_all() {
+  old_ifs=$IFS
+  IFS=:
+  for d in $1; do add "$d"; done
+  IFS=$old_ifs
+}
+shell=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f7)
+[ -n "$shell" ] && [ -x "$shell" ] || shell=/bin/sh
+mark=__ANYBOT_PATH__
+login=$(timeout 5 "$shell" -lic "printf '\\n$mark%s\\n' \"\$PATH\"" </dev/null 2>/dev/null |
+  sed -n "s/^$mark//p" | tail -n 1)
+add_all "$login"
+add_all "$PATH"
+home=${HOME:-}
+if [ -n "$home" ]; then
+  for d in .local/bin bin .npm-global/bin .bun/bin .cargo/bin .deno/bin .volta/bin go/bin; do
+    add "$home/$d"
+  done
+  # nvm: the newest Node it has
+  add "$(ls -d "$home"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -n 1)"
+fi
+for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /snap/bin; do add "$d"; done
+PATH=$found
+export PATH
+exec "$here/anybot-host" "$@"

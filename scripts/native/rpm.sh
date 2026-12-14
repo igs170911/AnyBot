@@ -44,9 +44,8 @@ if ! getent passwd anybot >/dev/null; then
 fi
 [ "$(id -u anybot)" != 0 ] && [ "$(getent passwd anybot | cut -d: -f6)" = /var/lib/anybot ] || exit 1
 %post
-systemctl daemon-reload
-if [ "$1" -eq 1 ]; then systemctl enable --now anybot.service
-else systemctl try-restart anybot.service anybot-native-hand.service; fi
+if [ "$1" -eq 1 ]; then /usr/bin/anybot __installed fresh
+else /usr/bin/anybot __installed upgrade; fi
 %preun
 if [ "$1" -eq 0 ]; then systemctl disable --now anybot.service anybot-native-hand.service; fi
 %postun
