@@ -44,8 +44,9 @@ async fn two_waits_of_one_step_take_as_long_as_one() {
 // other's fields (the real desktop evaluation, 12-11)
 #[tokio::test]
 async fn the_calls_of_a_one_at_a_time_tool_run_in_the_order_asked() {
-    let screen = Probe::one_at_a_time("computer", Duration::from_millis(60));
+    // the screen's first call waits until `edit` has been called, so the last assertion does not race the clock
     let other = Probe::slow("edit", Duration::from_millis(60));
+    let screen = Probe::one_at_a_time_after("computer", &other);
     let rule = step_of(vec![
         ("a", "computer", json!({ "action": "type", "id": 1 })),
         ("b", "computer", json!({ "action": "type", "id": 2 })),
