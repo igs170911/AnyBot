@@ -263,6 +263,8 @@ pub struct Probe {
     schema: Value,
     /// What it does to the world (`Tool::kind`).
     kind: Option<&'static str>,
+    /// A run starts only once this tool has been called (the test's gate instead of wall time).
+    waits_for: Option<Arc<Probe>>,
 }
 
 impl Probe {
@@ -281,6 +283,7 @@ impl Probe {
             one: false,
             schema: json!({ "type": "object" }),
             kind: None,
+            waits_for: None,
         })
     }
 
@@ -301,6 +304,7 @@ impl Probe {
             one: false,
             schema,
             kind: None,
+            waits_for: None,
         })
     }
 
@@ -329,6 +333,7 @@ impl Probe {
             one: false,
             schema: json!({ "type": "object" }),
             kind: None,
+            waits_for: None,
         })
     }
 
@@ -344,6 +349,7 @@ impl Probe {
             one: false,
             schema: json!({ "type": "object" }),
             kind: None,
+            waits_for: None,
         })
     }
 
@@ -352,6 +358,15 @@ impl Probe {
         let mut p = Self::slow(name, takes);
         if let Some(p) = Arc::get_mut(&mut p) {
             p.one = true;
+        }
+        p
+    }
+
+    /// Like `one_at_a_time`, but its runs begin only after `other` has been called: no wall-clock race.
+    pub fn one_at_a_time_after(name: &'static str, other: &Arc<Self>) -> Arc<Self> {
+        let mut p = Self::one_at_a_time(name, Duration::ZERO);
+        if let Some(p) = Arc::get_mut(&mut p) {
+            p.waits_for = Some(other.clone());
         }
         p
     }
@@ -414,7 +429,16 @@ impl Tool for Probe {
         // lands right after `tool.started`) also counts as cut short
         let mut guard = DropFlag(self.dropped.clone(), false);
         let takes = self.takes;
+        let after = self.waits_for.clone();
         Box::pin(async move {
+            if let Some(other) = after {
+                for _ in 0..500 {
+                    if other.count() > 0 {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
             tokio::time::sleep(takes).await;
             guard.finish();
             out
