@@ -136,7 +136,7 @@ async fn the_mode_of_the_kind_is_asked_for_after_session_new() {
 
 async fn peer_of(d: &Path, cases: &[(&str, String)]) -> Peer {
     let spec = agent(d, "fake", cases);
-    Peer::spawn(&spec.command, d).await.unwrap()
+    Peer::spawn(&spec.command, d, &[]).await.unwrap()
 }
 
 #[tokio::test]

@@ -6,6 +6,7 @@ mod auth;
 mod bug_props_tests;
 mod client;
 mod command;
+mod env;
 mod handshake;
 mod host;
 mod lean;
