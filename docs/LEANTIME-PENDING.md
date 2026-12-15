@@ -58,3 +58,9 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p>全套 e2e：271 過、8 失敗。單獨重跑後 flows（幀率 49.7 對 50）、gateui（停止 Bot）、messages（重新產生）會過，算負載。expand（desktop、phone）、memory、outputs（預期「58 token」實得「174 token」）、railmenu（寬 112 對 90）、zz-acp-client 每次都失敗；在這批之前的 b42e4465 上跑同樣五個規格檔，失敗的是同一組、同樣的數字，所以不是 M6-省token 造成的，是原本就壞的（這幾個規格最後改在 12-03～12-09，main 在 12-13 進了很多改動）。待開修正票。</p>
 <p>真桌面：15 過、6 失敗（存檔對話框等不到「File Chooser」、這台沒有 localc、檔案管理員改名和拖曳、瀏覽器登入、貼上）。這批沒碰 crates/screen；沒重跑、沒在舊版對照。</p>
 <p>覆蓋率：core 96.3%，下限 97%，其他都過。沒測到的行在 12-13 進來的 rules/ledger.rs（27 行）、ui_surface.rs（22）、ag_ui.rs（21）；這批在 core 只加一個常數。待補測試。</p>
+
+### 待搬：把 main 的 check-all 修回綠（M6-修綠）
+<p><b>來源</b>：使用者 12-16：「其他的也要繼續看有沒有好 幫我看」。</p>
+<p><b>怎樣算完成</b>：①./scripts/e2e.sh expand.spec.ts memory.spec.ts outputs.spec.ts railmenu.spec.ts zz-acp-client.spec.ts 全過；②make coverage 的 core ≥ 97%；③real_a_chromium_downloaded_after_asking_opens_a_page 過，或寫清楚是這台的什麼原因；④make real-desktop 失敗的 6 個情境逐個有原因（程式壞了就修，這台缺東西就寫明）。</p>
+<p><b>子任務</b>：.1 expand／railmenu／memory 三個畫面規格（分支 fix-e2e-web）；.2 outputs／zz-acp-client（分支 fix-e2e-server）；.3 core 覆蓋率補測試（分支 core-cov）；.4 Chromium 下載測試；.5 真桌面 6 個情境。</p>
+<p><b>決定紀錄</b>：每個失敗先找是哪個 commit 改了行為、那個改動是不是有意的（commit 訊息、INVARIANTS、規格）；有意的才改測試，不是就改程式；看不出來就停下來回報，不准只把預期值改成現在的值。</p>
