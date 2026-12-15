@@ -130,10 +130,30 @@ fn parse_port_file(text: &str) -> Option<String> {
     (!path.is_empty()).then(|| format!("ws://127.0.0.1:{port}{path}"))
 }
 
+/// Ubuntu 23.10 and later: 1 means a program without an AppArmor profile may not open user namespaces.
+const USERNS_SYSCTL: &str = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
+
+/// Whether a browser that exited at once did so because the system refuses its sandbox: the restriction
+/// is on (`sysctl` is the file's text) and the browser is not an installed one (those have their own
+/// AppArmor profile), so the sandbox cannot start. The sandbox is never turned off to get around it.
+fn userns_blocked(exe: &Path, sysctl: Option<&str>, aborted: bool) -> bool {
+    let installed = ["/usr", "/opt", "/snap"]
+        .into_iter()
+        .any(|root| exe.starts_with(root));
+    aborted && sysctl.is_some_and(|v| v.trim() == "1") && !installed
+}
+
+/// Whether the browser died of SIGABRT, which is how Chromium ends when its sandbox cannot start.
+fn aborted(status: std::process::ExitStatus) -> bool {
+    std::os::unix::process::ExitStatusExt::signal(&status) == Some(6)
+}
+
 /// Start `exe` on the profile folder `user_data_dir` (made if missing): on its own screen, or
 /// headless when that cannot start.
 pub async fn launch(exe: &Path, user_data_dir: &Path) -> Result<Launched> {
     match launch_on(exe, user_data_dir, Display::Own).await {
+        // headless fails the same way: keep the real reason
+        Err(Error::UsernsBlocked) => Err(Error::UsernsBlocked),
         // the reason is told on the manage page (`Display`)
         Err(_) => launch_on(exe, user_data_dir, Display::Headless(HeadlessWhy::NoScreen)).await,
         done => done,
@@ -173,6 +193,10 @@ async fn launch_on(exe: &Path, user_data_dir: &Path, display: Display) -> Result
             });
         }
         if let Ok(Some(status)) = child.try_wait() {
+            let sysctl = std::fs::read_to_string(USERNS_SYSCTL).ok();
+            if userns_blocked(exe, sysctl.as_deref(), aborted(status)) {
+                return Err(Error::UsernsBlocked);
+            }
             return Err(Error::Launch(format!("exited at once ({status})")));
         }
         if tokio::time::Instant::now() >= deadline {
@@ -242,6 +266,25 @@ mod tests {
             assert!(own.contains(&"--disable-backgrounding-occluded-windows".to_owned()));
         }
         assert_eq!(HeadlessWhy::NoScreen.code(), "no_screen");
+    }
+
+    #[test]
+    fn a_downloaded_browser_is_blocked_only_when_the_system_restricts_namespaces() {
+        let mine = Path::new("/home/u/.local/share/anybot/browsers/1/chrome");
+        assert!(userns_blocked(mine, Some("1\n"), true));
+        assert!(
+            !userns_blocked(mine, Some("1\n"), false),
+            "a plain exit is not the sandbox"
+        );
+        assert!(!userns_blocked(mine, Some("0\n"), true));
+        assert!(!userns_blocked(mine, None, true));
+        for sys in [
+            "/usr/bin/chromium",
+            "/opt/google/chrome/chrome",
+            "/snap/bin/chromium",
+        ] {
+            assert!(!userns_blocked(Path::new(sys), Some("1\n"), true), "{sys}");
+        }
     }
 
     #[tokio::test]

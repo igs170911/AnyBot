@@ -127,6 +127,8 @@ pub fn browser_download_failed(why: &dyn std::fmt::Display) -> String {
     format!("下載瀏覽器失敗：{why}；只是讀公開網頁的話，改用 web_fetch。")
 }
 
+pub const USERNS_BLOCKED: &str = "這台系統（Ubuntu 23.10 以上）不讓下載來的瀏覽器開沙盒，瀏覽器開不起來；AnyBot 不會關掉沙盒硬開。請告訴使用者：安裝系統的 Google Chrome 或 Chromium（裝好 AnyBot 會自動用它）。不要一直重試；只是讀公開網頁的話，改用 web_fetch。";
+
 pub fn launch_failed(why: &str) -> String {
     format!("瀏覽器開不起來：{why}")
 }

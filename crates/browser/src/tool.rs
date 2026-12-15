@@ -68,6 +68,7 @@ pub fn schema() -> Value {
 pub fn model_text(e: &Error) -> String {
     match e {
         Error::NoBrowser => words::NO_BROWSER.to_owned(),
+        Error::UsernsBlocked => words::USERNS_BLOCKED.to_owned(),
         Error::Launch(why) => words::launch_failed(why),
         Error::Dialog => words::DIALOG_OPEN.to_owned(),
         Error::NoTab => words::NO_TAB.to_owned(),
