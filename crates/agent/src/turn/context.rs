@@ -46,12 +46,19 @@ impl Turn<'_> {
         if pct < self.set.start_pct {
             return Ok(None);
         }
-        if self.collapse_old().await? {
+        // Collapsing rewrites the history and with it the provider's prompt
+        // cache, so it is done in batches: only when enough would go at once
+        // (or at the hard limit). The summary starts as if it had been done.
+        let (after, savings) = self.collapse_plan().await?;
+        let batch = self.set.window * u64::from(self.set.collapse_batch_pct) / 100;
+        let mut eff = after;
+        if (pct >= self.set.stop_pct || savings >= batch) && self.collapse_old().await? {
             pct = self.fullness();
+            eff = pct;
         }
         let rested =
             self.step >= self.summarized_at + u32::try_from(self.set.keep.max(3)).unwrap_or(3);
-        if pct >= self.set.start_pct && self.summary.is_none() && rested {
+        if eff >= self.set.start_pct && self.summary.is_none() && rested {
             self.start_summary().await?;
         }
         if pct >= self.set.stop_pct {
@@ -70,30 +77,38 @@ impl Turn<'_> {
         Ok(None)
     }
 
+    /// What the conversation would come to if the old results were collapsed
+    /// now: its fullness in percent, and the tokens that would go. Nothing is
+    /// written; the log gets a made-up `context.collapsed` for the estimate.
+    async fn collapse_plan(&self) -> Result<(u32, u64)> {
+        let mut events = self.agent.prompt_recent(self.thread).await?;
+        let Some(boundary) = collapse_boundary(&events, self.set.keep) else {
+            return Ok((self.fullness(), 0));
+        };
+        let at = events.last().map_or(0, |e| e.seq) + 1;
+        let body = json!({ "before_seq": boundary }).to_string();
+        let data = anybot_store::NewEvent::new("context.collapsed", "bot", body);
+        events.push(Event {
+            seq: at,
+            at_ms: 0,
+            data,
+        });
+        let files = self.agent.load_files(&events).await?;
+        let mut messages = self.build_from(&events, &files);
+        crate::prompt::add_viewed_note(&mut messages, &events);
+        let defs = self.tool_defs();
+        let now = self.est.estimate(&self.messages, &defs);
+        let then = self.est.estimate(&messages, &defs);
+        Ok((percent(then, self.set.window), now.saturating_sub(then)))
+    }
+
     /// Tool results older than the last messages become a one-line note
     /// (no model call). `false` if there was nothing to collapse.
     pub(super) async fn collapse_old(&mut self) -> Result<bool> {
         let events = self.agent.prompt_recent(self.thread).await?;
-        let Some(boundary) = boundary_seq(&events, self.set.keep) else {
+        let Some(boundary) = collapse_boundary(&events, self.set.keep) else {
             return Ok(false);
         };
-        let done = events
-            .iter()
-            .filter(|e| e.data.kind == "context.collapsed")
-            .filter_map(|e| {
-                serde_json::from_str::<Value>(&e.data.body)
-                    .ok()?
-                    .get("before_seq")?
-                    .as_u64()
-            })
-            .max()
-            .unwrap_or(0);
-        let worth = events.iter().any(|e| {
-            e.data.kind == "tool.finished" && e.seq < boundary && e.seq >= done && long_result(e)
-        });
-        if !worth {
-            return Ok(false);
-        }
         self.emit("context.collapsed", json!({ "before_seq": boundary }))
             .await?;
         self.reload().await?;
@@ -288,4 +303,17 @@ fn long_result(e: &Event) -> bool {
         .ok()
         .and_then(|b| Some(b.get("text")?.as_str()?.chars().count() > 200))
         .unwrap_or(false)
+}
+
+/// Where old long tool results would be collapsed up to; `None` if there is
+/// no such result before the last `keep` messages.
+fn collapse_boundary(events: &[Event], keep: usize) -> Option<u64> {
+    let boundary = boundary_seq(events, keep)?;
+    let done = crate::prompt::collapsed_before(events);
+    events
+        .iter()
+        .any(|e| {
+            e.data.kind == "tool.finished" && e.seq < boundary && e.seq >= done && long_result(e)
+        })
+        .then_some(boundary)
 }

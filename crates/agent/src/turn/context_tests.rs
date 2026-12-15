@@ -1,6 +1,8 @@
 //! Tests of the length of the conversation: collapsing, the background
 //! summary, the hard stop, and what to do when the provider says too long.
 
+mod batch_tests;
+
 use std::time::Duration;
 
 use anybot_provider::{ErrorKind, Part, Request, Role};
