@@ -76,23 +76,32 @@ fn person_row(e: &mut Eval, label: &str, ms: u128, ok: bool) {
     });
 }
 
-/// The switches of the browser process that owns the window in front, from `/proc` (only what the browser itself
-/// says it was started with).
+/// The switches of every browser main process on the desktop now, from `/proc` (only what the browser itself says it
+/// was started with). The page opens in the browser that already runs (one process per profile), and not every
+/// desktop can say which process owns the front window, so all of them are looked at: none may be automated.
+/// (Chrome rewrites its own command line into one string with spaces, so both are split on.)
 fn browser_switches() -> Vec<String> {
-    let out = crate::harness::hyprctl()
-        .args(["-j", "activewindow"])
-        .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    let win: serde_json::Value = serde_json::from_slice(&out).unwrap_or_default();
-    let pid = win["pid"].as_i64().unwrap_or(0);
-    std::fs::read(format!("/proc/{pid}/cmdline"))
-        .map(|c| {
-            c.split(|b| *b == 0)
-                .map(|a| String::from_utf8_lossy(a).into_owned())
-                .collect()
-        })
-        .unwrap_or_default()
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut switches = Vec::new();
+    for entry in procs.flatten() {
+        let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let args: Vec<String> = cmd
+            .split(|b| *b == 0 || *b == b' ')
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let is_browser = args
+            .first()
+            .is_some_and(|p| p.ends_with("chrome") || p.ends_with("chromium"));
+        if is_browser && !args.iter().any(|a| a.starts_with("--type=")) {
+            switches.extend(args.into_iter().filter(|a| a.starts_with("--")));
+        }
+    }
+    switches
 }
 
 /// Before the Bot: the person signs in to the shop in their own browser, once, the way they always would.
@@ -107,15 +116,19 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         .await;
     let t = Instant::now();
     let mut ok = true;
-    for act in [
-        Act::Type {
+    // a person clicks the field before typing: the page's own autofocus is not always where the keyboard is
+    ok &= click_named(e, "帳號").await;
+    ok &= e
+        .native
+        .act_by_person(Act::Type {
             text: "daniel".to_owned(),
             into: None,
             replace: false,
-        },
-        Act::Key {
-            combo: "Tab".to_owned(),
-        },
+        })
+        .await
+        .is_ok();
+    ok &= click_named(e, "密碼").await;
+    for act in [
         Act::Type {
             text: "secret-pw".to_owned(),
             into: None,
@@ -137,6 +150,24 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         |_| Ok(()),
     )
     .await;
+}
+
+/// The person clicks the element called `name` on the screen now.
+async fn click_named(e: &Eval, name: &str) -> bool {
+    let Ok(shot) = e.native.shot().await else {
+        return false;
+    };
+    let Some(el) = shot.elements.iter().find(|el| el.name == name) else {
+        return false;
+    };
+    let click = Act::Click {
+        at: el.rect.center(),
+        element: None,
+        right: false,
+        double: false,
+        mods: Vec::new(),
+    };
+    e.native.act_by_person(click).await.is_ok()
 }
 
 /// Whether the screen shows `text` now (a quiet look: no row in the report).

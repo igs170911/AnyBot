@@ -25,6 +25,9 @@ const BUTTON_PRESS: u8 = 4;
 const BUTTON_RELEASE: u8 = 5;
 const MOTION: u8 = 6;
 const STEP: Duration = Duration::from_millis(8);
+/// How long a drag rests where it starts and where it ends: a toolkit shows where a drop can land only after the
+/// pointer has rested on it (GTK 4 in GNOME's file manager drops nothing when the button comes up at once).
+const DRAG_REST: Duration = Duration::from_millis(120);
 
 /// The XTest connection of one X11 desktop.
 pub struct X11 {
@@ -396,15 +399,16 @@ impl Input for X11 {
         self.sync()?;
         self.fake(BUTTON_PRESS, 1, 0, 0)?;
         self.sync()?;
-        std::thread::sleep(STEP.saturating_mul(2));
-        for i in 1..=10 {
+        std::thread::sleep(DRAG_REST);
+        for i in 1..=16 {
             self.move_to((
-                from.0 + (to.0 - from.0) * i / 10,
-                from.1 + (to.1 - from.1) * i / 10,
+                from.0 + (to.0 - from.0) * i / 16,
+                from.1 + (to.1 - from.1) * i / 16,
             ))?;
             self.sync()?;
-            std::thread::sleep(STEP);
+            std::thread::sleep(STEP.saturating_mul(2));
         }
+        std::thread::sleep(DRAG_REST);
         self.fake(BUTTON_RELEASE, 1, 0, 0)?;
         self.sync()
     }

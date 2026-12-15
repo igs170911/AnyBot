@@ -87,6 +87,11 @@ pub async fn quit(e: &mut Eval) {
     if out.text.contains("Don’t Save") {
         e.click_text("say don't save", "Don’t Save", false).await;
         pause(800).await;
+    } else if out.text.contains("Save Document?") {
+        // no element list in this desktop's dialog: the underlined letter of the button
+        e.step("say don't save", json!({"action":"key","key":"alt+n"}), any)
+            .await;
+        pause(800).await;
     }
 }
 
@@ -190,7 +195,25 @@ async fn heading_and_table(e: &mut Eval) {
 /// The Save As dialog: the name, the file type from the list, Save, and "Use Word 2007-365!" on the question.
 async fn save_as_docx(e: &mut Eval) {
     let name = e.dir.join("report.docx").display().to_string();
-    e.wait_for("wait for the dialog", "File Chooser", 15).await;
+    e.wait_for("wait for the dialog", "File Chooser|「Save as」", 15)
+        .await;
+    // the type decides the format (and the extension it adds): the first letters land on "Word 2007 Template", one up is .docx
+    e.step(
+        "go to the file type",
+        json!({"action":"key","key":"alt+t"}),
+        any,
+    )
+    .await;
+    e.step(
+        "pick Word 2007-365",
+        json!({"action":"type","text":"Word 2007"}),
+        any,
+    )
+    .await;
+    e.step("one up", json!({"action":"key","key":"Up"}), any)
+        .await;
+    e.step("look at the type", json!({"action":"screenshot"}), any)
+        .await;
     e.step(
         "go to the name field",
         json!({"action":"key","key":"alt+n"}),
