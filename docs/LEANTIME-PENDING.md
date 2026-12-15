@@ -53,3 +53,8 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 
 ### 待搬：make check-all 在這台卡在真瀏覽器下載測試
 <p>12-15 在 main（c7a7103f）跑 make check-all：靜態、全部單元測試、文件、doctest 都過，停在 crates/browser/tests/web/real_download.rs 的 real_a_chromium_downloaded_after_asking_opens_a_page：「瀏覽器開不起來：exited at once (signal: 6 (SIGABRT) (core dumped))」，單獨重跑一樣。這批沒有碰 crates/browser；還沒查是不是這台（Linux 7.0）跑不動釘住的那版 Chromium。其餘步驟（其他真測試、全套 e2e、真桌面、覆蓋率）另外接著跑，結果見回報。</p>
+<p><b>其餘步驟的結果（12-15，main c38155d1，PROPTEST_CASES=1024）</b>：</p>
+<p>真測試：只有上面那個 Chromium 下載測試失敗，其他都過。</p>
+<p>全套 e2e：271 過、8 失敗。單獨重跑後 flows（幀率 49.7 對 50）、gateui（停止 Bot）、messages（重新產生）會過，算負載。expand（desktop、phone）、memory、outputs（預期「58 token」實得「174 token」）、railmenu（寬 112 對 90）、zz-acp-client 每次都失敗；在這批之前的 b42e4465 上跑同樣五個規格檔，失敗的是同一組、同樣的數字，所以不是 M6-省token 造成的，是原本就壞的（這幾個規格最後改在 12-03～12-09，main 在 12-13 進了很多改動）。待開修正票。</p>
+<p>真桌面：15 過、6 失敗（存檔對話框等不到「File Chooser」、這台沒有 localc、檔案管理員改名和拖曳、瀏覽器登入、貼上）。這批沒碰 crates/screen；沒重跑、沒在舊版對照。</p>
+<p>覆蓋率：core 96.3%，下限 97%，其他都過。沒測到的行在 12-13 進來的 rules/ledger.rs（27 行）、ui_surface.rs（22）、ag_ui.rs（21）；這批在 core 只加一個常數。待補測試。</p>
