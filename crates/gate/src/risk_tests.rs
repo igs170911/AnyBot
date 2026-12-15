@@ -41,14 +41,19 @@ async fn events_of(s: &Setup, kind: &str) -> Vec<Value> {
         .collect()
 }
 
-async fn wait_card(g: &PermissionGate, id: &str) {
-    for _ in 0..200 {
-        if g.inner.pending.lock().unwrap().keys().any(|k| k.2 == id) {
-            return;
+/// The `gate.asked` card for `id`, once its event is stored (the card exists only as that event).
+async fn wait_asked(s: &Setup, id: &str) -> Value {
+    for _ in 0..500 {
+        if let Some(card) = events_of(s, "gate.asked")
+            .await
+            .into_iter()
+            .find(|b| b["id"] == id)
+        {
+            return card;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    panic!("no card for {id}");
+    panic!("no gate.asked event for {id}");
 }
 
 // INV-risk-3
@@ -84,9 +89,8 @@ async fn unruled_r2_command_asks_and_logs_risk_r2_on_card_and_decision() {
     let (c, _tx) = call(&s, "c1", "shell", json!({"command": "make build"}));
     let g2 = g.clone();
     let wait = tokio::spawn(async move { g2.check(&c).await });
-    wait_card(&g, "c1").await;
-    let asked = events_of(&s, "gate.asked").await;
-    assert_eq!(asked[0]["risk"], "R2");
+    let asked = wait_asked(&s, "c1").await;
+    assert_eq!(asked["risk"], "R2");
     assert!(g.answer(s.thread, 1, "c1", Choice::AllowOnce, &[]).unwrap());
     assert!(matches!(wait.await.unwrap(), Verdict::Allow(_)));
     let decided = events_of(&s, "gate.decided").await;
