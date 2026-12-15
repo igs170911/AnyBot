@@ -151,12 +151,16 @@ fn holds_all(xml: &str) -> bool {
 }
 
 async fn heading_and_table(e: &mut Eval) {
-    e.step(
-        "type the heading",
-        json!({"action":"type","text":"評測標題"}),
-        any,
-    )
-    .await;
+    // one character a step, like the table cells: several characters in one `type` lose some of them at random in
+    // Writer (the input method is in the way; 80 and 250 ms between characters, and binding the keys first, changed nothing)
+    for c in ["評", "測", "標", "題"] {
+        e.step(
+            "type a heading character",
+            json!({"action":"type","text":c}),
+            any,
+        )
+        .await;
+    }
     e.step(
         "select the line",
         json!({"action":"key","key":"shift+Home"}),
