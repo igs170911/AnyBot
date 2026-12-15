@@ -76,23 +76,32 @@ fn person_row(e: &mut Eval, label: &str, ms: u128, ok: bool) {
     });
 }
 
-/// The switches of the browser process that owns the window in front, from `/proc` (only what the browser itself
-/// says it was started with).
+/// The switches of every browser main process on the desktop now, from `/proc` (only what the browser itself says it
+/// was started with). The page opens in the browser that already runs (one process per profile), and not every
+/// desktop can say which process owns the front window, so all of them are looked at: none may be automated.
+/// (Chrome rewrites its own command line into one string with spaces, so both are split on.)
 fn browser_switches() -> Vec<String> {
-    let out = crate::harness::hyprctl()
-        .args(["-j", "activewindow"])
-        .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    let win: serde_json::Value = serde_json::from_slice(&out).unwrap_or_default();
-    let pid = win["pid"].as_i64().unwrap_or(0);
-    std::fs::read(format!("/proc/{pid}/cmdline"))
-        .map(|c| {
-            c.split(|b| *b == 0)
-                .map(|a| String::from_utf8_lossy(a).into_owned())
-                .collect()
-        })
-        .unwrap_or_default()
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut switches = Vec::new();
+    for entry in procs.flatten() {
+        let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let args: Vec<String> = cmd
+            .split(|b| *b == 0 || *b == b' ')
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let is_browser = args
+            .first()
+            .is_some_and(|p| p.ends_with("chrome") || p.ends_with("chromium"));
+        if is_browser && !args.iter().any(|a| a.starts_with("--type=")) {
+            switches.extend(args.into_iter().filter(|a| a.starts_with("--")));
+        }
+    }
+    switches
 }
 
 /// Before the Bot: the person signs in to the shop in their own browser, once, the way they always would.
