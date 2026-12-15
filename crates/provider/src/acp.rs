@@ -8,6 +8,7 @@ mod client;
 mod command;
 mod handshake;
 mod host;
+mod lean;
 mod level;
 mod mcp;
 mod modes;
@@ -392,7 +393,7 @@ impl Acp {
             &self.spec,
             cwd,
             self.wait,
-            (None, parked, entry.as_ref()),
+            (lean::meta(&self.spec.kind, req), parked, entry.as_ref()),
             client,
         )
         .await

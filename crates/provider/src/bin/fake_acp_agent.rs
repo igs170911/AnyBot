@@ -1,6 +1,7 @@
 //! A pretend ACP agent for tests; its behaviour is chosen by command line words.
 //!
 //! Words: `echo` (answer with pid, session, environment check and the prompt),
+//! `metareport` (answer with the `_meta` of `session/new`),
 //! `login` (session/new asks for sign-in), `tool` (run a tool without
 //! asking), `permission` (ask permission and read a file, report the
 //! answers), `slow` (never finish, ignore cancel), `slowcancel` (never finish,
@@ -87,6 +88,8 @@ struct Agent {
     model: String,
     /// `session/new` asked for raw SDK messages.
     raw: bool,
+    /// The `_meta` that `session/new` carried (`null` when none).
+    meta: Value,
     /// The MCP server `session/new` gave: port and bearer token.
     mcp: Option<(u16, String)>,
     /// With `mcpearly`: the tools the MCP server listed during `session/new`.
@@ -141,6 +144,7 @@ impl Agent {
         if self.has("mcpearly") {
             self.early = Some(self.mcp_list());
         }
+        self.meta = params.get("_meta").cloned().unwrap_or(Value::Null);
         self.raw = params
             .pointer("/_meta/claudeCode/emitRawSDKMessages")
             .and_then(Value::as_bool)
@@ -291,6 +295,34 @@ impl Agent {
         }
     }
 
+    /// Answer with what the agent knows about itself and the prompt.
+    fn echo(&self, session: &str, text: &str) {
+        if self.has("metareport") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("meta={}", self.meta),
+            );
+            return;
+        }
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("pid={};", std::process::id()),
+        );
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("session={session};"),
+        );
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("env=[{}];", key_vars_present()),
+        );
+        chunk(session, "agent_message_chunk", &format!("prompt={text}"));
+    }
+
     fn prompt(&self, id: &Value, params: &Value) {
         let session = params
             .get("sessionId")
@@ -326,23 +358,8 @@ impl Agent {
             );
             self.wait_cancel(id);
             return;
-        } else if self.has("echo") || self.has("slowfirst") {
-            chunk(
-                session,
-                "agent_message_chunk",
-                &format!("pid={};", std::process::id()),
-            );
-            chunk(
-                session,
-                "agent_message_chunk",
-                &format!("session={session};"),
-            );
-            chunk(
-                session,
-                "agent_message_chunk",
-                &format!("env=[{}];", key_vars_present()),
-            );
-            chunk(session, "agent_message_chunk", &format!("prompt={text}"));
+        } else if self.has("metareport") || self.has("echo") || self.has("slowfirst") {
+            self.echo(session, text);
         } else if self.has("models") || self.has("config") {
             chunk(
                 session,
@@ -448,6 +465,7 @@ fn main() {
         sessions: 0,
         model: "m-a".into(),
         raw: false,
+        meta: Value::Null,
         mcp: None,
         early: None,
         authed: false,
