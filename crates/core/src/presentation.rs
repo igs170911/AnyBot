@@ -211,4 +211,26 @@ mod tests {
             SuggestedKind::Diagram
         );
     }
+
+    #[test]
+    fn wire_names_are_stable() {
+        let kinds = [
+            (SuggestedKind::Text, "text"),
+            (SuggestedKind::DataTable, "data_table"),
+            (SuggestedKind::Chart, "chart"),
+            (SuggestedKind::Calculator, "calculator"),
+            (SuggestedKind::Diagram, "diagram"),
+        ];
+        for (k, n) in kinds {
+            assert_eq!(k.as_str(), n);
+        }
+        let modes = [
+            (PresentationMode::Rich, "rich"),
+            (PresentationMode::Auto, "auto"),
+            (PresentationMode::Text, "text"),
+        ];
+        for (m, n) in modes {
+            assert_eq!(m.as_str(), n);
+        }
+    }
 }

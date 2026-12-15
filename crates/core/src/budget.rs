@@ -261,4 +261,32 @@ mod tests {
             Err(BudgetExhausted::MainCalls)
         );
     }
+
+    #[test]
+    fn tiers_grow_from_simple_to_goal_and_output_limit_is_enforced() {
+        let (s, t, g) = (
+            ResourceBudget::simple(),
+            ResourceBudget::tool_task(),
+            ResourceBudget::goal(),
+        );
+        assert!(s.main_calls < t.main_calls && t.main_calls < g.main_calls);
+        assert!(s.aux_calls < t.aux_calls && t.aux_calls < g.aux_calls);
+        assert!(s.total_input < t.total_input && t.total_input < g.total_input);
+        assert!(s.total_output < t.total_output && t.total_output < g.total_output);
+        assert!(s.wall_ms < t.wall_ms && t.wall_ms < g.wall_ms);
+
+        let mut b = BudgetLedger::new(ResourceBudget {
+            main_calls: None,
+            aux_calls: None,
+            total_input: None,
+            total_output: Some(50),
+            wall_ms: None,
+        });
+        assert_eq!(
+            b.reserve(CallKind::Main, 10, 51, 0),
+            Err(BudgetExhausted::TotalOutput)
+        );
+        assert_eq!(b.used(), BudgetUsed::default());
+        assert!(b.reserve(CallKind::Main, 10, 50, 0).is_ok());
+    }
 }
