@@ -80,9 +80,11 @@ test("the agent's file write and command each ask first, then run as AnyBot's to
   }
   await page.goto(`/#/chat/${bot}`);
   const target = path.join(dir, "out.txt");
+  // the command reads the new file back: a change nobody looked at again is sent
+  // back to the agent to be checked, which would make it ask a third time
   await say(
     page,
-    `fs_write:${target}|hello from the agent\nterm:echo from-agent`,
+    `fs_write:${target}|hello from the agent\nterm:cat ${target}`,
   );
   await expect(card(page)).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/acp-client-card.png` });
@@ -90,7 +92,7 @@ test("the agent's file write and command each ask first, then run as AnyBot's to
   await expect(card(page)).toBeVisible();
   await card(page).getByRole("button", { name: "這次允許" }).click();
   await expect(page.locator(".reply .text").last()).toContainText(
-    "term=from-agent;exit=0;",
+    "term=hello from the agent;exit=0;",
   );
   expect(existsSync(target)).toBeTruthy();
   expect(readFileSync(target, "utf8")).toBe("hello from the agent");
