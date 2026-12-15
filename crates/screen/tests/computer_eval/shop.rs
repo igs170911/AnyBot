@@ -107,15 +107,19 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         .await;
     let t = Instant::now();
     let mut ok = true;
-    for act in [
-        Act::Type {
+    // a person clicks the field before typing: the page's own autofocus is not always where the keyboard is
+    ok &= click_named(e, "帳號").await;
+    ok &= e
+        .native
+        .act_by_person(Act::Type {
             text: "daniel".to_owned(),
             into: None,
             replace: false,
-        },
-        Act::Key {
-            combo: "Tab".to_owned(),
-        },
+        })
+        .await
+        .is_ok();
+    ok &= click_named(e, "密碼").await;
+    for act in [
         Act::Type {
             text: "secret-pw".to_owned(),
             into: None,
@@ -137,6 +141,24 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         |_| Ok(()),
     )
     .await;
+}
+
+/// The person clicks the element called `name` on the screen now.
+async fn click_named(e: &Eval, name: &str) -> bool {
+    let Ok(shot) = e.native.shot().await else {
+        return false;
+    };
+    let Some(el) = shot.elements.iter().find(|el| el.name == name) else {
+        return false;
+    };
+    let click = Act::Click {
+        at: el.rect.center(),
+        element: None,
+        right: false,
+        double: false,
+        mods: Vec::new(),
+    };
+    e.native.act_by_person(click).await.is_ok()
 }
 
 /// Whether the screen shows `text` now (a quiet look: no row in the report).

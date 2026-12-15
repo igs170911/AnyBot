@@ -212,7 +212,8 @@ pub async fn open_dialog_and_save_prompt(e: &mut Eval) {
         any,
     )
     .await;
-    e.wait_for("wait for the dialog", "File Chooser", 15).await;
+    e.wait_for("wait for the dialog", "File Chooser|「Open」", 15)
+        .await;
     e.step(
         "type the path",
         json!({"action":"type","text":second.display().to_string()}),
@@ -240,10 +241,22 @@ pub async fn open_dialog_and_save_prompt(e: &mut Eval) {
         any,
     )
     .await;
-    let ask = e.wait_for("wait for the question", "Save", 10).await;
-    let ok = ask.text.contains("Don’t Save");
+    let ask = e
+        .wait_for("wait for the question", "Don’t Save|Save Document?", 10)
+        .await;
+    let ok = ask.text.contains("Don’t Save") || ask.text.contains("Save Document?");
     e.mark_last(ok, &format!("the save question was seen: {ok}"));
-    e.click_text("answer Don’t Save", "Don’t Save", false).await;
+    if ask.text.contains("Don’t Save") {
+        e.click_text("answer Don’t Save", "Don’t Save", false).await;
+    } else {
+        // this desktop's dialog has no element list: a person presses the underlined letter of the button
+        e.step(
+            "answer Don’t Save (its underlined letter)",
+            json!({"action":"key","key":"alt+n"}),
+            any,
+        )
+        .await;
+    }
     pause(1000).await;
     let kept = std::fs::read_to_string(&second).unwrap_or_default();
     e.step("look after", json!({"action":"screenshot"}), any)

@@ -146,7 +146,7 @@ impl Eval {
         let chrome = config.join("google-chrome");
         let _ = std::fs::create_dir_all(&chrome);
         let _ = std::fs::write(chrome.join("First Run"), "");
-        // LibreOffice does not ask whether to keep a non-ODF format (see office.rs)
+        // LibreOffice does not ask whether to keep a non-ODF format (see office.rs) and does not open with the Tip of the Day
         let lo = config.join("libreoffice/4/user");
         let _ = std::fs::create_dir_all(&lo);
         let _ = std::fs::write(
@@ -155,6 +155,7 @@ impl Eval {
                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
                 "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n",
                 "<item oor:path=\"/org.openoffice.Office.Common/Save/Document\"><prop oor:name=\"WarnAlienFormat\" oor:op=\"fuse\"><value>false</value></prop></item>\n",
+                "<item oor:path=\"/org.openoffice.Office.Common/Misc\"><prop oor:name=\"ShowTipOfTheDay\" oor:op=\"fuse\"><value>false</value></prop></item>\n",
                 "</oor:items>\n"
             ),
         );
@@ -315,6 +316,7 @@ impl Eval {
     }
 
     /// Look until the screen's text has `needle` (a program, a title, an element), up to `secs`; a slow program is waited for like a person would.
+    /// `needle` may list several spellings split by `|` (the same window has another title on another desktop).
     pub async fn wait_for(&mut self, label: &str, needle: &str, secs: u64) -> ToolOutput {
         let end = Instant::now() + std::time::Duration::from_secs(secs);
         let first_row = self.rows.len();
@@ -325,7 +327,7 @@ impl Eval {
                     label,
                     serde_json::json!({"action":"screenshot"}),
                     move |o| {
-                        if o.text.contains(&want) {
+                        if want.split('|').any(|w| o.text.contains(w)) {
                             Ok(())
                         } else {
                             Err(format!("no \"{want}\" on the screen yet"))
@@ -333,7 +335,7 @@ impl Eval {
                     },
                 )
                 .await;
-            if out.text.contains(needle) {
+            if needle.split('|').any(|w| out.text.contains(w)) {
                 // the looks before it only waited: they are not failures
                 for r in self.rows.iter_mut().skip(first_row) {
                     r.ok = true;
