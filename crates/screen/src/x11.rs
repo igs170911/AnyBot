@@ -16,7 +16,7 @@ use x11rb::rust_connection::RustConnection;
 use crate::backend::{App, Error, Result};
 use crate::frame::Frame;
 use crate::input::{Button, Input};
-use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
+use crate::keys::{ALT, CTRL, SHIFT, SUPER};
 use crate::shoot::{Shoot, rgba_of};
 
 const KEY_PRESS: u8 = 2;
@@ -333,11 +333,7 @@ impl Input for X11 {
 
     fn type_text(&self, text: &str) -> Result<()> {
         let _g = guard(&self.lock);
-        let keyboard = self.map()?;
-        for c in text.chars() {
-            self.press_sym_on(&keyboard, keysym_of_char(c), &[])?;
-        }
-        Ok(())
+        self.type_all(text)
     }
 
     fn key(&self, mods: u32, keysym: u32) -> Result<()> {
@@ -453,6 +449,10 @@ fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
     let top = i32::try_from(u32::from_ne_bytes(raw[8..12].try_into().ok()?)).ok()?;
     (left > 0 || top > 0).then_some((left, top))
 }
+
+mod typing;
+#[cfg(test)]
+mod typing_tests;
 
 #[cfg(test)]
 mod tests {
