@@ -1,5 +1,10 @@
 //! The external agents AnyBot knows how to start, with their default commands.
 
+/// How many tokens AnyBot treats a model as able to read at once. The
+/// collapse and summary thresholds for API models and Claude Code's own
+/// auto-compact threshold both use this one number.
+pub const CONTEXT_WINDOW: u64 = 128_000;
+
 /// One kind of external agent (a CLI that speaks the Agent Client Protocol).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AgentKind {

@@ -189,10 +189,12 @@ pub(super) async fn start_as(
     (meta, parked, mcp): (Option<Value>, Option<&Parked>, Option<&Value>),
     client: bool,
 ) -> Result<Started, Failure> {
-    let mut peer = Peer::spawn(&spec.command, cwd).await.map_err(|e| match e {
-        super::wire::SpawnError::Missing => Failure::Missing,
-        super::wire::SpawnError::Other(m) => Failure::Failed(m),
-    })?;
+    let mut peer = Peer::spawn(&spec.command, cwd, &super::env::for_kind(&spec.kind))
+        .await
+        .map_err(|e| match e {
+            super::wire::SpawnError::Missing => Failure::Missing,
+            super::wire::SpawnError::Other(m) => Failure::Failed(m),
+        })?;
     match open(
         &mut peer,
         cwd,

@@ -123,8 +123,13 @@ fn keep_tail(buf: &mut Vec<u8>, more: &[u8]) {
 
 impl Peer {
     /// Start `command_line` in `cwd` (created if missing) with its own
-    /// process group and without the key variables.
-    pub(super) async fn spawn(command_line: &str, cwd: &Path) -> Result<Self, SpawnError> {
+    /// process group and without the key variables; `env` is set on top of
+    /// the inherited variables.
+    pub(super) async fn spawn(
+        command_line: &str,
+        cwd: &Path,
+        env: &[(&'static str, String)],
+    ) -> Result<Self, SpawnError> {
         let words = split(command_line);
         let Some((program, args)) = words.split_first() else {
             return Err(SpawnError::Missing);
@@ -142,6 +147,9 @@ impl Peer {
             .kill_on_drop(true);
         for var in KEY_VARS {
             cmd.env_remove(var);
+        }
+        for (k, v) in env {
+            cmd.env(k, v);
         }
         let mut child = cmd.spawn().map_err(|e| match e.kind() {
             io::ErrorKind::NotFound => SpawnError::Missing,

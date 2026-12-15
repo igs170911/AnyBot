@@ -37,7 +37,7 @@ impl Default for Tuning {
             start_pct: 50,
             stop_pct: 85,
             keep: 6,
-            window: 128_000,
+            window: anybot_core::CONTEXT_WINDOW,
             collapse_batch_pct: COLLAPSE_BATCH_PCT,
         }
     }
@@ -101,6 +101,7 @@ mod tests {
         assert_eq!((d.max_steps, d.stuck_count), (8000, 3));
         assert_eq!((d.start_pct, d.stop_pct, d.keep), (50, 85, 6));
         assert_eq!((d.window, t.max_threads), (128_000, 3));
+        assert_eq!(t.window, anybot_core::CONTEXT_WINDOW);
         s.db.set_setting("bot.max_steps", Target::Bot(s.bot), json!(40), "test")
             .await
             .unwrap();

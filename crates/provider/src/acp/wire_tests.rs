@@ -141,11 +141,11 @@ fn only_the_end_of_stderr_is_kept() {
 async fn a_blank_command_or_a_missing_program_is_missing() {
     let d = dir("missing");
     assert!(matches!(
-        Peer::spawn("   ", &d).await,
+        Peer::spawn("   ", &d, &[]).await,
         Err(SpawnError::Missing)
     ));
     assert!(matches!(
-        Peer::spawn("/no/such/agent --acp", &d).await,
+        Peer::spawn("/no/such/agent --acp", &d, &[]).await,
         Err(SpawnError::Missing)
     ));
 }
@@ -155,7 +155,8 @@ async fn a_work_folder_that_cannot_be_made_is_an_error_in_words() {
     let d = dir("blocked");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("file"), "x").unwrap();
-    let Err(SpawnError::Other(text)) = Peer::spawn("/bin/true", &d.join("file/sub")).await else {
+    let Err(SpawnError::Other(text)) = Peer::spawn("/bin/true", &d.join("file/sub"), &[]).await
+    else {
         panic!("not an error");
     };
     assert!(
@@ -172,7 +173,7 @@ async fn the_program_runs_in_the_work_folder_which_is_made_when_missing() {
         &d,
         "pwd > where.txt\nprintf '%s\\n' '{\"method\":\"hello\"}'\n",
     );
-    let mut p = Peer::spawn(&cmd, &work).await.unwrap();
+    let mut p = Peer::spawn(&cmd, &work, &[]).await.unwrap();
     assert!(
         matches!(next(&mut p).await, Incoming::Notification { method, .. } if method == "hello")
     );
@@ -184,7 +185,7 @@ async fn the_program_runs_in_the_work_folder_which_is_made_when_missing() {
 async fn what_we_send_arrives_as_json_rpc_lines() {
     let d = dir("send");
     // the child hands every line back, so each message is read as the agent would read it
-    let mut p = Peer::spawn("/bin/cat", &d).await.unwrap();
+    let mut p = Peer::spawn("/bin/cat", &d, &[]).await.unwrap();
     let a = p.request("initialize", json!({"v": 1})).await.unwrap();
     let b = p.request("session/new", json!({})).await.unwrap();
     assert_eq!((a, b), (1, 2), "ids count up from one");
@@ -225,7 +226,7 @@ async fn what_we_send_arrives_as_json_rpc_lines() {
 async fn when_the_program_ends_closed_comes_with_the_end_of_its_stderr() {
     let d = dir("stderr");
     let cmd = sh(&d, "echo 'first line' >&2\necho 'the reason' >&2\nexit 3\n");
-    let mut p = Peer::spawn(&cmd, &d).await.unwrap();
+    let mut p = Peer::spawn(&cmd, &d, &[]).await.unwrap();
     assert!(matches!(next(&mut p).await, Incoming::Closed));
     assert_eq!(p.stderr_tail(), "first line\nthe reason");
     assert!(
@@ -245,7 +246,7 @@ async fn when_the_program_ends_closed_comes_with_the_end_of_its_stderr() {
 async fn lines_that_are_not_messages_do_not_stop_the_flow() {
     let d = dir("noise");
     let cmd = sh(&d, "echo 'starting up...'\necho '{\"method\":\"real\"}'\n");
-    let mut p = Peer::spawn(&cmd, &d).await.unwrap();
+    let mut p = Peer::spawn(&cmd, &d, &[]).await.unwrap();
     assert!(
         matches!(next(&mut p).await, Incoming::Notification { method, .. } if method == "real")
     );
@@ -255,7 +256,7 @@ async fn lines_that_are_not_messages_do_not_stop_the_flow() {
 async fn killing_ends_the_program_and_what_it_started() {
     let d = dir("kill");
     let cmd = sh(&d, "sleep 300 &\necho $! > child.pid\nwait\n");
-    let mut p = Peer::spawn(&cmd, &d).await.unwrap();
+    let mut p = Peer::spawn(&cmd, &d, &[]).await.unwrap();
     let pid_file = d.join("child.pid");
     for _ in 0..200 {
         if pid_file.exists()
@@ -289,7 +290,7 @@ async fn killing_ends_the_program_and_what_it_started() {
 async fn dropping_a_running_peer_ends_its_program() {
     let d = dir("drop");
     let cmd = sh(&d, "echo $$ > prog.pid\nsleep 300\n");
-    let p = Peer::spawn(&cmd, &d).await.unwrap();
+    let p = Peer::spawn(&cmd, &d, &[]).await.unwrap();
     let pid_file = d.join("prog.pid");
     for _ in 0..200 {
         if std::fs::read_to_string(&pid_file).is_ok_and(|t| !t.trim().is_empty()) {
@@ -310,4 +311,21 @@ async fn dropping_a_running_peer_ends_its_program() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("the program is still alive");
+}
+
+#[tokio::test]
+async fn extra_variables_reach_the_child_on_top_of_the_inherited_ones() {
+    let d = dir("extra-env");
+    let cmd = sh(
+        &d,
+        "printf '%s|%s' \"$AB_EXTRA\" \"$PATH\" > seen.txt\nprintf '%s\\n' '{\"method\":\"hello\"}'\n",
+    );
+    let mut p = Peer::spawn(&cmd, &d, &[("AB_EXTRA", "128000".to_string())])
+        .await
+        .unwrap();
+    next(&mut p).await;
+    let seen = std::fs::read_to_string(d.join("seen.txt")).unwrap();
+    let (extra, path) = seen.split_once('|').unwrap();
+    assert_eq!(extra, "128000");
+    assert!(!path.is_empty());
 }
