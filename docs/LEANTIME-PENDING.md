@@ -2,3 +2,40 @@
 
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
+
+## 待搬：省 token（M6-省token）
+
+<p><b>來源</b>：使用者 12-15：「請幫我好好修正，我需要最省 token 最省錢的方式，但是現在的功能全部不能被閹割，準度也不能下降」。</p>
+<p><b>量到的現況</b>（正式主機 12-07～12-15，唯讀）：API（xAI、husky）1,837 次呼叫、每次約 3 萬 token、快取命中約 75%；「收起舊結果」之後的那一步命中率約 49%（平常 85%），約 281 次、510 萬 token 沒命中。Claude Code 304 次呼叫、讀快取 2,540 萬、寫快取 173 萬；其中沒有 session 的一次性小工作（整理記憶、取標題、整理經驗、日誌）52 次，每次開一個完整的 Claude Code（起跳 2.26 萬），佔寫快取 62 萬。</p>
+<p><b>怎樣算完成</b>（能檢查）：①.1 的屬性測試在修之前失敗、修之後通過；同一段模擬對話的「歷史被改寫的步數」修之前後兩個數字。②.2 的測試證明一次性請求帶精簡選項、有 session 或有工具的請求不帶；真的 Claude Code 跑一次一次性請求，session 檔的第一筆用量修之前（2.26 萬）和修之後兩個數字。③ check-fast 綠、改到的測試綠。</p>
+<p><b>子任務</b>：</p>
+<ul>
+<li><b>.1 收起舊結果改成一批一批</b>（agent）：現在脈絡過了 start_pct 之後每一步都把收起的邊界往前移一則，等於每步改寫歷史中段、後面的快取全失效。改成：待收起的舊結果累積到約視窗 10% 才收一次；什麼時候開始寫摘要、什麼時候到硬上限，用「假設已經收起」的長度判斷，所以摘要的時機和以前完全一樣，只是中間帶著的原文比較多（資訊只多不少）。</li>
+<li><b>.2 外接 Agent 的一次性請求不帶整套 Claude Code</b>（provider）：沒有 session、沒有工具、沒有 host 的請求（標題、記憶整理、日誌、摘要…本來就只要文字），開 session 時用 `_meta.systemPrompt`（一句話）和 `_meta.claudeCode.options.tools: []`、不接 MCP；設定來源不動（登入可能靠 settings 的 env）。只對 kind＝claude 送，別家不送。</li>
+</ul>
+<p><b>這次不做、原因</b>：</p>
+<ul>
+<li>閒置後接回原 session：量過之後不省。接回等於把 Claude Code 自己那份完整脈絡（含全部截圖，常常 20 萬）重新寫進快取，比現在重貼 AnyBot 整理過的歷史（7～9 萬）還貴。</li>
+<li>外接 Agent 一輪內截圖一直累積（3 萬長到 28 萬）：AnyBot 改不到 Claude Code 自己的脈絡，要靠它自己的清理／壓縮設定，正在查文件，查到有文件依據的做法再開子任務。</li>
+<li>`computer`／`browser` 一步做多個動作、背景小工作改用便宜模型：會改到工具行為或使用者選的模型，要使用者決定。</li>
+</ul>
+<p><b>決定紀錄</b>：</p>
+<ul>
+<li>12-15「閒置後接回原 session」不做：接回的脈絡比重貼的大，量過不省（見上）。</li>
+<li>12-15 一次性請求不送 settingSources：使用者的登入可能靠 settings 的 env。實測不用再關連接器、技能、自動記憶，起跳已經剩 613。</li>
+<li>12-15 .1 的批次大小定視窗 10%，不做成使用者看得到的設定（`collapse_batch_pct` 只有測試會改）。</li>
+</ul>
+
+### 待搬子任務：M6-省token.1 收起舊結果改成一批一批
+<p><b>改了</b>：crates/agent/src/turn/context.rs、crates/agent/src/looping/settings.rs、crates/agent/src/turn/context_tests.rs、crates/agent/src/turn/context_tests/batch_tests.rs（新）、docs/INVARIANTS.md（INV-ctx-2）</p>
+<p><b>決定</b>：每步先算「假設現在收起」的長度（事件後面加一個不寫進資料庫的 context.collapsed 重建訊息再估）。真的收只在待收量 ≥ 視窗 10% 或到 stop_pct；開始寫摘要改看假設收起後的長度，所以摘要時機和以前一樣。too_long 的救援沒動。過了 start_pct 之後每步多重建一次訊息來估算，這筆成本沒量。</p>
+<p><b>舊版對照</b>：沒有參考舊版；這是新版自己的收起機制。</p>
+<p><b>驗證</b>：between_batches_the_history_is_left_alone 修之前「5 collapses in 30 steps … FAILED. 0 passed; 1 failed」，修之後 context_tests「ok. 11 passed; 0 failed; 1 ignored」。屬性測試：非收起／非摘要的步驟，前一步訊息是下一步的前綴；摘要開始的步數和批次＝0（舊行為）相同。量測（假模型，40 步、每步 3,000 字結果、視窗 30,000，舊行為用批次＝0 模擬，一次）：歷史被改寫的步數 13 → 6，context.collapsed 11 → 4。結論：變省（改寫次數少一半以上）；限制：假模型、一組輸入，真的快取命中率要上線後看 model.call 的 cache_read。全套 anybot-agent 在高負載下有兩個看時間的測試失敗，單獨重跑都過。</p>
+<p><b>commit</b>：37b128d4（合併 c7a7103f）</p>
+
+### 待搬子任務：M6-省token.2 外接 Agent 的一次性請求不帶整套 Claude Code
+<p><b>改了</b>：crates/provider/src/acp/lean.rs（新）、crates/provider/src/acp.rs、crates/provider/src/bin/fake_acp_agent.rs、crates/provider/tests/acp_lean.rs（新）</p>
+<p><b>決定</b>：kind＝claude、沒有 session、沒有 host、沒有工具四個條件都成立，session/new 才帶 _meta（systemPrompt 一句英文、disableBuiltInTools、claudeCode.options 的 tools: []、mcpServers: {}、strictMcpConfig）。其他請求和別家 Agent 完全不變。假 Agent 多一個 metareport 回報它收到的 _meta。</p>
+<p><b>舊版對照</b>：沒有參考舊版。</p>
+<p><b>驗證</b>：cargo test -p anybot-provider acp「82 passed」、acp_lean「2 passed」。真的 Claude Code（claude-agent-acp 0.113.0，各跑一次「Reply with the single word OK.」，讀 session 檔第一筆用量）：改之前 寫快取 13,458＋讀快取 12,335＝25,797；改之後 寫快取 611＋讀 0＝613，兩次都回 OK。結論：變省；限制：各一次、同一台、預設模型，只量起跳的固定開銷。</p>
+<p><b>commit</b>：87fbf293（合併 c19dbcb7）</p>
