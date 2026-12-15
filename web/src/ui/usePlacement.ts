@@ -33,7 +33,9 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
       s.left = "0";
       s.top = "0";
       const a = from.getBoundingClientRect();
-      const p = el.getBoundingClientRect();
+      // layout size: the open animation scales the box, and a scaled
+      // measure would place it up to 4px too far out
+      const p = { width: el.offsetWidth, height: el.offsetHeight };
       const put = computePlacement(
         a,
         p,
