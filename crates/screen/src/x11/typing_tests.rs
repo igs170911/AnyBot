@@ -13,6 +13,9 @@ use std::time::Duration;
 use super::*;
 use crate::keys::keysym_of_char;
 
+/// An empty text document (flat OpenDocument), so every run starts from the same file.
+const EMPTY_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p/></office:text></office:body></office:document>"#;
+
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
@@ -21,6 +24,8 @@ fn ms(n: u64) -> Duration {
 fn writer_fresh(x: &X11, settle_ms: u64) -> (u32, usize, Vec<String>) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/typing-real-lo");
     let file = dir.join("typing-real.fodt");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&file, EMPTY_FODT).unwrap();
     let profile = format!(
         "-env:UserInstallation=file://{}/profile",
         dir.canonicalize().unwrap().display()
