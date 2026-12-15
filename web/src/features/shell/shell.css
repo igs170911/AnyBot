@@ -52,7 +52,8 @@
 .pinned-grid li:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   justify-self: center;
-  width: min(100%, 112px);
+  /* as wide as one column of the grid, not the whole row */
+  width: min(calc((100% - var(--s1)) / 2), 112px);
 }
 
 .pinned-grid a {

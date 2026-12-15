@@ -95,7 +95,10 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   // the note page: text with chunks, versions with the difference
   await page.locator(`a[href="#/memory/${a.id}"]`).click();
   await expect(page).toHaveURL(new RegExp(`#/memory/${a.id}$`));
-  await expect(page.getByText("電話 0912-333-444").first()).toBeVisible();
+  // the list page stays mounted (hidden) behind the note: look in the note's own chunks
+  await expect(
+    page.locator(".mem-chunk").getByText("電話 0912-333-444").first(),
+  ).toBeVisible();
   await expect(page.locator(".ui-diff .add").first()).toContainText("0912");
   await expect(page.locator(".ui-diff .del").first()).toContainText("0988");
   await page.screenshot({ path: `${DIR}/note-1440.png`, fullPage: true });
