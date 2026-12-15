@@ -25,7 +25,12 @@ const say = async (page: Page, text: string) => {
   await page.getByLabel("訊息").press("Enter");
 };
 
-/** The Bot reads, edits and runs, hands over two files, and answers. */
+/**
+ * The Bot reads, edits and runs, reads its edit back (a change nobody looked at again is sent
+ * back to be checked, twice, and each send-back is one more answer with usage), hands over two
+ * files, and answers once. Only that answer carries usage (50 in + 8 out), so the task shows
+ * exactly one model call's worth: 58 token.
+ */
 const script = (s: { results: number }): Move => {
   if (s.results === 0)
     return {
@@ -44,6 +49,8 @@ const script = (s: { results: number }): Move => {
       say: "我來整理。",
     };
   if (s.results === 3)
+    return { call: [{ name: "read_file", args: { path: "report.md" } }] };
+  if (s.results === 4)
     return {
       call: [
         { name: "send_file", args: { path: "report.md" } },
