@@ -9,6 +9,9 @@ pub enum Error {
     /// The browser did not start or did not say where it listens.
     #[error("the browser did not start: {0}")]
     Launch(String),
+    /// The system forbids a browser it has no profile for (one AnyBot downloaded) to open its sandbox.
+    #[error("the system does not let a downloaded browser open its sandbox")]
+    UsernsBlocked,
     /// The DevTools connection failed or was refused.
     #[error("devtools: {0}")]
     Cdp(String),

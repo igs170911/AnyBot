@@ -49,3 +49,9 @@ fn the_browser_is_where_logins_and_forms_are_done() {
     }
     assert!(FETCH_DESC.contains("browser"));
 }
+
+#[test]
+fn a_blocked_sandbox_is_explained_with_the_way_out() {
+    let text = crate::tool::model_text(&crate::error::Error::UsernsBlocked);
+    assert!(text.contains("Chrome") && text.contains("沙盒") && text.contains("重試"));
+}
