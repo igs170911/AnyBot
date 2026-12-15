@@ -3,6 +3,10 @@
 
 use anybot_store::{Db, ViewCtx};
 
+/// Old tool results are collapsed once this percent of the window would go
+/// at once; in between the history stays as it was (the prompt cache).
+pub(crate) const COLLAPSE_BATCH_PCT: u32 = 10;
+
 /// Internal values of the loop and the threads. They were settings until
 /// wiki 103 cut them; the defaults are the old ones. Tests change them
 /// through `Inner::tuning`.
@@ -20,6 +24,9 @@ pub(crate) struct Tuning {
     pub keep: usize,
     /// How many tokens the model reads at most.
     pub window: u64,
+    /// Percent of the window that old results must add up to before they
+    /// are collapsed (0 collapses at every step).
+    pub collapse_batch_pct: u32,
 }
 
 impl Default for Tuning {
@@ -31,6 +38,7 @@ impl Default for Tuning {
             stop_pct: 85,
             keep: 6,
             window: 128_000,
+            collapse_batch_pct: COLLAPSE_BATCH_PCT,
         }
     }
 }
@@ -50,6 +58,9 @@ pub(crate) struct LoopSettings {
     pub keep: usize,
     /// How many tokens the model reads at most.
     pub window: u64,
+    /// Percent of the window that old results must add up to before they
+    /// are collapsed (0 collapses at every step).
+    pub collapse_batch_pct: u32,
 }
 
 impl LoopSettings {
@@ -68,6 +79,7 @@ impl LoopSettings {
             stop_pct: tuning.stop_pct,
             keep: tuning.keep,
             window: tuning.window,
+            collapse_batch_pct: tuning.collapse_batch_pct,
         }
     }
 }
