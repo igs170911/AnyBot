@@ -10,7 +10,7 @@ use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::Value;
 
 pub use crate::desk::{
-    end, fresh_start, front_pid, hyprctl, id_of, in_the_way, on_desktop, ours, stamp, started_here,
+    end, fresh_start, front_pid, id_of, in_the_way, on_desktop, ours, stamp, started_here,
     title_of, window_pids,
 };
 

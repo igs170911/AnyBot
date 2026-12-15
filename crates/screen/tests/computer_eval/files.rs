@@ -31,15 +31,6 @@ async fn expect_path(e: &mut Eval, what: &str, path: PathBuf) {
     e.mark_last(ok, &format!("{what}: {ok} ({})", path.display()));
 }
 
-/// The number of the `n`th (from 0) listed element whose line has `needle`.
-fn nth_id(text: &str, needle: &str, n: usize) -> Option<i64> {
-    text.lines()
-        .filter(|l| l.starts_with('[') && l.contains(needle))
-        .nth(n)
-        .and_then(|l| l.trim_start_matches('[').split(']').next())
-        .and_then(|v| v.parse().ok())
-}
-
 /// A folder in the file manager: new folder, rename by the right-click menu, drag a file into it, switch windows.
 pub async fn file_manager(e: &mut Eval) {
     let dir = e.dir.join("fm-eval");
@@ -93,14 +84,22 @@ async fn rename_by_menu(e: &mut Eval, dir: &std::path::Path) {
         )
         .await;
     }
-    // the menu entries have no names in the accessibility tree: Rename is the seventh, as the picture shows
-    let nth = nth_id(&e.last, "menu item", 6);
-    let args = nth.map_or(
-        json!({"action":"key","key":"F2"}),
-        |id| json!({"action":"click","id":id}),
-    );
-    e.step("choose Rename (7th entry)", args, any).await;
-    pause(600).await;
+    // the menu entries have no names, and this Nautilus reports them at the wrong place (left of the popup, so a
+    // click on the listed spot lands outside it and closes it): a person's keyboard goes down the list, Rename being
+    // the seventh entry as the picture shows (the pointer rests on the first one)
+    for n in 2..=7 {
+        e.step(
+            &format!("down to entry {n}"),
+            json!({"action":"key","key":"Down"}),
+            any,
+        )
+        .await;
+    }
+    e.step("choose Rename", json!({"action":"key","key":"Return"}), any)
+        .await;
+    // Nautilus 46 asks for the new name in a small window: type only once it is there (before it, the letters
+    // would start a search in the folder)
+    e.wait_for("wait for the rename box", "Rename", 8).await;
     e.step(
         "select the old name",
         json!({"action":"key","key":"ctrl+a"}),
@@ -144,17 +143,6 @@ async fn drag_into_folder(e: &mut Eval, dir: &std::path::Path) {
     .await;
 }
 
-/// The address of the window that has the focus (Hyprland), to tell two windows of one program apart.
-fn active_window() -> String {
-    let out = super::harness::hyprctl()
-        .args(["-j", "activewindow"])
-        .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    let v: serde_json::Value = serde_json::from_slice(&out).unwrap_or_default();
-    v["address"].as_str().unwrap_or("").to_owned()
-}
-
 /// Alt+Tab to another window and back; the program in front must change and come back.
 async fn switch_windows(e: &mut Eval) {
     e.step(
@@ -163,6 +151,15 @@ async fn switch_windows(e: &mut Eval) {
         any,
     )
     .await;
+    pause(1200).await;
+    // the second window goes to another folder, so its title tells it from the first (two windows of one program)
+    let up = e.dir.display().to_string();
+    e.step("the address", json!({"action":"key","key":"ctrl+l"}), any)
+        .await;
+    e.step("the other folder", json!({"action":"type","text":up}), any)
+        .await;
+    e.step("go", json!({"action":"key","key":"Return"}), any)
+        .await;
     pause(1200).await;
     let first = e
         .step(
@@ -178,15 +175,14 @@ async fn switch_windows(e: &mut Eval) {
             .to_owned()
     };
     let before = program(&first.text);
-    let window_before = active_window();
     e.step("alt+tab", json!({"action":"key","key":"alt+Tab"}), any)
         .await;
     pause(800).await;
     let after = e
         .step("look after alt+tab", json!({"action":"screenshot"}), any)
         .await;
-    // two windows of one program (a file manager's second window) have the same program name: the compositor says which window has the focus
-    let moved = program(&after.text) != before || active_window() != window_before;
+
+    let moved = program(&after.text) != before;
     e.mark_last(moved, &format!("the window in front changed: {moved}"));
     e.step(
         "close this window",
