@@ -119,4 +119,50 @@ mod tests {
         let end = map_event("r1", 7, "turn.ended", &json!({ "reason": "done" })).unwrap();
         assert_eq!(end.event_type, "RUN_FINISHED");
     }
+
+    #[test]
+    fn text_tool_result_and_surface_events_carry_their_fields() {
+        let text = map_event("r1", 7, "text.delta", &json!({ "text": "hi" })).unwrap();
+        assert_eq!(text.event_type, "TEXT_MESSAGE_CONTENT");
+        assert_eq!(text.payload["delta"], "hi");
+        assert_eq!(text.payload["runId"], "r1");
+        let empty = map_event("r1", 7, "text.delta", &json!({})).unwrap();
+        assert_eq!(empty.payload["delta"], "");
+
+        let call = map_event("r1", 7, "tool.call", &json!({ "id": "c1", "name": "read" })).unwrap();
+        assert_eq!(call.payload["toolCallId"], "c1");
+        assert_eq!(call.payload["toolCallName"], "read");
+
+        let res = map_event(
+            "r1",
+            7,
+            "tool.finished",
+            &json!({ "id": "c1", "outcome": "ok" }),
+        )
+        .unwrap();
+        assert_eq!(res.event_type, "TOOL_CALL_RESULT");
+        assert_eq!(res.payload["outcome"], "ok");
+        let unknown = map_event("r1", 7, "tool.finished", &json!({})).unwrap();
+        assert_eq!(unknown.payload["outcome"], "unknown");
+        assert_eq!(unknown.payload["toolCallId"], "");
+
+        for kind in ["ui.surface.created", "ui.surface.updated"] {
+            let ev = map_event("r1", 7, kind, &json!({ "surface_id": "s" })).unwrap();
+            assert_eq!(ev.event_type, "CUSTOM");
+            assert_eq!(ev.payload["name"], format!("anybot.{kind}"));
+            assert_eq!(ev.payload["value"]["surface_id"], "s");
+        }
+        assert_eq!(map_event("r1", 7, "something.else", &json!({})), None);
+    }
+
+    #[test]
+    fn a_turn_end_without_a_reason_is_an_error_and_ids_are_stringified() {
+        let ev = map_event("r1", 7, "turn.ended", &json!({})).unwrap();
+        assert_eq!(ev.event_type, "RUN_ERROR");
+        assert_eq!(ev.payload["code"], "failed");
+        assert_eq!(ev.payload["threadId"], "7");
+        let done = map_event("r1", 7, "turn.ended", &json!({ "reason": "done" })).unwrap();
+        assert_eq!(done.payload["threadId"], "7");
+        assert_eq!(done.payload["runId"], "r1");
+    }
 }

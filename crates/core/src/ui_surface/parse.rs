@@ -194,4 +194,107 @@ mod tests {
             Err(UiSurfaceError::UnknownNodeType(_))
         ));
     }
+
+    fn base() -> serde_json::Value {
+        json!({
+            "schema_version": 1,
+            "surface_id": "s",
+            "root": "r",
+            "nodes": [{"id": "r", "type": "text"}],
+        })
+    }
+
+    #[test]
+    fn optional_fields_default_and_source_refs_are_read() {
+        let mut raw = base();
+        raw["source_refs"] = json!([
+            {"event_seq": 5, "origin": "derived", "label": "L"},
+            {"origin": "nonsense"},
+        ]);
+        let s = from_json(&raw).unwrap();
+        assert_eq!(s.revision, 1);
+        assert_eq!(s.title, "");
+        assert_eq!(s.source_refs[0].event_seq, Some(5));
+        assert_eq!(s.source_refs[0].origin, DataOrigin::Derived);
+        assert_eq!(s.source_refs[1].origin, DataOrigin::Unknown);
+        assert_eq!(s.source_refs[1].label, "");
+        assert!(s.actions.is_empty());
+    }
+
+    #[test]
+    fn every_action_kind_parses_and_a_bad_one_is_rejected() {
+        for (name, kind) in [
+            ("local", ActionKind::Local),
+            ("persist_state", ActionKind::PersistState),
+            ("continue_agent", ActionKind::ContinueAgent),
+            ("external_effect", ActionKind::ExternalEffect),
+        ] {
+            let mut raw = base();
+            raw["actions"] = json!([{"id": "a", "kind": name, "label": "L"}]);
+            assert_eq!(from_json(&raw).unwrap().actions[0].kind, kind);
+        }
+        let mut raw = base();
+        raw["actions"] = json!([{"id": "a", "kind": "fly", "label": "L"}]);
+        assert_eq!(
+            from_json(&raw),
+            Err(UiSurfaceError::InvalidSpec(
+                "unknown action kind 'fly'".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn missing_required_fields_name_the_field() {
+        let mut raw = base();
+        raw.as_object_mut().unwrap().remove("schema_version");
+        assert!(
+            matches!(from_json(&raw), Err(UiSurfaceError::InvalidSpec(m)) if m.contains("schema_version"))
+        );
+        let mut raw = base();
+        raw.as_object_mut().unwrap().remove("nodes");
+        assert!(
+            matches!(from_json(&raw), Err(UiSurfaceError::InvalidSpec(m)) if m.contains("nodes"))
+        );
+        let mut raw = base();
+        raw["nodes"] = json!([{"type": "text"}]);
+        assert!(
+            matches!(from_json(&raw), Err(UiSurfaceError::InvalidSpec(m)) if m.contains("'id'"))
+        );
+        let mut raw = base();
+        raw["actions"] = json!([{"kind": "local", "label": "L"}]);
+        assert!(
+            matches!(from_json(&raw), Err(UiSurfaceError::InvalidSpec(m)) if m.contains("'id'"))
+        );
+    }
+
+    #[test]
+    fn every_node_type_name_parses_and_children_and_props_are_kept() {
+        let types = [
+            "stack",
+            "grid",
+            "card",
+            "text",
+            "stat",
+            "badge",
+            "table",
+            "chart",
+            "choice",
+            "calculator",
+            "checklist",
+            "disclosure",
+            "tabs",
+            "evidence",
+        ];
+        for t in types {
+            let mut raw = base();
+            raw["nodes"] = json!([
+                {"id": "r", "type": "stack", "children": ["c", 7]},
+                {"id": "c", "type": t, "props": {"k": 1}},
+            ]);
+            let s = from_json(&raw).unwrap();
+            assert_eq!(s.nodes[1].kind.as_str(), t);
+            assert_eq!(s.nodes[0].children, vec!["c".to_owned()]);
+            assert_eq!(s.nodes[1].props, json!({"k": 1}));
+        }
+    }
 }

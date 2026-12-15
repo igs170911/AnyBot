@@ -210,4 +210,41 @@ mod tests {
         );
         assert_eq!(fix(&rule("length", "3", ""), "abcd", &NONE), Err("bad_how"));
     }
+
+    #[test]
+    fn a_request_far_after_multibyte_text_is_still_found_and_a_negation_blocks_it() {
+        let far = format!("a{}b請用簡體", "請".repeat(7));
+        assert!(wants_simplified(&far));
+        assert!(!wants_simplified("請不要用簡體"));
+        assert!(!wants_simplified("hello"));
+    }
+
+    #[test]
+    fn broken_or_unknown_rules_report_their_reason_and_model_never_matches() {
+        assert_eq!(
+            matches(&rule("contains", "*", ""), "text", &NONE),
+            Err("bad_target")
+        );
+        assert_eq!(
+            matches(&rule("length", "many", ""), "text", &NONE),
+            Err("bad_target")
+        );
+        assert_eq!(matches(&rule("model", "", ""), "text", &NONE), Ok(false));
+        assert_eq!(
+            matches(&rule("nonsense", "", ""), "text", &NONE),
+            Err("bad_action")
+        );
+        let unverified = Ctx {
+            user: "",
+            unverified: true,
+        };
+        assert_eq!(
+            matches(&rule("unverified", "", ""), "text", &unverified),
+            Ok(true)
+        );
+        assert_eq!(
+            matches(&rule("unverified", "", ""), "text", &NONE),
+            Ok(false)
+        );
+    }
 }

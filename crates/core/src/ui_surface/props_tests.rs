@@ -111,3 +111,114 @@ proptest! {
         prop_assert_eq!(validate(&s), Err(UiSurfaceError::TooManyNodes(total)));
     }
 }
+
+// INV-ui-3
+#[test]
+fn remaining_structural_violations_are_rejected_with_their_own_error() {
+    let mut big = minimal_valid();
+    big.fallback_text = "x".repeat(super::MAX_SURFACE_BYTES);
+    assert_eq!(validate(&big), Err(UiSurfaceError::PayloadTooLarge));
+
+    let mut missing = minimal_valid();
+    missing.root = "nope".into();
+    assert_eq!(
+        validate(&missing),
+        Err(UiSurfaceError::MissingRoot("nope".into()))
+    );
+    let mut empty_root = minimal_valid();
+    empty_root.root = String::new();
+    assert_eq!(
+        validate(&empty_root),
+        Err(UiSurfaceError::MissingRoot(String::new()))
+    );
+
+    let mut dup = minimal_valid();
+    dup.nodes.push(dup.nodes[0].clone());
+    assert_eq!(
+        validate(&dup),
+        Err(UiSurfaceError::DuplicateNodeId("root".into()))
+    );
+
+    let mut unknown = minimal_valid();
+    unknown.nodes[0].children.push("ghost".into());
+    assert_eq!(
+        validate(&unknown),
+        Err(UiSurfaceError::UnknownChild("ghost".into()))
+    );
+
+    let mut chart = minimal_valid();
+    chart.nodes[1].kind = NodeKind::Chart;
+    chart.data = json!({ "rows": vec![json!(1); super::MAX_CHART_POINTS + 1] });
+    assert_eq!(validate(&chart), Err(UiSurfaceError::TooManyChartPoints));
+
+    let mut deep = minimal_valid();
+    deep.nodes.clear();
+    let depth = super::MAX_SURFACE_DEPTH + 1;
+    for i in 0..depth {
+        deep.nodes.push(UiNode {
+            id: format!("n{i}"),
+            kind: NodeKind::Stack,
+            children: if i + 1 < depth {
+                vec![format!("n{}", i + 1)]
+            } else {
+                vec![]
+            },
+            props: json!({}),
+        });
+    }
+    deep.root = "n0".into();
+    assert_eq!(validate(&deep), Err(UiSurfaceError::TooDeep));
+}
+
+#[test]
+fn wire_names_are_stable_and_the_json_roundtrips_through_the_parser() {
+    use std::collections::HashSet;
+    let kinds = [
+        NodeKind::Stack,
+        NodeKind::Grid,
+        NodeKind::Card,
+        NodeKind::Text,
+        NodeKind::Stat,
+        NodeKind::Badge,
+        NodeKind::Table,
+        NodeKind::Chart,
+        NodeKind::Choice,
+        NodeKind::Calculator,
+        NodeKind::Checklist,
+        NodeKind::Disclosure,
+        NodeKind::Tabs,
+        NodeKind::Evidence,
+    ];
+    let names: HashSet<&str> = kinds.iter().map(|k| k.as_str()).collect();
+    assert_eq!(names.len(), kinds.len());
+    let origins = [
+        (DataOrigin::Observed, "observed"),
+        (DataOrigin::UserProvided, "user_provided"),
+        (DataOrigin::Derived, "derived"),
+        (DataOrigin::Hypothetical, "hypothetical"),
+        (DataOrigin::Unknown, "unknown"),
+    ];
+    for (o, n) in origins {
+        assert_eq!(o.as_str(), n);
+    }
+    let actions = [
+        (ActionKind::Local, "local"),
+        (ActionKind::PersistState, "persist_state"),
+        (ActionKind::ContinueAgent, "continue_agent"),
+        (ActionKind::ExternalEffect, "external_effect"),
+    ];
+    for (a, n) in actions {
+        assert_eq!(a.as_str(), n);
+    }
+
+    // every kind, origin and action kind survives to_json -> from_json
+    for (i, kind) in kinds.iter().enumerate() {
+        let mut s = minimal_valid();
+        s.nodes[1].kind = *kind;
+        s.nodes[1].props = json!({});
+        s.source_refs[0].origin = origins[i % origins.len()].0;
+        s.actions[0].kind = actions[i % actions.len()].0;
+        let back = super::from_json(&s.to_json()).unwrap();
+        assert_eq!(back, s);
+    }
+}
