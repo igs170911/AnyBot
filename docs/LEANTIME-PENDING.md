@@ -39,3 +39,17 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：沒有參考舊版。</p>
 <p><b>驗證</b>：cargo test -p anybot-provider acp「82 passed」、acp_lean「2 passed」。真的 Claude Code（claude-agent-acp 0.113.0，各跑一次「Reply with the single word OK.」，讀 session 檔第一筆用量）：改之前 寫快取 13,458＋讀快取 12,335＝25,797；改之後 寫快取 611＋讀 0＝613，兩次都回 OK。結論：變省；限制：各一次、同一台、預設模型，只量起跳的固定開銷。</p>
 <p><b>commit</b>：87fbf293（合併 c19dbcb7）</p>
+
+### 待搬子任務：M6-省token.3 Claude Code 的自動壓縮門檻設成 AnyBot 自己的視窗
+<p><b>來源</b>：使用者 12-15：「好你都想辦法幫我改就對了」。</p>
+<p><b>改了</b>：crates/core/src/agents.rs（CONTEXT_WINDOW＝128,000）、crates/core/src/lib.rs、crates/agent/src/looping/settings.rs、crates/provider/src/acp/env.rs（新）、crates/provider/src/acp.rs、acp/wire.rs、acp/handshake.rs、wire_tests.rs、handshake_resume_tests.rs</p>
+<p><b>決定</b>：只對 kind＝claude 的子行程多設 CLAUDE_CODE_AUTO_COMPACT_WINDOW＝128000（只加，不動繼承的環境）；數字和 API 模型的收起／摘要視窗是同一個常數。Claude Code 沒有「自動丟舊工具結果」的開關，官方做法只有壓縮；預設要到 20～40 萬才壓。代價：壓縮是 Claude Code 自己寫摘要，舊截圖和舊結果的細節會不見，跟 API 模型本來就有的摘要是同一種取捨，但一輪內壓縮之後 Bot 的表現還沒有在真的電腦操作上評過。</p>
+<p><b>舊版對照</b>：沒有參考舊版。</p>
+<p><b>驗證</b>：cargo test -p anybot-provider acp「84 passed」（含只有 claude 帶這個變數、子行程真的收到而且 PATH 還在）。真的 Claude Code（haiku，一次）：門檻設 100000，灌到 208,839 token 後自動壓縮成 939，之後還答得出開頭交代的暗號；前兩次壓縮回報 failed（單則訊息就超過門檻的人工情況），第三次成功。本機 claude 2.1.347 的程式裡找得到這個變數名。結論：會在門檻壓縮；省多少要上線後看（改之前量到一輪內 3 萬長到 28 萬）。</p>
+<p><b>commit</b>：e0f4243a（合併 5058a4f6）</p>
+
+### 待搬：M6-省token.4 browser 的 open 直接帶回頁面文字（不用做）
+<p>12-11 的 6788da2b（M4-31.2）已經做了。正式紀錄裡 open 之後緊接 read 37 次、screenshot 61 次全部在 12-11 以前，之後 0 次。沒有改程式。螢幕工具的一步多動作（batch，2～16 步）也早就有。</p>
+
+### 待搬：make check-all 在這台卡在真瀏覽器下載測試
+<p>12-15 在 main（c7a7103f）跑 make check-all：靜態、全部單元測試、文件、doctest 都過，停在 crates/browser/tests/web/real_download.rs 的 real_a_chromium_downloaded_after_asking_opens_a_page：「瀏覽器開不起來：exited at once (signal: 6 (SIGABRT) (core dumped))」，單獨重跑一樣。這批沒有碰 crates/browser；還沒查是不是這台（Linux 7.0）跑不動釘住的那版 Chromium。其餘步驟（其他真測試、全套 e2e、真桌面、覆蓋率）另外接著跑，結果見回報。</p>
