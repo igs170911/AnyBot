@@ -32,21 +32,27 @@ function Diff({ d }: { d: DiffDetail }) {
             path: d.path,
           })}
         </b>
-        <span className="diff-add">
-          {t("stepResult.added", { n: d.added })}
-        </span>
-        <span className="diff-del">
-          {t("stepResult.removed", { n: d.removed })}
-        </span>
+        {d.diff ? (
+          <>
+            <span className="diff-add">
+              {t("stepResult.added", { n: d.added })}
+            </span>
+            <span className="diff-del">
+              {t("stepResult.removed", { n: d.removed })}
+            </span>
+          </>
+        ) : null}
       </div>
-      <pre className="step-diff-body">
-        {diffLines(d.diff).map((l) => (
-          <span key={l.id} className={`diff-line diff-${l.kind}`}>
-            {l.text}
-            {"\n"}
-          </span>
-        ))}
-      </pre>
+      {d.diff ? (
+        <pre className="step-diff-body">
+          {diffLines(d.diff).map((l) => (
+            <span key={l.id} className={`diff-line diff-${l.kind}`}>
+              {l.text}
+              {"\n"}
+            </span>
+          ))}
+        </pre>
+      ) : null}
       {d.cut ? <p className="step-diff-cut">{t("stepResult.cut")}</p> : null}
     </div>
   );

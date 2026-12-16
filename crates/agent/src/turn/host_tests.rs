@@ -7,6 +7,9 @@ use std::time::Duration;
 
 use serde_json::json;
 
+#[cfg(test)]
+mod edit_tests;
+
 use crate::Decision;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::{L, lp};

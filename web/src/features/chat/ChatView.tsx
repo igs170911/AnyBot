@@ -270,6 +270,7 @@ export function ChatView({
                   items={state.inherited}
                   members={members}
                   pending={[]}
+                  botId={bot.id}
                   onRetry={() => {}}
                 />
               </div>
@@ -301,6 +302,7 @@ export function ChatView({
               ops={ops}
               unreadSeq={state.unreadSeq}
               botName={bot.name}
+              botId={bot.id}
             />
             <ThreadSurfaces threadId={chat.threadId} />
           </WidgetActions.Provider>

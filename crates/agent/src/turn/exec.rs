@@ -61,9 +61,10 @@ impl Turn<'_> {
         call: &Call,
         outcome: &str,
         text: &str,
+        detail: Option<Value>,
         began: Instant,
     ) -> Result<Ran> {
-        self.finished_with(call, outcome, text, None, began, true)
+        self.finished_with(call, outcome, text, detail, began, true)
             .await
     }
 

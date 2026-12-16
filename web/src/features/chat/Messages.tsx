@@ -93,6 +93,8 @@ export function Messages(props: {
   unreadSeq?: number | null;
   /** The chat's Bot, named on its approval card. */
   botName?: string;
+  /** The chat's Bot, for the files its edits made. */
+  botId?: number;
 }) {
   useT();
   const { items, pending, queue = [], onRetry, ops, members = [] } = props;
@@ -140,6 +142,7 @@ export function Messages(props: {
                 ops={ops}
                 last={at === last}
                 botName={props.botName}
+                botId={props.botId}
                 {...around(items, at)}
                 who={
                   tags[at] ? members.find((m) => m.id === i.speaker) : undefined

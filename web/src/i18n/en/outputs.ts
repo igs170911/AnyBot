@@ -32,6 +32,13 @@ export const outputs: Messages["outputs"] = {
     media: "Audio / video",
     other: "Other",
   },
+  edited: {
+    created: "New",
+    changed: "Changed",
+    more: "{n} more files",
+    less: "Show fewer",
+    gone: "The file is no longer there",
+  },
   thread: { empty: "No files in this chat yet", all: "See all in Files" },
   layout: { grid: "Grid", list: "List" },
   preview: {

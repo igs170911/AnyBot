@@ -40,6 +40,8 @@ pub enum Ask {
     /// A permission question; when the loop allows it, the agent reports the
     /// call's result (`true` when it completed).
     Settled(&'static str, Value, bool),
+    /// Like `Settled` for an `edit_file` call, with the file the agent says it changed.
+    Edited(Value, bool, anybot_provider::FileEdit),
 }
 
 impl Reply {
@@ -474,7 +476,16 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
             let id = q.id.clone();
             let allowed = link.permission(q).await;
             if allowed {
-                link.settled(id, ok).await;
+                link.settled(id, ok, None).await;
+            }
+            format!("permission:{allowed}")
+        }
+        Ask::Edited(args, ok, edit) => {
+            let q = question("edit_file", args);
+            let id = q.id.clone();
+            let allowed = link.permission(q).await;
+            if allowed {
+                link.settled(id, ok, Some(edit)).await;
             }
             format!("permission:{allowed}")
         }

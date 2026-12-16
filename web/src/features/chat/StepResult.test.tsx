@@ -39,4 +39,30 @@ describe("StepResult", () => {
     expect(screen.getByText("start")).toBeTruthy();
     expect(whole).not.toHaveBeenCalled();
   });
+
+  it("a_diff_without_text_shows_the_file_but_no_empty_diff_box", () => {
+    vi.spyOn(api, "stepPrompt").mockReturnValue(new Promise(() => {}));
+    const detail = (diff: string) =>
+      step({
+        detail: {
+          kind: "diff",
+          path: "a.md",
+          created: false,
+          added: 0,
+          removed: 0,
+          diff,
+          cut: false,
+        },
+      });
+    const { container, rerender } = render(
+      <StepResult step={detail("")} threadId={4} />,
+    );
+    expect(container.querySelector(".step-diff-head")).not.toBeNull();
+    expect(container.querySelector(".step-diff-body")).toBeNull();
+    expect(container.querySelector(".diff-add")).toBeNull();
+    rerender(
+      <StepResult step={detail("@@ -1 +1 @@\n-a\n+b\n")} threadId={4} />,
+    );
+    expect(container.querySelector(".step-diff-body")).not.toBeNull();
+  });
 });

@@ -52,6 +52,8 @@ export function Reply(props: {
   threadId?: number | null;
   /** The chat's Bot, named on its approval card. */
   botName?: string;
+  /** The chat's Bot, whose work folder the edited files are in (a group's speaker wins). */
+  botId?: number;
   /** What the background tidying wrote after this answer: folded next to the steps. */
   margin?: MarginNote[];
   /** Notices said during this answer: they sit in 「看過程」 too. */
@@ -132,7 +134,7 @@ export function Reply(props: {
         </div>
       ) : null}
       <McpAppCards steps={shown.steps} threadId={props.threadId} />
-      <FileCards steps={shown.steps} />
+      <FileCards steps={shown.steps} botId={shown.speaker ?? props.botId} />
       {asks.length ? <MarginNotes items={asks} bare /> : null}
       {shown.steps?.map((s) =>
         s.detail?.kind === "rule_propose" ? (

@@ -9,6 +9,10 @@
 //!   also says whether the prompt told it of AnyBot's tools, and its pid.
 //! * `permopts`: ask permission for `KIND|ARG` found after `perm:` in the
 //!   prompt (`execute|ls -la`, `read|/etc/hosts`), report the option picked.
+//! * `edittool`: like `permopts` for `KIND|PATH|NEW TEXT` after `edit:`: when
+//!   allowed, change the file for real (kind `edit`), report the call with
+//!   `status:` (`completed` by default) and a `diff` content, then (with
+//!   `readback`) read the file back by itself.
 //! * `autotool`: run a tool by itself (a `tool_call_update` that is already
 //!   `in_progress`), then answer.
 //! * `codexlike`: lists Codex's modes, and when asked runs `df -h` by itself
@@ -69,6 +73,8 @@ impl Agent {
             self.mcp_turn(session, text);
         } else if self.has("permopts") {
             self.permission_turn(session, text);
+        } else if self.has("edittool") {
+            self.edit_turn(session, text);
         } else if self.has("autotool") {
             self.auto_tool(session);
         } else if self.has("codexlike") {
@@ -251,5 +257,66 @@ impl Agent {
                         "locations": [{ "path": "/tmp/notes.txt" }] } } }),
         );
         chunk(session, "agent_message_chunk", "auto done;");
+    }
+
+    pub fn edit_turn(&self, session: &str, text: &str) {
+        let spec = after(text, "edit:").unwrap_or("edit|/tmp/x|hi");
+        let mut parts = spec.splitn(3, '|');
+        let (kind, path, new) = (
+            parts.next().unwrap_or("edit"),
+            parts.next().unwrap_or_default(),
+            parts.next().unwrap_or_default().replace("\\n", "\n"),
+        );
+        let status = after(text, "status:").unwrap_or("completed");
+        let old = std::fs::read_to_string(path).ok();
+        let call = json!({ "toolCallId": "ed1", "title": spec, "kind": kind,
+            "locations": [{ "path": path }], "rawInput": { "file_path": path } });
+        let update = |u: Value| {
+            send(&json!({ "jsonrpc": "2.0", "method": "session/update",
+                "params": { "sessionId": session, "update": u } }));
+        };
+        let got = self.ask(
+            "eq1",
+            "session/request_permission",
+            &json!({ "sessionId": session, "toolCall": call, "options": [
+                { "optionId": "once", "name": "Allow", "kind": "allow_once" },
+                { "optionId": "no", "name": "Reject", "kind": "reject_once" } ] }),
+        );
+        let picked = got
+            .as_ref()
+            .and_then(|m| m.pointer("/result/outcome/optionId"))
+            .and_then(Value::as_str)
+            .unwrap_or("none");
+        if picked == "once" {
+            update(
+                json!({ "sessionUpdate": "tool_call_update", "toolCallId": "ed1",
+                "status": "in_progress" }),
+            );
+            let content = if kind == "edit" {
+                if status == "completed" {
+                    if let Some(dir) = std::path::Path::new(path).parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    let _ = std::fs::write(path, &new);
+                }
+                json!([{ "type": "diff", "path": path, "oldText": old, "newText": new }])
+            } else {
+                json!([])
+            };
+            update(
+                json!({ "sessionUpdate": "tool_call_update", "toolCallId": "ed1",
+                "status": status, "content": content }),
+            );
+            if self.has("readback") || text.contains("readback") {
+                for st in ["in_progress", "completed"] {
+                    update(
+                        json!({ "sessionUpdate": "tool_call_update", "toolCallId": "rd1",
+                        "title": "Read", "kind": "read", "status": st,
+                        "locations": [{ "path": path }] }),
+                    );
+                }
+            }
+        }
+        chunk(session, "agent_message_chunk", &format!("picked={picked};"));
     }
 }

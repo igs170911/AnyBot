@@ -49,6 +49,15 @@ fn resolve(path: &Path) -> PathBuf {
     cur
 }
 
+/// `path` as the model sees it: relative to the work folder when inside it.
+pub fn shown(work: &Path, path: &Path) -> String {
+    match path.strip_prefix(work) {
+        Ok(rel) if rel.as_os_str().is_empty() => ".".to_owned(),
+        Ok(rel) => rel.display().to_string(),
+        Err(_) => path.display().to_string(),
+    }
+}
+
 /// Whether `path` is `dir` or inside it; on a system whose names ignore case,
 /// ignoring case (`fold`).
 pub fn inside(path: &Path, dir: &Path, fold: bool) -> bool {

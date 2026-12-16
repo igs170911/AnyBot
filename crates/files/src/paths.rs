@@ -62,9 +62,5 @@ pub fn is_private(db: &Db, path: &Path) -> bool {
 
 /// `path` as the model sees it: relative to the work folder when inside it.
 pub fn shown(work: &Path, path: &Path) -> String {
-    match path.strip_prefix(work) {
-        Ok(rel) if rel.as_os_str().is_empty() => ".".to_owned(),
-        Ok(rel) => rel.display().to_string(),
-        Err(_) => path.display().to_string(),
-    }
+    shared::shown(work, path)
 }

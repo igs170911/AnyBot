@@ -299,18 +299,23 @@ async fn host_update(
         ask.own = live.confined || permission::inside(&ask, &live.cwd);
         let next = serve::acted(live, spec, host, ask, id, tx).await;
         if matches!(next, Step::Go) {
-            settle(host, update).await;
+            settle(host, &live.calls, update).await;
         }
         return Some(next);
     }
-    settle(host, update).await;
+    settle(host, &live.calls, update).await;
     (classify(update) == Update::Acted).then_some(Step::Go)
 }
 
 /// Tell the loop how a call the agent made came out, when the update says so.
-async fn settle(host: &HostLink, update: &Value) {
+async fn settle(host: &HostLink, calls: &permission::Calls, update: &Value) {
     if let Some((id, ok)) = permission::settled(update) {
-        host.settled(id, ok).await;
+        let edit = if ok {
+            permission::edit_of(&id, calls)
+        } else {
+            None
+        };
+        host.settled(id, ok, edit).await;
     }
 }
 
