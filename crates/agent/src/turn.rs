@@ -56,6 +56,7 @@ mod place;
 mod plan;
 #[cfg(test)]
 mod plan_tests;
+mod prompt_log;
 mod rebuild;
 mod record;
 #[cfg(test)]
@@ -94,6 +95,7 @@ use anybot_tools::Tool;
 
 use model_use::{model_ref, ms, switch_reason, thinking_of};
 pub(crate) use pause::WAIT as PAUSE_WAIT;
+pub(crate) use prompt_log::Logged;
 pub(crate) use start::run;
 
 /// A tool call the model asked for.
@@ -196,8 +198,8 @@ struct Turn<'a> {
     est_raw: u64,
     /// A summary being written in the background.
     summary: Option<oneshot::Receiver<context::Written>>,
-    /// How many messages the last `step.prompt` event covered.
-    logged: usize,
+    /// The messages the last `step.prompt` event covered, as written.
+    sent: Vec<serde_json::Value>,
     /// The messages changed since, other than by adding to the end.
     prompt_dirty: bool,
     /// The step at which the last summary was put in place.

@@ -138,3 +138,77 @@ async fn a_changed_body_is_found_and_0079_repairs_what_was_lost() {
     assert_eq!(found(&db, "thirdword").await, task);
     assert!(found(&db, "newword").await.is_empty());
 }
+
+fn indexed(c: &Connection, word: &str) -> i64 {
+    c.query_row(
+        "SELECT count(*) FROM event_search WHERE event_search MATCH ?1",
+        [format!("\"{}\"", &word[..3])],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
+// INV-event-8: the search finds what a person typed, what the Bot answered and what a tool was
+// asked and gave back; the records without words (decisions, usage numbers, markers) are not
+// in the index, and 0082 takes the entries it had of them out.
+#[tokio::test]
+async fn records_without_words_are_not_searched_and_0082_clears_the_old_entries() {
+    let dir = temp_dir("search-index-lean");
+    let db = Db::open(&dir).unwrap();
+    ev(&db, "chat.user", json!({ "text": "wuser question" })).await;
+    ev(&db, "turn.started", json!({})).await;
+    ev(
+        &db,
+        "text.done",
+        json!({ "text": "wanswer given", "interrupted": false }),
+    )
+    .await;
+    let call = json!({ "id": "a", "name": "shell", "args": { "command": "wargs" } });
+    ev(&db, "tool.call", call).await;
+    ev(
+        &db,
+        "tool.finished",
+        json!({ "id": "a", "text": "wresult" }),
+    )
+    .await;
+    ev(
+        &db,
+        "gate.decided",
+        json!({ "id": "a", "why": "wgate", "result": "allow" }),
+    )
+    .await;
+    ev(&db, "model.call", json!({ "error_message": "wmodel" })).await;
+    ev(&db, "tool.started", json!({ "id": "wstart" })).await;
+    ev(&db, "presentation.decided", json!({ "reason": "wpres" })).await;
+    for w in ["wuser", "wanswer", "wargs", "wresult"] {
+        assert_eq!(found(&db, w).await.len(), 1, "{w} is found");
+    }
+    for w in ["wgate", "wmodel", "wstart", "wpres"] {
+        assert!(found(&db, w).await.is_empty(), "{w} is not searched");
+    }
+    // an index from before 0082 held them: put those entries back, then run the migration again
+    let sql = crate::db::MIGRATIONS
+        .iter()
+        .find(|m| m.name == "0082_search_lean")
+        .unwrap()
+        .sql;
+    let left = db
+        .write(move |c| {
+            c.execute(
+                "INSERT INTO event_search (rowid, body)
+                 SELECT seq, body FROM events WHERE kind IN
+                 ('gate.decided', 'model.call', 'tool.started', 'presentation.decided')",
+                [],
+            )?;
+            let had = indexed(c, "wgate") + indexed(c, "wpres");
+            c.execute_batch(sql)?;
+            Ok((
+                had,
+                indexed(c, "wgate") + indexed(c, "wmodel") + indexed(c, "wpres"),
+            ))
+        })
+        .await
+        .unwrap();
+    assert_eq!(left, (2, 0));
+    assert_eq!(found(&db, "wresult").await.len(), 1, "the rest stays");
+}

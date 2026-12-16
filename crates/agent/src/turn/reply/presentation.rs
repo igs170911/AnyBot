@@ -1,9 +1,7 @@
-//! Automatic presentation closed loop (M4 U-3/U-4/U-5): records `presentation.decided`
-//! for every finished answer, validates any declarative `anybot-ui` surface block without
-//! extra model calls, emits `ui.surface.created` + `presentation.rendered` on success,
+//! Automatic presentation closed loop (M4 U-3/U-4/U-5): validates any declarative `anybot-ui`
+//! surface block of a finished answer without extra model calls, emits `ui.surface.created` + `presentation.rendered` on success,
 //! and safely degrades with `presentation.fallback` on invalid specs.
 
-use anybot_core::presentation::{PresentationInput, PresentationMode, decide};
 use anybot_core::ui_surface::from_json;
 use serde_json::{Value, json};
 
@@ -23,34 +21,10 @@ pub(crate) fn extract_ui_block(text: &str) -> Option<&str> {
 
 impl Turn<'_> {
     /// Run the automatic presentation closed loop for the finished answer (INV-ui-2, INV-ui-5).
-    /// Plain answers emit only `presentation.decided` with zero extra model calls.
+    /// A plain answer writes no presentation event; one with an `anybot-ui` block is checked
+    /// (no model call) and written as a surface, or as a fallback to plain text.
     pub(in crate::turn) async fn presentation_shadow(&self) -> Result<()> {
-        let block = extract_ui_block(&self.step_text);
-        let input = PresentationInput {
-            mode: PresentationMode::Rich,
-            explicit_text: false,
-            explicit_ui: block.is_some(),
-            client_supports_ui: true,
-            has_structured_data: block.is_some(),
-            row_count: 0,
-            is_time_series: false,
-            has_formula: false,
-            is_comparison: false,
-            is_workflow: false,
-        };
-        let d = decide(input);
-        self.emit(
-            "presentation.decided",
-            json!({
-                "eligible": d.eligible,
-                "kind": d.kind.as_str(),
-                "reason": d.reason_code,
-                "mode": input.mode.as_str(),
-            }),
-        )
-        .await?;
-
-        let Some(raw_block) = block else {
+        let Some(raw_block) = extract_ui_block(&self.step_text) else {
             return Ok(());
         };
 

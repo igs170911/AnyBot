@@ -35,6 +35,7 @@ mod pages;
 #[cfg(test)]
 mod perf_fixture_tests;
 mod plan_usage;
+mod prompt_chain;
 mod providers;
 mod push;
 #[cfg(test)]
@@ -97,6 +98,7 @@ pub use memory::{
 };
 pub use pages::{PAGE_VERSIONS_KEPT, Page, PageFilter, PageSummary, PageVersion, SavePage};
 pub use plan_usage::{ModelUse, PlanReading};
+pub use prompt_chain::{PromptRow, rebuild as rebuild_prompt};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
 pub use secrets::{

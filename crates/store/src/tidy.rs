@@ -3,6 +3,8 @@
 //! shortened. Messages, answers, summaries and settings are never touched.
 
 #[cfg(test)]
+mod chain_tests;
+#[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
 mod size_tests;
@@ -36,10 +38,11 @@ const SQUEEZE_ROUNDS: usize = 200;
 const BLOB_BATCH: usize = 5000;
 /// Writes per run of each kind: the rest waits for the next hour.
 const ROUNDS: usize = 40;
-/// The file is packed again when at least this much of it is empty…
-const PACK_BYTES: i64 = 4 * 1024 * 1024;
-/// …and that is at least one part in this many.
-const PACK_PART: i64 = 4;
+/// The empty pages of the file are given back when at least this much of it is empty…
+/// (the file is in incremental mode: each write frees a megabyte at most, so this is cheap)
+const PACK_BYTES: i64 = 1024 * 1024;
+/// …and that is at least one part in this many (a tenth: a quarter never came with 42 MB).
+const PACK_PART: i64 = 10;
 /// Writes of the space going back per run (a megabyte each at most): the rest waits for the next hour.
 const RECLAIM_ROUNDS: usize = 1600;
 /// The log is copied into the file after this many of them, so it never grows big.
@@ -80,11 +83,18 @@ fn drop_chunks(c: &Connection) -> Result<usize> {
     )?)
 }
 
+/// The oldest prompts before `before_ms` go; a prompt written as what was added to one of them
+/// is first written whole (see `prompt_chain`), so what stays can still be read.
 fn drop_prompts(c: &Connection, before_ms: i64) -> Result<usize> {
+    const OLDEST: &str = "SELECT seq FROM events WHERE kind = 'step.prompt' AND at_ms < ?1
+           ORDER BY seq LIMIT ?2";
+    let doomed: Vec<i64> = c
+        .prepare_cached(OLDEST)?
+        .query_map(params![before_ms, BATCH], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    crate::prompt_chain::rebase_before_delete(c, &doomed)?;
     Ok(c.execute(
-        "DELETE FROM events WHERE seq IN (
-           SELECT seq FROM events WHERE kind = 'step.prompt' AND at_ms < ?1
-           ORDER BY seq LIMIT ?2)",
+        &format!("DELETE FROM events WHERE seq IN ({OLDEST})"),
         params![before_ms, BATCH],
     )?)
 }

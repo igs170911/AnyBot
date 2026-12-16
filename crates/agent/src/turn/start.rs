@@ -71,7 +71,7 @@ pub(crate) async fn run(
         est: Estimator::default(),
         est_raw: 0,
         summary: None,
-        logged: 0,
+        sent: Vec::new(),
         prompt_dirty: true,
         summarized_at: 0,
         rescue: Rescue::default(),

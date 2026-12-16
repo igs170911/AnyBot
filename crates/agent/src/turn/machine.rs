@@ -15,7 +15,6 @@ use super::call::ModelEnd;
 use super::pause::Pause;
 use super::{Call, Turn, model_ref};
 use crate::error::Result;
-use crate::looping::prompt_json;
 
 /// What the turn is doing now.
 pub(super) enum Phase {
@@ -100,25 +99,14 @@ impl Turn<'_> {
         self.output_started = false;
         let defs = self.tool_defs();
         self.est_raw = crate::looping::Estimator::raw(&self.messages, &defs);
-        let mut body = json!({
+        let body = json!({
             "step": self.step,
             "model": self.model().map(|m| m.model.clone()),
             "provider_id": self.model().map(|m| m.provider_id),
             "est_tokens": self.est_raw,
             "tools": defs.iter().map(|t| t.name.clone()).collect::<Vec<_>>(),
         });
-        // A prompt that only grew since the last step is written as what was
-        // added: the log stays small, and `Agent::step_prompt` puts it back together.
-        if self.prompt_dirty || self.step == 1 {
-            body["messages"] = prompt_json(&self.messages);
-        } else {
-            body["messages"] = prompt_json(self.messages.get(self.logged..).unwrap_or_default());
-            body["after"] = json!({ "step": self.step - 1, "len": self.logged });
-        }
-        self.logged = self.messages.len();
-        self.prompt_dirty = false;
-        crate::prompt_blobs::offload(self.agent.db(), &mut body["messages"]).await;
-        self.emit_step("step.prompt", body).await?;
+        self.log_prompt(body).await?;
         Ok(Phase::Model)
     }
 

@@ -14,7 +14,7 @@ use crate::error::Result;
 
 /// Kinds stored compressed, and the size from which: a shorter body stays as text, there is
 /// little to gain. Queries that look inside such a body use `unpack_body`.
-/// (The index `events_unpacked` of migration 0078 has these sizes too.)
+/// (The index `events_unpacked`, migration 0081, has these sizes too, in bytes.)
 const KINDS: &[(&str, usize)] = &[("step.prompt", 1024), ("tool.finished", 4096)];
 /// A result cut short by the upkeep stays as text: it is not looked at again and again.
 const CUT: &str = r#""trimmed":true"#;
@@ -130,9 +130,12 @@ pub(crate) fn unpack_file(stored: Vec<u8>) -> Vec<u8> {
 /// index (migration 0075): its triggers only see a body kept as text.
 pub(crate) fn index_packed(c: &Connection, seq: i64, body: &str) -> Result<()> {
     c.execute(
-        "INSERT INTO event_search (rowid, body) SELECT seq, ?2 FROM events
-         WHERE seq = ?1 AND thread_id IS NOT NULL AND kind NOT IN ('text.delta', 'step.prompt')
-           AND typeof(body) = 'blob'",
+        &format!(
+            "INSERT INTO event_search (rowid, body) SELECT seq, ?2 FROM events
+             WHERE seq = ?1 AND thread_id IS NOT NULL AND kind NOT IN ({})
+               AND typeof(body) = 'blob'",
+            crate::search_index::NOT_SEARCHED
+        ),
         params![seq, body],
     )?;
     Ok(())
@@ -149,9 +152,9 @@ pub(crate) fn pack_old(c: &mut Connection, limit: i64) -> Result<usize> {
                 // only those rows are read
                 "SELECT seq, body FROM events INDEXED BY events_unpacked
                  WHERE kind = ?1 AND typeof(body) = 'text'
-                   AND ((kind = 'step.prompt' AND length(body) >= 1024)
-                        OR (kind = 'tool.finished' AND length(body) >= 4096))
-                   AND length(body) >= ?2
+                   AND ((kind = 'step.prompt' AND length(CAST(body AS BLOB)) >= 1024)
+                        OR (kind = 'tool.finished' AND length(CAST(body AS BLOB)) >= 4096))
+                   AND length(CAST(body AS BLOB)) >= ?2
                  ORDER BY seq LIMIT ?3",
             )?;
             let found = st.query_map(params![kind, min, limit], |r| Ok((r.get(0)?, r.get(1)?)))?;

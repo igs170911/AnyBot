@@ -10,6 +10,11 @@ use crate::Result;
 const MAKE: &str = "0075_event_search";
 /// The migration that puts the two triggers of a changed body into one (run after `MAKE`).
 const FIX: &str = "0079_search_one_update";
+/// The migration that leaves four kinds of events out of the index (run after `FIX`).
+const LEAN: &str = "0082_search_lean";
+/// The kinds of events the activity search does not look into (migration 0082 and the two
+/// queries of `tasks/list.rs` have the same list).
+pub(crate) const NOT_SEARCHED: &str = "'text.delta', 'step.prompt', 'gate.decided', 'model.call', 'tool.started', 'presentation.decided'";
 
 /// Take the index out of the backup copy `conn` (its triggers too, or writing an event would
 /// fail), and give the space back.
@@ -42,14 +47,18 @@ pub(crate) fn rebuild_if_missing(conn: &mut Connection, version: u32) -> Result<
     let tx = conn.transaction()?;
     tx.execute_batch(make.sql)?;
     tx.execute(
-        "INSERT INTO event_search (rowid, body)
-         SELECT seq, unpack_body(body) FROM events
-         WHERE thread_id IS NOT NULL AND kind NOT IN ('text.delta', 'step.prompt')
-           AND typeof(body) = 'blob' AND unpack_body(body) IS NOT NULL",
+        &format!(
+            "INSERT INTO event_search (rowid, body)
+             SELECT seq, unpack_body(body) FROM events
+             WHERE thread_id IS NOT NULL AND kind NOT IN ({NOT_SEARCHED})
+               AND typeof(body) = 'blob' AND unpack_body(body) IS NOT NULL"
+        ),
         [],
     )?;
-    if let Some((_, fix)) = migration(FIX).filter(|(at, _)| (version as usize) > *at) {
-        tx.execute_batch(fix.sql)?;
+    for name in [FIX, LEAN] {
+        if let Some((_, m)) = migration(name).filter(|(at, _)| (version as usize) > *at) {
+            tx.execute_batch(m.sql)?;
+        }
     }
     tx.commit()?;
     Ok(true)
