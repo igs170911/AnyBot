@@ -48,8 +48,8 @@ fn prompt_has_instructions_and_history() {
     assert!(system.starts_with("你是小幫手\n\n【做事的規則】"));
     assert!(system.contains("\n\n【顯示方式】"));
     // draw when there is something to draw, stay plain for a short answer or when asked (M6-圖文)
-    assert!(system.contains("有料就畫"));
-    assert!(system.contains("簡答、打招呼、要純文字時不畫"));
+    assert!(system.contains("能用圖或卡一眼看懂就畫"));
+    assert!(system.contains("簡答、純文字要求不畫"));
     assert!(system.contains("只用真資料"));
     assert!(system.contains("```widget"));
     assert!(system.contains("```mermaid"));
