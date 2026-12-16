@@ -66,6 +66,7 @@ http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }
 
 [dev-dependencies]
+proptest = "=1.11.0"
 anybot-provider = { path = "../provider", features = ["test-support"] }
 anybot-store = { path = "../store", features = ["test-support"] }
 anybot-skills = { version = "0.1.0", path = "../skills", features = ["test-support"] }

@@ -1,16 +1,27 @@
-import { ChevronRight, Download, Folder, FolderOpen } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ChevronRight,
+  Download,
+  Folder,
+  FolderOpen,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type DirEntry, workdirUrl } from "../../lib/activityApi";
 import { humanBytes, whenText } from "../../lib/activityState";
 import { ApiError, type Bot } from "../../lib/api";
+import { onServerEvent } from "../../lib/eventStream";
+import { Button } from "../../ui/Button";
+import { Checkbox } from "../../ui/Checkbox";
 import { EmptyState } from "../../ui/EmptyState";
 import { FilterBar } from "../../ui/FilterBar";
 import { KindIcon } from "../../ui/files/fileBits";
 import { FilePreview } from "../../ui/files/LazyFilePreview";
 import { guessType } from "../../ui/files/mime";
+import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
 import { Select } from "../../ui/Select";
+import { WorkDirDeleteDialog } from "./WorkDirDeleteDialog";
 
 /** `a/b` plus `c` is `a/b/c`; the folder itself is the empty path. */
 function join(dir: string, name: string): string {
@@ -30,30 +41,59 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [picked, setPicked] = useState<string[]>([]);
+  const [asking, setAsking] = useState<string[] | null>(null);
+  const load = useCallback(
+    (live: () => boolean) => {
+      if (bot === null) return;
+      activityApi
+        .workdir(bot, path, machine)
+        .then((r) => {
+          if (!live()) return;
+          setEntries(r.entries);
+          setRoot(r.root);
+        })
+        .catch(
+          (e) =>
+            live() &&
+            setError(e instanceof ApiError ? e.message : t("tasks.loadFailed")),
+        );
+    },
+    [bot, path, machine, t],
+  );
+  const reload = useRef(load);
+  reload.current = load;
   useEffect(() => {
-    if (bot === null) return;
     let live = true;
     setEntries(null);
     setError("");
-    activityApi
-      .workdir(bot, path, machine)
-      .then((r) => {
-        if (!live) return;
-        setEntries(r.entries);
-        setRoot(r.root);
-      })
-      .catch(
-        (e) =>
-          live &&
-          setError(e instanceof ApiError ? e.message : t("tasks.loadFailed")),
-      );
+    load(() => live);
     return () => {
       live = false;
     };
-  }, [bot, path, machine, t]);
+  }, [load]);
+  useEffect(
+    () =>
+      onServerEvent((e) => {
+        if (e.kind === "workdir.deleted" && e.bot_id === bot)
+          reload.current(() => true);
+      }),
+    [bot],
+  );
   if (bot === null)
     return <EmptyState icon={FolderOpen} text={t("outputs.work.noBots")} />;
+  // the selection is of one folder of one Bot: it never follows a move
+  const go = (next: string) => {
+    setPath(next);
+    setPicked([]);
+  };
   const crumbs = path ? path.split("/") : [];
+  const names = entries?.map((e) => e.name) ?? [];
+  const items = (entries ?? [])
+    .filter((e) => (asking ?? []).includes(e.name))
+    .map((e) => ({ path: join(path, e.name), name: e.name, dir: e.dir }));
+  const toggle = (name: string, on: boolean) =>
+    setPicked((p) => (on ? [...p, name] : p.filter((n) => n !== name)));
   const guess = open ? guessType(open) : null;
   return (
     <>
@@ -65,7 +105,7 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
               value={String(bot)}
               onChange={(v) => {
                 setBotId(Number(v));
-                setPath("");
+                go("");
               }}
               options={real.map((b) => ({
                 value: String(b.id),
@@ -77,7 +117,7 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
               value={machine}
               onChange={(m) => {
                 setMachine(m);
-                setPath("");
+                go("");
               }}
               options={[{ value: "host", label: t("outputs.work.host") }]}
             />
@@ -85,15 +125,13 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
         }
       />
       <nav className="wd-crumbs" aria-label={t("outputs.work.path")}>
-        <RowButton onClick={() => setPath("")}>
+        <RowButton onClick={() => go("")}>
           {root || t("outputs.work.root")}
         </RowButton>
         {crumbs.map((c, i) => (
           <span key={join(crumbs.slice(0, i).join("/"), c)}>
             <ChevronRight size={14} />
-            <RowButton
-              onClick={() => setPath(crumbs.slice(0, i + 1).join("/"))}
-            >
+            <RowButton onClick={() => go(crumbs.slice(0, i + 1).join("/"))}>
               {c}
             </RowButton>
           </span>
@@ -103,15 +141,37 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
       {entries?.length === 0 ? (
         <EmptyState icon={FolderOpen} text={t("outputs.work.empty")} />
       ) : null}
+      {picked.length > 0 ? (
+        <div className="wd-bar" role="toolbar">
+          <b>{t("outputs.work.selected", { n: picked.length })}</b>
+          <Button variant="danger" onClick={() => setAsking(picked)}>
+            <Trash2 size={14} />
+            {t("outputs.work.deleteSelected")}
+          </Button>
+          <Button onClick={() => setPicked([])}>
+            {t("outputs.work.clear")}
+          </Button>
+        </div>
+      ) : null}
+      {names.length > 0 && picked.length < names.length ? (
+        <div className="wd-bar">
+          <Button variant="ghost" onClick={() => setPicked(names)}>
+            {t("outputs.work.selectAll")}
+          </Button>
+        </div>
+      ) : null}
       <ul className="wd-list" aria-label={t("outputs.work.title")}>
         {entries?.map((e) => (
           <li key={e.name}>
+            <Checkbox
+              label={t("outputs.work.pick", { name: e.name })}
+              checked={picked.includes(e.name)}
+              onChange={(on) => toggle(e.name, on)}
+            />
             <RowButton
               className="wd-row"
               onClick={() =>
-                e.dir
-                  ? setPath(join(path, e.name))
-                  : setOpen(join(path, e.name))
+                e.dir ? go(join(path, e.name)) : setOpen(join(path, e.name))
               }
             >
               {e.dir ? (
@@ -134,9 +194,32 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
                 <Download size={14} />
               </a>
             )}
+            <IconButton
+              icon={Trash2}
+              label={t("outputs.work.delete", { name: e.name })}
+              onClick={() => setAsking([e.name])}
+            />
           </li>
         ))}
       </ul>
+      {asking && items.length > 0 ? (
+        <WorkDirDeleteDialog
+          bot={bot}
+          machine={machine}
+          items={items}
+          onClose={() => setAsking(null)}
+          onDone={(gone) => {
+            setAsking(null);
+            setPicked([]);
+            if (
+              open &&
+              gone.some((g) => open === g || open.startsWith(`${g}/`))
+            )
+              setOpen(null);
+            reload.current(() => true);
+          }}
+        />
+      ) : null}
       {open && guess ? (
         <FilePreview
           file={{

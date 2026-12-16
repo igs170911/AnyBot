@@ -3,6 +3,7 @@ import { useT } from "../i18n";
 import { useNotify } from "../lib/useNotify";
 import { BrandLogo } from "./BrandLogo";
 import { Button } from "./Button";
+import { Checkbox } from "./Checkbox";
 import { CopyButton } from "./markdown/CopyButton";
 import { NotifyDialog } from "./NotifyDialog";
 import { PickList } from "./PickList";
@@ -52,6 +53,11 @@ export function DesignExtra() {
       <h2>{t("ui.design.smallControls")}</h2>
       <div className="ds-row">
         <Toggle label={t("ui.design.toggleLabel")} on={on} onChange={setOn} />
+        <Checkbox
+          label={t("ui.design.checkboxLabel")}
+          checked={on}
+          onChange={setOn}
+        />
         <BrandLogo size={32} kind="claude" />
         <BrandLogo size={32} kind="codex" />
         <CopyButton getText={() => "anybot"} />

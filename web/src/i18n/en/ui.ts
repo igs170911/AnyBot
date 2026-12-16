@@ -250,6 +250,7 @@ export const ui: Messages["ui"] = {
     rowButton: "Whole row clickable",
     smallControls: "Small controls",
     toggleLabel: "Switch",
+    checkboxLabel: "Tick box",
     swatches: "Colour",
     sliderLabel: "Slider",
     segLabel: "Segmented options in a narrow column",

@@ -46,6 +46,15 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.workdir_offline",
         "This machine is offline, so its work folder cannot be shown",
     ),
+    (
+        "err.workdir_root",
+        "The work folder itself cannot be deleted",
+    ),
+    (
+        "err.workdir_paths",
+        "Pick between 1 and 500 items to delete",
+    ),
+    ("err.workdir_delete_failed", "It could not be deleted"),
     ("err.not_found_task", "Task not found"),
     ("err.not_found_device", "Device not found"),
     ("err.not_found_machine", "Machine not found"),

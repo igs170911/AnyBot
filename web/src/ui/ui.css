@@ -489,3 +489,20 @@ a.btn {
   font: inherit;
   text-align: inherit;
 }
+
+/* a tick box; the wrapper is the touch target, the box itself is the browser's */
+.checkbox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--field-h);
+  height: var(--field-h);
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}

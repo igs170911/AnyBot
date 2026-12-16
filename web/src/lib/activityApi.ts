@@ -103,6 +103,8 @@ export type DirEntry = {
   bytes: number;
   mtime_ms: number;
 };
+/** What happened to one path of a delete: `code` says why not. */
+export type DeleteResult = { path: string; ok: boolean; code?: string };
 export type FilesUsage = {
   bytes: number;
   files: number;
@@ -154,6 +156,12 @@ export const activityApi = {
       "GET",
       `/workdir${queryString({ bot, path, machine })}`,
     ),
+  workdirDelete: (bot: number, paths: string[], machine = "host") =>
+    request<{ results: DeleteResult[] }>("POST", "/workdir/delete", {
+      bot,
+      machine,
+      paths,
+    }),
 };
 
 /** Where the bytes of a file are. `view` counts as opened (the second tick). */
