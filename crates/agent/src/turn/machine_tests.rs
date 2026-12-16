@@ -216,3 +216,40 @@ async fn stopping_a_turn_that_is_answering_ends_it_as_stopped() {
     wait_for(&s.db, s.thread, "turn.ended", 1).await;
     assert_eq!(ended(&s).await["reason"], "stopped");
 }
+
+// FR-loop-3: the first step of a turn is logged as what was added to the last prompt of the
+// conversation, and every step's prompt still reads back as what the model was sent.
+#[tokio::test]
+async fn a_turns_first_prompt_builds_on_the_last_one_of_the_conversation() {
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c1", "look", json!({}))]),
+        _ => Reply::text("好"),
+    };
+    let l = lp("machine-prompt-turns", vec![Probe::ok("look")], None, rule).await;
+    l.say("c1", "看").await;
+    l.wait("turn.ended", 1).await;
+    l.say("c2", "再看").await;
+    l.wait("turn.ended", 2).await;
+    let events =
+        l.db.thread_events_of_kind(l.thread, "step.prompt", 0, u64::MAX)
+            .await
+            .unwrap();
+    assert_eq!(events.len(), 3);
+    let body = |i: usize| -> Value { serde_json::from_str(&events[i].data.body).unwrap() };
+    assert!(body(2)["after"]["turn"].is_i64(), "{}", body(2));
+    let whole = body(0)["messages"].as_array().unwrap().len();
+    assert!(body(2)["messages"].as_array().unwrap().len() < whole + 4);
+    assert!(body(2)["after"]["len"].as_u64().unwrap() > 0);
+    let sent = l.gw.steps();
+    assert_eq!(sent.len(), 3);
+    for (i, e) in events.iter().enumerate() {
+        let (turn, step) = (e.data.turn_id.unwrap(), e.data.step.unwrap());
+        let got = l
+            .agent
+            .step_prompt(l.thread, turn, u32::try_from(step).unwrap())
+            .await
+            .unwrap();
+        let expected = crate::looping::prompt_json(&sent[i].messages);
+        assert_eq!(Value::Array(got), expected, "step {i}");
+    }
+}

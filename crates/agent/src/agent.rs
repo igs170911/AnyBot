@@ -79,6 +79,8 @@ pub(crate) struct Inner {
     pub(crate) described: Mutex<HashMap<(i64, u64), String>>,
     /// The chat view of the threads opened lately, brought up to date with only the new events.
     pub(crate) views: crate::projection::Views,
+    /// The last prompt each conversation logged, for the next turn's first step to build on.
+    pub(crate) prompts: Mutex<HashMap<i64, crate::turn::Logged>>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -87,7 +89,7 @@ pub struct Agent {
     pub(crate) inner: Arc<Inner>,
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -141,6 +143,7 @@ impl Agent {
                 curator: Arc::new(anybot_tools::NoCurator),
                 described: Mutex::new(HashMap::new()),
                 views: crate::projection::Views::default(),
+                prompts: Mutex::new(HashMap::new()),
             }),
         }
     }

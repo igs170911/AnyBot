@@ -147,34 +147,27 @@ impl Agent {
     }
 
     /// The whole prompt a step sent to the model (FR-loop-3), as the activity
-    /// log stored it: a prompt that only grew was written as what was added,
-    /// so the steps before it are read to put it back together.
+    /// log stored it: a prompt that only grew was written as what was added to
+    /// an earlier one (of the same turn or the turn before), so those are read
+    /// to put it back together. One whose base the upkeep removed reads as expired.
     pub async fn step_prompt(&self, thread_id: i64, turn: i64, step: u32) -> Result<Vec<Value>> {
-        let events = self
+        let rows: Vec<anybot_store::PromptRow> = self
             .db()
             .thread_events_of_kind(thread_id, "step.prompt", 0, u64::MAX)
-            .await?;
-        let mut messages: Vec<Value> = Vec::new();
-        for e in events.iter().filter(|e| e.data.turn_id == Some(turn)) {
-            if e.data.step.is_some_and(|s| s > i64::from(step)) {
-                break;
-            }
-            let b: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
-            if let Some(len) = b.pointer("/after/len").and_then(Value::as_u64) {
-                messages.truncate(usize::try_from(len).unwrap_or(0));
-            } else {
-                messages.clear();
-            }
-            messages.extend(
-                b.get("messages")
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default(),
-            );
-        }
-        if messages.is_empty() {
-            return Err(Error::NotFound);
-        }
+            .await?
+            .into_iter()
+            .map(|e| anybot_store::PromptRow {
+                seq: i64::try_from(e.seq).unwrap_or(i64::MAX),
+                turn: e.data.turn_id,
+                step: e.data.step,
+                body: e.data.body,
+            })
+            .collect();
+        let at = rows
+            .iter()
+            .rposition(|r| r.turn == Some(turn) && r.step.is_some_and(|s| s <= i64::from(step)))
+            .ok_or(Error::NotFound)?;
+        let messages = anybot_store::rebuild_prompt(&rows, at).unwrap_or_default();
         Ok(crate::prompt_blobs::resolve(self.db(), messages).await)
     }
 

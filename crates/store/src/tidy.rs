@@ -80,11 +80,18 @@ fn drop_chunks(c: &Connection) -> Result<usize> {
     )?)
 }
 
+/// The oldest prompts before `before_ms` go; a prompt written as what was added to one of them
+/// is first written whole (see `prompt_chain`), so what stays can still be read.
 fn drop_prompts(c: &Connection, before_ms: i64) -> Result<usize> {
+    const OLDEST: &str = "SELECT seq FROM events WHERE kind = 'step.prompt' AND at_ms < ?1
+           ORDER BY seq LIMIT ?2";
+    let doomed: Vec<i64> = c
+        .prepare_cached(OLDEST)?
+        .query_map(params![before_ms, BATCH], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    crate::prompt_chain::rebase_before_delete(c, &doomed)?;
     Ok(c.execute(
-        "DELETE FROM events WHERE seq IN (
-           SELECT seq FROM events WHERE kind = 'step.prompt' AND at_ms < ?1
-           ORDER BY seq LIMIT ?2)",
+        &format!("DELETE FROM events WHERE seq IN ({OLDEST})"),
         params![before_ms, BATCH],
     )?)
 }
