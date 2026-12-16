@@ -3,6 +3,8 @@
 //! shortened. Messages, answers, summaries and settings are never touched.
 
 #[cfg(test)]
+mod chain_tests;
+#[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
 mod size_tests;
@@ -36,10 +38,11 @@ const SQUEEZE_ROUNDS: usize = 200;
 const BLOB_BATCH: usize = 5000;
 /// Writes per run of each kind: the rest waits for the next hour.
 const ROUNDS: usize = 40;
-/// The file is packed again when at least this much of it is empty…
-const PACK_BYTES: i64 = 4 * 1024 * 1024;
-/// …and that is at least one part in this many.
-const PACK_PART: i64 = 4;
+/// The empty pages of the file are given back when at least this much of it is empty…
+/// (the file is in incremental mode: each write frees a megabyte at most, so this is cheap)
+const PACK_BYTES: i64 = 1024 * 1024;
+/// …and that is at least one part in this many (a tenth: a quarter never came with 42 MB).
+const PACK_PART: i64 = 10;
 /// Writes of the space going back per run (a megabyte each at most): the rest waits for the next hour.
 const RECLAIM_ROUNDS: usize = 1600;
 /// The log is copied into the file after this many of them, so it never grows big.
