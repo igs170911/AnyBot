@@ -181,7 +181,7 @@ impl Calls {
         }
         let said = text(&b, "text");
         if !said.trim().is_empty() {
-            parts.push(Part::Text(said));
+            parts.push(Part::Text(super::figures::shrink(&said, e.seq)));
         }
         for c in b
             .get("calls")

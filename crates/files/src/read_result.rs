@@ -43,21 +43,35 @@ impl Tool for ReadResult {
             if id >= super::output::BLOB_ID_BASE {
                 return ToolOutput::error(super::words::result_expired(id));
             }
-            let events = ctx
-                .db
-                .thread_events_of_kind(ctx.thread_id, "tool.finished", id, id)
-                .await;
-            let text = events
-                .ok()
-                .and_then(|v| v.into_iter().next())
-                .and_then(|e| {
-                    let b: Value = serde_json::from_str(&e.data.body).ok()?;
-                    Some(b.get("text")?.as_str()?.to_owned())
-                });
+            let text = stored_text(&ctx, id).await;
             match text {
                 Some(t) => ToolOutput::ok(t),
                 None => ToolOutput::error(super::words::result_not_found(id)),
             }
         })
     }
+}
+
+/// The text stored under event `id` of this thread: a tool result, or the
+/// words of an answer (a figure shrunk in the history is read back by its seq).
+async fn stored_text(ctx: &ToolContext, id: u64) -> Option<String> {
+    for (kind, keys) in [
+        ("tool.finished", &["text"][..]),
+        ("text.done", &["final", "text"][..]),
+        ("step.model", &["text"][..]),
+    ] {
+        let events = ctx
+            .db
+            .thread_events_of_kind(ctx.thread_id, kind, id, id)
+            .await
+            .ok()?;
+        let Some(e) = events.into_iter().next() else {
+            continue;
+        };
+        let b: Value = serde_json::from_str(&e.data.body).ok()?;
+        if let Some(t) = keys.iter().find_map(|k| b.get(*k)?.as_str()) {
+            return Some(t.to_owned());
+        }
+    }
+    None
 }

@@ -7,6 +7,11 @@ mod budget_tests;
 mod bug_props_tests;
 #[cfg(test)]
 mod cache_tests;
+mod figures;
+#[cfg(test)]
+pub(crate) use figures::shrink as shrunk;
+#[cfg(test)]
+mod figures_tests;
 mod screens;
 pub(crate) mod shots;
 mod steps;
@@ -276,24 +281,32 @@ fn build(
                 }
             }
             "chat.imported" => push_imported(&mut calls, &mut out, e),
-            "text.done" => {
-                calls.flush(&mut out);
-                if redone {
-                    continue;
-                }
-                let Some(t) = final_text_of(e) else { continue };
-                match (group, speaker_of(e)) {
-                    (Some(g), Some(who)) if who != g.me => {
-                        push(&mut out, Role::User, format!("【{}】{t}", g.name_of(who)));
-                    }
-                    _ => push(&mut out, Role::Assistant, t),
-                }
-            }
+            "text.done" => answer(&mut calls, &mut out, e, (group, redone)),
             _ => {}
         }
     }
     calls.flush(&mut out);
     out
+}
+
+/// The Bot's final words of a turn (the model's own, or a member's in a group).
+fn answer(
+    calls: &mut steps::Calls,
+    out: &mut Vec<Message>,
+    e: &Event,
+    (group, redone): (Option<&GroupView<'_>>, bool),
+) {
+    calls.flush(out);
+    if redone {
+        return;
+    }
+    let Some(t) = say(e) else { return };
+    match (group, speaker_of(e)) {
+        (Some(g), Some(who)) if who != g.me => {
+            push(out, Role::User, format!("【{}】{t}", g.name_of(who)));
+        }
+        _ => push(out, Role::Assistant, t),
+    }
 }
 
 /// The memory found for each user message when it was sent, by the message's seq (FR-mem-19):
@@ -309,56 +322,15 @@ fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
         .collect()
 }
 
-/// Replace bulky ```widget HTML blocks in past assistant replies with a one-line
-/// summary when replaying history to the model, keeping context compact while the
-/// UI still renders the full interactive widget from stored events.
-pub(crate) fn compact_widgets(text: &str) -> String {
-    if !text.contains("```widget") {
-        return text.to_owned();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find("```widget") {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + "```widget".len()..];
-        let Some(nl) = after.find('\n') else {
-            out.push_str(&rest[start..]);
-            return out;
-        };
-        let body_and_rest = &after[nl + 1..];
-        let Some(end) = body_and_rest.find("\n```") else {
-            out.push_str(&rest[start..]);
-            return out;
-        };
-        let body = &body_and_rest[..end];
-        let title = widget_title(body);
-        match title {
-            Some(t) => out.push_str(&format!("[interactive widget: {t}]")),
-            None => out.push_str("[interactive widget shown]"),
-        }
-        rest = &body_and_rest[end + "\n```".len()..];
-    }
-    out.push_str(rest);
-    out
-}
-
-fn widget_title(html: &str) -> Option<&str> {
-    let idx = html.find("title=\"")?;
-    let after = &html[idx + "title=\"".len()..];
-    let end = after.find('"')?;
-    let t = after[..end].trim();
-    (!t.is_empty()).then_some(t)
-}
-
 /// The last step's words when the turn had steps (the earlier ones are in
 /// their own events), else all of the turn's text.
-fn final_text_of(e: &Event) -> Option<String> {
+fn say(e: &Event) -> Option<String> {
     let v: Value = serde_json::from_str(&e.data.body).ok()?;
     let t = v
         .get("final")
         .and_then(Value::as_str)
         .or_else(|| v.get("text")?.as_str())?;
-    (!t.trim().is_empty()).then(|| compact_widgets(t))
+    (!t.trim().is_empty()).then(|| figures::shrink(t, e.seq))
 }
 
 /// The date line for a user message: with the first one, and when the day
