@@ -47,10 +47,12 @@ fn prompt_has_instructions_and_history() {
     let system = texts(&m[0]).join("");
     assert!(system.starts_with("你是小幫手\n\n【做事的規則】"));
     assert!(system.contains("\n\n【顯示方式】"));
-    assert!(system.contains("預設直接在聊天給可操作的 ```widget"));
-    assert!(system.contains("純文字要求優先"));
+    // draw when there is something to draw, stay plain for a short answer or when asked (M6-圖文)
+    assert!(system.contains("有料就畫"));
+    assert!(system.contains("簡答、打招呼、要純文字時不畫"));
+    assert!(system.contains("只用真資料"));
+    assert!(system.contains("```widget"));
     assert!(system.contains("```mermaid"));
-    assert!(system.contains("mindmap"));
     // the interactive viewers: markmap outlines and ECharts JSON (M2.5-26)
     assert!(system.contains("```markmap"));
     assert!(system.contains("```chart"));

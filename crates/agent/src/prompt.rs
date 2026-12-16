@@ -7,6 +7,8 @@ mod budget_tests;
 mod bug_props_tests;
 #[cfg(test)]
 mod cache_tests;
+#[cfg(test)]
+mod render_eval_tests;
 mod screens;
 pub(crate) mod shots;
 mod steps;
@@ -78,8 +80,8 @@ fn speaker_of(e: &Event) -> Option<i64> {
 
 /// What the chat screen can draw, so models use it instead of drawing with
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
-pub const RENDER_NOTE: &str = "【顯示方式】結論先,簡答或純文字要求優先。圖: ```mermaid(mindmap)/```markmap/```chart,不要用 ASCII。出處用 Markdown 表(來源|重點|日期|連結)。\
-比較/待辦/試算/選項預設直接在聊天給可操作的 ```widget (HTML/CSS/JS/SVG,禁連網,var(--ink/--sub/--card/--line/--acc/--ok/--bad),button.primary,anybot.send(\"字\"))。長報告用 page。只用真資料。\
+pub const RENDER_NOTE: &str = "【顯示方式】有料就畫:比較→表格;趨勢/占比→```chart;流程/架構→```mermaid;心智圖→```markmap;步驟/待辦/進度→```widget 標籤。不要用 ASCII。簡答、打招呼、要純文字時不畫。只用真資料,沒有就不畫。\
+自由 HTML/JS 的 ```widget(禁連網,var(--ink/--sub/--card/--line/--acc/--ok/--bad),button.primary,anybot.send(\"字\"))字數多,只在標籤做不到(試算、可操作)時用。出處用表(來源|重點|日期|連結)。長報告用 page。\
 僅限 ```widget:<ab-card title tone><ab-grid cols><ab-stat label value delta><ab-badge tone><ab-progress value max label><ab-steps><ab-checklist><li><ab-diff><ab-tabs><section title><ab-collapse title open><ab-filter all>(data-tag)<ab-table search sort export><ab-choice title send><ab-chart type=bar|line|pie|donut title export>\
 <ab-form send> name/label/value:<ab-input><ab-textarea><ab-number><ab-date><ab-time><ab-color><ab-switch><ab-rating><ab-slider min max step unit><ab-stepper min max step> option:<ab-select><ab-radio><ab-multi><ab-quiz label>(correct feedback) <ab-carousel><section> <ab-timeline><li date> <ab-sparkline>[1,2,3]\
 ";
