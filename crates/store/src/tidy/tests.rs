@@ -401,3 +401,31 @@ async fn old_plain_results_are_compressed_by_the_upkeep() {
         .collect::<Vec<_>>();
     assert_eq!(bodies[0], long);
 }
+
+// A body of Chinese text is three bytes a character: the upkeep measures bytes, as the writer does.
+#[tokio::test]
+async fn old_results_over_the_byte_size_but_under_the_character_size_are_compressed() {
+    let db = db("squeeze-bytes");
+    // 1,600 characters, 4,800 bytes
+    let cjk = json!({"text": "測試中文".repeat(400)}).to_string();
+    assert!(cjk.chars().count() < 4096 && cjk.len() >= 4096);
+    put(&db, NOW, 1, 1, "tool.finished", cjk.clone()).await;
+    assert_eq!(
+        db.tidy_events(NOW, DETAIL_CAP).await.unwrap().squeezed,
+        1,
+        "packed"
+    );
+    let blobs: i64 = db
+        .read(|c| {
+            Ok(c.query_row(
+                "SELECT COUNT(*) FROM events WHERE typeof(body) = 'blob'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(blobs, 1);
+    assert_eq!(bodies(&db, "tool.finished").await, vec![cjk]);
+    assert_eq!(db.tidy_events(NOW, DETAIL_CAP).await.unwrap().squeezed, 0);
+}

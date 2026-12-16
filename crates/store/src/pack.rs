@@ -14,7 +14,7 @@ use crate::error::Result;
 
 /// Kinds stored compressed, and the size from which: a shorter body stays as text, there is
 /// little to gain. Queries that look inside such a body use `unpack_body`.
-/// (The index `events_unpacked` of migration 0078 has these sizes too.)
+/// (The index `events_unpacked`, migration 0081, has these sizes too, in bytes.)
 const KINDS: &[(&str, usize)] = &[("step.prompt", 1024), ("tool.finished", 4096)];
 /// A result cut short by the upkeep stays as text: it is not looked at again and again.
 const CUT: &str = r#""trimmed":true"#;
@@ -149,9 +149,9 @@ pub(crate) fn pack_old(c: &mut Connection, limit: i64) -> Result<usize> {
                 // only those rows are read
                 "SELECT seq, body FROM events INDEXED BY events_unpacked
                  WHERE kind = ?1 AND typeof(body) = 'text'
-                   AND ((kind = 'step.prompt' AND length(body) >= 1024)
-                        OR (kind = 'tool.finished' AND length(body) >= 4096))
-                   AND length(body) >= ?2
+                   AND ((kind = 'step.prompt' AND length(CAST(body AS BLOB)) >= 1024)
+                        OR (kind = 'tool.finished' AND length(CAST(body AS BLOB)) >= 4096))
+                   AND length(CAST(body AS BLOB)) >= ?2
                  ORDER BY seq LIMIT ?3",
             )?;
             let found = st.query_map(params![kind, min, limit], |r| Ok((r.get(0)?, r.get(1)?)))?;
