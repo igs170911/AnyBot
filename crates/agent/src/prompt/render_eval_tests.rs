@@ -1,6 +1,8 @@
 //! Does the 「顯示方式」 note make a real model draw when there is something to
 //! draw, and stay plain when there is not? Run by hand with husky:
-//! `cargo test -p anybot-agent real_render_note -- --ignored --nocapture`.
+//! `cargo test -p anybot-agent eval_render_note -- --ignored --nocapture`. Not named `real_`: it is a
+//! measurement of about 200 model calls, run by hand when the wording changes, and inside
+//! `make check-all` it crowded the real model until the other real turns timed out (12-16).
 //! Every note in `CANDIDATES` is measured on the same questions
 //! (`render_eval_cases_tests.rs`), each asked three times (no temperature knob
 //! here), the majority counts. The judging rules are fixed
@@ -173,7 +175,7 @@ async fn measure(client: &Arc<OpenAi>, name: &str, note: String) {
 
 #[tokio::test]
 #[ignore = "real husky, by hand: the 「顯示方式」 note before and after a change"]
-async fn real_render_note_draws_when_there_is_something_to_draw() {
+async fn eval_render_note_draws_when_there_is_something_to_draw() {
     let h = Husky::load().expect("husky.url and husky.key");
     let client = Arc::new(
         OpenAi::new(&h.url, Some(h.key), Timeouts::default(), Backoff::default()).expect("client"),
