@@ -85,3 +85,10 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>.3</b>（cef6fc15）<b>改了</b>：web/src/features/chat 的 editedFiles.ts、EditedCards.tsx、FileCards.tsx 等、i18n、web/e2e/chat-files.spec.ts。<b>決定</b>：只認 detail 是 diff、路徑在工作資料夾裡的步驟；同路徑也 send_file 了就只留 send_file 那張；超過 6 張收起；點卡片先問檔案在不在。</p>
 <p><b>.4</b>（a399a1de）<b>改了</b>：crates/provider/src/acp（permission.rs、host.rs、turn.rs，新型別 FileEdit）、crates/agent/src/turn/host.rs＋新檔 host/acp_edit.rs、tools 的 paths::shown（從 files 搬來共用）、StepResult.tsx（空 diff 不畫框）、假外接 Agent、測試。<b>決定</b>：外接 Agent 的 edit 類呼叫回報完成時帶和內建 edit 一樣的 diff 細節；權限、步數、用量、送出的文字都沒動。diff 文字是自己寫的小函式（agent 沒有 similar），之後可以和 files 的合成一套。<b>驗證</b>：provider acp_edit 5 passed、agent host_tests 19 passed、e2e 用假外接 Agent 出卡。對過這台裝的 claude-agent-acp 0.113.0：編輯回報的 content 是 {type:"diff", path, oldText, newText}，和程式讀的一致。</p>
 <p><b>還沒驗過</b>：真的 Claude Code／Codex／Gemini 跑一輪（要用使用者的額度，等使用者說）；真資料複本上親手試；修後的完整 check-all。已知：Claude Code 整份覆寫已存在的檔案時卡片可能寫「新建」。</p>
+
+### 待搬：Bot 更主動畫圖文，但存的和帶的更少（M6-圖文）
+<p><b>來源</b>：使用者 12-16：「針對 AGUI 或者是說在頁面裡面畫，輸出圖文並茂的部分…讓 agent 回應的時候更加主動地做這件事，畫出來都更豐富一點，但存在資料庫的用量可以少一點，帶上去記憶用量也是」。問過後：主動程度選「有料就畫」（有比較給表、有數字趨勢給圖表、有流程給流程圖、有步驟給清單卡；簡答維持純文字；只用真資料）；舊圖「縮成一行」（最近的完整、更早的帶給模型時縮成一行，要改舊圖時讀回原文，畫面不變）；資料庫「圖文＋查大戶」（大戶先給數字和做法，使用者點頭才動）。</p>
+<p><b>現況（12-16 量正式資料，只讀）</b>：203 個回答，42 個有表格，只有 5 個有圖或互動卡（mermaid 2、widget 3；widget 平均約 3KB）。事件內文共 13MB：tool.finished 5.2MB、step.prompt 3.1MB、tool.call 1.0MB、gate.decided 0.86MB、text.done 0.47MB；資料表 events 21MB、event_search_data 10.8MB。`anybot-ui` surface 那條路 0 筆（提示詞沒教），presentation.decided 62 筆。</p>
+<p><b>怎樣算完成</b>：①同一組題目（husky，真模型）改前改後各跑一次：該畫的題目有圖文的比例上升、簡答和「請用純文字」的題目維持純文字、圖表裡的數字和題目給的一致；固定提示詞 token 不增加（預算只能降）。②一段有舊圖的長對話，改前改後送給模型的 token 兩個數字；舊圖縮成一行後 Bot 仍讀得回原文（測試證明）；不打破 INV-ctx-2（前綴穩定）。③資料庫大戶的報告：每一項多大、為什麼、能怎麼縮、風險，不動程式。</p>
+<p><b>子任務</b>：.1 提示詞「顯示方式」改成有料就畫＋偏好精簡寫法（分支 rich-prompt）；.2 舊圖在帶給模型時縮成一行（分支 rich-history）；.3 資料庫大戶和圖文機制盤點（只讀報告）。</p>
+<p><b>不做</b>：不加新工具、新設定、新畫面元件；不為了畫圖多叫模型。</p>
