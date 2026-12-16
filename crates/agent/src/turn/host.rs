@@ -5,9 +5,11 @@
 
 use std::time::Instant;
 
-use anybot_provider::{Acting, HostCall, Part, PermissionAsk, ToolImage, ToolReply};
+use anybot_provider::{Acting, FileEdit, HostCall, Part, PermissionAsk, ToolImage, ToolReply};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
+
+mod acp_edit;
 
 use super::exec::Ran;
 use super::machine::Phase;
@@ -71,8 +73,8 @@ impl Turn<'_> {
                 let _ = reply.send(answer);
                 self.after_host_step(hosted).await
             }
-            HostCall::Settled { id, ok } => {
-                self.report_outcome(&format!("acp-{id}"), ok).await?;
+            HostCall::Settled { id, ok, edit } => {
+                self.report_outcome(&format!("acp-{id}"), ok, edit).await?;
                 Ok(Hosted::Go)
             }
             HostCall::Permission { ask, reply } => {
@@ -201,12 +203,20 @@ impl Turn<'_> {
     }
 
     /// The agent reported how a call it was allowed to make came out.
-    async fn report_outcome(&mut self, id: &str, ok: bool) -> Result<()> {
+    async fn report_outcome(&mut self, id: &str, ok: bool, edit: Option<FileEdit>) -> Result<()> {
         let Some((call, began)) = self.awaiting.remove(id) else {
             return Ok(());
         };
         let outcome = if ok { "done" } else { "failed" };
-        self.finished_ran(&call, outcome, "", began).await?;
+        // a file the agent changed shows like one the edit tool changed
+        let detail = match (ok, edit, std::env::home_dir()) {
+            (true, Some(edit), Some(home)) => {
+                let work = anybot_tools::paths::work_dir(self.agent.db(), self.who, &home).await;
+                acp_edit::detail(&work, &home, &edit)
+            }
+            _ => None,
+        };
+        self.finished_ran(&call, outcome, "", detail, began).await?;
         Ok(())
     }
 
@@ -216,8 +226,8 @@ impl Turn<'_> {
         host_rx: &mut mpsc::Receiver<HostCall>,
     ) -> Result<()> {
         while let Ok(call) = host_rx.try_recv() {
-            if let HostCall::Settled { id, ok } = call {
-                self.report_outcome(&format!("acp-{id}"), ok).await?;
+            if let HostCall::Settled { id, ok, edit } = call {
+                self.report_outcome(&format!("acp-{id}"), ok, edit).await?;
             }
         }
         Ok(())
@@ -227,7 +237,7 @@ impl Turn<'_> {
     /// outcome is unknown, so they may have changed things.
     pub(super) async fn close_unseen(&mut self) -> Result<()> {
         for (_, (call, began)) in std::mem::take(&mut self.awaiting) {
-            self.finished_ran(&call, "unknown", crate::words::NOT_REPORTED, began)
+            self.finished_ran(&call, "unknown", crate::words::NOT_REPORTED, None, began)
                 .await?;
         }
         Ok(())

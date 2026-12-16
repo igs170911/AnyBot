@@ -22,7 +22,7 @@ mod test_support;
 pub mod husky;
 
 pub use acp::{
-    Acp, AcpPool, Acting, AgentSpec, DEFAULT_MODEL, Failure, HostCall, HostLink, Level,
+    Acp, AcpPool, Acting, AgentSpec, DEFAULT_MODEL, Failure, FileEdit, HostCall, HostLink, Level,
     PermissionAsk, Plan, PlanRow, Probe, ToolImage, ToolReply,
 };
 pub use anthropic::Anthropic;

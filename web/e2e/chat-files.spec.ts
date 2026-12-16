@@ -54,7 +54,7 @@ let ctx: {
   server: TestServer;
   context: BrowserContext;
   bot: number;
-  svc: LoopSvc;
+  svc: LoopSvc | null;
 } | null = null;
 
 test.afterEach(async () => {
@@ -63,7 +63,7 @@ test.afterEach(async () => {
     .delete(`/api/bots/${ctx.bot}`)
     .catch(() => undefined);
   await ctx.context.close();
-  await ctx.svc.stop();
+  await ctx.svc?.stop();
   await ctx.server.stop();
   ctx = null;
 });
@@ -139,4 +139,81 @@ test("files a Bot made or changed show under its answer, open and download", asy
   );
   expect(wide).toBe(false);
   await page.screenshot({ path: `${SCREENS}/chat-files-phone.png` });
+});
+
+const FAKE = path.resolve(
+  import.meta.dirname,
+  "../../target/debug/fake_acp_agent",
+);
+
+// an external agent that changes a file by itself (not through AnyBot's tools)
+test("a file an external agent changed itself shows as a card too", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const data = `${DIR}-acp`;
+  const work = `${WORK}-acp`;
+  for (const d of [data, work]) {
+    rmSync(d, { recursive: true, force: true });
+    mkdirSync(d, { recursive: true });
+  }
+  writeFileSync(`${data}/master.key`, "ab".repeat(32), { mode: 0o600 });
+  const server = await startServer(data);
+  const context = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  await context.addInitScript(() =>
+    localStorage.setItem("anybot.tips.seen", JSON.stringify(["reply", "send"])),
+  );
+  await login(context);
+  const p = await context.request.post("/api/providers", {
+    data: {
+      mode: "agent",
+      agent_kind: "claude",
+      name: "外接服務",
+      launch: `${FAKE} edittool`,
+    },
+  });
+  const pid = ((await p.json()) as { id: number }).id;
+  const b = await context.request.post("/api/bots", {
+    data: { name: "外接檔案Bot" },
+  });
+  const bot = ((await b.json()) as { id: number }).id;
+  ctx = { server, context, bot, svc: null };
+  await context.request.put(`/api/bots/${bot}/models`, {
+    data: {
+      main: { provider_id: pid, model: "default", thinking: "auto" },
+      fallbacks: [],
+    },
+  });
+  for (const [key, value] of Object.entries({
+    "bot.permission_mode": "allow_all",
+    "bot.tools.files": true,
+    "bot.work_dir": work,
+  })) {
+    const r = await context.request.put(`/api/settings/${key}?bot=${bot}`, {
+      data: { value },
+    });
+    expect(r.ok(), `${key}: ${r.status()}`).toBeTruthy();
+  }
+  const page = await context.newPage();
+  await page.goto(`/#/chat/${bot}`);
+  // the agent reads the file back itself: a change nobody looked at again is sent back
+  await say(page, `edit:edit|${work}/sub/外接.md|# 外接寫的\\n內容\nreadback`);
+  await expect(page.locator(".reply .text").last()).toContainText(
+    "picked=once",
+  );
+
+  const cards = page.locator(".fc");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("外接.md");
+  await expect(cards).toContainText("新建");
+  await page.screenshot({ path: `${SCREENS}/chat-files-acp.png` });
+  await cards.getByRole("button", { name: "外接.md" }).click();
+  const dialog = page.getByRole("dialog", { name: "外接.md" });
+  await expect(dialog.getByRole("heading", { name: "外接寫的" })).toBeVisible();
+  expect(readFileSync(path.join(work, "sub/外接.md"), "utf8")).toBe(
+    "# 外接寫的\n內容",
+  );
 });

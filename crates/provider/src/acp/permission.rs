@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use super::host::PermissionAsk;
+use super::host::{FileEdit, PermissionAsk};
 
 /// What is known of one tool call of the agent, from its updates.
 #[derive(Debug, Default, Clone)]
@@ -17,6 +17,8 @@ pub(super) struct Known {
     kind: String,
     raw: Value,
     path: String,
+    /// The `diff` content of the call: path, whether the file is new, the texts.
+    diff: Option<FileEdit>,
     /// The loop has been told about it (as a question or as an action).
     pub counted: bool,
 }
@@ -47,6 +49,59 @@ fn merge(known: &mut Known, fields: &Value) {
     if let Some(p) = located {
         p.clone_into(&mut known.path);
     }
+    if let Some(d) = fields
+        .get("content")
+        .and_then(Value::as_array)
+        .and_then(|c| c.iter().find_map(diff_of))
+    {
+        known.diff = Some(d);
+    }
+}
+
+/// Most characters of either side of a diff kept to show; a bigger one is
+/// still a change of that file, only its text is not shown.
+const MAX_SIDE: usize = 200_000;
+
+/// The `{type: "diff", path, oldText, newText}` item of a call's content.
+fn diff_of(item: &Value) -> Option<FileEdit> {
+    if text(item, "type") != Some("diff") {
+        return None;
+    }
+    let path = text(item, "path")?.to_owned();
+    let old = item.get("oldText").and_then(Value::as_str);
+    let new = item.get("newText").and_then(Value::as_str);
+    let small = |s: &str| s.chars().count() <= MAX_SIDE;
+    let change = match (old, new) {
+        (o, Some(n)) if small(n) && o.is_none_or(small) => {
+            Some((o.unwrap_or_default().to_owned(), n.to_owned()))
+        }
+        _ => None,
+    };
+    Some(FileEdit {
+        path,
+        created: old.is_none(),
+        change,
+    })
+}
+
+/// What an `edit` call that completed changed, for the step that shows it.
+/// Calls of other kinds (`delete`, `move`, `execute`, `read`) and calls to
+/// AnyBot's own MCP server give none.
+pub(super) fn edit_of(id: &str, calls: &Calls) -> Option<FileEdit> {
+    let known = calls.get(id)?;
+    if known.kind != "edit" || known.is_own_mcp() {
+        return None;
+    }
+    let path = known
+        .diff
+        .as_ref()
+        .map(|d| d.path.clone())
+        .or_else(|| path_of(known))?;
+    Some(FileEdit {
+        path,
+        created: known.diff.as_ref().is_some_and(|d| d.created),
+        change: known.diff.as_ref().and_then(|d| d.change.clone()),
+    })
 }
 
 fn command_of(raw: &Value) -> Option<String> {
@@ -230,7 +285,7 @@ mod bug_props_tests;
 mod tests {
     use serde_json::json;
 
-    use super::{Calls, acted, ask_of, inside, is_own_mcp, outcome};
+    use super::{Calls, acted, ask_of, edit_of, inside, is_own_mcp, outcome};
 
     fn options() -> serde_json::Value {
         json!([
@@ -238,6 +293,75 @@ mod tests {
             { "optionId": "o", "name": "Once", "kind": "allow_once" },
             { "optionId": "n", "name": "No", "kind": "reject_once" },
         ])
+    }
+
+    fn follow(calls: &mut Calls, update: &serde_json::Value) {
+        let _ = acted(update, calls);
+    }
+
+    #[test]
+    fn an_edit_is_read_from_its_diff_content_or_else_from_its_path() {
+        let mut calls = Calls::new();
+        follow(
+            &mut calls,
+            &json!({ "sessionUpdate": "tool_call", "toolCallId": "e1",
+            "kind": "edit", "status": "in_progress", "rawInput": { "file_path": "/w/a.md" } }),
+        );
+        let bare = edit_of("e1", &calls);
+        assert_eq!(bare.as_ref().map(|e| e.path.as_str()), Some("/w/a.md"));
+        assert!(bare.is_some_and(|e| !e.created && e.change.is_none()));
+        follow(
+            &mut calls,
+            &json!({ "sessionUpdate": "tool_call_update", "toolCallId": "e1",
+            "status": "completed", "content": [
+                { "type": "content", "content": { "type": "text", "text": "x" } },
+                { "type": "diff", "path": "/w/b.md", "oldText": null, "newText": "hi" }] }),
+        );
+        let made = edit_of("e1", &calls);
+        assert_eq!(made.as_ref().map(|e| e.path.as_str()), Some("/w/b.md"));
+        assert!(made.as_ref().is_some_and(|e| e.created));
+        assert_eq!(
+            made.and_then(|e| e.change),
+            Some((String::new(), "hi".to_owned()))
+        );
+    }
+
+    #[test]
+    fn only_edit_calls_that_are_not_the_own_server_give_a_file() {
+        let mut calls = Calls::new();
+        for (i, kind) in ["read", "execute", "delete", "move", "other"]
+            .iter()
+            .enumerate()
+        {
+            let id = format!("k{i}");
+            follow(
+                &mut calls,
+                &json!({ "sessionUpdate": "tool_call", "toolCallId": id,
+                "kind": kind, "status": "in_progress", "rawInput": { "file_path": "/w/a" } }),
+            );
+            assert!(edit_of(&id, &calls).is_none(), "{kind}");
+        }
+        assert!(edit_of("unknown", &calls).is_none());
+        follow(
+            &mut calls,
+            &json!({ "sessionUpdate": "tool_call", "toolCallId": "m1",
+            "kind": "edit", "title": "mcp.anybot.edit_file", "status": "in_progress" }),
+        );
+        assert!(edit_of("m1", &calls).is_none());
+    }
+
+    #[test]
+    fn a_huge_side_keeps_the_file_but_not_its_text() {
+        let mut calls = Calls::new();
+        let big = "x".repeat(200_001);
+        follow(
+            &mut calls,
+            &json!({ "sessionUpdate": "tool_call", "toolCallId": "g1",
+            "kind": "edit", "status": "in_progress", "content": [
+                { "type": "diff", "path": "/w/big", "oldText": "a", "newText": big }] }),
+        );
+        let e = edit_of("g1", &calls);
+        assert!(e.as_ref().is_some_and(|e| !e.created && e.change.is_none()));
     }
 
     #[test]

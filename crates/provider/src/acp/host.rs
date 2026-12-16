@@ -45,6 +45,17 @@ pub struct PermissionAsk {
     pub own: bool,
 }
 
+/// A file the agent says it wrote or changed (an `edit` call that completed).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEdit {
+    /// The path as the agent gave it (absolute when it follows the protocol).
+    pub path: String,
+    /// The agent gave no earlier text: the file was made.
+    pub created: bool,
+    /// The text before and after, when the agent sent both and they are small.
+    pub change: Option<(String, String)>,
+}
+
 /// One thing the agent asks of the loop.
 #[derive(Debug)]
 pub enum HostCall {
@@ -77,6 +88,8 @@ pub enum HostCall {
         id: String,
         /// Whether it completed.
         ok: bool,
+        /// The file an `edit` call that completed changed.
+        edit: Option<FileEdit>,
     },
 }
 
@@ -131,8 +144,8 @@ impl HostLink {
 
     /// Tell the loop how a call the agent made came out (S-5). Nothing is
     /// answered; a gone loop has nothing to settle.
-    pub async fn settled(&self, id: String, ok: bool) {
-        let _ = self.tx.send(HostCall::Settled { id, ok }).await;
+    pub async fn settled(&self, id: String, ok: bool, edit: Option<FileEdit>) {
+        let _ = self.tx.send(HostCall::Settled { id, ok, edit }).await;
     }
 
     /// Tell the loop about an action the agent took itself.
