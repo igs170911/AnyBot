@@ -108,3 +108,43 @@ async fn outputs_kept_before_blobs_still_read_back() {
     assert!(gone.is_error, "{}", gone.text);
     assert!(gone.text.contains("過期"), "{}", gone.text);
 }
+
+async fn say(r: &super::rig::Rig, thread: i64, kind: &str, body: serde_json::Value) -> u64 {
+    let mut e = anybot_store::NewEvent::new(kind, "bot", body.to_string());
+    e.thread_id = Some(thread);
+    e.bot_id = Some(r.bot);
+    r.db.append(e).await.unwrap()
+}
+
+#[tokio::test]
+// INV-ctx-3
+async fn an_answer_shrunk_in_the_history_reads_back_whole_by_its_seq() {
+    let r = rig("cut-answer").await;
+    let done = say(
+        &r,
+        r.thread,
+        "text.done",
+        json!({"text": "全部", "final": "最後的話 ```widget\n<x/>\n```"}),
+    )
+    .await;
+    let step = say(
+        &r,
+        r.thread,
+        "step.model",
+        json!({"text": "中途的話", "calls": []}),
+    )
+    .await;
+    let o = r.call("read_result", json!({"id": done})).await;
+    assert_eq!(o.text, "最後的話 ```widget\n<x/>\n```");
+    let o = r.call("read_result", json!({"id": step})).await;
+    assert_eq!(o.text, "中途的話");
+}
+
+#[tokio::test]
+async fn another_threads_answer_cannot_be_read() {
+    let r = rig("cut-other-thread").await;
+    let other = r.db.create_thread(r.bot).await.unwrap().unwrap().id;
+    let seq = say(&r, other, "text.done", json!({"text": "別人的秘密"})).await;
+    let o = r.call("read_result", json!({"id": seq})).await;
+    assert!(!o.text.contains("別人的秘密"), "{}", o.text);
+}

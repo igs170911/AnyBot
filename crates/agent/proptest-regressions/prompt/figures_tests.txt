@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d2ec20563d90bac8200271a7d40cd5be5224ebab237f4ae21a2a90b38a5034ed # shrinks to ps = [Fig("widget", "a\na<aa, 中a\na<,\na中a中:\na }文文文\":<aa\"aaaa<中中中,\"a:a\"文 a\n}a<,}<文中a<文a<}::a文 \na\n文 \"<:aaa中\"\"\n\n a,\"a\"aa,aa\"文<:\":<<:}}}\"a:a \n<\na<a\"文::中  aa<: :\n中,文\n文\"<<\"a}<<\"a\n a文}文 :aa\"\n中<\"<a中aa中,:中\n<文文 } a中<}<,a:\n}:,中\na \":a中\n\n  中\"文<a\na\n<, :\"\n,,a\na\"aa 中\n,a中 a\n,:aaa,a中文中aa:\n\na,\n}\n}\"\na,:, }中文文,a中a<,a\"aaa\n }\n<::"), Prose("")], seq = 1

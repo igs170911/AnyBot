@@ -329,6 +329,16 @@ pub fn app_context(server: &str, tool: &str, text: &str) -> String {
     format!("【畫面】MCP 伺服器 {server} 的工具 {tool} 在對話裡的畫面現在是這樣：\n{text}")
 }
 
+/// The line that stands in for a figure block of an old answer; `id` is what `read_result` reads it back by.
+pub fn figure_gone(kind: &str, title: &str, chars: usize, id: u64) -> String {
+    let title = if title.is_empty() {
+        String::new()
+    } else {
+        format!("「{title}」")
+    };
+    format!("[圖：{kind}{title}，原文 {chars} 字，要看用 read_result，id={id}]")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

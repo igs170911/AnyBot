@@ -1,5 +1,7 @@
 //! Whole turns through the real model husky (run by `make check-all`).
 
+mod figure_real_tests;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};

@@ -2,6 +2,7 @@
 //! summary, the hard stop, and what to do when the provider says too long.
 
 mod batch_tests;
+mod figure_measure_tests;
 
 use std::time::Duration;
 
