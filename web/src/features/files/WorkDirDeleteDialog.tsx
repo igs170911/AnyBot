@@ -42,7 +42,7 @@ export function WorkDirDeleteDialog({
     const gone = results.filter((r) => r.ok).map((r) => r.path);
     const stayed = items.filter((i) => !gone.includes(i.path));
     if (gone.length > 0)
-      toast.saved(t("outputs.work.deleted", { n: gone.length }));
+      toast.done(t("outputs.work.deleted", { n: gone.length }));
     if (gone.length > 0 && stayed.length > 0)
       toast.failed(
         t("outputs.work.notDeleted", {

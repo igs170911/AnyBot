@@ -26,6 +26,14 @@ describe("toast store", () => {
     expect(currentToasts()[0]?.text).toBe("已儲存：模型改成 Claude Code");
   });
 
+  it("says what was done as it is, with no 已儲存 in front", () => {
+    toast.done("已刪除 2 個");
+    expect(currentToasts()[0]).toMatchObject({
+      kind: "saved",
+      text: "已刪除 2 個",
+    });
+  });
+
   it("keeps one toast: the newest replaces the old", () => {
     toast.saved();
     toast.failed("連不到主機");

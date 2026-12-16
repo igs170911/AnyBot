@@ -141,23 +141,25 @@ export function WorkDirBrowser({ bots }: { bots: Bot[] }) {
       {entries?.length === 0 ? (
         <EmptyState icon={FolderOpen} text={t("outputs.work.empty")} />
       ) : null}
-      {picked.length > 0 ? (
+      {names.length > 0 ? (
         <div className="wd-bar" role="toolbar">
-          <b>{t("outputs.work.selected", { n: picked.length })}</b>
-          <Button variant="danger" onClick={() => setAsking(picked)}>
-            <Trash2 size={14} />
-            {t("outputs.work.deleteSelected")}
-          </Button>
-          <Button onClick={() => setPicked([])}>
-            {t("outputs.work.clear")}
-          </Button>
-        </div>
-      ) : null}
-      {names.length > 0 && picked.length < names.length ? (
-        <div className="wd-bar">
-          <Button variant="ghost" onClick={() => setPicked(names)}>
-            {t("outputs.work.selectAll")}
-          </Button>
+          {picked.length < names.length ? (
+            <Button variant="ghost" onClick={() => setPicked(names)}>
+              {t("outputs.work.selectAll")}
+            </Button>
+          ) : null}
+          {picked.length > 0 ? (
+            <>
+              <b>{t("outputs.work.selected", { n: picked.length })}</b>
+              <Button variant="danger" onClick={() => setAsking(picked)}>
+                <Trash2 size={14} />
+                {t("outputs.work.deleteSelected")}
+              </Button>
+              <Button onClick={() => setPicked([])}>
+                {t("outputs.work.clear")}
+              </Button>
+            </>
+          ) : null}
         </div>
       ) : null}
       <ul className="wd-list" aria-label={t("outputs.work.title")}>
