@@ -1,4 +1,14 @@
 {
-  "agent_fixed_tokens": 1164,
-  "server_fixed_tokens": 7512
+  "agent_fixed_tokens": 1177,
+  "server_fixed_tokens": 7525,
+  "raises": [
+    {
+      "key": "server_fixed_tokens",
+      "from": 7512,
+      "to": 7525,
+      "on": "2026-12-16",
+      "by": "使用者",
+      "why": "「顯示方式」改成有料就畫：有效的字句加上原有的三處功能說明比舊上限多 13；使用者：「好啊要調整到可用」"
+    }
+  ]
 }
