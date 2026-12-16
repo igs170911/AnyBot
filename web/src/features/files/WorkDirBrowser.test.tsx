@@ -7,10 +7,16 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { pickOption, stubBrowser } from "../../ui/browser.testutil";
+import { currentToasts } from "../../ui/toastStore";
 
+vi.mock(
+  "../../lib/eventStream",
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
+);
 vi.mock("../../ui/files/FilePreview", () => ({
   FilePreview: (p: {
     file: {
@@ -94,7 +100,7 @@ describe("WorkDirBrowser", () => {
   it("opens a folder, shows the crumbs and goes back up through them", async () => {
     setup();
     render(<WorkDirBrowser bots={BOTS} />);
-    fireEvent.click(await screen.findByRole("button", { name: /src/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^src/ }));
     expect(await screen.findByText("main.rs")).toBeTruthy();
     const crumbs = screen.getByRole("navigation", {
       name: t("outputs.work.path"),
@@ -107,7 +113,7 @@ describe("WorkDirBrowser", () => {
   it("opening a file previews it with a type guessed from its name", async () => {
     setup();
     render(<WorkDirBrowser bots={BOTS} />);
-    fireEvent.click(await screen.findByRole("button", { name: /notes.md/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^notes.md/ }));
     expect(
       await screen.findByText("notes.md|text/markdown|doc|1500"),
     ).toBeTruthy();
@@ -150,5 +156,148 @@ describe("WorkDirBrowser", () => {
     await screen.findByText("notes.md");
     pickOption(t("outputs.work.machine"), t("outputs.work.host"));
     expect(api.called("GET /workdir").length).toBeGreaterThanOrEqual(1);
+  });
+
+  describe("deleting", () => {
+    const pick = (name: string) =>
+      fireEvent.click(
+        screen.getByRole("checkbox", {
+          name: t("outputs.work.pick", { name }),
+        }),
+      );
+    const confirm = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: t("outputs.work.deleteSelected") }),
+      );
+
+    it("asks first for one row, and cancelling deletes nothing", async () => {
+      const api = setup();
+      render(<WorkDirBrowser bots={BOTS} />);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: t("outputs.work.delete", { name: "notes.md" }),
+        }),
+      );
+      expect(
+        screen.getByText(t("outputs.work.confirmOne", { name: "notes.md" })),
+      ).toBeTruthy();
+      expect(screen.getByText(t("outputs.work.confirmBody"))).toBeTruthy();
+      expect(screen.queryByText(t("outputs.work.confirmFolder"))).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(api.called("POST /workdir/delete")).toHaveLength(0);
+    });
+
+    it("selects several, lists them with the folder warning, deletes and reloads", async () => {
+      let gone = false;
+      const api = setup({
+        "GET /workdir": () => (gone ? { root: "/home/w", entries: [] } : ROOT),
+        "POST /workdir/delete": () => {
+          gone = true;
+          return {
+            results: [
+              { path: "src", ok: true },
+              { path: "notes.md", ok: true },
+            ],
+          };
+        },
+      });
+      render(<WorkDirBrowser bots={BOTS} />);
+      await screen.findByText("notes.md");
+      pick("src");
+      pick("notes.md");
+      expect(
+        screen.getByText(t("outputs.work.selected", { n: 2 })),
+      ).toBeTruthy();
+      confirm();
+      expect(
+        screen.getByText(t("outputs.work.confirmTitle", { n: 2 })),
+      ).toBeTruthy();
+      expect(screen.getByText(t("outputs.work.confirmFolder"))).toBeTruthy();
+      const dlg = screen.getByRole("dialog");
+      fireEvent.click(dlg.querySelector(".btn.danger") as HTMLElement);
+      expect(await screen.findByText(t("outputs.work.empty"))).toBeTruthy();
+      expect(api.called("POST /workdir/delete")[0].body).toEqual({
+        bot: 1,
+        machine: "host",
+        paths: ["src", "notes.md"],
+      });
+      expect(
+        screen.queryByText(t("outputs.work.selected", { n: 2 })),
+      ).toBeNull();
+    });
+
+    it("select-all picks the whole level and clear drops it", async () => {
+      setup();
+      render(<WorkDirBrowser bots={BOTS} />);
+      await screen.findByText("notes.md");
+      fireEvent.click(
+        screen.getByRole("button", { name: t("outputs.work.selectAll") }),
+      );
+      expect(
+        screen.getByText(t("outputs.work.selected", { n: 2 })),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole("button", { name: t("outputs.work.clear") }),
+      );
+      expect(
+        screen.queryByText(t("outputs.work.selected", { n: 2 })),
+      ).toBeNull();
+    });
+
+    it("changing folder clears the selection", async () => {
+      setup();
+      render(<WorkDirBrowser bots={BOTS} />);
+      await screen.findByText("notes.md");
+      pick("notes.md");
+      fireEvent.click(screen.getByRole("button", { name: /^src/ }));
+      await screen.findByText("main.rs");
+      expect(
+        screen.queryByText(t("outputs.work.selected", { n: 1 })),
+      ).toBeNull();
+    });
+
+    it("says which ones were not deleted when only some went", async () => {
+      setup({
+        "POST /workdir/delete": {
+          results: [
+            { path: "src", ok: false, code: "workdir_delete_failed" },
+            { path: "notes.md", ok: true },
+          ],
+        },
+      });
+      render(<WorkDirBrowser bots={BOTS} />);
+      await screen.findByText("notes.md");
+      pick("src");
+      pick("notes.md");
+      confirm();
+      fireEvent.click(
+        screen.getByRole("dialog").querySelector(".btn.danger") as HTMLElement,
+      );
+      await waitFor(() =>
+        expect(currentToasts().map((x) => x.text)).toContain(
+          t("ui.toast.failed", {
+            reason: t("outputs.work.notDeleted", { names: "src" }),
+          }),
+        ),
+      );
+    });
+
+    it("reloads when another tab deleted in this Bot's folder, and closes a deleted preview", async () => {
+      let n = 0;
+      const api = setup({
+        "GET /workdir": () => {
+          n += 1;
+          return n > 1 ? { root: "/home/w", entries: [] } : ROOT;
+        },
+      });
+      render(<WorkDirBrowser bots={BOTS} />);
+      fireEvent.click(await screen.findByRole("button", { name: /^notes.md/ }));
+      await screen.findByRole("dialog");
+      emit("workdir.deleted", { bot_id: 2 });
+      expect(api.called("GET /workdir")).toHaveLength(1);
+      emit("workdir.deleted", { bot_id: 1 });
+      expect(await screen.findByText(t("outputs.work.empty"))).toBeTruthy();
+    });
   });
 });

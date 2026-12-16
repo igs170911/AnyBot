@@ -136,6 +136,8 @@ export type ThreadRestoredBody = Record<string, never>;
 export type ThreadDeletedBody = Record<string, never>;
 /** `file.viewed` (v1): a device opened or downloaded a file */
 export type FileViewedBody = { file_id: string; name: string; device: string; dir: string };
+/** `workdir.deleted` (v1): files or folders were deleted from a Bot's work folder */
+export type WorkdirDeletedBody = { bot_id: number; paths: string[] };
 /** `secret` (v1): a secret was added, changed, deleted, shown or used */
 export type SecretBody = { action: "add" | "update" | "delete" | "reveal" | "use"; id: number; name: string; detail?: Record<string, unknown> | null; purpose?: string | null; approved_by?: string | null };
 /** `browser.profile` (v1): a browser profile was added or given to other Bots */
@@ -277,6 +279,7 @@ export type EventBodies = {
   "thread.restored": ThreadRestoredBody;
   "thread.deleted": ThreadDeletedBody;
   "file.viewed": FileViewedBody;
+  "workdir.deleted": WorkdirDeletedBody;
   "secret": SecretBody;
   "browser.profile": BrowserProfileBody;
   "auth.setup": AuthSetupBody;
@@ -386,6 +389,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "thread.restored": 1,
   "thread.deleted": 1,
   "file.viewed": 1,
+  "workdir.deleted": 1,
   "secret": 1,
   "browser.profile": 1,
   "auth.setup": 1,

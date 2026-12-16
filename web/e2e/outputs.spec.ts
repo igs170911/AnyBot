@@ -209,10 +209,10 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
     await page.getByRole("radio", { name: "工作資料夾" }).check();
     await pick(page.getByRole("main"), "Bot", "交付Bot");
     await expect(
-      page.getByRole("button", { name: /leftover\.txt/ }),
+      page.getByRole("button", { name: /^leftover\.txt/ }),
     ).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/workdir-browse.png` });
-    await page.getByRole("button", { name: /notes\.md/ }).click();
+    await page.getByRole("button", { name: /^notes\.md/ }).click();
     await expect(page.getByRole("dialog", { name: "notes.md" })).toContainText(
       "要整理的筆記",
     );
@@ -221,7 +221,7 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
       .getByRole("dialog")
       .getByRole("button", { name: "關閉" })
       .click();
-    await page.getByRole("button", { name: /leftover\.txt/ }).click();
+    await page.getByRole("button", { name: /^leftover\.txt/ }).click();
     await expect(
       page.getByRole("dialog", { name: "leftover.txt" }),
     ).toContainText("沒有交的檔案");

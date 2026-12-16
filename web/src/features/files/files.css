@@ -122,6 +122,13 @@
   padding-right: var(--s1);
 }
 
+.wd-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+
 .wd-row {
   display: flex;
   flex: 1;

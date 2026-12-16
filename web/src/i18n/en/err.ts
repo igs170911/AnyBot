@@ -58,6 +58,9 @@ export const err: Messages["err"] = {
   workdir_outside: "That place is not inside the work folder",
   workdir_offline:
     "This machine is offline, so its work folder cannot be shown",
+  workdir_root: "The work folder itself cannot be deleted",
+  workdir_paths: "Pick between 1 and 500 items to delete",
+  workdir_delete_failed: "It could not be deleted",
   not_found_task: "Task not found",
   not_found_device: "Device not found",
   not_found_machine: "Machine not found",
