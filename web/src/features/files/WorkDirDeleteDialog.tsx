@@ -74,7 +74,11 @@ export function WorkDirDeleteDialog({
             <li key={i.path}>{i.name}</li>
           ))}
           {items.length > SHOWN ? (
-            <li>{t("outputs.work.confirmMore", { n: items.length })}</li>
+            <li>
+              {t("outputs.work.confirmMore", {
+                n: items.length - SHOWN,
+              })}
+            </li>
           ) : null}
         </ul>
       ) : null}

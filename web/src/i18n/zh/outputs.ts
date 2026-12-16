@@ -74,7 +74,7 @@ export const outputs = {
     confirmOne: "刪除 {name}？",
     confirmBody: "刪掉就救不回來了，不會放進垃圾桶。",
     confirmFolder: "資料夾會連同裡面的東西一起刪。",
-    confirmMore: "等 {n} 個",
+    confirmMore: "還有 {n} 個",
     deleted: "已刪除 {n} 個",
     notDeleted: "沒刪掉：{names}",
   },

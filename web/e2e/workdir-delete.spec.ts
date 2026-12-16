@@ -106,3 +106,68 @@ test("the same on a phone: tick boxes and delete buttons are reachable", async (
   );
   expect(wide).toBe(false);
 });
+
+for (const [tag, width, height] of [
+  ["desktop", 1440, 900],
+  ["phone", 390, 844],
+] as const) {
+  test(`many items and a very long name keep the list and the question inside the window (${tag})`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await prepare(context);
+    // a file name may be 255 bytes at most: 90 of Chinese and 120 letters with no space
+    const long = `0-${"很長的檔名".repeat(6)}${"x".repeat(120)}.txt`;
+    writeFileSync(path.join(WORK, long), "long");
+    for (let i = 0; i < 12; i++)
+      writeFileSync(path.join(WORK, `many-${i}.txt`), "m");
+    await openWork(page);
+    const fits = async () => {
+      const dlg = page.getByRole("dialog");
+      await page.waitForTimeout(400);
+      const box = await dlg.boundingBox();
+      expect(box).not.toBeNull();
+      if (box) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+      }
+      // nothing inside the question sticks out of it
+      expect(await dlg.evaluate((d) => d.scrollWidth > d.clientWidth)).toBe(
+        false,
+      );
+      return dlg;
+    };
+    // the long name alone: it is in the title of the question
+    await page.getByRole("button", { name: `刪除 ${long}` }).click();
+    const one = await fits();
+    await page.screenshot({
+      path: `${SCREENS}/workdir-delete-${tag}-long-confirm.png`,
+    });
+    await one.getByRole("button", { name: "取消" }).click();
+    await page.getByRole("button", { name: "全選這一層" }).click();
+    await expect(page.getByText("已選 18 個")).toBeVisible();
+    const inside = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+    expect(await inside()).toBe(true);
+    await page.screenshot({
+      path: `${SCREENS}/workdir-delete-${tag}-many-select.png`,
+    });
+    await page
+      .getByRole("toolbar")
+      .getByRole("button", { name: "刪除" })
+      .click();
+    const dlg = await fits();
+    await expect(dlg).toContainText("刪除 18 個項目？");
+    await expect(dlg).toContainText("還有 13 個");
+    expect(await inside()).toBe(true);
+    await page.screenshot({
+      path: `${SCREENS}/workdir-delete-${tag}-many-confirm.png`,
+    });
+    await dlg.getByRole("button", { name: "取消" }).click();
+  });
+}
