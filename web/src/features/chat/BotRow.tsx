@@ -27,6 +27,7 @@ export function BotRow(props: {
   ops?: MessageOps;
   last: boolean;
   botName?: string;
+  botId?: number;
   /** What the background tidying wrote after this answer. */
   margin?: MarginNote[];
   /** Notices said during this answer (e.g. an agent was stopped). */
@@ -99,6 +100,7 @@ export function BotRow(props: {
         at={at}
         who={props.who}
         botName={props.botName}
+        botId={props.botId}
         margin={props.margin}
         notices={props.notices}
         summaries={props.summaries}

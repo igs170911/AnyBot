@@ -30,6 +30,13 @@ export const outputs = {
     media: "影音",
     other: "其他",
   },
+  edited: {
+    created: "新建",
+    changed: "改過",
+    more: "還有 {n} 個檔案",
+    less: "收起",
+    gone: "檔案已經不在了",
+  },
   thread: { empty: "這段對話還沒有檔案", all: "到「檔案」看全部" },
   layout: { grid: "格子", list: "清單" },
   preview: {

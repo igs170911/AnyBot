@@ -10,6 +10,8 @@ import { TickButton } from "../../ui/files/ViewsPopover";
 import "../../ui/files/files.css";
 import "./fileCards.css";
 import { RowButton } from "../../ui/RowButton";
+import { EditedCards } from "./EditedCards";
+import { editedFiles } from "./editedFiles";
 
 type Sent = {
   id: string;
@@ -116,15 +118,26 @@ function Card({ f }: { f: Sent }) {
   );
 }
 
-/** Cards for the files a reply handed over: name, size, a picture's thumbnail, ✓ / ✓✓. */
-export function FileCards({ steps }: { steps: StepLine[] | undefined }) {
+/** Cards for the files a reply handed over (name, size, thumbnail, ✓ / ✓✓) and the ones the Bot wrote or changed. */
+export function FileCards({
+  steps,
+  botId,
+}: {
+  steps: StepLine[] | undefined;
+  /** The Bot whose work folder the edits went to; without it only sent files show. */
+  botId?: number;
+}) {
   const files = sentFiles(steps);
-  if (files.length === 0) return null;
+  const edited = botId === undefined ? [] : editedFiles(steps);
+  if (files.length === 0 && edited.length === 0) return null;
   return (
     <div className="fcs">
       {files.map((f) => (
         <Card key={f.id} f={f} />
       ))}
+      {botId !== undefined && edited.length > 0 ? (
+        <EditedCards bot={botId} files={edited} />
+      ) : null}
     </div>
   );
 }
