@@ -113,8 +113,13 @@ impl Parser {
             if let Some(n) = f["name"].as_str() {
                 slot.name.push_str(n);
             }
-            if let Some(a) = f["arguments"].as_str() {
+            if let Some(a) = f["arguments"].as_str().filter(|a| !a.is_empty()) {
                 slot.args.push_str(a);
+                out.push(Event::ToolArgsDelta {
+                    id: slot.id.clone(),
+                    name: slot.name.clone(),
+                    delta: a.to_owned(),
+                });
             }
         }
         if let Some(r) = choice["finish_reason"].as_str() {

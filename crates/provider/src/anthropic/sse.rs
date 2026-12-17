@@ -115,8 +115,14 @@ impl Parser {
             }
             "input_json_delta" => {
                 let index = v["index"].as_u64().unwrap_or(0);
-                if let Some(p) = d["partial_json"].as_str() {
-                    self.tools.entry(index).or_default().args.push_str(p);
+                if let Some(p) = d["partial_json"].as_str().filter(|p| !p.is_empty()) {
+                    let slot = self.tools.entry(index).or_default();
+                    slot.args.push_str(p);
+                    out.push(Event::ToolArgsDelta {
+                        id: slot.id.clone(),
+                        name: slot.name.clone(),
+                        delta: p.to_owned(),
+                    });
                 }
             }
             _ => {}

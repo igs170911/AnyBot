@@ -56,8 +56,10 @@ async fn anthropic_streams_text_and_thinking() {
             },
         ]
     );
+    assert!(matches!(events[4], Event::ToolArgsDelta { .. }));
+    assert!(matches!(events[5], Event::ToolArgsDelta { .. }));
     assert_eq!(
-        events[4],
+        events[6],
         Event::ToolCall {
             id: "toolu_01".into(),
             name: "get_time".into(),

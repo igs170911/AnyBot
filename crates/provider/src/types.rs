@@ -236,6 +236,18 @@ pub enum Event {
         /// The new text.
         text: String,
     },
+    /// A piece of a tool call's arguments, sent while the model is still
+    /// writing them. All pieces of one call, in order, join to exactly the
+    /// `args_json` of the `ToolCall` that follows. Protocols that give the
+    /// arguments whole never send this.
+    ToolArgsDelta {
+        /// Call id (as known when this piece arrived).
+        id: String,
+        /// Function name (as known when this piece arrived).
+        name: String,
+        /// The new piece of the arguments text.
+        delta: String,
+    },
     /// A complete tool call.
     ToolCall {
         /// Call id.

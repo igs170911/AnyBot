@@ -69,13 +69,26 @@ fn reasoning_comes_before_the_text_of_the_same_chunk() {
 fn a_tool_call_arrives_in_pieces_and_is_sent_when_the_finish_reason_comes() {
     let mut p = Parser::default();
     assert!(feed(&mut p, &delta(&json!({"tool_calls": [{"index": 0, "id": "call_1", "function": {"name": "sh", "arguments": ""}}]}))).is_empty());
-    assert!(feed(&mut p, &delta(&json!({"tool_calls": [{"index": 0, "function": {"name": "ell", "arguments": "{\"c\":"}}]}))).is_empty());
-    assert!(
+    let piece = |name: &str, args: &str| Event::ToolArgsDelta {
+        id: "call_1".into(),
+        name: name.into(),
+        delta: args.into(),
+    };
+    assert_eq!(
+        feed(
+            &mut p,
+            &delta(
+                &json!({"tool_calls": [{"index": 0, "function": {"name": "ell", "arguments": "{\"c\":"}}]})
+            )
+        ),
+        vec![piece("shell", "{\"c\":")]
+    );
+    assert_eq!(
         feed(
             &mut p,
             &delta(&json!({"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}))
-        )
-        .is_empty()
+        ),
+        vec![piece("shell", "1}")]
     );
     assert!(!p.has_finish());
     let ev = feed(&mut p, &finish("tool_calls"));

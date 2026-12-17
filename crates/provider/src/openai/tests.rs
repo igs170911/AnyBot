@@ -120,6 +120,16 @@ async fn tool_call_deltas_are_joined() {
     assert_eq!(
         events,
         vec![
+            Event::ToolArgsDelta {
+                id: "c1".into(),
+                name: "get_time".into(),
+                delta: "{\"tz\":".into()
+            },
+            Event::ToolArgsDelta {
+                id: "c1".into(),
+                name: "get_time".into(),
+                delta: "\"UTC\"}".into()
+            },
             Event::ToolCall {
                 id: "c1".into(),
                 name: "get_time".into(),
