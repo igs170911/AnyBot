@@ -28,6 +28,8 @@ pub(crate) struct Done {
     /// on its 「否」, so the branch ends and the run is stopped, not failed
     /// (FR-wf-7).
     pub stop: Option<String>,
+    /// The judge's reason, kept with the step (shown in the run log).
+    pub reason: Option<String>,
 }
 
 /// Everything one card needs to run.
@@ -126,11 +128,12 @@ impl Card {
         let stop =
             (port == Port::No && !no_way).then(|| coded("flow_check_no", &json!({ "why": why })));
         Ok(Done {
-            output: words::after_check(&self.input, &why),
+            output: words::after_check(&self.input, port, &why),
             files: self.files.clone(),
             port: Some(port),
             thread,
             stop,
+            reason: Some(why.trim().to_owned()).filter(|w| !w.is_empty()),
         })
     }
 
@@ -187,6 +190,7 @@ impl Card {
                     port: None,
                     thread: Some(thread),
                     stop: None,
+                    reason: None,
                 })
             }
             Kind::Model {
