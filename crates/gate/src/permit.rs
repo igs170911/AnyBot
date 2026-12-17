@@ -279,6 +279,7 @@ mod tests {
             stop: tokio::sync::watch::channel(false).1,
             permit,
             sees: false,
+            more: None,
         }
     }
 

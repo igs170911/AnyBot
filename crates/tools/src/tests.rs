@@ -114,6 +114,7 @@ async fn wait_stops_when_the_user_stops() {
         stop,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     };
     let wait = Toolbox::default().find("wait").unwrap();
     let run = tokio::spawn(async move { wait.run(json!({ "seconds": 60 }), ctx).await });
@@ -185,6 +186,7 @@ async fn the_permit_is_checked_on_what_was_sent_and_the_tool_gets_it_taken_lenie
         stop: tokio::sync::watch::channel(false).1,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     };
     let out = tool.run(json!({ "seconds": "0" }), ctx.clone()).await;
     assert_eq!(

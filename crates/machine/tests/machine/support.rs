@@ -404,6 +404,7 @@ impl Connected {
             stop,
             permit: anybot_tools::Permit::unchecked(),
             sees: false,
+            more: None,
         };
         (ctx, tx)
     }

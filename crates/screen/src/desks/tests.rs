@@ -250,3 +250,16 @@ async fn a_hands_tool_is_the_computer_tool_to_the_model_and_says_why_no_desktop_
     );
     assert!(real.acts().is_empty());
 }
+
+#[test]
+fn a_desk_routed_tool_keeps_the_items_field_of_what_it_wraps() {
+    let (_f, open) = fakes(false);
+    let real = FakeScreen::demo();
+    let s = parent(&real, Desks::new(open));
+    let tool = DeskRouted {
+        inner: Arc::new(anybot_tools::test_support::StepsTool),
+        screen: s,
+        check: check(),
+    };
+    assert_eq!(tool.items_field(&json!({})), Some("steps"));
+}

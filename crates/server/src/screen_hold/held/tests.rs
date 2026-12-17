@@ -315,3 +315,12 @@ fn the_held_computer_tool_still_runs_its_calls_one_at_a_time() {
     );
     assert!(tool.one_at_a_time());
 }
+
+#[test]
+fn the_held_computer_tool_keeps_the_items_field_of_what_it_wraps() {
+    let screen = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll));
+    let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+    let inner: Arc<dyn Tool> = Arc::new(anybot_tools::test_support::StepsTool);
+    let tool = HeldComputer::wrap(inner, &ScreenHold::default(), &screen, &check);
+    assert_eq!(tool.items_field(&json!({})), Some("steps"));
+}

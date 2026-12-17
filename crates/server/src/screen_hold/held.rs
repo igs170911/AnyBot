@@ -97,6 +97,9 @@ impl Tool for HeldComputer {
     fn one_at_a_time(&self) -> bool {
         self.inner.one_at_a_time()
     }
+    fn items_field(&self, args: &Value) -> Option<&'static str> {
+        self.inner.items_field(args)
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(self.held(args, ctx))
     }

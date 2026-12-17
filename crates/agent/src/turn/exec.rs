@@ -261,6 +261,7 @@ impl Turn<'_> {
             stop: self.stop.clone(),
             permit,
             sees,
+            more: None,
         };
         let mut stop = self.stop.clone();
         let machines = self.agent.toolbox().machines();

@@ -21,6 +21,7 @@ async fn context(name: &str) -> (ToolContext, tokio::sync::watch::Sender<bool>) 
         stop,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     };
     (ctx, tx)
 }
