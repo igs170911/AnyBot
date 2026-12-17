@@ -33,7 +33,7 @@ function reviewGraph(writer: number, reviewer: number) {
         y: 160,
         type: "check",
         judge: { by: "bot", bot: reviewer },
-        condition: "貼文不是空的、不超過 40 字",
+        condition: "結果不是空的",
       },
       {
         id: 5,

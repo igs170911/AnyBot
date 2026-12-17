@@ -53,7 +53,7 @@ fn ended_fields(done: &Done) -> Value {
     if let Some(t) = done.thread {
         b["thread_id"] = json!(t);
     }
-    if let Some(why) = &done.stop {
+    if let Some(why) = done.stop.as_ref().or(done.reason.as_ref()) {
         b["why"] = json!(why);
     }
     b

@@ -136,6 +136,12 @@ async fn a_no_goes_the_no_way_with_its_reason_and_the_post_never_starts() {
         outs[0].result.contains("太像廣告"),
         "the reason is in the result"
     );
+    // the notification carries `text`: its first line is now the reason
+    assert!(outs[0].text.contains("太像廣告"), "{:?}", outs[0].text);
+    assert!(
+        outs[0].result.contains("DRAFT line one"),
+        "the whole input is still there"
+    );
     assert!(flows.go_on(run, None).await.is_err());
 }
 
@@ -155,4 +161,23 @@ async fn a_yes_waits_for_the_person_and_the_post_gets_the_draft_after_it() {
         "the memory step sees what the post said"
     );
     assert_eq!(fake.with(|s| s.outputs.len()), 1);
+}
+
+// FR-wf-7
+#[tokio::test]
+async fn a_yes_with_a_reason_does_not_put_the_reason_into_what_the_post_gets() {
+    let (db, flows, fake, _f, run) = start("review-yes-why", true, "是：符合人設").await;
+    assert_eq!(settled(&db, run).await.state, "waiting");
+    flows.go_on(run, None).await.unwrap();
+    assert_eq!(settled(&db, run).await.state, "done");
+    let p = ask_of(&fake, POSTER).unwrap();
+    assert!(
+        !p.text.contains("符合人設"),
+        "the reason leaks to the poster: {}",
+        p.text
+    );
+    assert!(p.text.contains("DRAFT line one"));
+    let steps = db.flow_steps(run).await.unwrap();
+    let check = steps.iter().find(|s| s.node == 4).unwrap();
+    assert_eq!(check.why, "符合人設", "the reason stays with the step");
 }

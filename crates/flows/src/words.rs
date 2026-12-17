@@ -125,12 +125,14 @@ pub fn output_body(text: &str, result: &str) -> String {
         .replace(RESULT_MARK_EN, whole)
 }
 
-/// What goes on after a condition: the result, then the judge's reason.
-pub fn after_check(last: &str, why: &str) -> String {
-    if why.trim().is_empty() {
+/// What goes on after a condition. A yes hands the result on as it is (the reason is kept with
+/// the step, not in the words the next Bot reads and might post); a no puts the reason first, so
+/// an output card's 「{結果}」 is the reason.
+pub fn after_check(last: &str, port: Port, why: &str) -> String {
+    if port == Port::Yes || why.trim().is_empty() {
         return last.to_owned();
     }
-    format!("{}\n\n判斷的理由：{}", last.trim_end(), why.trim())
+    format!("判斷的理由：{}\n\n{}", why.trim(), last)
 }
 
 /// What a scheduled run's message carries when the last one failed (FR-sch-5).
@@ -239,8 +241,12 @@ mod tests {
         assert_eq!(output_body("  ", "一行\n二行"), "一行\n二行");
         assert_eq!(output_body("Done: {result}", "a\nb"), "Done: a\nb");
         assert_eq!(output_text("Done: {result}", "news"), "Done: news");
-        assert_eq!(after_check("結果", "都有"), "結果\n\n判斷的理由：都有");
-        assert_eq!(after_check("結果", ""), "結果");
+        assert_eq!(after_check("結果", Port::Yes, "都有"), "結果");
+        assert_eq!(
+            after_check("結果", Port::No, "缺連結"),
+            "判斷的理由：缺連結\n\n結果"
+        );
+        assert_eq!(after_check("結果", Port::No, ""), "結果");
         assert_eq!(clip("abcdef", 3), "abc…");
     }
 
@@ -266,5 +272,22 @@ mod tests {
         assert_ne!(without_dates("3 則"), without_dates("4 則"));
         assert_ne!(without_dates("價格 3.5"), without_dates("價格 3.7"));
         assert!(last_failed("模型逾時").contains("模型逾時"));
+    }
+
+    proptest::proptest! {
+        // A yes hands the input on unchanged; a no leads with the reason
+        // and keeps the whole input.
+        #[test]
+        fn a_yes_keeps_the_input_and_a_no_leads_with_the_reason(
+            input in "\\PC*",
+            why in "[a-z一-龥]{1,20}",
+        ) {
+            proptest::prop_assert!(after_check(&input, Port::Yes, &why) == input);
+            let no = after_check(&input, Port::No, &why);
+            let first = no.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+            proptest::prop_assert!(first.contains(&why), "{first}");
+            proptest::prop_assert!(no.ends_with(&input));
+            proptest::prop_assert_eq!(output_text("", &no).contains(&why), true);
+        }
     }
 }
