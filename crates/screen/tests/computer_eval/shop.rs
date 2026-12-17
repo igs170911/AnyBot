@@ -71,6 +71,7 @@ fn person_row(e: &mut Eval, label: &str, ms: u128, ok: bool) {
         cua: Vec::new(),
         guard_ms: 0,
         press_ms: 0,
+        phases: Vec::new(),
         note: String::new(),
         shot: String::new(),
     });

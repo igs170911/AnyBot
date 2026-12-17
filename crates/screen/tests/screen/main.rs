@@ -3,6 +3,7 @@
 mod act;
 mod batch;
 mod captcha;
+mod clock;
 mod cua_used;
 mod deep;
 mod extra;

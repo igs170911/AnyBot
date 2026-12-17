@@ -24,6 +24,8 @@ pub struct Row {
     /// Milliseconds spent checking the mouse before an action, and pressing.
     pub guard_ms: u64,
     pub press_ms: u64,
+    /// Where the time of the step went, by phase of the tool (microseconds; empty when the step was not run).
+    pub phases: Vec<(String, u128)>,
     pub note: String,
     pub shot: String,
 }
@@ -31,6 +33,7 @@ pub struct Row {
 pub struct Eval {
     pub name: String,
     pub(crate) tool: Arc<dyn Tool>,
+    pub(crate) screen: Screen,
     /// `hand_over_computer`, for a step given to the person (#562).
     pub(crate) hand: Arc<dyn Tool>,
     /// The cards the Bot's questions (and hand-overs) go through.
@@ -117,6 +120,7 @@ impl Eval {
             cua: Vec::new(),
             guard_ms: 0,
             press_ms: 0,
+            phases: Vec::new(),
             note: "not pressed: a window of the person was in front".to_owned(),
             shot: String::new(),
         });
@@ -175,6 +179,7 @@ impl Eval {
         let screen = Screen::new(backend, Arc::new(AllowAll));
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = screen.tools(&check).remove(0);
+        let machine = screen.clone();
         let questions = anybot_tools::Questions::default();
         let hand = screen
             .hand_over_tools(
@@ -187,6 +192,7 @@ impl Eval {
         Self {
             name: name.to_owned(),
             tool,
+            screen: machine,
             hand,
             questions,
             setup: setup("computer-eval", 0).await,
@@ -211,7 +217,7 @@ impl Eval {
     }
 
     /// [`Eval::step`]; with `follow`, a check an action's words cannot show is made on the look that comes next.
-    fn run_step<'a>(
+    pub(crate) fn run_step<'a>(
         &'a mut self,
         label: &'a str,
         args: Value,
@@ -261,6 +267,7 @@ impl Eval {
             .take_pressed()
             .iter()
             .fold((0, 0), |a, p| (a.0 + p.0, a.1 + p.1));
+        let phases = crate::scoreboard::micros(self.screen.last_timing());
         let verdict = if out.is_error {
             Err(out.text.clone())
         } else {
@@ -281,6 +288,7 @@ impl Eval {
             cua: calls,
             guard_ms,
             press_ms,
+            phases,
             note: verdict.err().unwrap_or_else(|| {
                 if retried {
                     "looked first and pressed again".to_owned()
@@ -291,17 +299,7 @@ impl Eval {
             shot,
         });
         if look_next {
-            let look = serde_json::json!({"action":"screenshot"});
-            let label = format!("look after {label}");
-            let after = self.run_step(&label, look, check, false).await;
-            let seen = self.rows.last().is_some_and(|r| r.ok);
-            if let Some(r) = self.rows.get_mut(n - 1) {
-                r.ok = seen;
-                if seen {
-                    r.note = "seen in the next look".to_owned();
-                }
-            }
-            return after;
+            return self.look_after(n, label, check).await;
         }
         out
     }
