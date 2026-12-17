@@ -10,8 +10,8 @@ use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::Value;
 
 pub use crate::desk::{
-    end, fresh_start, front_pid, id_of, in_the_way, on_desktop, ours, stamp, started_here,
-    title_of, window_pids,
+    all_pids, end, fresh_start, front_pid, id_of, in_the_way, leftovers, on_desktop, stamp,
+    title_of,
 };
 
 pub struct Row {
@@ -48,27 +48,22 @@ pub struct Eval {
     version: String,
     /// The processes that had windows when the evaluation began: anything else it opened is closed at the end.
     pub(crate) before: std::collections::HashSet<i64>,
+    /// Every process there was when it began: with no way to list windows (only Hyprland has one here), a process
+    /// that is new and was started here is what the run left.
+    procs: std::collections::HashSet<i64>,
     /// Keys and clicks go to the Bot's own desktop (Xvfb), so the person's front window cannot get them.
     pub(crate) own_desk: bool,
 }
 
 impl Drop for Eval {
-    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number:
+    /// Whatever the run opened and left open (a failed step leaves a dialog, a page) is ended, by its process number:
     /// only the processes this evaluation started, never a window that only appeared meanwhile.
     fn drop(&mut self) {
-        let config = root().join("config");
-        let mut mine: Vec<i64> = window_pids()
-            .difference(&self.before)
-            .copied()
-            .filter(|pid| started_here(*pid, &config))
-            .collect();
-        // and what it started that has no window left (a file manager stays running in the background)
-        let windowless: Vec<i64> = ours(&config)
-            .into_iter()
-            .filter(|p| !mine.contains(p))
-            .collect();
-        mine.extend(windowless);
-        end(&mine);
+        end(&leftovers(
+            &root().join("config"),
+            &self.before,
+            &self.procs,
+        ));
     }
 }
 
@@ -205,6 +200,7 @@ impl Eval {
             last: String::new(),
             version,
             before: fresh_start(&root().join("config")),
+            procs: all_pids(),
             own_desk: false,
         }
     }

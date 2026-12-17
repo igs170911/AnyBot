@@ -103,20 +103,70 @@ pub fn started_here(pid: i64, config: &Path) -> bool {
     env || here
 }
 
+/// Every process number there is now.
+pub fn all_pids() -> std::collections::HashSet<i64> {
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    all.filter_map(|e| e.file_name().to_str()?.parse::<i64>().ok())
+        .collect()
+}
+
+/// The parent of `pid`.
+fn parent_of(pid: i64) -> Option<i64> {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("PPid:")?.trim().parse().ok())
+}
+
 /// The processes started with the evaluation's settings folder in `XDG_CONFIG_HOME`, windows or not: a file manager
 /// whose windows are all closed keeps running and takes the next window anyone opens (#698: a later run found it in
-/// front and could press nothing).
+/// front and could press nothing). Also what an earlier run left that no longer shows its settings folder (Chromium
+/// writes over its environment) but stands in this crate's folder with no parent left to wait for it.
 pub fn ours(config: &Path) -> Vec<i64> {
     let want = format!("XDG_CONFIG_HOME={}", config.display());
     let me = i64::from(std::process::id());
-    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten();
-    all.filter_map(|e| e.file_name().to_str()?.parse::<i64>().ok())
+    all_pids()
+        .into_iter()
         .filter(|pid| *pid != me)
         .filter(|pid| {
             std::fs::read(format!("/proc/{pid}/environ"))
                 .is_ok_and(|env| env.split(|b| *b == 0).any(|v| v == want.as_bytes()))
+                || (parent_of(*pid) == Some(1) && started_here(*pid, config))
         })
         .collect()
+}
+
+/// What a run left open: its windows (Hyprland can list them) and everything else that is new since `procs` and was
+/// started here, parents first; never a process that is a child of this run's own test (its helper commands) and never
+/// one that was there before (`before` windows, `procs`). A failed step stops the test where it is, so this is what is
+/// closed whether the run passed or failed.
+pub fn leftovers(
+    config: &Path,
+    before: &std::collections::HashSet<i64>,
+    procs: &std::collections::HashSet<i64>,
+) -> Vec<i64> {
+    let me = i64::from(std::process::id());
+    let mut mine: Vec<i64> = window_pids()
+        .difference(before)
+        .copied()
+        .filter(|pid| started_here(*pid, config))
+        .collect();
+    let new = all_pids()
+        .into_iter()
+        .filter(|p| !procs.contains(p) && *p != me);
+    let new: Vec<i64> = new
+        .filter(|p| parent_of(*p) != Some(me) && started_here(*p, config))
+        .collect();
+    mine.extend(new);
+    // and what it started that has no window left (a file manager stays running in the background)
+    let windowless: Vec<i64> = ours(config)
+        .into_iter()
+        .filter(|p| !mine.contains(p))
+        .collect();
+    mine.extend(windowless);
+    mine.sort_unstable();
+    mine.dedup();
+    mine
 }
 
 /// End `pids` by number, politely and then for good: a program with a "save changes?" question ignores a polite end.
