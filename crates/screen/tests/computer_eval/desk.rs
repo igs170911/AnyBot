@@ -40,14 +40,51 @@ pub fn on_desktop(program: &str) -> std::process::Command {
     c
 }
 
-/// The process of the window in front now (Hyprland).
-pub fn front_pid() -> Option<i64> {
-    let out = hyprctl().args(["-j", "activewindow"]).output().ok()?;
-    serde_json::from_slice::<Value>(&out.stdout).ok()?["pid"].as_i64()
+/// What `xdotool` (when it is installed; nothing here depends on it) answers on this X11 desktop, one line each.
+fn xdotool(args: &[&str]) -> Vec<String> {
+    std::process::Command::new("xdotool")
+        .args(args)
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
-/// The processes that own a window on the desktop now (Hyprland).
+fn x11_pid(window: &str) -> Option<i64> {
+    xdotool(&["getwindowpid", window])
+        .first()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// The process of the window in front now (Hyprland; else the active window of an X11 desktop).
+pub fn front_pid() -> Option<i64> {
+    let from_hypr = hyprctl()
+        .args(["-j", "activewindow"])
+        .output()
+        .ok()
+        .and_then(|out| serde_json::from_slice::<Value>(&out.stdout).ok()?["pid"].as_i64());
+    from_hypr.or_else(|| x11_pid(xdotool(&["getactivewindow"]).first()?))
+}
+
+/// The processes that own a window on the desktop now (Hyprland; else the visible windows of an X11 desktop).
 pub fn window_pids() -> std::collections::HashSet<i64> {
+    let hypr = hypr_window_pids();
+    if !hypr.is_empty() {
+        return hypr;
+    }
+    xdotool(&["search", "--onlyvisible", "--name", "."])
+        .iter()
+        .filter_map(|w| x11_pid(w))
+        .collect()
+}
+
+fn hypr_window_pids() -> std::collections::HashSet<i64> {
     let out = hyprctl()
         .args(["-j", "clients"])
         .output()
