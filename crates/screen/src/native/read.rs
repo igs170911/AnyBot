@@ -422,3 +422,4 @@ pub(crate) struct A11y {
 
 #[cfg(test)]
 mod tests;
+mod front;

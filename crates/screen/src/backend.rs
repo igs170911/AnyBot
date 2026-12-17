@@ -203,6 +203,11 @@ pub trait Backend: Send + Sync {
     }
     /// The program in front now, without a picture.
     fn front(&self) -> BoxFuture<'_, Result<App>>;
+    /// Where the window of `front` is on the screen, when this desktop can say (a wheel with no target turns over the
+    /// middle of it, not over a bigger window of another program behind it that shows beside it).
+    fn front_rect(&self, _front: &App) -> BoxFuture<'_, Option<Rect>> {
+        Box::pin(async { None })
+    }
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
     /// Where the pointer is now, in screen pixels, when this desktop can tell (the

@@ -239,3 +239,78 @@ fn missing_name_error_lists_visible_elements() {
         .unwrap_or_default();
     assert!(err.contains("[1]Submit"), "got: {err}");
 }
+
+fn seen_with(elements: Vec<Rect>) -> Seen {
+    let view = crate::table::View(
+        elements
+            .into_iter()
+            .enumerate()
+            .map(|(i, rect)| Numbered {
+                n: i as u32 + 1,
+                el: Element {
+                    rect,
+                    role: "panel".into(),
+                    ..Element::default()
+                },
+            })
+            .collect(),
+    );
+    Seen {
+        shot: Shot {
+            frame: Frame::new(1920, 1080, [255; 4]),
+            elements: Vec::new(),
+            front: crate::backend::App::default(),
+        },
+        delta: crate::table::Delta::default(),
+        view,
+        scale: 1.0,
+        captcha: None,
+    }
+}
+
+// bug: the wheel with no target turned the person's own bigger window of the same program, which shows beside the
+// window in front (M6-polish.2)
+#[test]
+fn a_wheel_with_no_target_turns_the_window_in_front_not_a_bigger_one_beside_it() {
+    let front = Rect {
+        x: 10,
+        y: 42,
+        w: 945,
+        h: 1028,
+    };
+    let person = Rect {
+        x: 0,
+        y: 32,
+        w: 1920,
+        h: 1048,
+    };
+    let own = Rect {
+        x: 10,
+        y: 100,
+        w: 900,
+        h: 900,
+    };
+    let seen = seen_with(vec![own, person]);
+    let (x, y) = scroll_spot(&seen, Some(front));
+    assert!(front.contains(x, y), "({x}, {y})");
+    assert_eq!((x, y), (460, 550), "the middle of its biggest element");
+    // a window with nothing big in it: the middle of the window, not of the screen
+    let (x, y) = scroll_spot(&seen_with(vec![person]), Some(front));
+    assert_eq!((x, y), (10 + 945 / 2, 42 + 1028 / 2));
+    // a desktop that cannot say where it is: as before
+    assert_eq!(scroll_spot(&seen_with(vec![person]), None), (960, 556));
+}
+
+proptest::proptest! {
+    // bug: the same, for any windows
+    #[test]
+    fn the_wheel_spot_is_always_inside_the_window_in_front(
+        rects in proptest::collection::vec((0i32..1900, 0i32..1060, 1i32..1920, 1i32..1080), 0..8),
+        win in (0i32..1500, 0i32..800, 100i32..420, 100i32..280),
+    ) {
+        let front = Rect { x: win.0, y: win.1, w: win.2, h: win.3 };
+        let list = rects.into_iter().map(|(x, y, w, h)| Rect { x, y, w, h }).collect();
+        let (x, y) = scroll_spot(&seen_with(list), Some(front));
+        proptest::prop_assert!(front.contains(x, y), "({}, {})", x, y);
+    }
+}
