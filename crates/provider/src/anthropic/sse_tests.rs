@@ -51,7 +51,7 @@ fn thinking_and_its_signature_are_separate_events() {
 }
 
 #[test]
-fn a_tool_call_is_sent_whole_when_its_block_stops() {
+fn a_tool_call_is_sent_whole_when_its_block_stops_after_its_pieces() {
     let mut p = Parser::default();
     feed(
         &mut p,
@@ -64,7 +64,15 @@ fn a_tool_call_is_sent_whole_when_its_block_stops() {
             &json!({"type": "content_block_delta", "index": 1,
             "delta": {"type": "input_json_delta", "partial_json": part}}),
         );
-        assert!(ev.is_empty(), "nothing is sent before the block stops");
+        assert_eq!(
+            ev,
+            vec![Event::ToolArgsDelta {
+                id: "toolu_1".into(),
+                name: "shell".into(),
+                delta: part.into()
+            }],
+            "the whole call waits for the block to stop"
+        );
     }
     let (ev, over) = feed(&mut p, &json!({"type": "content_block_stop", "index": 1}));
     assert!(!over);

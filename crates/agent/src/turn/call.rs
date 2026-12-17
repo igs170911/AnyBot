@@ -273,6 +273,9 @@ impl Turn<'_> {
                 Event::TextDelta { text } => pending.push_str(&text),
                 Event::ThinkingDelta { text } => self.step_think.0.push_str(&text),
                 Event::ThinkingSignature { signature } => self.step_think.1 = signature,
+                // Pieces of a call still being written: the whole call comes
+                // later in `ToolCall`, so nothing to do with them yet.
+                Event::ToolArgsDelta { .. } => {}
                 Event::ToolCall {
                     id,
                     name,

@@ -1,5 +1,7 @@
 //! The adapter for services that speak the Anthropic Messages protocol.
 
+#[cfg(test)]
+mod args_props_tests;
 mod request;
 mod sse;
 
