@@ -36,9 +36,16 @@ const NAMES: [&str; 9] = [
 pub struct Timing {
     pub total: Duration,
     phases: [Duration; 9],
+    laps: [u32; 9],
 }
 
 impl Timing {
+    /// How many times the screen was read with its elements (each is a driver walk of the windows).
+    #[must_use]
+    pub fn reads(&self) -> u32 {
+        self.laps[Phase::Read as usize]
+    }
+
     /// Every phase by name, then `other` (the part of the whole that no phase claimed: the sum of all of them is the total).
     #[must_use]
     pub fn parts(&self) -> Vec<(&'static str, Duration)> {
@@ -54,6 +61,7 @@ struct State {
     since: Instant,
     began: Instant,
     phases: [Duration; 9],
+    laps: [u32; 9],
 }
 
 impl State {
@@ -81,6 +89,7 @@ impl Default for Clock {
                 since: now,
                 began: now,
                 phases: [Duration::ZERO; 9],
+                laps: [0; 9],
             }),
             last: Mutex::new(None),
         }
@@ -105,6 +114,7 @@ impl Clock {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         s.stack.clear();
         s.phases = [Duration::ZERO; 9];
+        s.laps = [0; 9];
         s.since = now;
         s.began = now;
     }
@@ -117,6 +127,7 @@ impl Clock {
             Timing {
                 total: s.began.elapsed(),
                 phases: s.phases,
+                laps: s.laps,
             }
         };
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(timing);
@@ -134,6 +145,7 @@ impl Clock {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         s.charge();
         s.stack.push(phase);
+        s.laps[phase as usize] += 1;
         Lap(self.clone())
     }
 }

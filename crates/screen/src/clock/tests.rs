@@ -48,3 +48,18 @@ fn a_new_action_starts_from_zero() {
     assert!(t.total < ms(10), "{t:?}");
     assert!(t.parts().iter().all(|p| p.1 < ms(10)), "{t:?}");
 }
+
+#[test]
+fn the_reads_of_an_action_are_counted() {
+    let c = Arc::new(Clock::default());
+    c.begin();
+    for _ in 0..3 {
+        drop(c.lap(Phase::Read));
+    }
+    drop(c.lap(Phase::Send));
+    c.end();
+    assert_eq!(c.last().unwrap().reads(), 3);
+    c.begin();
+    c.end();
+    assert_eq!(c.last().unwrap().reads(), 0);
+}
