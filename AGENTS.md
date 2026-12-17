@@ -101,6 +101,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
 
+**完整檢查用最低優先權跑**（12-17：`make check-all` 時 store 的測試吃光核心和磁碟寫入，同一台上的正式主機有請求等了近 20 秒）：`make check`、`check-full`、`check-all`、`coverage` 一開始用 `scripts/lowprio.sh` 把 make 自己降到 nice 19、ionice 閒置（沒有 ionice 的系統，例如 Mac，只降 CPU），之後起的所有程式都繼承，包括 e2e 和真桌面；沒有別的工作搶時它跟平常一樣快。`check-fast` 不降（commit 前要快）。你自己手動跑的 cargo／npm 長指令，在正式主機同一台上時也前面加 `nice -n 19 ionice -c3`。
+
 **不在 commit 關卡裡**（2026-12-04 使用者定：檢查集中在最後一次）：單元測試由寫的人跑自己改到的；e2e 做票時只跑自己那一個規格。**一批票都合進 main 之後、交驗收前，在 main 上只跑一次** `make check-all`（壞了就修、修完再跑那一次失敗的部分，不重跑全部）：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉；`scripts/e2e.sh` 有全機共用的鎖，同一時間只跑一個 e2e，其他的排隊）、覆蓋率（`make coverage`，見上表）。
 
 **e2e 共用狀態檢查**（#438，監督者決定）：全套 e2e 共用一個伺服器和一份資料，`web/e2e/stateGuard.reporter.ts`（`playwright.config.ts` 的第二個 reporter）在每個 spec 檔案結束時讀共用預設、系統設定、秘密、技能，跟上一個檔案結束時比；不一樣就印出「哪個檔案改了什麼」並讓整次 e2e 失敗。spec 改了共用的東西要在 `afterAll`／`finally` 改回來，或只用自己建的 Bot；自己大量建的 Bot 要在 `afterEach` 刪掉。
@@ -130,7 +132,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
 | `scripts/build-jobs.sh --json` | 依這台電腦的 nproc／cgroup CPU quota／RAM 算 cargo 最快 jobs（`min(..., 32)`，`--eval` 給 `export CARGO_BUILD_JOBS`） |
-| `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 40GB 時直接刪（使用者 12-11：「硬碟沒空間就砍」；20GB 起提示）；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
+| `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 20GB 時直接刪（使用者 12-11：「硬碟沒空間就砍」；12-17 硬碟在檢查中途滿了，門檻 40 降到 20；10GB 起提示）；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
 | `scripts/try-real.sh start [--port 7790] [--bin <anybot>]`／`status`／`stop` | 在真資料的複本上試：把正式主機的資料夾（`~/.local/share/anybot`，只讀）複製到 `target/try-real/data`，關掉定時、接著跑的對話、webhook、推播、指令金鑰和網站登入、外接 MCP、自動備份，只聽 127.0.0.1，密碼在 `target/try-real/password`；用 `target/release/anybot`（沒有就 `make release`）。登入：`node scripts/try-real-login.mjs`（Playwright 用它匯出的 `tryRealLogin(context)`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
