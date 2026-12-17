@@ -296,7 +296,9 @@ async fn host_update(
 ) -> Option<Step> {
     // the loop sees what the agent does; nothing is cut off here
     if let Some(mut ask) = permission::acted(update, &mut live.calls) {
-        ask.own = live.confined || permission::inside(&ask, &live.cwd);
+        ask.own = live.confined
+            || permission::inside(&ask, &live.cwd)
+            || permission::is_internal(&ask.id, &live.calls, &spec.kind);
         let next = serve::acted(live, spec, host, ask, id, tx).await;
         if matches!(next, Step::Go) {
             settle(host, &live.calls, update).await;

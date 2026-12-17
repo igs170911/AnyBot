@@ -1,6 +1,6 @@
 //! Property tests for the fixed permission-question bugs (#689).
 
-use super::{Calls, acted, is_own_mcp};
+use super::{Calls, acted, is_internal, is_own_mcp};
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -61,4 +61,19 @@ proptest! {
         }
         prop_assert!(acted(&update, &mut Calls::new()).is_some());
     }
+}
+
+#[test]
+fn a_tool_search_made_unasked_is_internal_but_not_with_a_command() {
+    let call = |id: &str, raw: serde_json::Value| {
+        json!({ "sessionUpdate": "tool_call", "toolCallId": id, "kind": "other",
+        "status": "in_progress", "title": "ToolSearch", "rawInput": raw,
+        "_meta": { "claudeCode": { "toolName": "ToolSearch" } } })
+    };
+    let mut calls = Calls::new();
+    assert!(acted(&call("a", json!({ "query": "x" })), &mut calls).is_some());
+    assert!(is_internal("a", &calls, "claude"));
+    assert!(!is_internal("a", &calls, "codex"));
+    let _ = acted(&call("b", json!({ "command": "ls" })), &mut calls);
+    assert!(!is_internal("b", &calls, "claude"));
 }

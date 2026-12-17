@@ -168,6 +168,15 @@ pub(super) fn is_own_mcp(params: &Value, calls: &mut Calls) -> bool {
     own
 }
 
+/// Whether the call `id` is a bookkeeping tool of this kind of agent that
+/// touches nothing of the person's (see [`super::internal`]).
+pub(super) fn is_internal(id: &str, calls: &Calls, agent: &str) -> bool {
+    calls.get(id).is_some_and(|k| {
+        let plain = command_of(&k.raw).is_none() && path_of(k).is_none();
+        super::internal::internal(agent, &k.tool_name, &k.kind, plain)
+    })
+}
+
 /// The AnyBot tool a tool call of the agent counts as, with its arguments.
 /// What the rules cannot read becomes `acp_<kind>`, which is asked about.
 fn ask_from(id: &str, known: &Known) -> PermissionAsk {
