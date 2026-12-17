@@ -231,6 +231,7 @@ fn summary_request(model: &str, body: &str, short: Option<&str>) -> Request {
         max_tokens: Some(SUMMARY_TOKENS),
         session: None,
         host: None,
+        cwd: None,
     }
 }
 

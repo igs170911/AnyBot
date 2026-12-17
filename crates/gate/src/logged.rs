@@ -46,7 +46,7 @@ impl PermissionGate {
     pub(crate) fn blocked_reason(j: &Judgement, rules: &[GateRule], work: &Path) -> String {
         if j.why == Why::OwnData {
             return format!(
-                "blocked by AnyBot's built-in protection (AnyBot's own data folder, or a write to a shell startup file, ~/.ssh, .git/hooks or .git/config). The user did not refuse this and it is not their choice: do not tell them they refused. No rule or mode opens that place, so do not retry that path. To save a file, write it in this Bot's work folder: {}",
+                "blocked by AnyBot's built-in protection (AnyBot's own data folder, or a write to a shell startup file, ~/.ssh, .git/hooks, .git/config, or an agent's settings that run commands by themselves such as .claude/settings.json and .mcp.json). The user did not refuse this and it is not their choice: do not tell them they refused. No rule or mode opens that place, so do not retry that path. To save a file, write it in this Bot's work folder: {}",
                 work.display()
             );
         }

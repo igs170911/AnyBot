@@ -27,6 +27,8 @@ pub(super) fn client(db: &Db, pool: &AcpPool, p: &Provider) -> Result<Acp, Provi
         login: kind.login.to_owned(),
         kind: kind.id.to_owned(),
     };
+    // only the fallback place (probes, one-off and background requests): a chat
+    // turn names the Bot's work folder in its request and works there (INV-acp-2)
     let dir = db
         .path()
         .parent()

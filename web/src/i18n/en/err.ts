@@ -287,7 +287,7 @@ export const err: Messages["err"] = {
   agent_step_blocked:
     "AnyBot blocked this step; you did not refuse it: {what}. Reason: {why}.",
   agent_block_own_data:
-    "AnyBot's own data and protected places cannot be changed; put files in this Bot's work folder",
+    "AnyBot's own data, protected places and settings files that run commands automatically cannot be changed; put files in this Bot's work folder",
   agent_block_rule:
     "This Bot's Permissions rules do not allow this kind of action; change them in Permissions to allow it",
   agent_block_plan:

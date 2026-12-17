@@ -140,7 +140,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.agent_block_own_data",
-        "AnyBot 自己的資料和受保護的位置不能動；檔案請放在這個 Bot 的工作資料夾",
+        "AnyBot 自己的資料、受保護的位置和會自動執行指令的設定檔不能動；檔案請放在這個 Bot 的工作資料夾",
     ),
     (
         "err.agent_block_rule",

@@ -58,6 +58,7 @@ impl GatewayAsk {
             max_tokens: Some(MAX_TOKENS),
             session: None,
             host: None,
+            cwd: None,
         };
         match tokio::time::timeout(WAIT, ask_text(&self.gateway, provider_id, req)).await {
             Ok(Ok(t)) if !t.trim().is_empty() => Ok(t),
