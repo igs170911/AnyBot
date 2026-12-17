@@ -26,6 +26,8 @@ pub struct Row {
     pub press_ms: u64,
     /// Where the time of the step went, by phase of the tool (microseconds; empty when the step was not run).
     pub phases: Vec<(String, u128)>,
+    /// How many times the tool read the screen's elements in the step.
+    pub reads: u32,
     pub note: String,
     pub shot: String,
 }
@@ -121,6 +123,7 @@ impl Eval {
             guard_ms: 0,
             press_ms: 0,
             phases: Vec::new(),
+            reads: 0,
             note: "not pressed: a window of the person was in front".to_owned(),
             shot: String::new(),
         });
@@ -267,7 +270,9 @@ impl Eval {
             .take_pressed()
             .iter()
             .fold((0, 0), |a, p| (a.0 + p.0, a.1 + p.1));
-        let phases = crate::scoreboard::micros(self.screen.last_timing());
+        let timing = self.screen.last_timing();
+        let reads = timing.as_ref().map_or(0, anybot_screen::Timing::reads);
+        let phases = crate::scoreboard::micros(timing);
         let verdict = if out.is_error {
             Err(out.text.clone())
         } else {
@@ -289,6 +294,7 @@ impl Eval {
             guard_ms,
             press_ms,
             phases,
+            reads,
             note: verdict.err().unwrap_or_else(|| {
                 if retried {
                     "looked first and pressed again".to_owned()

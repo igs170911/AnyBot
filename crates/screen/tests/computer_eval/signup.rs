@@ -132,6 +132,7 @@ async fn hand_code_over(e: &mut Eval, code: &str) {
         guard_ms: 0,
         press_ms: 0,
         phases: Vec::new(),
+        reads: 0,
         note: String::new(),
         shot: String::new(),
     });

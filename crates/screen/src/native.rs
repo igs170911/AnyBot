@@ -291,7 +291,7 @@ impl Native {
         crate::mac_access::reason(&missing, crate::mac_access::app_name().as_deref())
     }
 
-    async fn windows(&self) -> Result<Value> {
+    pub(crate) async fn windows(&self) -> Result<Value> {
         Ok(self.cua.call("list_windows", json!({})).await?.data)
     }
 
@@ -419,6 +419,11 @@ impl Backend for Native {
         Box::pin(self.front_app())
     }
 
+    fn front_rect(&self, front: &App) -> BoxFuture<'_, Option<Rect>> {
+        let front = front.clone();
+        Box::pin(async move { self.window_rect(&front).await })
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         self.input.as_ref().and_then(|i| i.cursor())
     }
@@ -487,6 +492,7 @@ impl Backend for Native {
 }
 
 mod read;
+mod visible;
 
 #[cfg(test)]
 mod bug_props_tests;

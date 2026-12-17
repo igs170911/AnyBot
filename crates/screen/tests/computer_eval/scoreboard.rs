@@ -32,6 +32,11 @@ pub struct Run {
     /// Per phase of the tool, over the steps that have a timing: the middle and the sum, in microseconds.
     #[serde(default)]
     pub phases: Vec<Phase>,
+    /// Element reads per step: the middle and the most.
+    #[serde(default)]
+    pub reads_median: u32,
+    #[serde(default)]
+    pub reads_max: u32,
 }
 
 /// One phase of the steps of a run.
@@ -84,6 +89,12 @@ pub fn of_rows(scenario: &str, at: &str, rows: &[Row]) -> Run {
     let mut ms: Vec<u128> = bot.iter().map(|r| r.ms).collect();
     ms.sort_unstable();
     // a step that had to look first and press again made three calls
+    let mut reads: Vec<u32> = bot
+        .iter()
+        .filter(|r| !r.phases.is_empty())
+        .map(|r| r.reads)
+        .collect();
+    reads.sort_unstable();
     let again = bot
         .iter()
         .filter(|r| r.note.contains("pressed again"))
@@ -100,6 +111,8 @@ pub fn of_rows(scenario: &str, at: &str, rows: &[Row]) -> Run {
         tool_calls: bot.len() + 2 * again,
         median_ms: ms.get(ms.len() / 2).copied().unwrap_or(0),
         phases: phases_of(&bot),
+        reads_median: reads.get(reads.len() / 2).copied().unwrap_or(0),
+        reads_max: reads.last().copied().unwrap_or(0),
     }
 }
 
@@ -136,8 +149,8 @@ fn phase_table(runs: &[Run]) -> String {
         seen.push((r.scenario.as_str(), r.brain.as_str()));
         let all: u128 = r.phases.iter().map(|p| p.sum_us).sum::<u128>().max(1);
         md.push_str(&format!(
-            "\n{} ({}): phase | median ms | sum ms | share\n\n|---|---|---|---|\n",
-            r.scenario, r.brain
+            "\n{} ({}), element reads per step: median {}, most {}\n\nphase | median ms | sum ms | share\n\n|---|---|---|---|\n",
+            r.scenario, r.brain, r.reads_median, r.reads_max
         ));
         for p in &r.phases {
             md.push_str(&format!(
@@ -232,6 +245,7 @@ mod tests {
             guard_ms: 0,
             press_ms: 0,
             phases: Vec::new(),
+            reads: 0,
             note: note.into(),
             shot: String::new(),
         }
@@ -268,12 +282,15 @@ mod tests {
             r.phases = vec![("send".to_owned(), a), ("other".to_owned(), b)];
             r
         };
-        let rows = [
+        let mut rows = [
             timed(100, 1),
             timed(300, 2),
             timed(200, 3),
             row("person", true, 5, ""),
         ];
+        for (r, n) in rows.iter_mut().zip([2, 4, 2]) {
+            r.reads = n;
+        }
         let run = of_rows("x", "now", &rows);
         let got: Vec<(&str, u128, u128)> = run
             .phases
@@ -281,6 +298,7 @@ mod tests {
             .map(|p| (p.name.as_str(), p.median_us, p.sum_us))
             .collect();
         assert_eq!(got, [("send", 200, 600), ("other", 2, 6)]);
+        assert_eq!((run.reads_median, run.reads_max), (2, 4));
         let md = table(&[run]);
         assert!(md.contains("| send | 0.2 | 0.6 | 99% |"), "{md}");
     }

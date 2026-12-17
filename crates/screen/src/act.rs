@@ -223,8 +223,10 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
 
 /// Where to turn the wheel when nothing is named: the middle of the window in front (its biggest element, when that
 /// takes up a good part of the screen), else the middle of the screen. The middle of the screen can be the border
-/// between two windows, and the wheel then goes to the wrong one (#514).
-fn scroll_spot(seen: &Seen) -> (i32, i32) {
+/// between two windows, and the wheel then goes to the wrong one (#514). With `window` (where the window in front is)
+/// only what lies in it counts: a bigger window of the same program behind it, showing beside it, is not the one that
+/// was asked (M6-polish.2: the wheel turned a person's own page).
+pub(crate) fn scroll_spot(seen: &Seen, window: Option<crate::backend::Rect>) -> (i32, i32) {
     let f = &seen.shot.frame;
     let (sw, sh) = (
         i32::try_from(f.w).unwrap_or(i32::MAX),
@@ -236,14 +238,21 @@ fn scroll_spot(seen: &Seen) -> (i32, i32) {
         let (x1, y1) = ((r.x + r.w).min(sw), (r.y + r.h).min(sh));
         (x1 > x0 && y1 > y0).then_some((x0, y0, x1 - x0, y1 - y0))
     };
+    let in_window = |&(x, y, w, h): &(i32, i32, i32, i32)| {
+        window.is_none_or(|win| win.contains(x + w / 2, y + h / 2))
+    };
     let big = seen
         .view
         .0
         .iter()
         .filter_map(|e| visible(e.el.rect))
+        .filter(in_window)
         .max_by_key(|(_, _, w, h)| i64::from(*w) * i64::from(*h))
         .filter(|(_, _, w, h)| i64::from(*w) * i64::from(*h) * 10 >= i64::from(sw) * i64::from(sh));
-    big.map_or((sw / 2, sh / 2), |(x, y, w, h)| (x + w / 2, y + h / 2))
+    let middle = window
+        .and_then(|w| visible(w).map(|(x, y, w, h)| (x + w / 2, y + h / 2)))
+        .unwrap_or((sw / 2, sh / 2));
+    big.map_or(middle, |(x, y, w, h)| (x + w / 2, y + h / 2))
 }
 
 /// Where the wheel turns when nothing is named, from the kept look while that place looks the same (#538: a scroll
@@ -253,7 +262,7 @@ async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String
         && let Ok(now) = s.glance().await
     {
         let seen = s.see(ctx, kept.clone()).await;
-        let at = scroll_spot(&seen);
+        let at = scroll_spot(&seen, s.backend.front_rect(&seen.shot.front).await);
         let hit = Hit {
             el: None,
             at,
@@ -265,7 +274,7 @@ async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String
         }
     }
     let seen = s.look(ctx).await?;
-    let at = scroll_spot(&seen);
+    let at = scroll_spot(&seen, s.backend.front_rect(&seen.shot.front).await);
     let el = seen.view.at(at.0, at.1).cloned();
     Ok((seen, Hit { el, at, shown: at }))
 }
