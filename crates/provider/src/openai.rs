@@ -1,6 +1,8 @@
 //! The adapter for services that speak the OpenAI chat protocol.
 
 #[cfg(test)]
+mod args_once_tests;
+#[cfg(test)]
 mod args_props_tests;
 pub(crate) mod cap;
 mod credit;
