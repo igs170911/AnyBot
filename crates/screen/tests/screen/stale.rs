@@ -102,3 +102,57 @@ async fn a_number_of_an_unchanged_screen_is_clicked() {
     assert!(!out.is_error, "{}", out.text);
     assert_eq!(r.clicks(), 1);
 }
+
+// INV-screen-4
+#[tokio::test]
+async fn a_bare_point_is_refused_when_its_surroundings_are_not_what_the_bot_saw() {
+    let r = rig("spot-changed").await;
+    r.fake.show("b");
+    let out = r.call(json!({"action": "click", "x": 50, "y": 30})).await;
+    assert!(
+        out.is_error && out.text.contains("畫面變了") && out.text.contains("(50, 30)"),
+        "{}",
+        out.text
+    );
+    assert!(out.text.contains("[1] button「Unlike」"), "{}", out.text);
+    assert_eq!(r.clicks(), 0);
+    // a drag from a bare point is held the same way
+    let drag = r
+        .call(json!({"action": "drag", "x": 50, "y": 30, "to_x": 60, "to_y": 90}))
+        .await;
+    assert!(
+        drag.is_error && drag.text.contains("畫面變了"),
+        "{}",
+        drag.text
+    );
+    // looking again gives the Bot the new picture: the same point goes through
+    r.call(json!({"action": "screenshot"})).await;
+    let again = r.call(json!({"action": "click", "x": 50, "y": 30})).await;
+    assert!(!again.is_error, "{}", again.text);
+    assert_eq!(r.clicks(), 1);
+}
+
+// INV-screen-4
+#[tokio::test]
+async fn a_bare_point_of_an_unchanged_screen_is_clicked_and_a_number_is_left_to_the_number_check() {
+    let r = rig("spot-same").await;
+    let out = r.call(json!({"action": "click", "x": 50, "y": 30})).await;
+    assert!(!out.is_error, "{}", out.text);
+    assert_eq!(r.clicks(), 1);
+}
+
+// INV-screen-4
+#[tokio::test]
+async fn the_first_action_with_no_picture_given_yet_is_not_held() {
+    let fake = FakeScreen::new(SCENE);
+    let screen =
+        Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO);
+    let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+    let tool = screen.tools(&check).remove(0);
+    let s = setup("spot-first", 0).await;
+    let (ctx, _stop) = s.ctx("c1");
+    let out = tool
+        .run(json!({"action": "click", "x": 50, "y": 30}), ctx)
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+}

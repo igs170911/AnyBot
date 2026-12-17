@@ -54,6 +54,13 @@ pub fn stale_number(n: u32, was: &str, now: Option<&str>) -> String {
     )
 }
 
+/// A point whose surroundings are not what the Bot saw when it chose it: nothing is clicked.
+pub fn stale_spot(x: i64, y: i64) -> String {
+    format!(
+        "畫面變了，({x}, {y}) 附近已經不是你看到的樣子，所以什麼都沒有做（沒有點、沒有拖）。先 screenshot 重看，再照新畫面做。"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +75,6 @@ mod tests {
         assert!(log_failed("readonly").contains("readonly"));
         assert!(stale_number(2, "送出", None).contains("已經不見了"));
         assert!(stale_number(2, "送出", Some("取消")).contains("取消"));
+        assert!(stale_spot(3, 4).contains("(3, 4)"));
     }
 }

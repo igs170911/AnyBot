@@ -76,6 +76,8 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
             }
         };
         let (mut told, seen) = s.after(ctx, what, one).await?;
+        // the steps were written from one picture; what a step did itself is no reason to refuse the next (3a)
+        s.note_given(ctx.bot_id, &seen.shot.frame);
         // the program in front and the list are told once, at the end
         told.before = None;
         told.now = None;
