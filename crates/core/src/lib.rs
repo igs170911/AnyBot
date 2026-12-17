@@ -4,7 +4,6 @@ pub mod a2ui;
 pub mod ag_ui;
 mod agents;
 mod bots;
-pub mod budget;
 mod catalog;
 mod chinese;
 mod coded;

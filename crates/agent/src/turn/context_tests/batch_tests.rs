@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::test_support::lp::{L, lp};
-use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary, results_in};
+use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary};
 use anybot_tools::ToolOutput;
 
 const WINDOW: u64 = 12_000;
@@ -36,12 +36,14 @@ async fn run(lens: Vec<usize>, window: u64, batch: Option<u32>, said: usize) -> 
         })
     };
     let written = AtomicUsize::new(0);
+    // the steps asked so far: old results are collapsed or summarised away, so they cannot be counted in the request
+    let asked = AtomicUsize::new(0);
     let rule = move |r: &Request| {
         if is_aside(r) {
             let n = written.fetch_add(1, Ordering::SeqCst);
             return Reply::summary(&format!("目標：測試{n}"));
         }
-        let k = results_in(r);
+        let k = asked.fetch_add(1, Ordering::SeqCst);
         if k >= n {
             Reply::text("好")
         } else {

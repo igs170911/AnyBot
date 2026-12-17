@@ -51,6 +51,7 @@
 - **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。
 - **INV-turn-2**：同一個討論串同一時間最多一輪在跑，每一輪開始了就會結束。在哪裡成立：`crates/agent/src/runner.rs` 的 `run_thread`、`crates/agent/src/interject.rs` 的 `send_beside`。
 - **INV-turn-3**：不管是排隊還是立刻插話，送出的每一則訊息最後都被某一輪讀到（出現在對話裡剛好一次），沒有訊息默默丟掉。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_beside`、`drain_queue`。
+- **INV-turn-4**：一輪不會因為模型呼叫次數、經過時間或 token 用量而自己結束；會停下來問使用者的數量上限只有 `bot.max_steps`（步數卡）。在哪裡成立：`crates/agent/src/turn/call.rs` 的 `call_models` 不做任何額度檢查，`turn/machine.rs` 只有 `step >= allowed` 一處出 `Pause::Limit`（測試在 `turn/budget_tests.rs`）。
 - **INV-sched-6**：規則存成文字再讀回來是同一條規則，算出的下一次也一樣（背景工作表裡的那份跟工作流裡的意思相同）。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule`（serde）。
 - **INV-code-1**：「代碼＋參數」字串解開來一定是做成它的代碼和參數，不管內容有什麼字（引號、大括號、`@i18n:` 本身）；一般文字不會被當成代碼字串。在哪裡成立：`crates/core/src/coded.rs` 的 `coded`、`decode`。
 - **INV-tok-1**：記憶的字數估算（token）空字串是 0、加字只會變多、兩段合起來不會比分開算更貴。在哪裡成立：`crates/memory/src/suggest.rs` 的 `tokens`。
@@ -73,8 +74,6 @@
 - **INV-prog-1**：進展分類只看工具回傳的結果（去掉每次都會變的時間、日期、耗時和空白後），模型自己說了什麼不算。同一個回合裡已經看過的結果，再出現一次不算新證據（`new` 為假，只看不動的呼叫歸為 `no_progress`）。這一版只記錄在 `tool.finished` 的 `progress`，還不影響迴圈。在哪裡成立：`crates/core/src/evidence.rs` 的 `normalize`、`fingerprint`、`progress`（屬性測試在 `evidence/props_tests.rs`），`crates/agent/src/turn/step_log.rs` 的 `progress_of`（回合測試在 `turn/exec_tests.rs`）。
 - **INV-prog-2**：連續沒有新證據的工具結果（`no_progress`，即使參數不同、時間戳不同）目前只記錄在 `tool.finished.progress`，不改變迴圈：不觸發卡住提示、不暫停。依主計畫「先影子、後調迴圈」，只有影子資料證實誤判率可接受後，才允許接到 `Tracker` 的卡住判斷。在哪裡成立：`crates/agent/src/turn/step_log.rs` 的 `progress_of`（測試在 `turn/exec_tests/steps_tests.rs` 的 `repeated_no_progress_is_recorded_but_does_not_steer_the_loop_yet`）。
 - **INV-usage-1**：`Usage` 在 provider 邊界正規化，`input` 一律是未命中快取的輸入 token，`Usage::input_total()` 才是總輸入（`input + cache_read + cache_write`）。OpenAI 的 `prompt_tokens` 已含 `cached_tokens`，正規化後不得在 `Estimator` 或統計中重複計算快取。在哪裡成立：`crates/provider/src/types.rs` 的 `Usage::input_total`、`crates/provider/src/openai/sse.rs` 的 `usage_of`（測試在 `openai/sse_tests.rs`）、`crates/agent/src/turn/call.rs` 的 `add_usage`。
-- **INV-budget-1**：任務級資源預算（`BudgetLedger`）在每次模型呼叫前原子 `reserve`、回傳後 `reconcile` 成實際用量；任何呼叫序列都不會超過主／支線呼叫上限，且結算後的總用量恆等於實際用量總和，重啟恢復時也不會歸零已消耗預算。在哪裡成立：`crates/core/src/budget.rs` 的 `BudgetLedger`（屬性測試在 `budget/props_tests.rs`）。
-- **INV-budget-2**：主模型與支線模型（summary／verifier／vision 等）共用同一個 `StepLog` 的 `BudgetLedger` token 上限，任一方消耗都會壓縮另一方剩餘額度，不可各自獨立計數超支。在哪裡成立：`crates/agent/src/turn/step_log.rs`（測試在 `step_log.rs`）。
 - **INV-risk-1**：操作風險分級由範圍、副作用、可逆性與不確定性合成（不只看工具名）：超出授權範圍永遠為 `R3`（拒絕優先），不確定或不可逆副作用永遠為 `R2`（不可自動放行），只有授權範圍內的唯讀（`R0`）與具復原條件的可逆寫入（`R1`）可自動執行。在哪裡成立：`crates/core/src/risk.rs` 的 `classify`（屬性測試在 `risk/props_tests.rs`）。
 - **INV-risk-2**：權限閘的每個 `Judgement` 都可透過 `Judgement::risk()` 映射到 `R0`–`R3`；被拒絕或觸及受保護區域（`OwnData`）永遠為 `R3`，無法解析、無沙盒、錯誤、MCP 或 shell 指令永遠不會被自動分類成低風險（至少 `R2`）。在哪裡成立：`crates/gate/src/judge.rs` 的 `Judgement::risk`（測試在 `gate/src/judge.rs`）。
 - **INV-risk-3**：權限閘每次真實決策（`gate.decided`）與確認卡（`gate.asked`）都記錄對應的 `risk` 分級（`R0`–`R3`）；明確允許規則與「全部允許」模式視為授權，不改變放行結果；在非「全部允許」模式下，無規則、非延遲、非唯讀／`block_only` 的 `R2` 呼叫不會靜默放行，必須轉為詢問。在哪裡成立：`crates/gate/src/lib.rs` 的 `PermissionGate::decide`、`crates/gate/src/logged.rs`、`crates/gate/src/ask.rs`（測試在 `gate/src/risk_tests.rs`）。

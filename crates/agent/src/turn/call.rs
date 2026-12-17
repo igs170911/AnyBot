@@ -71,9 +71,6 @@ impl Turn<'_> {
                 }));
             };
             self.usage = Usage::default();
-            let Ok(reservation) = self.reserve_main_call(self.est_raw) else {
-                return Ok(ModelEnd::Stopped);
-            };
             let began = Instant::now();
             let ended = self.attempt(&m).await?;
             let error_kind = match &ended {
@@ -87,7 +84,6 @@ impl Turn<'_> {
             self.log_call(&m, began, error_kind, said.as_deref())
                 .await?;
             self.add_usage();
-            self.reconcile_call(reservation, self.usage);
             match ended {
                 Ended::Done => return Ok(ModelEnd::Finished),
                 Ended::Stopped => return Ok(ModelEnd::Stopped),
