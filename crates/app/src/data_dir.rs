@@ -105,6 +105,13 @@ mod tests {
         let err = open(&dir).unwrap_err();
         assert!(err.contains("another AnyBot"));
         drop(first);
-        assert!(open(&dir).is_ok());
+        // a child another test just forked can hold the lock's file until its exec
+        let again = (0..200).any(|_| {
+            open(&dir).is_ok() || {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                false
+            }
+        });
+        assert!(again);
     }
 }

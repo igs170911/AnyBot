@@ -20,6 +20,20 @@ mod fake {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// Runs it, trying again while the kernel says the script is still being written: another
+    /// test's child, between its fork and its exec, briefly holds our just-written file open.
+    fn output_when_free(run: &mut Command) -> Output {
+        for _ in 0..200 {
+            match run.output() {
+                Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                o => return o.unwrap(),
+            }
+        }
+        run.output().unwrap()
+    }
+
     fn text(o: &Output) -> String {
         format!(
             "{}{}",
@@ -111,14 +125,14 @@ mod fake {
             &lib.join("anybot-host"),
             "echo \"PATH=$PATH\"\nfor p in claude node fromlogin; do echo \"$p=$(command -v $p)\"; done\necho \"args=$*\"",
         );
-        let o = Command::new(lib.join("anybot-run"))
+        let mut run = Command::new(lib.join("anybot-run"));
+        run
             .args(["--data", "/d"])
             .env_clear()
             // what systemd gives a service
             .env("PATH", format!("{}:/usr/bin:/bin", c.bin.display()))
-            .env("HOME", &c.home)
-            .output()
-            .unwrap();
+            .env("HOME", &c.home);
+        let o = output_when_free(&mut run);
         assert!(o.status.success(), "{}", text(&o));
         text(&o)
     }
