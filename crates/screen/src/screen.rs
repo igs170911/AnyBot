@@ -11,6 +11,7 @@ use anybot_store::ViewCtx;
 use anybot_tools::{Fills, Gate, ToolContext};
 
 use crate::backend::{App, Backend, Error, Shot, Status};
+use crate::clock::{Clock, Phase};
 use crate::frame::{Frame, fit};
 use crate::redact;
 use crate::table::{Delta, Table, View};
@@ -35,6 +36,8 @@ struct Looked {
 
 #[derive(Default)]
 struct Shared {
+    /// Where the time of the action in progress goes (M6-polish.1).
+    clock: Arc<Clock>,
     tables: Mutex<HashMap<i64, Table>>,
     asks: AtomicU64,
     ready_until: Mutex<Option<Instant>>,
@@ -141,6 +144,26 @@ impl Screen {
         self
     }
 
+    /// A new action begins: its phases are timed from now.
+    pub(crate) fn clock_begin(&self) {
+        self.shared.clock.begin();
+    }
+
+    /// The action is over.
+    pub(crate) fn clock_end(&self) {
+        self.shared.clock.end();
+    }
+
+    pub(crate) fn lap(&self, phase: Phase) -> crate::clock::Lap {
+        self.shared.clock.lap(phase)
+    }
+
+    /// How the last action's time went by phase (only for measuring; the model never sees it).
+    #[must_use]
+    pub fn last_timing(&self) -> Option<crate::Timing> {
+        self.shared.clock.last()
+    }
+
     pub(crate) fn posting(&self) -> &crate::posting::Posting {
         &self.shared.posting
     }
@@ -186,6 +209,7 @@ impl Screen {
 
     /// The quick picture: only the pixels, as cheap as the backend can give them.
     pub(crate) async fn glance(&self) -> Result<Frame, String> {
+        let _lap = self.shared.clock.lap(Phase::Glance);
         let f = self.backend.live().await.map_err(|e| said(&e))?;
         *lock(&self.shared.seen_last) = Some(f.clone());
         Ok(f)
@@ -220,8 +244,12 @@ impl Screen {
     ) -> Result<(crate::Outcome, Seen), String> {
         let before = lock(&self.shared.seen_last).clone();
         let front_before = self.last_front(ctx.bot_id);
-        tokio::time::sleep(self.typing_wait(args)).await;
-        let shot = self.settled().await?;
+        self.nap(self.typing_wait(args)).await;
+        let shot = {
+            let _lap = self.shared.clock.lap(Phase::Settle);
+            self.settled().await?
+        };
+        let _lap = self.shared.clock.lap(Phase::Outcome);
         let typed = lock(&self.shared.typed).take();
         let missed = typed.and_then(|t| crate::typed::missing(&t, &shot));
         let seen = self.see(ctx, shot).await;
@@ -235,6 +263,7 @@ impl Screen {
     /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
     /// and keep the look for the next time.
     async fn read(&self, frame: Option<Frame>) -> Result<Shot, String> {
+        let _lap = self.shared.clock.lap(Phase::Read);
         let shot = match frame {
             Some(f) => self.backend.shot_of(f).await,
             None => self.backend.shot().await,
@@ -272,10 +301,16 @@ impl Screen {
         self.read(glance).await
     }
 
+    /// Sleep `d`, counted as waiting on purpose.
+    async fn nap(&self, d: Duration) {
+        let _lap = self.shared.clock.lap(Phase::Nap);
+        tokio::time::sleep(d).await;
+    }
+
     /// Wait briefly after an action for the UI to start painting; returns `(frame, already_stable)`.
     async fn first_glance(&self, within: Option<crate::backend::Rect>) -> (Option<Frame>, bool) {
         let before_act = lock(&self.shared.seen_last).clone();
-        tokio::time::sleep(self.settle).await;
+        self.nap(self.settle).await;
         let mut prev = self.glance().await.ok();
         let mut stable = false;
         if !self.settle.is_zero() {
@@ -285,7 +320,7 @@ impl Screen {
                 if !same_as_before {
                     break;
                 }
-                tokio::time::sleep(self.settle).await;
+                self.nap(self.settle).await;
                 let cur = self.glance().await.ok();
                 stable = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
                 prev = cur;
@@ -311,7 +346,7 @@ impl Screen {
         let mut first = true;
         loop {
             while !stable && Instant::now() < end {
-                tokio::time::sleep(self.settle).await;
+                self.nap(self.settle).await;
                 let cur = self.glance().await.ok();
                 let same = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
                 prev = cur;

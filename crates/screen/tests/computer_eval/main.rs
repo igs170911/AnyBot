@@ -18,6 +18,7 @@ mod browser;
 mod desk;
 mod files;
 mod fill;
+mod follow;
 mod harness;
 mod hold;
 mod mail;

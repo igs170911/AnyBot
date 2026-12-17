@@ -26,6 +26,7 @@ impl Screen {
         category: Option<&str>,
         args: serde_json::Value,
     ) -> Result<(), String> {
+        let _lap = self.lap(crate::clock::Phase::Gate);
         let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
         let call = GateCall {
             bot_id: ctx.bot_id,

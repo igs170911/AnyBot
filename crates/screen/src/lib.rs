@@ -11,6 +11,7 @@ mod atspi;
 mod backend;
 mod batch;
 mod captcha;
+mod clock;
 mod cua;
 mod desks;
 mod desktop;
@@ -75,6 +76,7 @@ pub mod xvfb_desk;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
+pub use clock::Timing;
 pub use cua::{Cua, Out};
 pub use desks::{Desk, DeskOpener, Desks, IDLE as DESK_IDLE};
 pub use desktop::{native_here, native_with, opener};

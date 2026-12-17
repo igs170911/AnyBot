@@ -8,6 +8,7 @@ use anybot_tools::ToolContext;
 use serde_json::Value;
 
 use crate::backend::{Act, App};
+use crate::clock::Phase;
 
 pub(crate) use self::target::{Hit, aim, facts, has_target, one_line, unchanged};
 use crate::screen::{Facts, Screen, Seen, said};
@@ -48,6 +49,7 @@ async fn ask_front(s: &Screen, ctx: &ToolContext, front: &App) -> Result<(), Str
 }
 
 pub(crate) async fn send(s: &Screen, act: Act) -> Result<(), String> {
+    let _lap = s.lap(Phase::Send);
     // a browser showing AnyBot's own page: its buttons answer the Bot's own questions (#538)
     if !matches!(act, Act::OpenApp { .. })
         && s.front().await.is_ok_and(|f| crate::own::anybot_page(&f))
@@ -324,6 +326,7 @@ pub(crate) async fn step(
     action: &str,
     args: &Value,
 ) -> Result<String, String> {
+    let _lap = s.lap(Phase::Look);
     match action {
         "click" => click(s, ctx, args).await,
         "type" => type_text(s, ctx, args).await,

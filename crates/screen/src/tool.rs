@@ -198,6 +198,13 @@ fn names_a_number(args: &Value) -> bool {
 }
 
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
+    s.clock_begin();
+    let out = dispatch_timed(s, args, ctx).await;
+    s.clock_end();
+    out
+}
+
+async fn dispatch_timed(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     s.ready().await?;
     let action = text(args, "action").ok_or(words::NO_ACTION)?;
     // a number before any look is a guess: nothing is done, and the look the Bot needs comes back at once (#585)
@@ -222,6 +229,7 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         _ => {
             let what = step(s, ctx, action, args).await?;
             let (o, seen) = s.after(ctx, what, args).await?;
+            let _lap = s.lap(crate::clock::Phase::Reply);
             Ok(crate::observe::answer(s, ctx, o, &seen).await)
         }
     }
