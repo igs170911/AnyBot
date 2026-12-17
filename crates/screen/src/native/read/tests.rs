@@ -77,14 +77,20 @@ fn a_window_behind_is_used_again_only_while_its_part_of_the_screen_is_unchanged(
         name: "OK".into(),
         ..Element::default()
     };
+    let left = Rect {
+        x: 0,
+        y: 0,
+        w: 150,
+        h: 100,
+    };
     let mut cache = Behind::default();
-    assert_eq!(cache.kept(&back, &then), None, "nothing was read yet");
+    assert_eq!(cache.kept(&back, &then, left), None, "nothing was read yet");
     let reads = [Read {
         window: back.clone(),
         elements: vec![el.clone()],
     }];
     cache.remember(then.clone(), &reads);
-    assert_eq!(cache.kept(&back, &then), Some(vec![el.clone()]));
+    assert_eq!(cache.kept(&back, &then, left), Some(vec![el.clone()]));
     // the window in front (left half) changed: the one behind is still what was read
     let mut front_moved = then.clone();
     front_moved.fill(
@@ -96,7 +102,7 @@ fn a_window_behind_is_used_again_only_while_its_part_of_the_screen_is_unchanged(
         },
         [200, 0, 0, 255],
     );
-    assert_eq!(cache.kept(&back, &front_moved), Some(vec![el]));
+    assert_eq!(cache.kept(&back, &front_moved, left), Some(vec![el]));
     // its own part changed, or it moved: read again
     let mut changed = then.clone();
     changed.fill(
@@ -108,9 +114,59 @@ fn a_window_behind_is_used_again_only_while_its_part_of_the_screen_is_unchanged(
         },
         [0, 200, 0, 255],
     );
-    assert_eq!(cache.kept(&back, &changed), None);
-    assert_eq!(cache.kept(&window_at(2, 190, 200), &then), None);
-    assert_eq!(cache.kept(&window_at(3, 200, 200), &then), None);
+    assert_eq!(cache.kept(&back, &changed, left), None);
+    assert_eq!(cache.kept(&window_at(2, 190, 200), &then, left), None);
+    assert_eq!(cache.kept(&window_at(3, 200, 200), &then, left), None);
+}
+
+// INV-screen-3
+#[test]
+fn what_goes_on_under_the_window_in_front_does_not_make_a_window_behind_read_again() {
+    let then = Frame::new(400, 100, [10, 10, 10, 255]);
+    // the window behind is the right 250 pixels; the one in front covers its left 100 of them
+    let back = window_at(2, 150, 250);
+    let cover = Rect {
+        x: 0,
+        y: 0,
+        w: 250,
+        h: 100,
+    };
+    let mut cache = Behind::default();
+    cache.remember(
+        then.clone(),
+        &[Read {
+            window: back.clone(),
+            elements: Vec::new(),
+        }],
+    );
+    let mut under = then.clone();
+    under.fill(
+        Rect {
+            x: 160,
+            y: 10,
+            w: 60,
+            h: 60,
+        },
+        [200, 0, 0, 255],
+    );
+    assert!(
+        cache.kept(&back, &under, cover).is_some(),
+        "under the cover"
+    );
+    let mut shown = then;
+    shown.fill(
+        Rect {
+            x: 300,
+            y: 10,
+            w: 60,
+            h: 60,
+        },
+        [200, 0, 0, 255],
+    );
+    assert!(
+        cache.kept(&back, &shown, cover).is_none(),
+        "in the part that shows"
+    );
 }
 
 #[test]

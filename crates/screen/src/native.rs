@@ -492,6 +492,7 @@ impl Backend for Native {
 }
 
 mod read;
+mod visible;
 
 #[cfg(test)]
 mod bug_props_tests;

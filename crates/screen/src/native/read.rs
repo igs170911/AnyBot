@@ -38,12 +38,18 @@ pub(crate) struct Behind {
 }
 
 impl Behind {
-    /// The elements read last of `w`, while it is where it was and its pixels in `now` are (nearly) those of then.
-    pub(crate) fn kept(&self, w: &Window, now: &Frame) -> Option<Vec<Element>> {
+    /// The elements read last of `w`, while it is where it was and the part of it that `cover` (the window in front)
+    /// leaves showing has (nearly) the pixels it had then: what goes on under the window in front says nothing here.
+    pub(crate) fn kept(&self, w: &Window, now: &Frame, cover: Rect) -> Option<Vec<Element>> {
         let (then, at) = self.seen.as_ref()?;
         let (rect, list) = self.windows.get(&w.id)?;
         let fresh = at.elapsed() < crate::screen::SEEN_FOR;
-        (fresh && *rect == w.rect && then.nearly_in(now, Some(w.rect))).then(|| list.clone())
+        let same = || {
+            super::visible::parts(w.rect, cover)
+                .into_iter()
+                .all(|p| then.nearly_in(now, Some(p)))
+        };
+        (fresh && *rect == w.rect && same()).then(|| list.clone())
     }
 
     /// Whether `w` gave nothing a short while ago.
@@ -258,7 +264,7 @@ impl Native {
 
     /// What to do with each window behind the one in front: a few are read (not this program's own, not one that gave
     /// nothing a moment ago), one whose part of the screen is unchanged is used again, the rest only cover.
-    fn plan(&self, behind: &[Window], now: &Frame) -> Vec<Plan> {
+    fn plan(&self, behind: &[Window], now: &Frame, top: Rect) -> Vec<Plan> {
         let cache = lock(&self.behind);
         let mut read = 0;
         behind
@@ -269,7 +275,7 @@ impl Native {
                     return Plan::Skip;
                 }
                 read += 1;
-                cache.kept(w, now).map_or(Plan::Read, Plan::Kept)
+                cache.kept(w, now, top).map_or(Plan::Read, Plan::Kept)
             })
             .collect()
     }
@@ -314,9 +320,11 @@ impl Native {
         if order.is_empty() {
             return Vec::new();
         }
-        let behind = order.split_off(1);
+        let mut behind = order.split_off(1);
         let top = order.remove(0);
-        let plans = self.plan(&behind, now);
+        // a window wholly under the one in front gives no element a number (the one in front is above all): not read
+        behind.retain(|w| !super::visible::inside(w.rect, top.rect));
+        let plans = self.plan(&behind, now, top.rect);
         let (first, rest) = tokio::join!(
             self.read_window(&self.cua, &top, &front.program, true, screen),
             self.read_behind(&behind, plans, screen)
@@ -420,6 +428,6 @@ pub(crate) struct A11y {
     bus: Option<zbus::Connection>,
 }
 
+mod front;
 #[cfg(test)]
 mod tests;
-mod front;
