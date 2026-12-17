@@ -69,6 +69,12 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         let action = text(one, "action").unwrap_or_default();
         let what = match step(s, ctx, action, one).await {
             Ok(what) => what,
+            // the wheel held back for doing nothing a moment ago is told, and the batch goes on (it only stops at a click,
+            // typing or an opened program that did nothing)
+            Err(why) if why == words::REPEAT_NO_EFFECT && !crate::idle::stops_batch(one) => {
+                lines.push(words::step_ok(n, &why));
+                continue;
+            }
             Err(why) => {
                 lines.push(words::step_failed(n, &why));
                 stopped = true;
@@ -83,7 +89,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         told.now = None;
         told.list = None;
         lines.push(words::step_ok(n, &told.text()));
-        stopped = told.failed() || told.idle();
+        stopped = told.failed() || (told.idle() && crate::idle::stops_batch(one));
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen.shot, w))

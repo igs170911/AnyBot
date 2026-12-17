@@ -11,10 +11,6 @@ fn actions_that_should_show_something_are_judged_and_the_quiet_ones_are_not() {
         json!({"action": "type", "text": "a"}),
         json!({"action": "scroll"}),
         json!({"action": "open_app", "app": "x"}),
-        json!({"action": "key", "key": "Enter"}),
-        json!({"action": "key", "key": "ctrl+s"}),
-        json!({"action": "key", "key": "ctrl+v"}),
-        json!({"action": "key", "key": "F5"}),
     ] {
         assert!(judged(&a), "{a}");
     }
@@ -26,13 +22,10 @@ fn actions_that_should_show_something_are_judged_and_the_quiet_ones_are_not() {
         json!({"action": "wait"}),
         json!({"action": "screenshot"}),
         json!({"action": "key", "key": "ctrl+c"}),
-        json!({"action": "key", "key": "Ctrl+Insert"}),
-        json!({"action": "key", "key": "cmd+a"}),
-        json!({"action": "key", "key": "Tab"}),
-        json!({"action": "key", "key": "Escape"}),
-        json!({"action": "key", "key": "shift+Down"}),
-        json!({"action": "key", "key": "ctrl"}),
-        json!({"action": "key"}),
+        json!({"action": "key", "key": "ctrl+s"}),
+        json!({"action": "key", "key": "Enter"}),
+        json!({"action": "key", "key": "BackSpace"}),
+        json!({"action": "key", "key": "ctrl+z"}),
     ] {
         assert!(!judged(&a), "{a}");
     }
@@ -51,6 +44,15 @@ fn the_same_click_is_the_same_within_a_few_pixels_and_nothing_else_is() {
     let e = Sig::of(&json!({"action": "click", "id": 1, "expect": "Done"}));
     assert!(e.same(&Sig::of(&json!({"action": "click", "id": 1}))));
     assert!(!at(1, 1).same(&Sig::of(&json!({"action": "click", "id": 1}))));
+}
+
+#[test]
+fn a_batch_does_not_stop_at_the_wheel_but_does_at_the_other_judged_actions() {
+    assert!(!stops_batch(&json!({"action": "scroll"})));
+    for a in ["click", "type", "open_app"] {
+        assert!(stops_batch(&json!({"action": a})), "{a}");
+    }
+    assert!(!stops_batch(&json!({"action": "key", "key": "ctrl+s"})));
 }
 
 proptest! {

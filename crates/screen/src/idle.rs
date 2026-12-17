@@ -12,34 +12,22 @@ const NEAR: i64 = 8;
 /// The fields of a point: compared with a margin, not for equality.
 const POINTS: &[&str] = &["x", "y", "to_x", "to_y"];
 
-/// Keys that can do something without the screen showing it: moving the cursor or the focus, copying, selecting,
-/// closing what is not open, holding a modifier. Never judged by what the screen did.
-const QUIET_KEYS: &[&str] = &[
-    "tab", "escape", "esc", "up", "down", "left", "right", "home", "end", "shift", "ctrl",
-    "control", "alt", "meta", "super", "cmd", "command", "win", "windows",
-];
-
 /// Whether `args` is an action that should change what the screen shows, so that no change means it did not work: a
-/// click, text typed, most keys, the wheel, an opened program. Hover, long press, drag, the menu and waiting may leave
-/// the screen as it was on purpose, and so may the keys of `QUIET_KEYS` and copy or select-all: they are not judged.
+/// click (a double or right click too), text typed, the wheel, an opened program. Keys are never judged: shortcuts that
+/// show nothing are too many to list (save, copy, volume, input method, undo with nothing to undo, backspace in an
+/// empty field), and a wrong guess stops a batch or holds back a second press that was meant. Hover, long press, drag,
+/// the menu and waiting may leave the screen as it was on purpose too.
 pub(crate) fn judged(args: &Value) -> bool {
-    match text(args, "action") {
-        Some("click" | "type" | "scroll" | "open_app") => true,
-        Some("key") => text(args, "key").is_some_and(visible_key),
-        _ => false,
-    }
+    matches!(
+        text(args, "action"),
+        Some("click" | "type" | "scroll" | "open_app")
+    )
 }
 
-fn visible_key(combo: &str) -> bool {
-    let low = combo.to_lowercase();
-    let parts: Vec<&str> = low.split('+').map(str::trim).collect();
-    let Some(last) = parts.last() else {
-        return false;
-    };
-    let command = parts
-        .iter()
-        .any(|p| matches!(*p, "ctrl" | "control" | "cmd" | "command"));
-    !(QUIET_KEYS.contains(last) || (command && matches!(*last, "c" | "a" | "insert")))
+/// Whether a batch stops at a step of this action that changed nothing: not the wheel, since "scroll to the end, then
+/// go on" is how a page is worked through, and it says so only as information.
+pub(crate) fn stops_batch(args: &Value) -> bool {
+    judged(args) && text(args, "action") != Some("scroll")
 }
 
 /// One action as it was asked for.

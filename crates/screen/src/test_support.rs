@@ -338,7 +338,8 @@ impl State {
                 Ok(())
             }
             Act::Scroll { lines, .. } | Act::ScrollHorizontal { lines, .. } => {
-                self.scroll += lines;
+                // a page has an end and a top: past them the wheel shows nothing
+                self.scroll = (self.scroll + lines).clamp(0, 9);
                 Ok(())
             }
             Act::OpenApp { name, .. } => {

@@ -1,11 +1,11 @@
 //! An action that did nothing (M6-polish.3b): it is told so, the same action is not sent again onto the same screen,
-//! and a batch stops there.
+//! and a batch stops there (not at the wheel, and never at a key).
 
 use anybot_screen::Act;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::open_world;
+use crate::support::{World, open_world};
 
 fn steps(list: &Value) -> Value {
     json!({"action": "batch", "steps": list})
@@ -14,21 +14,29 @@ fn steps(list: &Value) -> Value {
 const NO_EFFECT: &str = "沒看到任何效果";
 const REPEAT: &str = "剛才同一個動作沒有效果";
 
+fn ready() -> Value {
+    json!({"action": "click", "name": "Ready"})
+}
+
+/// Clicks "Ready" twice: the second changes nothing and is the action that did nothing.
+async fn click_ready_twice(w: &World) {
+    assert!(!w.call(ready()).await.text.contains(NO_EFFECT));
+    let out = w.call(ready()).await;
+    assert!(
+        out.text.contains(NO_EFFECT) && !out.is_error,
+        "{}",
+        out.text
+    );
+}
+
 #[tokio::test]
 async fn an_action_that_changed_nothing_is_not_sent_again_until_the_screen_moves() {
     let w = open_world("idle-repeat").await;
     w.shot().await;
-    let enter = json!({"action": "key", "key": "Enter"});
-    let first = w.call(enter.clone()).await;
-    assert!(
-        first.text.contains(NO_EFFECT) && !first.is_error,
-        "{}",
-        first.text
-    );
+    click_ready_twice(&w).await;
     let sent = w.fake.acts().len();
-    // the same action onto the same screen: nothing is sent
     for _ in 0..3 {
-        let again = w.call(enter.clone()).await;
+        let again = w.call(ready()).await;
         assert!(
             again.is_error && again.text.contains(REPEAT),
             "{}",
@@ -39,7 +47,7 @@ async fn an_action_that_changed_nothing_is_not_sent_again_until_the_screen_moves
     // another action is done; once the screen has moved the first one is allowed again
     let other = w.call(json!({"action": "click", "name": "2"})).await;
     assert!(!other.text.contains(NO_EFFECT), "{}", other.text);
-    let back = w.call(enter).await;
+    let back = w.call(ready()).await;
     assert!(!back.text.contains(REPEAT), "{}", back.text);
     assert_eq!(w.fake.acts().len(), sent + 2);
 }
@@ -48,41 +56,62 @@ async fn an_action_that_changed_nothing_is_not_sent_again_until_the_screen_moves
 async fn the_screen_moving_by_itself_between_the_two_lets_the_repeat_through() {
     let w = open_world("idle-moved").await;
     w.shot().await;
-    let enter = json!({"action": "key", "key": "Enter"});
-    assert!(w.call(enter.clone()).await.text.contains(NO_EFFECT));
-    w.fake.show("files");
-    let again = w.call(enter).await;
+    let open = json!({"action": "open_app", "app": "files"});
+    w.call(open.clone()).await;
+    assert!(w.call(open.clone()).await.text.contains(NO_EFFECT));
+    assert!(w.call(open.clone()).await.text.contains(REPEAT));
+    w.fake.show("calc");
+    let again = w.call(open).await;
     assert!(!again.text.contains(REPEAT), "{}", again.text);
 }
 
 #[tokio::test]
-async fn actions_that_may_show_nothing_are_never_called_failed_nor_held_back() {
-    let w = open_world("idle-quiet").await;
+async fn keys_are_never_judged_nor_held_back_and_never_stop_a_batch() {
+    let w = open_world("idle-keys").await;
     w.shot().await;
-    for args in [
-        json!({"action": "key", "key": "ctrl+c"}),
-        json!({"action": "key", "key": "ctrl+c"}),
-        json!({"action": "hover", "name": "1"}),
-        json!({"action": "hover", "name": "1"}),
-    ] {
-        let out = w.call(args.clone()).await;
-        assert!(!out.is_error, "{args}: {}", out.text);
+    for key in ["ctrl+s", "ctrl+s", "ctrl+c", "BackSpace", "BackSpace"] {
+        let out = w.call(json!({"action": "key", "key": key})).await;
+        assert!(!out.is_error, "{key}: {}", out.text);
         assert!(
             !out.text.contains(NO_EFFECT) && !out.text.contains(REPEAT),
-            "{args}: {}",
+            "{key}: {}",
             out.text
         );
     }
+    assert_eq!(w.fake.acts().len(), 5);
+    let out = w
+        .call(steps(&json!([
+            {"action": "key", "key": "ctrl+s"},
+            {"action": "key", "key": "ctrl+s"},
+            {"action": "click", "name": "2"},
+        ])))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(out.text.contains("第 3 步"), "{}", out.text);
+    assert_eq!(w.fake.acts().len(), 8);
+    // hover too
+    for _ in 0..2 {
+        let out = w.call(json!({"action": "hover", "name": "1"})).await;
+        assert!(!out.text.contains(NO_EFFECT) && !out.text.contains(REPEAT));
+    }
+}
+
+fn clicks(w: &World) -> usize {
+    w.fake
+        .acts()
+        .iter()
+        .filter(|a| matches!(a, Act::Click { .. }))
+        .count()
 }
 
 #[tokio::test]
-async fn a_batch_stops_at_the_step_that_changed_nothing() {
+async fn a_batch_stops_at_the_click_that_changed_nothing() {
     let w = open_world("idle-batch").await;
     w.shot().await;
     let out = w
         .call(steps(&json!([
             {"action": "click", "name": "2"},
-            {"action": "key", "key": "Enter"},
+            {"action": "click", "name": "2"},
             {"action": "click", "name": "+"},
         ])))
         .await;
@@ -93,21 +122,42 @@ async fn a_batch_stops_at_the_step_that_changed_nothing() {
         out.text
     );
     assert!(!out.text.contains("第 3 步"), "{}", out.text);
-    let clicks = w
-        .fake
-        .acts()
-        .iter()
-        .filter(|a| matches!(a, Act::Click { .. }))
-        .count();
-    assert_eq!(clicks, 1);
+    assert_eq!(clicks(&w), 2);
+}
+
+#[tokio::test]
+async fn a_batch_goes_on_after_a_wheel_that_showed_nothing_but_it_is_told_and_not_repeated() {
+    let w = open_world("idle-wheel").await;
+    w.shot().await;
+    // the fake page has ten notches: 4 x 3 reaches the end, the fifth shows nothing
+    let down = json!({"action": "scroll", "direction": "down", "amount": 3});
+    let list: Vec<Value> = (0..5)
+        .map(|_| down.clone())
+        .chain([json!({"action": "click", "name": "2"})])
+        .collect();
+    let out = w.call(steps(&Value::Array(list))).await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(
+        out.text.contains(NO_EFFECT) && out.text.contains("第 6 步"),
+        "{}",
+        out.text
+    );
+    assert_eq!(clicks(&w), 1);
+    // as a call of its own the same wheel is held back until the screen moves
+    let again = w.call(down).await;
+    assert!(
+        again.text.contains(NO_EFFECT) || again.text.contains(REPEAT),
+        "{}",
+        again.text
+    );
 }
 
 fn op(i: u8) -> Value {
     match i % 5 {
         0 => json!({"action": "click", "name": "1"}),
         1 => json!({"action": "click", "name": "2"}),
-        2 => json!({"action": "key", "key": "Enter"}),
-        3 => json!({"action": "scroll", "direction": "down"}),
+        2 => ready(),
+        3 => json!({"action": "scroll", "direction": "down", "amount": 4}),
         _ => json!({"action": "key", "key": "ctrl+c"}),
     }
 }
