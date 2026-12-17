@@ -38,7 +38,7 @@ impl Default for Activity {
 }
 
 impl Activity {
-    /// With the stillness and the longest wait of [`QUIET`] and [`MAX_WAIT`].
+    /// With the stillness and the longest wait of `QUIET` and `MAX_WAIT`.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
