@@ -2,7 +2,7 @@
 //! sent as if a real device made them. The program in front is the window
 //! `_NET_ACTIVE_WINDOW` names.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use x11rb::connection::Connection;
@@ -18,6 +18,7 @@ use crate::frame::Frame;
 use crate::input::{Button, Input};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER};
 use crate::shoot::{Shoot, rgba_of};
+use crate::user::Activity;
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
@@ -36,6 +37,8 @@ pub struct X11 {
     /// The size of the root window, in pixels.
     size: (u16, u16),
     lock: Mutex<()>,
+    /// When the person's mouse and keyboard are watched (the real desktop, not the Bot's own): when they last were used.
+    user: Option<Arc<Activity>>,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
@@ -68,7 +71,12 @@ fn modifier_keys_in(
 
 /// Connect to the X11 desktop of this session when it has XTest.
 pub fn probe() -> Option<X11> {
-    probe_display(None)
+    let x = probe_display(None)?;
+    // the session's own desktop is a person's: they are watched (the Bot's own Xvfb is opened through `probe_display`)
+    Some(match RustConnection::connect(None) {
+        Ok((second, _)) => x.watching_person(second),
+        Err(_) => x,
+    })
 }
 
 /// The same for the display `name` (`:0`).
@@ -90,10 +98,22 @@ pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
         root,
         size,
         lock: Mutex::new(()),
+        user: None,
     })
 }
 
 impl X11 {
+    /// Watch the person's mouse and keyboard on this desktop through `second`, another connection to it (XInput2 raw
+    /// events); without XInput2 the person is not seen, as before.
+    #[must_use]
+    pub fn watching_person(mut self, second: RustConnection) -> Self {
+        let activity = Arc::new(Activity::new());
+        if watch::start(second, self.root, &activity).is_some() {
+            self.user = Some(activity);
+        }
+        self
+    }
+
     /// Whether this X server is a Wayland desktop's Xwayland: XTest there presses only X windows, never the
     /// Wayland ones, so it cannot drive that desktop.
     pub fn is_xwayland(&self) -> bool {
@@ -344,32 +364,12 @@ impl Input for X11 {
 
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let _g = guard(&self.lock);
-        self.move_to(at)?;
-        let b = if lines < 0 { 4 } else { 5 };
-        for i in 0..lines.unsigned_abs() {
-            if i > 0 {
-                std::thread::sleep(STEP);
-            }
-            self.fake(BUTTON_PRESS, b, 0, 0)?;
-            self.fake(BUTTON_RELEASE, b, 0, 0)?;
-            self.sync()?;
-        }
-        Ok(())
+        self.wheel(at, if lines < 0 { 4 } else { 5 }, lines.unsigned_abs())
     }
 
     fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let _g = guard(&self.lock);
-        self.move_to(at)?;
-        let b = if lines < 0 { 6 } else { 7 };
-        for i in 0..lines.unsigned_abs() {
-            if i > 0 {
-                std::thread::sleep(STEP);
-            }
-            self.fake(BUTTON_PRESS, b, 0, 0)?;
-            self.fake(BUTTON_RELEASE, b, 0, 0)?;
-            self.sync()?;
-        }
-        Ok(())
+        self.wheel(at, if lines < 0 { 6 } else { 7 }, lines.unsigned_abs())
     }
 
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
@@ -391,22 +391,11 @@ impl Input for X11 {
 
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         let _g = guard(&self.lock);
-        self.move_to(from)?;
-        self.sync()?;
-        self.fake(BUTTON_PRESS, 1, 0, 0)?;
-        self.sync()?;
-        std::thread::sleep(DRAG_REST);
-        for i in 1..=16 {
-            self.move_to((
-                from.0 + (to.0 - from.0) * i / 16,
-                from.1 + (to.1 - from.1) * i / 16,
-            ))?;
-            self.sync()?;
-            std::thread::sleep(STEP.saturating_mul(2));
-        }
-        std::thread::sleep(DRAG_REST);
-        self.fake(BUTTON_RELEASE, 1, 0, 0)?;
-        self.sync()
+        self.drag_between(from, to)
+    }
+
+    fn user_activity(&self) -> Option<Arc<Activity>> {
+        self.user.clone()
     }
 
     fn cursor(&self) -> Option<(i32, i32)> {
@@ -453,6 +442,8 @@ fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
 mod typing;
 #[cfg(test)]
 mod typing_tests;
+mod watch;
+mod wheel;
 
 #[cfg(test)]
 mod tests {

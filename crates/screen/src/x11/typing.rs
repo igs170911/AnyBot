@@ -1,7 +1,7 @@
 //! Typing a text: characters no key makes are bound to spare keys all at once, before the first is pressed.
 
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use x11rb::protocol::xproto::{ConnectionExt as _, GetKeyboardMappingReply, Keycode};
 
@@ -86,7 +86,10 @@ impl X11 {
         text: &str,
         gap: Duration,
     ) -> Result<()> {
-        for c in text.chars() {
+        let began = Instant::now();
+        let of = text.chars().count();
+        for (done, c) in text.chars().enumerate() {
+            self.stop_for_person(began, done, of)?;
             self.press_sym_on(keyboard, keysym_of_char(c), &[])?;
             if !gap.is_zero() && !c.is_ascii() {
                 sleep(gap);

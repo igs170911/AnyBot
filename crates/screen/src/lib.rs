@@ -60,6 +60,7 @@ mod table;
 pub mod test_support;
 mod tool;
 mod typed;
+mod user;
 mod values;
 mod wait;
 #[cfg(target_os = "linux")]
@@ -93,4 +94,5 @@ pub use screen::Screen;
 pub use shoot::{Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
+pub use user::{Activity, Settle};
 pub use words::{given_back, own_desk, queue_gave_up, queue_stopped, stopped};

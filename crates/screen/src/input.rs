@@ -35,6 +35,11 @@ pub trait Input: Send + Sync {
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()>;
     /// Press at `from`, move to `to`, let go.
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()>;
+    /// When a person last used this desktop's mouse or keyboard, when this desktop can tell it from the Bot's own input
+    /// (INV-screen-6); `None`: it cannot, and the person is not seen.
+    fn user_activity(&self) -> Option<std::sync::Arc<crate::user::Activity>> {
+        None
+    }
     /// Where the pointer is now, when this desktop can tell (to see the user moving it).
     fn cursor(&self) -> Option<(i32, i32)>;
     /// The program in front, when this desktop can tell.
