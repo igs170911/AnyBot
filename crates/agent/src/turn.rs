@@ -6,6 +6,8 @@ mod batch;
 #[cfg(test)]
 mod batch_tests;
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod bug_flows_tests;
 mod call;
 #[cfg(test)]

@@ -2,13 +2,10 @@
 //! is kept so that a later check of what it changed can point at it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Instant;
 
-use anybot_core::budget::{BudgetExhausted, BudgetLedger, CallKind, Reservation, ResourceBudget};
 use anybot_core::evidence::{fingerprint, progress};
 use anybot_core::op_state::OpState;
 use anybot_core::steps::{Intent, Ran, intent};
-use anybot_provider::Usage;
 use serde_json::{Value, json};
 
 use super::Turn;
@@ -21,22 +18,8 @@ pub(super) struct StepLog {
     pending: BTreeMap<String, Intent>,
     /// Fingerprints of the done results so far in the turn (S-7).
     seen: BTreeSet<u64>,
-    /// Task-level resource budget ledger (T-3).
-    budget: BudgetLedger,
-    /// When the first model call in this turn started.
-    started: Option<Instant>,
     /// Durable operation state per call id (R-D).
     op_states: BTreeMap<String, OpState>,
-}
-
-impl StepLog {
-    /// Start a step log with a task-level resource budget (T-3).
-    pub(super) fn with_budget(limit: ResourceBudget) -> Self {
-        Self {
-            budget: BudgetLedger::new(limit),
-            ..Self::default()
-        }
-    }
 }
 
 impl Turn<'_> {
@@ -72,34 +55,6 @@ impl Turn<'_> {
         Some(json!({ "class": class.as_str(), "new": new }))
     }
 
-    /// Reserve budget for one main model call (T-3).
-    pub(super) fn reserve_main_call(
-        &self,
-        est_input: u64,
-    ) -> std::result::Result<Reservation, BudgetExhausted> {
-        let mut log = crate::agent::lock(&self.steps);
-        let started = *log.started.get_or_insert_with(Instant::now);
-        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        log.budget.reserve(CallKind::Main, est_input, 0, elapsed_ms)
-    }
-
-    /// Reconcile a main model call reservation with its actual normalized usage (T-3).
-    pub(super) fn reconcile_call(&self, r: Reservation, usage: Usage) {
-        let mut log = crate::agent::lock(&self.steps);
-        log.budget.reconcile(r, usage.input_total(), usage.output);
-    }
-
-    /// Record usage from an auxiliary model call (e.g. background summary) against the
-    /// shared task budget ledger (T-3).
-    pub(super) fn record_aux_usage(&self, usage: Usage) {
-        let mut log = crate::agent::lock(&self.steps);
-        let started = *log.started.get_or_insert_with(Instant::now);
-        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        if let Ok(r) = log.budget.reserve(CallKind::Aux, 0, 0, elapsed_ms) {
-            log.budget.reconcile(r, usage.input_total(), usage.output);
-        }
-    }
-
     /// A call has ended. `ended_at` is the event that ended it when the call ran; a call that never ran (refused,
     /// cancelled) builds nothing and leaves no step behind.
     pub(super) fn end_step(&self, call_id: &str, ended_at: Option<u64>) {
@@ -123,41 +78,6 @@ mod tests {
     use anybot_core::op_state::{RecoveryAction, recovery_action};
 
     use super::*;
-
-    #[test]
-    fn with_budget_enforces_the_configured_call_limit() {
-        let mut log = StepLog::with_budget(ResourceBudget {
-            main_calls: Some(1),
-            ..ResourceBudget::default()
-        });
-        let r = log.budget.reserve(CallKind::Main, 100, 0, 0).unwrap();
-        log.budget.reconcile(r, 80, 20);
-        assert_eq!(
-            log.budget.reserve(CallKind::Main, 100, 0, 10),
-            Err(BudgetExhausted::MainCalls)
-        );
-    }
-
-    // INV-budget-2
-    #[test]
-    fn main_and_aux_calls_share_one_token_budget_ceiling() {
-        let mut log = StepLog::with_budget(ResourceBudget {
-            main_calls: Some(5),
-            aux_calls: Some(5),
-            total_input: Some(150),
-            total_output: Some(100),
-            wall_ms: None,
-        });
-        let r1 = log.budget.reserve(CallKind::Main, 100, 0, 0).unwrap();
-        log.budget.reconcile(r1, 100, 10);
-        assert_eq!(
-            log.budget.reserve(CallKind::Aux, 60, 0, 10),
-            Err(BudgetExhausted::TotalInput)
-        );
-        let r2 = log.budget.reserve(CallKind::Aux, 50, 0, 10).unwrap();
-        log.budget.reconcile(r2, 40, 10);
-        assert_eq!(log.budget.used().total_input, 140);
-    }
 
     // INV-op-2
     #[test]

@@ -181,8 +181,7 @@ impl Turn<'_> {
     async fn apply(&mut self, w: Written) -> Result<bool> {
         self.summarized_at = self.step;
         match w.result {
-            Ok((text, usage)) if !text.trim().is_empty() => {
-                self.record_aux_usage(usage);
+            Ok((text, _)) if !text.trim().is_empty() => {
                 let body = json!({
                     "text": text,
                     "keep_from_seq": w.boundary,
@@ -193,10 +192,7 @@ impl Turn<'_> {
                 self.reload().await?;
                 Ok(true)
             }
-            Ok((_, usage)) => {
-                self.record_aux_usage(usage);
-                Ok(false)
-            }
+            Ok((_, _)) => Ok(false),
             Err(_) => {
                 let note = anybot_core::coded("note_summary_failed", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;

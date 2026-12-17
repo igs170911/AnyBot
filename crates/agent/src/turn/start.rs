@@ -59,9 +59,7 @@ pub(crate) async fn run(
         bots,
         zone,
         tracker: Tracker::new(set.stuck_count),
-        steps: std::sync::Mutex::new(super::step_log::StepLog::with_budget(
-            anybot_core::budget::ResourceBudget::tool_task(),
-        )),
+        steps: std::sync::Mutex::new(super::step_log::StepLog::default()),
         allowed: set.max_steps,
         set,
         tools,
