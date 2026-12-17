@@ -2,6 +2,12 @@
 
 MAX_LINES ?= 500
 
+# The long checks run at the lowest priority (this make, and so everything it starts): the person's host runs on this
+# computer too. check-fast (before every commit) is left alone: it must be quick. $$PPID is this make.
+ifneq (,$(filter check check-full check-all coverage,$(MAKECMDGOALS)))
+LOWPRIO := $(shell ./scripts/lowprio.sh $$PPID)
+endif
+
 # Only what the change touches (scripts/changed.mjs); unclear or build/config change = everything.
 check-fast:
 	@./scripts/check-fast.sh
