@@ -11,11 +11,20 @@ async fn a_click_by_number_by_name_and_by_point_lands_on_the_same_element() {
     let w = open_world("screen-click").await;
     let first = w.shot().await;
     let one = num(&first.text, "1");
+    // another button is clicked in between: the same click again on a screen that did not change is not sent (3b)
     w.call(json!({"action": "click", "id": one})).await;
+    w.call(json!({"action": "click", "name": "2"})).await;
     w.call(json!({"action": "click", "name": "1"})).await;
+    w.call(json!({"action": "click", "name": "2"})).await;
+    w.shot().await;
     // b1 is at (20,80) 60x40 on a 1280 wide screen shown at 1280 (scale 1.0): its middle is (50,100)
     w.call(json!({"action": "click", "x": 50, "y": 100})).await;
-    let acts = w.fake.acts();
+    let acts: Vec<Act> = w
+        .fake
+        .acts()
+        .into_iter()
+        .filter(|a| matches!(a, Act::Click { at, .. } if *at == (50, 100)))
+        .collect();
     assert_eq!(acts.len(), 3);
     for a in &acts {
         match a {

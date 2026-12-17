@@ -83,7 +83,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         told.now = None;
         told.list = None;
         lines.push(words::step_ok(n, &told.text()));
-        stopped = told.failed();
+        stopped = told.failed() || told.idle();
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen.shot, w))

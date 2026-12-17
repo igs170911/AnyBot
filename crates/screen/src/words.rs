@@ -23,7 +23,8 @@ pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
 pub const ONLY_PIXELS: &str =
     "畫面變了，但可以操作的元件和它們的字都沒變（可能只是勾選、顏色或圖片）；要確認就 screenshot。";
-pub const SAME_SCREEN: &str = "畫面跟上一步一樣，這個動作可能沒有作用。";
+pub const SAME_SCREEN: &str = "沒看到任何效果：不要重複同一個動作，也不要當成成功。";
+pub const REPEAT_NO_EFFECT: &str = "剛才同一個動作沒有效果，先看畫面或換方法。";
 pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
 pub const NO_ELEMENTS: &str = "畫面上沒有讀到可以操作的元件，只能看圖用座標。";
 pub const FIELD_VALUE: &str = " 內容：";
