@@ -155,3 +155,17 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>各系統</b>：X11＝這次做了；Wayland wlr／portal＝沒做（將來：wlr 沒有全域輸入事件，只能用 ext-idle-notify 問閒置時間，分不出自己；portal 看不到）；Mac＝沒做（將來：CGEventTap 看 kCGEventSourceStateID／來源 pid，要輔助使用權限）；Windows＝沒做（將來：低階 hook 的 LLMHF_INJECTED 旗標）。</p>
 <p><b>驗證</b>：①真桌面（本機 TigerVNC :3，裝置 id 4、5 是 Virtual core XTEST，6、7 是 TigerVNC）用 <code>xinput test-xi2 --root</code> 加 xdotool 實測：XTEST 的事件 sourceid 都是 4／5；Bot 自己的 Input（X11 pointer／key／scroll）真送 5 輪，<code>real_desktop_own_input_is_not_taken_for_a_person</code> 通過；對照組（暫時把過濾拿掉）會失敗，證明事件真的收得到。②Xvfb 上（<code>real_xvfb_*</code>）：打字停在中途、滾輪停在中途、拖曳被打斷後滑鼠鍵放開，都過。③假螢幕整合測試 tests/screen/person.rs 7 個（等靜止後動手並重看、不停手的人 60 秒上限內回「使用者正在用」且沒送任何輸入、編號過期被拒、打字停在 3/5、batch 步驟間停、batch 打字被打斷）；user.rs 屬性測試 4 個。cargo test -p anybot-screen：lib 226 passed（1 個 xauth 的測試在這個 worktree 路徑太長 SUN_LEN 失敗，改之前就一樣）、screen 144 passed。④真桌面評測各 2 次全過，yield 段 0 ms、「a person stepped in」0 次，每步中位數（ms，第一次／第二次）：wheel 1317／1312、copy-paste 983／1015、x 1063／1269（基準約 910／920／1060～1330，量不出差別）。</p>
 <p><b>沒驗證</b>：真人的輸入（沒辦法自動模擬：xdotool 走 XTEST 會被當自己的）：真的「使用者一動就讓開」只用單元層驗證了過濾和停手，沒有真人實機走過一次，請使用者在 Bot 操作時動一下滑鼠確認。對話引擎端沒接「連按兩次 Esc」。</p>
+
+<h2>M6-外接 Agent 被擋就停（待搬）</h2>
+<p><b>來由</b>（使用者 12-17）：「使用 Claude Code 方案只要東西沒有開啟（權限等）會直接停止，至少要跳出提示使用者要怎麼幫忙，你看一下水哥哥」。正式資料（唯讀）水哥哥 12-17 11:47 的對話：前兩輪 Claude Code 自己叫內建的 ToolSearch 被當成「沒問就動手」8 秒停掉、通知被收進「看過程」；第三輪寫檔到 <code>agents/&lt;對話&gt;</code>（在 AnyBot 自己的資料夾）被 own_data 擋，Agent 跟使用者說「你拒絕了」。</p>
+<ul>
+<li><b>.1</b> ebb183a9 修正：認 <code>_meta.claudeCode.toolName</code>，Claude Code 叫 AnyBot 自己的工具不再多算一步。修前 <code>a_call_is_the_own_server_by_its_real_tool_name</code> 失敗，修後 acp::permission 14 過。</li>
+<li><b>.2</b> 346ed07b 修正：<code>acp/internal.rs</code> 白名單（claude：ToolSearch、ListMcpResourcesTool、Skill、ListAgents、TaskStop、SendMessage；四個條件全成立才算），INV-acp-1。其他 5 家空著，要錄到真的呼叫才列。</li>
+<li><b>.3</b> 3afc2298 修正：<code>agent_acted_unasked</code>（帶做了什麼、去哪改）和新的 <code>agent_step_blocked</code>（AnyBot 擋的、不是你拒絕的＋原因）留在聊天裡；<code>Gate::block_why</code>；給模型的字不再說 do not try another way、指到工作資料夾。e2e <code>zz-acp-stopped.spec.ts</code> 過，截圖 target/review-1217/acp-stopped-notice.png。</li>
+<li><b>.4</b> e12cd7d9 修正：<code>Request.cwd</code>＝Bot 的工作資料夾；有給 cwd 時 inside／confined 不再算 own，交給規則（INV-acp-2）；cwd 變了重開會話。修前 acp_cwd 兩個測試失敗、修後 3 過。</li>
+<li><b>.5</b> af892466 修正：會讓外接 Agent 自動執行指令的設定檔（.claude/settings.json、settings.local.json、.claude/hooks/**、.mcp.json、.codex/config.toml、.codex/hooks*、.gemini/settings.json、.cursor/mcp.json、.cursor/hooks.json、opencode.json(c)、.opencode/**）寫入列為受保護（和 .git/hooks 同級，INV-risk-2 先改文件）。監督者決定，原因：Bot 能在工作資料夾寫這些檔讓外接 Agent 替它執行指令、繞過權限閘。gate 164 過。</li>
+</ul>
+<p><b>沒驗證</b>：沒用真的 Claude Code 跑；其他 5 家的設定檔名和內部工具沒對到原始碼；<code>agent_step_blocked</code> 沒有 e2e。<b>沒做、另議</b>：事後補問的核准卡（允許後原地接著做）；CLI 沒裝、金鑰不對、額度用完的訊息沒指到怎麼處理；使用者自己放在工作資料夾的專案設定照樣載入（不擋）。</p>
+<h3>M6-操作打磨 .3、.4 紀錄（待搬）</h3>
+<p><b>.3</b>（5156d387、37479654、bd964c14＋兩個修正，合併 0305a6d0）：座標點擊前比對目標附近 240×108（INV-screen-4）；點擊、打字、滾輪、開程式沒反應就明講並擋同一個動作重送，按鍵一律不判斷，滾輪沒反應 batch 不停（INV-screen-5）；評測失敗時收掉自己開的程式、前景防呆在 X11 有效。真桌面 6 次全過，每步中位數 wheel 908／920、copy-paste 928／919、x 1335／1059（量不出差別）。</p>
+<p><b>.4</b>（4efda1f2、d0e11c26，合併 f1ab6191）：X11 用 XInput2 raw 事件分出使用者的輸入（XTEST 來源算自己的，INV-screen-6）；動手前等使用者靜止 1.5 秒、最多 60 秒，動手中停手並放開按鍵，batch 步驟間停（INV-screen-7）。真桌面 6 次全過、yield 0 ms、沒有誤判。<b>真人輸入沒有實機驗證</b>（要使用者自己動一下滑鼠確認）；Wayland、Mac、Windows、連按兩次 Esc 沒做。</p>
