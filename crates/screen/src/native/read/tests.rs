@@ -275,3 +275,35 @@ fn chromium_detection_matches_chromium_browsers_only() {
     assert!(!is_chromium("firefox"));
     assert!(!is_chromium("Thunar"));
 }
+
+#[test]
+fn a_page_is_shifted_by_the_shadow_margin_and_only_what_is_in_the_page() {
+    let state = || {
+        json!({"elements": [
+            {"label": "tab", "frame": {"x": 10.0, "y": 20.0}},
+            {"label": "link", "in_web_content": true, "frame": {"x": 100.0, "y": 200.0}},
+            {"label": "no frame", "in_web_content": true},
+            {"label": "half", "in_web_content": true, "frame": {"w": 5}},
+        ]})
+    };
+    let mut shifted = state();
+    shift_web_content(&mut shifted, (8, 6));
+    let list = &shifted["elements"];
+    assert_eq!(list[0]["frame"]["x"], 10.0);
+    assert_eq!(
+        (
+            list[1]["frame"]["x"].as_f64(),
+            list[1]["frame"]["y"].as_f64()
+        ),
+        (Some(92.0), Some(194.0))
+    );
+    assert!(list[2].get("frame").is_none());
+    assert!(list[3]["frame"].get("x").is_none());
+    // no margin, or no list at all: nothing changes
+    let mut same = state();
+    shift_web_content(&mut same, (0, 0));
+    assert_eq!(same, state());
+    let mut none = json!({"windows": []});
+    shift_web_content(&mut none, (8, 6));
+    assert_eq!(none, json!({"windows": []}));
+}

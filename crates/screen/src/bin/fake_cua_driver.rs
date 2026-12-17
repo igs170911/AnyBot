@@ -39,7 +39,13 @@ fn reply(tool: &str, args: &Value) -> Value {
         "clipboard_read" => {
             json!({"content": [{"type": "text", "text": "ok"}], "structuredContent": {"text": "mine"}})
         }
-        "list_windows" => serde_json::from_str(LIST_WINDOWS).unwrap_or_default(),
+        // a test's own windows (a file next to the program), or the recorded ones
+        "list_windows" => {
+            let own = std::env::current_exe()
+                .ok()
+                .and_then(|p| std::fs::read_to_string(p.with_file_name("windows.json")).ok());
+            serde_json::from_str(own.as_deref().unwrap_or(LIST_WINDOWS)).unwrap_or_default()
+        }
         // a test's own window (a file next to the program), or the recorded one
         "get_window_state" => {
             let own = std::env::current_exe()
