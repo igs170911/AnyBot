@@ -335,6 +335,7 @@ pub(crate) async fn step(
     action: &str,
     args: &Value,
 ) -> Result<String, String> {
+    s.repeat_refused(ctx.bot_id, args).await?;
     let _lap = s.lap(Phase::Look);
     match action {
         "click" => click(s, ctx, args).await,

@@ -55,6 +55,10 @@ struct Shared {
     last_click: Mutex<HashMap<i64, (i32, i32)>>,
     /// Effective screen-to-shown scale of the last picture sent to each Bot.
     shown_scale: Mutex<HashMap<i64, f64>>,
+    /// The picture each Bot was last given: what it chose its coordinates from (M6-polish.3a).
+    given: Mutex<HashMap<i64, Arc<Frame>>>,
+    /// The action each Bot last sent that changed nothing on the screen (M6-polish.3b).
+    idle: Mutex<HashMap<i64, crate::idle::Idle>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -257,8 +261,58 @@ impl Screen {
         // a send is read back and told in the same result (#685)
         let (seen, sent) = crate::posting::after(self, ctx, seen).await;
         let what = sent.map_or(what.clone(), |line| format!("{what}\n{line}"));
-        let o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
+        let mut o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
+        self.judge_effect(ctx.bot_id, args, &mut o, &seen);
         Ok((o, seen))
+    }
+
+    /// Only an action that should change the screen can be told to have done nothing; one that did nothing is
+    /// remembered, so that the same one is not sent again onto the same screen (M6-polish.3b).
+    fn judge_effect(
+        &self,
+        bot: i64,
+        args: &serde_json::Value,
+        o: &mut crate::Outcome,
+        seen: &Seen,
+    ) {
+        let judged = crate::idle::judged(args);
+        if !judged && o.moved == Some(false) {
+            o.moved = None;
+        }
+        let mut idle = lock(&self.shared.idle);
+        if judged && o.idle() {
+            idle.insert(
+                bot,
+                crate::idle::Idle {
+                    sig: crate::idle::Sig::of(args),
+                    frame: Arc::new(seen.shot.frame.clone()),
+                },
+            );
+        } else {
+            idle.remove(&bot);
+        }
+    }
+
+    /// `Err` when `args` is the action that just did nothing and the screen is still the one it left: it is not sent
+    /// again. A screen that moved since forgets it.
+    pub(crate) async fn repeat_refused(
+        &self,
+        bot: i64,
+        args: &serde_json::Value,
+    ) -> Result<(), String> {
+        let Some(last) = lock(&self.shared.idle).get(&bot).cloned() else {
+            return Ok(());
+        };
+        if !crate::idle::Sig::of(args).same(&last.sig) {
+            return Ok(());
+        }
+        match self.glance().await {
+            Ok(now) if now.nearly(&last.frame) => Err(words::REPEAT_NO_EFFECT.to_owned()),
+            _ => {
+                lock(&self.shared.idle).remove(&bot);
+                Ok(())
+            }
+        }
     }
 
     /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
@@ -387,6 +441,16 @@ impl Screen {
         if scale > 0.0 {
             lock(&self.shared.shown_scale).insert(bot, scale);
         }
+    }
+
+    /// `bot` was given this picture: its coordinates are judged against it.
+    pub(crate) fn note_given(&self, bot: i64, frame: &Frame) {
+        lock(&self.shared.given).insert(bot, Arc::new(frame.clone()));
+    }
+
+    /// The picture `bot` was last given.
+    pub(crate) fn given(&self, bot: i64) -> Option<Arc<Frame>> {
+        lock(&self.shared.given).get(&bot).cloned()
     }
 
     /// Actual screen-to-picture scale of the last image sent to `bot`.

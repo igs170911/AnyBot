@@ -87,6 +87,8 @@ struct State {
     /// The part of a field's text that is selected (in characters): typing without `replace` takes its place.
     selected: HashMap<String, (usize, usize)>,
     focus: Option<String>,
+    /// The element last clicked: it shows as pressed, so clicking another is a visible change and the same again is not.
+    clicked: Option<String>,
     scroll: i32,
     acts: Vec<Act>,
     status: Status,
@@ -122,6 +124,7 @@ impl FakeScreen {
                 typed: HashMap::new(),
                 selected: HashMap::new(),
                 focus: None,
+                clicked: None,
                 scroll: 0,
                 acts: Vec::new(),
                 status: Status::Ready,
@@ -249,7 +252,10 @@ impl State {
         let mut frame = Frame::new(
             self.scene.width,
             self.scene.height,
-            color(&format!("{}{}{typed}", self.now, self.scroll)),
+            color(&format!(
+                "{}{}{typed}{:?}",
+                self.now, self.scroll, self.clicked
+            )),
         );
         let elements: Vec<Element> = screen
             .elements
@@ -291,8 +297,9 @@ impl State {
         let Some(hit) = hit else { return Ok(()) };
         let (key, goto, role) = (hit.key.clone(), hit.goto.clone(), hit.role.clone());
         if role == "text field" {
-            self.focus = Some(key);
+            self.focus = Some(key.clone());
         }
+        self.clicked = Some(key);
         if let Some(to) = goto {
             self.now = to;
         }
@@ -331,7 +338,8 @@ impl State {
                 Ok(())
             }
             Act::Scroll { lines, .. } | Act::ScrollHorizontal { lines, .. } => {
-                self.scroll += lines;
+                // a page has an end and a top: past them the wheel shows nothing
+                self.scroll = (self.scroll + lines).clamp(0, 9);
                 Ok(())
             }
             Act::OpenApp { name, .. } => {

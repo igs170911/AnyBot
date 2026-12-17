@@ -28,6 +28,7 @@ pub(crate) async fn picture(s: &Screen, ctx: &ToolContext, seen: &Seen) -> Optio
     let (bytes, ext, w, _) = shown_small(&drawn);
     if w > 0 {
         s.set_shown_scale(ctx.bot_id, f64::from(seen.shot.frame.w) / f64::from(w));
+        s.note_given(ctx.bot_id, &seen.shot.frame);
     }
     save_png(ctx, &bytes, ext, TAG, false).await.ok()
 }

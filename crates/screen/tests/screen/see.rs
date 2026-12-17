@@ -147,15 +147,17 @@ async fn each_bot_has_its_own_numbers() {
 async fn a_click_that_changes_nothing_is_told_so() {
     let w = open_world("screen-same").await;
     w.shot().await;
+    let first = w.call(json!({"action": "click", "name": "Ready"})).await;
+    assert!(!first.text.contains("沒看到任何效果"), "{}", first.text);
     let out = w.call(json!({"action": "click", "name": "Ready"})).await;
-    assert!(out.text.contains("畫面跟上一步一樣"), "{}", out.text);
+    assert!(out.text.contains("沒看到任何效果"), "{}", out.text);
     let moved = w
         .call(json!({"action": "click", "name": "Open files"}))
         .await;
-    assert!(!moved.text.contains("畫面跟上一步一樣"), "{}", moved.text);
+    assert!(!moved.text.contains("沒看到任何效果"), "{}", moved.text);
     // a screenshot never says it
     let again = w.shot().await;
-    assert!(!again.text.contains("畫面跟上一步一樣"));
+    assert!(!again.text.contains("沒看到任何效果"));
 }
 
 // FR-scr-8, FR-scr-9 (使用者 12-08: hover and long_press added; #699: menu, so thirteen)

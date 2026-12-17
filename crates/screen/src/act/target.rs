@@ -147,6 +147,15 @@ pub(crate) async fn aim(
         };
         Ok((hit, to))
     };
+    // a bare point is held to the picture the Bot chose it from (M6-polish.3a)
+    let given = crate::spot::names_a_point(args)
+        .then(|| s.given(ctx.bot_id))
+        .flatten();
+    let spot_ok = |hit: &Hit, now: &crate::frame::Frame| {
+        given
+            .as_ref()
+            .is_none_or(|g| !crate::spot::changed(g, now, hit.at))
+    };
     if let Some(kept) = s.kept().await
         && let Ok(now) = s.glance().await
     {
@@ -154,6 +163,7 @@ pub(crate) async fn aim(
         if let Ok((hit, to)) = both(&seen)
             && unchanged(&kept, &now, &hit)
             && to.as_ref().is_none_or(|t| unchanged(&kept, &now, t))
+            && spot_ok(&hit, &now)
         {
             return Ok((seen, hit, to));
         }
@@ -161,14 +171,20 @@ pub(crate) async fn aim(
     let before = s.numbers(ctx.bot_id);
     let seen = s.look_again(ctx).await?;
     crate::stale::check(&before, &seen, args)?;
-    match both(&seen) {
-        Ok((hit, to)) => Ok((seen, hit, to)),
+    let (seen, (hit, to)) = match both(&seen) {
+        Ok(found) => (seen, found),
         Err(why) => {
             let seen = deeper(s, ctx, seen, args, two).await.ok_or(why)?;
-            let (hit, to) = both(&seen)?;
-            Ok((seen, hit, to))
+            let found = both(&seen)?;
+            (seen, found)
         }
+    };
+    if !spot_ok(&hit, &seen.shot.frame) {
+        let shown = hit.shown;
+        let why = crate::post_words::stale_spot(i64::from(shown.0), i64::from(shown.1));
+        return Err(format!("{why}\n{}", crate::report::element_lines(&seen)));
     }
+    Ok((seen, hit, to))
 }
 
 /// The look with the elements a name the arguments give is found as through the window's whole tree, put first so they

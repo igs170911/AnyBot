@@ -20,6 +20,7 @@ mod frame;
 mod gather;
 mod handover;
 mod hold;
+mod idle;
 mod ime;
 mod input;
 pub mod keys;
@@ -52,6 +53,7 @@ mod redact;
 mod report;
 mod screen;
 mod shoot;
+mod spot;
 mod stale;
 mod table;
 #[cfg(any(test, feature = "test-support"))]

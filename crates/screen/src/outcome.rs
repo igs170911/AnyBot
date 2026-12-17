@@ -86,6 +86,11 @@ impl Outcome {
         out.join("\n")
     }
 
+    /// Whether the action was one that should show on the screen and the screen did not change at all.
+    pub fn idle(&self) -> bool {
+        self.moved == Some(false)
+    }
+
     /// Whether the model is told this as a failure.
     pub fn failed(&self) -> bool {
         self.missed.is_some()
