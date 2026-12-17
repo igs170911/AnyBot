@@ -174,4 +174,22 @@ mod tests {
         );
         assert!(g.would_allow(&write("x.md")).await);
     }
+
+    // INV-risk-2
+    #[tokio::test]
+    async fn an_unasked_write_of_an_agents_command_settings_is_never_allowed() {
+        let s = setup("gate-dry-settings", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        for rel in [".claude/settings.json", ".mcp.json", ".codex/config.toml"] {
+            let c = call(
+                s.bot,
+                s.thread,
+                "edit_file",
+                json!({ "path": work.join(rel).display().to_string() }),
+            );
+            assert!(!g.would_allow(&c).await, "{rel}");
+            assert_eq!(g.block_why(&c).await, Some("own_data"), "{rel}");
+        }
+    }
 }

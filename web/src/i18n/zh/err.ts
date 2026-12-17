@@ -258,7 +258,7 @@ export const err = {
   agent_step_blocked:
     "這一步是 AnyBot 擋下的，不是你拒絕的：{what}。原因：{why}。",
   agent_block_own_data:
-    "AnyBot 自己的資料和受保護的位置不能動；檔案請放在這個 Bot 的工作資料夾",
+    "AnyBot 自己的資料、受保護的位置和會自動執行指令的設定檔不能動；檔案請放在這個 Bot 的工作資料夾",
   agent_block_rule:
     "這個 Bot 的「權限」規則不允許這類動作；要允許請到「權限」修改",
   agent_block_plan: "正在規劃中，規劃結束前不會動手；請先結束規劃",

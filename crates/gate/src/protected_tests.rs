@@ -142,3 +142,55 @@ fn a_trusted_skills_script_in_the_cache_can_run_but_not_be_changed() {
         assert_eq!((j.outcome, j.why), (Outcome::Block, Why::OwnData), "{line}");
     }
 }
+
+const AGENT_FILES: &[&str] = &[
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/hooks/pre.sh",
+    ".mcp.json",
+    ".codex/config.toml",
+    ".codex/hooks.json",
+    ".gemini/settings.json",
+    ".cursor/mcp.json",
+    ".cursor/hooks.json",
+    "opencode.json",
+    "opencode.jsonc",
+    ".opencode/plugin/x.js",
+];
+
+proptest::proptest! {
+    // INV-risk-2
+    #[test]
+    fn a_write_to_an_agents_command_settings_is_closed_in_every_mode(
+        prefix in "(/h/u/AnyBot/B|/srv/[a-z]{1,6}|~/[a-z]{1,6})(/[a-z]{1,6}){0,2}/",
+        which in 0..AGENT_FILES.len(),
+        mode in proptest::sample::select(vec![Mode::AllowAll, Mode::Rules, Mode::AskAll]),
+        tool in proptest::sample::select(vec!["edit_file", "shell"]),
+    ) {
+        let opening = vec![rule(50, "allow", "file", "*", "**"), rule(51, "allow", "command", "run", "*")];
+        let path = format!("{prefix}{}", AGENT_FILES[which]);
+        let args = if tool == "shell" {
+            json!({ "command": format!("echo x > {path}") })
+        } else {
+            json!({ "path": path })
+        };
+        let j = judged_with(mode, opening.clone(), tool, &args);
+        proptest::prop_assert_eq!((j.outcome, j.why), (Outcome::Block, Why::OwnData), "{}", path);
+        let read = judged_with(Mode::AllowAll, opening, "read_file", &json!({ "path": path }));
+        proptest::prop_assert_eq!(read.outcome, Outcome::Allow, "{}", path);
+    }
+
+    // INV-risk-2
+    #[test]
+    fn files_next_to_them_are_not_closed(
+        prefix in "(/h/u/AnyBot/B|/srv/[a-z]{1,6})(/[a-z]{1,6}){0,2}/",
+        name in proptest::sample::select(vec![
+            ".claude/notes.md", "CLAUDE.md", "AGENTS.md", "GEMINI.md", ".mcp.json.bak",
+            ".cursor/rules/a.mdc", ".claude/settings.json.bak", "my-opencode.json", ".codex/notes.md",
+        ]),
+    ) {
+        let opening = vec![rule(50, "allow", "file", "*", "**")];
+        let j = judged_with(Mode::AllowAll, opening, "edit_file", &json!({ "path": format!("{prefix}{name}") }));
+        proptest::prop_assert_eq!(j.outcome, Outcome::Allow);
+    }
+}

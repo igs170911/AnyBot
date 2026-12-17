@@ -241,7 +241,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.agent_block_own_data",
-        "AnyBot's own data and protected places cannot be changed; put files in this Bot's work folder",
+        "AnyBot's own data, protected places and settings files that run commands automatically cannot be changed; put files in this Bot's work folder",
     ),
     (
         "err.agent_block_rule",
