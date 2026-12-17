@@ -127,3 +127,16 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 </ul>
 <p><b>不做</b>：語音、即時串流畫面（使用者說先不做）；用視覺模型猜座標來點；螢幕上畫圈；不經模型的即時指令（對聊天下指令的價值小，另議）。</p>
 <p><b>卡住的出口</b>：同一步試兩種修法都不行就寫下共同假設並直接驗證；真桌面情境因這批改動退步就先還原那一步再查。</p>
+
+<h3>M6-操作打磨：.1、.5a 紀錄和 .5b 的設計（待搬）</h3>
+<p><b>.5a</b>（abf563b1，合併 f0722c7a）：<code>Event::ToolArgsDelta{id,name,delta}</code>，OpenAI 相容和 Anthropic 會送，ACP 外接 Agent 不送（它們自己執行工具）；INV-provider-1；對話引擎先忽略。驗證：anybot-provider 180 passed，兩個屬性測試過。</p>
+<p><b>.1</b>（0511db0e，合併 c595dbf7）：<code>crates/screen/src/clock.rs</code> 九段排他計時，評測 scoreboard 報每段。真桌面各跑一次（報告留在 target/review-1217/clock/）：每步中位 wheel 2297／copy-paste 2411／x 2048 ms，其中 <b>read（後端讀元件）佔 48～55%，中位 1.3～2.0 秒</b>；glance＋nap 20～30%；gate、outcome、reply 不到 1%。三個情境都在「滾輪後標題沒變」失敗，改之前的程式也一樣（.2 一起查）。</p>
+<p><b>.5b 設計（監督者定案，依唯讀規劃）</b>：</p>
+<ul>
+<li>工具介面：<code>ToolContext</code> 多一個可選的項目來源 <code>more</code>，<code>Tool::items_field()</code> 宣告哪個陣列可逐項（預設沒有）；工具自己往下拉。權限閘、permit、包在 computer 外面的三層都不用改，batch 結果文字由同一個函式產生。不做 begin/item/end 新介面，也不讓 agent 拆小呼叫。</li>
+<li>併行：只改 <code>attempt_inner</code> 的迴圈，提前執行期間串流事件先收進緩衝（先例：ACP 的 serve_host_call）。迴圈核心現在 492/500 行，新程式放 <code>turn/early.rs</code>。</li>
+<li>事件：一個呼叫仍是一筆 tool.call／started／finished；<b>tool.finished 一定寫在點名它的 step.model 之後</b>（否則重播的 prompt 會壞），提前的結果先留在記憶體。</li>
+<li>決定：①片段送出後斷線不再整個請求重來（<code>is_output</code> 算進 ToolArgsDelta；現在就有重複接片段的洞，當修正做）；②完整參數和已做的對不上：已做的寫成結果、這一步停下交回模型（不另加錯誤代碼）；③batch 禁止步驟／超過 16 步：提前執行時做到那一步才停（原本是整批不做）；④只有一步的 batch、欄位寫在 steps 之後、重複呼叫判不了的：不提前，走原路；⑤INV-op-4 要擴到「部分參數的未結束呼叫，之後以它開頭的同名呼叫也擋」，先改文件；⑥手腳（Mac）上的螢幕第一版不提前；⑦「整個呼叫寫完就先跑」（一步多個呼叫）另開，排後面：OpenAI 相容協定到最後才一起送，不受惠。</li>
+<li>拆法：5b.1 介面和掃描器（行為不變）→ 5b.2 修正 provider 片段送出後不重來 → 5b.3 batch 逐項收 → 5b.4 對話引擎邊寫邊做 → 5b.5 中斷、截斷、復原 → 5b.6 真的量（改前改後）。新不變量 INV-early-1～5、INV-provider-2。</li>
+<li>先量的風險：husky 和各家服務是不是真的把參數分很多片段送、模型是不是先寫 action 再寫 steps；不是的話這一層在那個服務上沒效果（5b.2 順便量）。</li>
+</ul>
