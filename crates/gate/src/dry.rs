@@ -132,4 +132,46 @@ mod tests {
         );
         assert_eq!(g.block_why(&edit).await, Some("own_data"));
     }
+
+    // INV-acp-2
+    #[tokio::test]
+    async fn an_unasked_write_in_the_work_folder_follows_the_rules_not_the_place() {
+        use anybot_store::NewGateRule;
+        let s = setup("gate-dry-work", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        let write = |rel: &str| {
+            call(
+                s.bot,
+                s.thread,
+                "edit_file",
+                json!({ "path": work.join(rel).display().to_string() }),
+            )
+        };
+        assert!(
+            g.would_allow(&write("x.md")).await,
+            "the template allows the work folder"
+        );
+        s.db.gate_add_rule(
+            s.bot,
+            NewGateRule {
+                category: "file".into(),
+                action: "*".into(),
+                target: "{workdir}/secret/**".into(),
+                machine: "*".into(),
+                result: "block".into(),
+                note: "no secret".into(),
+                enabled: true,
+                hook: Default::default(),
+            },
+        )
+        .await
+        .unwrap();
+        g.refresh(s.bot).await;
+        assert!(
+            !g.would_allow(&write("secret/k.txt")).await,
+            "the person's rule applies"
+        );
+        assert!(g.would_allow(&write("x.md")).await);
+    }
 }

@@ -35,11 +35,29 @@ pub(super) fn internal(agent: &str, tool_name: &str, kind: &str, plain: bool) ->
             .any(|(a, names)| *a == agent && names.contains(&tool_name))
 }
 
+/// Whether what the agent does unasked counts as touching nothing of the
+/// person's because of where it works: only in a folder AnyBot made for the
+/// agent alone (`in_work` false), either because its own sandbox keeps it
+/// there or because the file is inside it. In the Bot's work folder it is
+/// the person's folder, so the rules judge it.
+pub(super) const fn own_place(in_work: bool, confined: bool, inside: bool) -> bool {
+    !in_work && (confined || inside)
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
 
-    use super::{INTERNAL, internal};
+    use super::{INTERNAL, internal, own_place};
+
+    proptest! {
+        // INV-acp-2
+        #[test]
+        fn in_the_work_folder_nothing_is_own_by_place(confined in any::<bool>(), inside in any::<bool>()) {
+            prop_assert!(!own_place(true, confined, inside));
+            prop_assert_eq!(own_place(false, confined, inside), confined || inside);
+        }
+    }
 
     #[test]
     fn the_claude_bookkeeping_tools_are_internal_and_the_rest_are_not() {

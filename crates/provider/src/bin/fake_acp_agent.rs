@@ -358,6 +358,13 @@ impl Agent {
             );
             self.wait_cancel(id);
             return;
+        } else if self.has("cwd") {
+            let here = std::env::current_dir().unwrap_or_default();
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("cwd={};pid={};", here.display(), std::process::id()),
+            );
         } else if self.has("metareport") || self.has("echo") || self.has("slowfirst") {
             self.echo(session, text);
         } else if self.has("models") || self.has("config") {

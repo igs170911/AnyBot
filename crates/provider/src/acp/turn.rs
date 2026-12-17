@@ -11,6 +11,7 @@ use tokio::time::{Instant, timeout_at};
 use super::client;
 use super::handshake::needs_login;
 use super::host::HostLink;
+use super::internal;
 use super::permission;
 use super::serve;
 use super::wire::{Incoming, Peer};
@@ -296,8 +297,8 @@ async fn host_update(
 ) -> Option<Step> {
     // the loop sees what the agent does; nothing is cut off here
     if let Some(mut ask) = permission::acted(update, &mut live.calls) {
-        ask.own = live.confined
-            || permission::inside(&ask, &live.cwd)
+        let inside = permission::inside(&ask, &live.cwd);
+        ask.own = internal::own_place(live.in_work, live.confined, inside)
             || permission::is_internal(&ask.id, &live.calls, &spec.kind);
         let next = serve::acted(live, spec, host, ask, id, tx).await;
         if matches!(next, Step::Go) {

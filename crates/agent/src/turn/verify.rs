@@ -125,9 +125,7 @@ impl Turn<'_> {
                 messages: messages.clone(),
                 tools,
                 thinking: Thinking::Fast,
-                max_tokens: None,
-                session: None,
-                host: None,
+                ..Request::ask(String::new(), String::new())
             };
             let gateway = self.agent.inner.gateway.clone();
             let mut stop = self.stop.clone();
