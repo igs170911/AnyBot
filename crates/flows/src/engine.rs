@@ -9,6 +9,8 @@ mod plan;
 mod record;
 #[cfg(test)]
 mod resume_tests;
+#[cfg(test)]
+mod review_tests;
 mod step;
 #[cfg(test)]
 pub(crate) mod tests;
