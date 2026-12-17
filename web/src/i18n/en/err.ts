@@ -280,7 +280,18 @@ export const err: Messages["err"] = {
   agent_stalled: "{name} produced no output for too long and was stopped",
   agent_exited: "The agent process ended suddenly",
   agent_exited_tail: "The agent process ended suddenly: {tail}",
-  agent_acted_unasked: "{name} started acting without asking and was stopped",
+  agent_acted_unasked:
+    "{name} did something without asking first. That is outside what this Bot may do unasked, so it was stopped (what it already did is not undone). To let it: open this Bot's Permissions and allow this kind of action, or switch the mode to Allow all, then send another message.",
+  agent_acted_unasked_what:
+    '{name} did "{what}" without asking first. That is outside what this Bot may do unasked, so it was stopped (what it already did is not undone). To let it: open this Bot\'s Permissions and allow this kind of action, or switch the mode to Allow all, then send another message.',
+  agent_step_blocked:
+    "AnyBot blocked this step; you did not refuse it: {what}. Reason: {why}.",
+  agent_block_own_data:
+    "AnyBot's own data and protected places cannot be changed; put files in this Bot's work folder",
+  agent_block_rule:
+    "This Bot's Permissions rules do not allow this kind of action; change them in Permissions to allow it",
+  agent_block_plan:
+    "A plan is being written and nothing acts until it ends; finish the plan first",
   agent_sandbox_blocked:
     "{name} cannot run commands or write files on this computer yet: the system does not allow its sandbox. Go to Manage › System › This computer, press Install and type this computer's password",
   agent_login: "{name} is not signed in. Run {login} on this computer",

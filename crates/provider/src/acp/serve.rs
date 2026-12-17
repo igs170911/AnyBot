@@ -57,6 +57,7 @@ pub(super) async fn acted(
     prompt_id: u64,
     tx: &mpsc::Sender<Event>,
 ) -> Step {
+    let what = ask.title.clone();
     let said = tokio::select! {
         () = tx.closed() => Acting::Stop,
         v = host.acted(ask) => v,
@@ -64,6 +65,6 @@ pub(super) async fn acted(
     match said {
         Acting::Go => Step::Go,
         Acting::Stop => Step::Over(stopped(live, prompt_id).await),
-        Acting::Guard => Step::Over(super::turn::guard(live, spec, prompt_id, tx).await),
+        Acting::Guard => Step::Over(super::turn::guard(live, spec, prompt_id, &what, tx).await),
     }
 }

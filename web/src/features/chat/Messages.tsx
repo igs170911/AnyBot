@@ -39,7 +39,12 @@ function lastReal(items: ChatItem[]): number {
 }
 
 /** Notices the person has to act on: they stay in the chat, not in 「看過程」. */
-const ACT = new Set(["agent_sandbox_blocked"]);
+const ACT = new Set([
+  "agent_sandbox_blocked",
+  "agent_acted_unasked",
+  "agent_acted_unasked_what",
+  "agent_step_blocked",
+]);
 
 /** A notice, what the tidying wrote or a summary of earlier talk: it folds into the answer it follows. */
 const foldable = (i: ChatItem | undefined) =>

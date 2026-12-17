@@ -56,6 +56,13 @@ pub trait Gate: Send + Sync {
         Box::pin(async { false })
     }
 
+    /// Why the rules block the call outright without asking anyone (a code:
+    /// `own_data`, `rule`…), or `None` when it is not blocked. Judges without
+    /// waiting or writing.
+    fn block_why<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Option<&'static str>> {
+        Box::pin(async { None })
+    }
+
     /// Whether `tool` is kept from the model entirely for this Bot (a rule
     /// of 「一律擋」). Such a tool is not even in the list it is shown.
     fn hides(&self, _bot_id: i64, _tool: &str) -> bool {
