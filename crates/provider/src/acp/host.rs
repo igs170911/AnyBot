@@ -39,9 +39,9 @@ pub struct PermissionAsk {
     pub tool: String,
     /// The arguments the rules look at (`command`, `path`).
     pub args: Value,
-    /// It only reads or changes files in the agent's own working folder of
-    /// this conversation (the empty folder AnyBot made for it), so it touches
-    /// none of the person's files.
+    /// It touches nothing of the person's: it only reads or changes files in
+    /// the agent's own working folder of this conversation (the empty folder
+    /// AnyBot made for it), or it is a bookkeeping tool of the agent itself.
     pub own: bool,
 }
 

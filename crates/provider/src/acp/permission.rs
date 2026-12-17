@@ -15,6 +15,8 @@ use super::host::{FileEdit, PermissionAsk};
 pub(super) struct Known {
     title: String,
     kind: String,
+    /// The agent's real tool name (`_meta.claudeCode.toolName`, else `name`).
+    tool_name: String,
     raw: Value,
     path: String,
     /// The `diff` content of the call: path, whether the file is new, the texts.
@@ -38,6 +40,14 @@ fn merge(known: &mut Known, fields: &Value) {
     }
     if let Some(k) = text(fields, "kind") {
         k.clone_into(&mut known.kind);
+    }
+    let named = fields
+        .pointer("/_meta/claudeCode/toolName")
+        .and_then(Value::as_str)
+        .filter(|n| !n.is_empty())
+        .or_else(|| text(fields, "name"));
+    if let Some(n) = named {
+        n.clone_into(&mut known.tool_name);
     }
     if let Some(raw) = fields.get("rawInput").filter(|r| !r.is_null()) {
         known.raw = raw.clone();
@@ -129,9 +139,10 @@ impl Known {
     /// (named `anybot`): the real call is gated and recorded when it comes
     /// through MCP, so the agent's report of it must not count again.
     fn is_own_mcp(&self) -> bool {
-        let titled = ["mcp.anybot.", "mcp__anybot__"]
+        let titled = ["mcp.anybot.", "mcp__anybot__", "anybot: "]
             .iter()
-            .any(|p| self.title.starts_with(p));
+            .any(|p| self.title.starts_with(p))
+            || self.tool_name.starts_with("mcp__anybot__");
         let named = ["server", "serverName", "server_name"]
             .iter()
             .any(|k| text(&self.raw, k) == Some("anybot"));
@@ -155,6 +166,15 @@ pub(super) fn is_own_mcp(params: &Value, calls: &mut Calls) -> bool {
         known.counted = true;
     }
     own
+}
+
+/// Whether the call `id` is a bookkeeping tool of this kind of agent that
+/// touches nothing of the person's (see [`super::internal`]).
+pub(super) fn is_internal(id: &str, calls: &Calls, agent: &str) -> bool {
+    calls.get(id).is_some_and(|k| {
+        let plain = command_of(&k.raw).is_none() && path_of(k).is_none();
+        super::internal::internal(agent, &k.tool_name, &k.kind, plain)
+    })
 }
 
 /// The AnyBot tool a tool call of the agent counts as, with its arguments.

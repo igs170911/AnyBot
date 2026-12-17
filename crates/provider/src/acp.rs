@@ -9,6 +9,7 @@ mod command;
 mod env;
 mod handshake;
 mod host;
+mod internal;
 mod lean;
 mod level;
 mod mcp;

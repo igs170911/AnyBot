@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import type { ChatItem } from "../../lib/api";
 import { botItem, userItem } from "../../lib/chatKit.testutil";
 import type { MemoryUse } from "../../lib/chatTypes";
+import { codedText } from "../../lib/codedText";
 import { Messages } from "./Messages";
 
 afterEach(cleanup);
@@ -49,6 +50,24 @@ describe("how an answer came about", () => {
     expect(
       screen.getByText(t("err.agent_sandbox_blocked", { name: "Codex" })),
     ).toBeTruthy();
+  });
+
+  it.each([
+    ["agent_acted_unasked", { name: "Claude Code" }],
+    ["agent_acted_unasked_what", { name: "Claude Code", what: "rm -rf" }],
+    [
+      "agent_step_blocked",
+      {
+        what: "send_file",
+        why: '@i18n:{"code":"agent_block_rule","params":{}}',
+      },
+    ],
+  ])("keeps_the_%s_notice_after_an_answer_in_the_chat", (code, params) => {
+    const text = `@i18n:${JSON.stringify({ code, params })}`;
+    show([userItem(1, "q"), botItem(2, "a"), notice(3, text)]);
+    expect(screen.queryByText(t("chat.stepsLine.view"))).toBeNull();
+    expect(screen.getByText(codedText(text))).toBeTruthy();
+    expect(codedText(text)).not.toContain("{");
   });
 
   it("folds_a_learned_skill_a_memory_note_and_a_summary_so_the_chat_stays_clean", () => {

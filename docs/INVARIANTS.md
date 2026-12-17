@@ -112,3 +112,4 @@
 - **INV-workdir-1**：從網頁刪工作資料夾的東西（`POST /api/workdir/delete`），只會刪到那個 Bot 工作資料夾裡面、不是私有的路徑；資料夾本身、`..` 或絕對路徑指到外面的、指到外面的符號連結（只刪連結本身，不跟著刪它指向的內容）一律不動。在哪裡成立：`crates/server/src/api/workdir/delete.rs` 的 `remove_all`（屬性測試 `workdir/delete/tests.rs`）。
 - **INV-provider-1**：模型服務送出的 `Event::ToolArgsDelta` 片段，同一個呼叫（同 id）照順序接起來，一定等於後面那個完整 `Event::ToolCall` 的 `args_json`（完整的呼叫照舊送、內容不變）；一次給完整參數的協定不送片段。在哪裡成立：`crates/provider/src/openai/sse.rs`、`crates/provider/src/anthropic/sse.rs`（屬性測試 `openai/args_props_tests.rs`、`anthropic/args_props_tests.rs`）。
 - **INV-provider-2**：模型服務一旦送出任何輸出（文字、思考、工具參數的片段、完整的呼叫），同一次 `chat` 就不會從頭再要一次（斷線也不重來、不換後備模型），這一輪以錯誤結束。在哪裡成立：`crates/provider/src/types.rs` 的 `is_output`、`openai.rs` 和 `anthropic.rs` 的 `run`；對話引擎 `turn/call.rs` 的 `output_started` 也靠它。代價：參數寫到一半斷線不再自動重試。
+- **INV-acp-1**：外接 Agent 沒問就做的一步，只有在「Agent 種類和真工具名都在白名單、ACP kind 是 other、輸入不含指令和路徑」時才被當成內部動作放行；任何 `mcp__*`、任何帶指令或路徑的、任何名單外的名字都不會。在哪裡成立：`crates/provider/src/acp/internal.rs` 的 `internal`。
