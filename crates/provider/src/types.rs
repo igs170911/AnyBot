@@ -321,11 +321,15 @@ impl Event {
         }
     }
 
-    /// Whether this event shows the model has started answering.
+    /// Whether this event shows the model has started answering (any text, thinking, or part of
+    /// a call). After one, the same request is never asked again from the start.
     pub fn is_output(&self) -> bool {
         matches!(
             self,
-            Self::TextDelta { .. } | Self::ThinkingDelta { .. } | Self::ToolCall { .. }
+            Self::TextDelta { .. }
+                | Self::ThinkingDelta { .. }
+                | Self::ToolArgsDelta { .. }
+                | Self::ToolCall { .. }
         )
     }
 }

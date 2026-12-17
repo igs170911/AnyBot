@@ -118,6 +118,14 @@ fn only_output_events_show_the_model_has_started() {
     assert!(Event::TextDelta { text: "a".into() }.is_output());
     assert!(Event::ThinkingDelta { text: "a".into() }.is_output());
     assert!(
+        Event::ToolArgsDelta {
+            id: "1".into(),
+            name: "n".into(),
+            delta: "{".into()
+        }
+        .is_output()
+    );
+    assert!(
         Event::ToolCall {
             id: "1".into(),
             name: "n".into(),
@@ -188,4 +196,49 @@ fn roles_and_usage_serialize_plainly() {
         serde_json::to_value(Usage::default()).unwrap(),
         json!({"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
     );
+}
+
+mod output_props {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn any_event() -> impl Strategy<Value = Event> {
+        prop_oneof![
+            ".{0,4}".prop_map(|text| Event::TextDelta { text }),
+            ".{0,4}".prop_map(|text| Event::ThinkingDelta { text }),
+            ".{0,4}".prop_map(|delta| Event::ToolArgsDelta {
+                id: "1".into(),
+                name: "n".into(),
+                delta
+            }),
+            ".{0,4}".prop_map(|args_json| Event::ToolCall {
+                id: "1".into(),
+                name: "n".into(),
+                args_json
+            }),
+            Just(Event::Note { text: "n".into() }),
+            Just(Event::Done {
+                reason: DoneReason::Stop
+            }),
+        ]
+    }
+
+    proptest! {
+        // INV-provider-2
+        #[test]
+        fn any_text_thinking_or_tool_event_counts_as_output(
+            events in prop::collection::vec(any_event(), 0..12),
+        ) {
+            for e in &events {
+                let says = matches!(
+                    e,
+                    Event::TextDelta { .. }
+                        | Event::ThinkingDelta { .. }
+                        | Event::ToolArgsDelta { .. }
+                        | Event::ToolCall { .. }
+                );
+                prop_assert_eq!(e.is_output(), says);
+            }
+        }
+    }
 }
