@@ -24,6 +24,28 @@ pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點
 pub const ONLY_PIXELS: &str =
     "畫面變了，但可以操作的元件和它們的字都沒變（可能只是勾選、顏色或圖片）；要確認就 screenshot。";
 pub const SAME_SCREEN: &str = "沒看到任何效果：不要重複同一個動作，也不要當成成功。";
+pub const USER_BUSY: &str = "使用者正在用這台電腦，沒有動手；等他停下來再試。";
+pub const AFTER_PERSON: &str = "使用者剛才用過電腦，畫面可能變了，先看畫面。";
+
+/// A step in hand was left where it was because the person moved in; `params` say how far it got.
+pub fn took_over(params: &Value) -> String {
+    let n = |k| params.get(k).and_then(Value::as_u64).unwrap_or(0);
+    format!(
+        "使用者動了滑鼠或鍵盤，已停手（做了 {}/{}）；先看畫面再決定。",
+        n("done"),
+        n("of")
+    )
+}
+
+/// `text` with the words that the person was at the desk in front of it.
+pub fn told(hint: Option<&str>, text: &str) -> String {
+    hint.map_or_else(|| text.to_owned(), |h| format!("{h}\n{text}"))
+}
+
+pub fn batch_person(step: usize) -> String {
+    format!("使用者動了滑鼠或鍵盤，第 {step} 步起沒有做；先看畫面再決定。")
+}
+
 pub const REPEAT_NO_EFFECT: &str = "剛才同一個動作沒有效果，先看畫面或換方法。";
 pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
 pub const NO_ELEMENTS: &str = "畫面上沒有讀到可以操作的元件，只能看圖用座標。";

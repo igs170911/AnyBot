@@ -3,6 +3,8 @@
 //! screen afterwards; the first step that fails, does not show it, or leaves
 //! another program in front stops the rest.
 
+use std::time::Instant;
+
 use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::Value;
 
@@ -60,12 +62,20 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     if let Some(why) = steps.iter().find_map(banned) {
         return Err(why.to_owned());
     }
+    let hint = s.make_way().await?;
+    let began = Instant::now();
     let start = s.front().await?;
-    let mut lines = Vec::new();
+    let mut lines: Vec<String> = hint.map(str::to_owned).into_iter().collect();
     let mut last: Option<Seen> = None;
     let mut stopped = false;
     for (i, one) in steps.iter().enumerate() {
         let n = i + 1;
+        // the person moved in since the first step went out: the rest was written for a screen that is not theirs now
+        if i > 0 && s.person_since(began) {
+            lines.push(words::batch_person(n));
+            stopped = true;
+            break;
+        }
         let action = text(one, "action").unwrap_or_default();
         let what = match step(s, ctx, action, one).await {
             Ok(what) => what,

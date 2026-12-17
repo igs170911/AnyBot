@@ -215,6 +215,11 @@ pub trait Backend: Send + Sync {
     fn cursor(&self) -> Option<(i32, i32)> {
         None
     }
+    /// When a person last used this desktop's mouse or keyboard, when it can tell that from the Bot's own input
+    /// (INV-screen-6); `None`: it cannot, and the Bot does not give way.
+    fn user_activity(&self) -> Option<std::sync::Arc<crate::user::Activity>> {
+        None
+    }
     /// Do one thing the person did in the live view. The person's own hand is not "someone else moving the
     /// mouse", so a backend that waits for a moving pointer (FR-scr-17) does not wait for this.
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {

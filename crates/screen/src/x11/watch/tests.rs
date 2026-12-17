@@ -1,4 +1,7 @@
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use x11rb::protocol::xproto::ConnectionExt as _;
 
 use super::*;
 use crate::input::Input;
@@ -54,4 +57,113 @@ fn real_desktop_own_input_is_not_taken_for_a_person() {
         !a.touched_since(from),
         "the Bot's own input was taken for a person's"
     );
+}
+
+/// A throwaway X server of its own (not the person's desktop), ended by its process number when dropped.
+struct Xvfb(std::process::Child);
+
+impl Drop for Xvfb {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn own_server(n: u32) -> (Xvfb, X11) {
+    let name = format!(":{n}");
+    let child = std::process::Command::new("Xvfb")
+        .args([
+            &name,
+            "-screen",
+            "0",
+            "640x480x24",
+            "-ac",
+            "-nolisten",
+            "tcp",
+        ])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("Xvfb is installed");
+    let guard = Xvfb(child);
+    for _ in 0..100 {
+        if let Some(x) = super::super::probe_display(Some(&name)) {
+            return (guard, x);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("Xvfb {name} did not start");
+}
+
+/// Someone (a person, as far as the Bot can tell) uses the mouse `after` from now.
+fn person_in(a: &Arc<Activity>, after: Duration) {
+    let a = a.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(after);
+        a.touch();
+    });
+}
+
+fn stopped_at(r: &crate::backend::Result<()>) -> usize {
+    match r {
+        Err(Error::NotReady(n)) if n.code == "user_took_over" => {
+            usize::try_from(n.params["done"].as_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX)
+        }
+        other => panic!("not stopped for a person: {other:?}"),
+    }
+}
+
+// INV-screen-7
+#[test]
+#[ignore = "starts its own Xvfb; make check-all"]
+fn real_xvfb_typing_stops_at_the_next_key_when_a_person_moves_in() {
+    let (_server, mut x) = own_server(96);
+    let a = Arc::new(Activity::new());
+    x.user = Some(a.clone());
+    let began = Instant::now();
+    person_in(&a, Duration::from_millis(150));
+    let r = x.type_text(&"a".repeat(400));
+    let done = stopped_at(&r);
+    assert!((1..400).contains(&done), "stopped after {done} of 400");
+    assert!(began.elapsed() < Duration::from_millis(2500));
+    // with nobody there the same text is typed to the end
+    x.user = Some(Arc::new(Activity::new()));
+    assert!(x.type_text(&"a".repeat(20)).is_ok());
+}
+
+// INV-screen-7
+#[test]
+#[ignore = "starts its own Xvfb; make check-all"]
+fn real_xvfb_a_drag_that_a_person_interrupts_lets_the_button_go() {
+    let (_server, mut x) = own_server(95);
+    let a = Arc::new(Activity::new());
+    x.user = Some(a.clone());
+    person_in(&a, Duration::from_millis(300));
+    let r = x.drag((10, 10), (600, 400));
+    stopped_at(&r);
+    let state = x
+        .conn
+        .query_pointer(x.root)
+        .expect("ask")
+        .reply()
+        .expect("answer");
+    assert!(
+        u16::from(state.mask) & 0x100 == 0,
+        "button 1 is still held: {:?}",
+        state.mask
+    );
+}
+
+// INV-screen-7
+#[test]
+#[ignore = "starts its own Xvfb; make check-all"]
+fn real_xvfb_the_wheel_stops_between_notches_when_a_person_moves_in() {
+    let (_server, mut x) = own_server(94);
+    let a = Arc::new(Activity::new());
+    x.user = Some(a.clone());
+    person_in(&a, Duration::from_millis(100));
+    let r = x.scroll((50, 50), 600);
+    let done = stopped_at(&r);
+    assert!((1..600).contains(&done), "stopped after {done} of 600");
 }

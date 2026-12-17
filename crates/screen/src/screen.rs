@@ -18,6 +18,7 @@ use crate::table::{Delta, Table, View};
 use crate::words;
 
 mod gate;
+mod person;
 mod settle;
 pub(crate) use gate::Facts;
 
@@ -108,6 +109,7 @@ fn still(shot: &Shot, now: &Frame) -> bool {
 /// A backend failure as the sentence the model reads.
 pub(crate) fn said(e: &Error) -> String {
     match e {
+        Error::NotReady(n) if n.code == "user_took_over" => words::took_over(&n.params),
         Error::NotReady(n) => words::not_ready(n),
         Error::Failed(why) => words::failed(why),
     }

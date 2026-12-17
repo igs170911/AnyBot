@@ -153,7 +153,13 @@ impl Native {
         // a pointer seen moving once is looked at again a moment later: only one still moving is a person's hand (in
         // the real desktop evaluation the first `type` after a page changed was stopped as "you are moving the mouse"
         // with nobody at it, 12-11)
-        let moving = self.user_is_moving().await && {
+        // where the person's input is told from the Bot's own (XInput2) it is waited for before an action starts, not
+        // guessed from the pointer here
+        let watched = self
+            .input
+            .as_ref()
+            .is_some_and(|i| i.user_activity().is_some());
+        let moving = !watched && self.user_is_moving().await && {
             tokio::time::sleep(SETTLE_AGAIN).await;
             self.user_is_moving().await
         };
