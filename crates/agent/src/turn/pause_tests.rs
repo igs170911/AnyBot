@@ -131,7 +131,11 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     l.wait("turn.ended", 1).await;
     let hint = l.bodies("loop.hint").await;
     assert_eq!(hint[0]["text"], crate::words::NUDGE_SAME_ERROR);
-    assert_eq!(hint[1]["text"], crate::words::STUCK_CHANGE);
+    let expected = crate::words::stuck_errors_change(
+        &vec!["look: 找不到檔案".to_owned(); 3],
+        Some(anybot_core::tool_error::ToolErrorKind::NotFound),
+    );
+    assert_eq!(hint[1]["text"], expected);
     assert!(hint[2]["text"].as_str().unwrap().contains("去 ~/文件 找"));
 }
 
