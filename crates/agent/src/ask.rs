@@ -10,8 +10,10 @@ use anybot_tools::{BoxFuture, ModelAsk};
 use crate::Gateway;
 use crate::looping::ask_text;
 
-/// Answer length allowed.
-const MAX_TOKENS: u32 = 3000;
+/// Answer length allowed for background asks (curate, learn, workflow model
+/// cards). 8,192 gives structured JSON outputs and rich markdown cards enough
+/// room without getting truncated mid-object.
+const MAX_TOKENS: u32 = 8192;
 /// How long the model gets to answer.
 const WAIT: Duration = Duration::from_secs(120);
 

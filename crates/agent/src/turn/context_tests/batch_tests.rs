@@ -122,7 +122,7 @@ fn rt() -> tokio::runtime::Runtime {
 async fn between_batches_the_history_is_left_alone() {
     // 300-char results are long enough to collapse but a single one is far
     // below a batch (10% of the window).
-    let r = run(vec![300; 30], 5000, None, 0).await;
+    let r = run(vec![300; 30], 4400, None, 0).await;
     assert!(r.summary_at.is_some(), "it got past the start of summaries");
     assert_eq!(unexplained(&r.steps), 0);
     // collapsing at every step after the start gave 6 here

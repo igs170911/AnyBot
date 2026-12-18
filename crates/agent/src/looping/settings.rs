@@ -82,6 +82,17 @@ impl LoopSettings {
             collapse_batch_pct: tuning.collapse_batch_pct,
         }
     }
+
+    /// Scale the default context window to match a known large-context model
+    /// while preserving any explicit test tuning override.
+    pub(crate) fn for_model(mut self, model: Option<&str>) -> Self {
+        if self.window == anybot_core::CONTEXT_WINDOW
+            && let Some(name) = model
+        {
+            self.window = anybot_core::model_context_window(name);
+        }
+        self
+    }
 }
 
 #[cfg(test)]
@@ -107,5 +118,15 @@ mod tests {
             .unwrap();
         let b = LoopSettings::load(&s.db, t, s.bot).await;
         assert_eq!(b.max_steps, 40);
+        assert_eq!(
+            b.clone().for_model(Some("claude-4.6-sonnet")).window,
+            200_000
+        );
+        assert_eq!(
+            b.clone().for_model(Some("gemini-3.1-pro")).window,
+            1_000_000
+        );
+        let custom = LoopSettings::load(&s.db, Tuning { window: 4000, ..t }, s.bot).await;
+        assert_eq!(custom.for_model(Some("claude-4.6-sonnet")).window, 4000);
     }
 }

@@ -70,9 +70,11 @@ impl Agent {
     pub async fn context_info(&self, thread_id: i64) -> Result<ContextInfo> {
         let thread = self.thread(thread_id).await?;
         let who = self.speaker_of(&thread).await?;
-        let set = LoopSettings::load(self.db(), self.tuning(), who).await;
-        let events = self.prompt_history(&thread).await?;
         let model = self.db().get_bot_models(who).await?.into_iter().next();
+        let set = LoopSettings::load(self.db(), self.tuning(), who)
+            .await
+            .for_model(model.as_ref().map(|m| m.model.as_str()));
+        let events = self.prompt_history(&thread).await?;
         let messages = self
             .plain_messages(&thread, &events, model.as_ref().map(|m| m.model.as_str()))
             .await?;

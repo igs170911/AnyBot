@@ -1,9 +1,42 @@
 //! The external agents AnyBot knows how to start, with their default commands.
 
-/// How many tokens AnyBot treats a model as able to read at once. The
-/// collapse and summary thresholds for API models and Claude Code's own
-/// auto-compact threshold both use this one number.
+/// How many tokens AnyBot treats a model as able to read at once by default.
+/// The collapse and summary thresholds for unknown API models and Claude
+/// Code's own auto-compact threshold both use this baseline.
 pub const CONTEXT_WINDOW: u64 = 128_000;
+
+/// Context window (in tokens) for a known model name, falling back to
+/// [`CONTEXT_WINDOW`] for unknown or local models so modern large-context
+/// models are not summarized prematurely at 64K tokens.
+pub fn model_context_window(model: &str) -> u64 {
+    let m = model.to_ascii_lowercase();
+    if m.contains("gemini-2")
+        || m.contains("gemini-3")
+        || m.contains("gemini-4")
+        || m.contains("gpt-4.1")
+    {
+        1_000_000
+    } else if m.contains("gpt-5") || m.contains("gpt-6") {
+        400_000
+    } else if m.contains("grok-4") {
+        256_000
+    } else if m.contains("claude-3-5")
+        || m.contains("claude-3.5")
+        || m.contains("claude-3-7")
+        || m.contains("claude-3.7")
+        || m.contains("claude-4")
+        || m.contains("claude-opus")
+        || m.contains("claude-sonnet")
+        || m.contains("claude-haiku-4")
+        || m.starts_with("o1")
+        || m.starts_with("o3")
+        || m.starts_with("o4")
+    {
+        200_000
+    } else {
+        CONTEXT_WINDOW
+    }
+}
 
 /// One kind of external agent (a CLI that speaks the Agent Client Protocol).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,5 +146,20 @@ mod tests {
             .filter_map(|a| a.usage_command.map(|c| (a.id, c)))
             .collect();
         assert_eq!(with, [("claude", "/usage"), ("codex", "/status")]);
+    }
+
+    #[test]
+    fn model_context_window_scales_known_models_and_keeps_default_baseline() {
+        assert_eq!(model_context_window("claude-4.6-sonnet"), 200_000);
+        assert_eq!(model_context_window("claude-opus-4-7"), 200_000);
+        assert_eq!(
+            model_context_window("grok-4.20-0309-non-reasoning"),
+            256_000
+        );
+        assert_eq!(model_context_window("gpt-5.4-high"), 400_000);
+        assert_eq!(model_context_window("gemini-3.1-pro"), 1_000_000);
+        assert_eq!(model_context_window("gpt-4.1"), 1_000_000);
+        assert_eq!(model_context_window("husky"), CONTEXT_WINDOW);
+        assert_eq!(model_context_window("fake"), CONTEXT_WINDOW);
     }
 }
