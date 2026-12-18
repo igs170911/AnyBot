@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::agent::Agent;
 use crate::error::{Error, Result};
 use crate::looping::{
-    Estimator, LoopSettings, boundary_seq, percent, recent_user, render, summarize,
+    Estimator, LoopSettings, boundary_seq, percent, recent_user, render, summarize_with_usage,
 };
 use crate::projection::{Item, Status};
 use crate::prompt::{Files, Replay, build_messages_with};
@@ -118,9 +118,10 @@ impl Agent {
                 .await?,
         );
         self.inner.curator.before_summary(thread.id).await;
-        let got = summarize(self.inner.gateway.clone(), m.provider_id, m.model, text).await;
-        let text = match got {
-            Ok(t) if !t.trim().is_empty() => t,
+        let got =
+            summarize_with_usage(self.inner.gateway.clone(), m.provider_id, m.model, text).await;
+        let (text, usage) = match got {
+            Ok((t, u)) if !t.trim().is_empty() => (t, u),
             Ok(_) => return Err(Error::invalid("summary_empty")),
             Err(e) => {
                 return Err(Error::invalid_with(
@@ -129,7 +130,7 @@ impl Agent {
                 ));
             }
         };
-        let body = json!({
+        let mut body = json!({
             "text": text,
             "keep_from_seq": boundary,
             "recent_user": recent_user(
@@ -141,6 +142,9 @@ impl Agent {
             "manual": true,
             "state": self.live_state(thread.id).await?,
         });
+        if usage != anybot_provider::Usage::default() {
+            body["usage"] = json!(usage);
+        }
         let mut e = NewEvent::new("context.summary", "user", body.to_string());
         e.bot_id = Some(thread.bot_id);
         e.thread_id = Some(thread.id);

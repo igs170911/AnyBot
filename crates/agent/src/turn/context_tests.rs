@@ -290,3 +290,63 @@ async fn a_tool_result_that_overfills_is_put_away_before_sending() {
     assert!(tokens * 100 / WINDOW < 85, "{tokens}");
     assert!(all_text(second, Role::User).contains("read_result"));
 }
+
+// INV-ctx-4
+#[tokio::test]
+async fn summary_usage_is_accounted_and_open_changes_survive_summary() {
+    let steps = std::sync::atomic::AtomicUsize::new(0);
+    let rule = move |r: &Request| {
+        if is_aside(r) {
+            return Reply::summary("目標：保留未驗證變更與用量");
+        }
+        let k = steps.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if k == 0 {
+            let said = format!("【編輯】{}", "字".repeat(600));
+            return Reply::calls(&[("e1", "edit_file", json!({ "path": "src/keep_me.rs" }))])
+                .with_text(&said);
+        }
+        if k >= 8 {
+            return Reply::text("完成了");
+        }
+        let said = format!("【步驟{}】{}", k, "字".repeat(600));
+        Reply::calls(&[("c", "look", json!({ "n": k }))]).with_text(&said)
+    };
+    let tools: Vec<std::sync::Arc<dyn anybot_tools::Tool>> = vec![
+        Probe::new("edit_file", |_| ToolOutput::ok("edited")),
+        Probe::counted("look"),
+    ];
+    let l = lp("ctx-usage-open", tools, None, rule).await;
+    small_window(&l);
+    l.say("c1", "修改並檢查").await;
+    l.wait("turn.ended", 1).await;
+
+    let summaries = l.bodies("context.summary").await;
+    assert!(!summaries.is_empty(), "expected at least one summary");
+    let first = &summaries[0];
+    assert_eq!(first["usage"]["input"], 10);
+    assert_eq!(first["usage"]["output"], 5);
+    let state = first["state"].as_str().unwrap_or("");
+    assert!(
+        state.contains("src/keep_me.rs"),
+        "unverified edit target must survive summary in state: {state}"
+    );
+
+    let ended = l.ended().await;
+    let total_in = ended["usage"]["input"].as_u64().unwrap();
+    let total_out = ended["usage"]["output"].as_u64().unwrap();
+    let summary_count = summaries.len() as u64;
+    // final Reply::text adds (10, 5), plus each background summary adds (10, 5)
+    assert!(
+        total_in >= 10 + summary_count * 10 && total_out >= 5 + summary_count * 5,
+        "turn.ended.usage must include background summary usage: ended={ended}, summaries={summary_count}"
+    );
+    let after =
+        l.gw.requests()
+            .into_iter()
+            .find(has_summary)
+            .expect("a request after summary");
+    assert!(
+        all_text(&after, Role::User).contains("src/keep_me.rs"),
+        "post-summary prompt must carry the unverified edit reminder"
+    );
+}

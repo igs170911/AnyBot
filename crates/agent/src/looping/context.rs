@@ -327,20 +327,6 @@ pub(crate) async fn summarize_with_usage(
     Ok((summary, total))
 }
 
-/// Write the summary of `text`. A long text is cut into pieces that are
-/// summarised at the same time and merged by one more request, so there are
-/// two rounds at most.
-pub(crate) async fn summarize(
-    gateway: Arc<dyn Gateway>,
-    provider_id: i64,
-    model: String,
-    text: String,
-) -> Result<String, ProviderError> {
-    Ok(summarize_with_usage(gateway, provider_id, model, text)
-        .await?
-        .0)
-}
-
 /// Ask for the summary of `body`; one that is too short is asked for once
 /// more, and is a failure if it is still too short.
 async fn ask_summary(

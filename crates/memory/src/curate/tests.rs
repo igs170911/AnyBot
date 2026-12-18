@@ -12,6 +12,7 @@ use serde_json::json;
 use super::*;
 use crate::Memory;
 
+mod evidence;
 mod rule;
 
 /// A model that answers from a list, remembers what it was asked, and can be slow.

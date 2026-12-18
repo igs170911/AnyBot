@@ -177,22 +177,62 @@ impl Turn<'_> {
         Ok(())
     }
 
+    /// Add auxiliary model usage (e.g. background summary) into the turn total
+    /// without distorting the main-loop context [`Estimator`] (`INV-ctx-4`).
+    fn add_aux_usage(&mut self, u: anybot_provider::Usage) {
+        self.total.input = self.total.input.saturating_add(u.input);
+        self.total.output = self.total.output.saturating_add(u.output);
+        self.total.cache_read = self.total.cache_read.saturating_add(u.cache_read);
+        self.total.cache_write = self.total.cache_write.saturating_add(u.cache_write);
+    }
+
+    /// Live state preserved across a summary: work notes, running background
+    /// commands, plus any still-unverified edits of this turn (`INV-ctx-4`).
+    async fn turn_live_state(&self) -> Result<Option<String>> {
+        let mut parts = Vec::new();
+        if let Some(base) = self.agent.live_state(self.thread.id).await? {
+            parts.push(base);
+        }
+        let events = self
+            .agent
+            .db()
+            .turn_tool_events(self.thread.id, self.id)
+            .await?;
+        let runs = super::reply::runs::runs_of(&events);
+        let mut targets = Vec::new();
+        for ch in anybot_core::open_changes(&runs) {
+            if !ch.target.is_empty() && !targets.contains(&ch.target) {
+                targets.push(ch.target);
+            }
+        }
+        if !targets.is_empty() {
+            parts.push(crate::words::open_changes_note(&targets));
+        }
+        Ok((!parts.is_empty()).then(|| parts.join("\n\n")))
+    }
+
     /// Put a finished summary in place of what it covers.
     async fn apply(&mut self, w: Written) -> Result<bool> {
         self.summarized_at = self.step;
         match w.result {
-            Ok((text, _)) if !text.trim().is_empty() => {
-                let body = json!({
+            Ok((text, usage)) => {
+                self.add_aux_usage(usage);
+                if text.trim().is_empty() {
+                    return Ok(false);
+                }
+                let mut body = json!({
                     "text": text,
                     "keep_from_seq": w.boundary,
                     "recent_user": w.recent,
-                    "state": self.agent.live_state(self.thread.id).await?,
+                    "state": self.turn_live_state().await?,
                 });
+                if usage != anybot_provider::Usage::default() {
+                    body["usage"] = json!(usage);
+                }
                 self.emit("context.summary", body).await?;
                 self.reload().await?;
                 Ok(true)
             }
-            Ok((_, _)) => Ok(false),
             Err(_) => {
                 let note = anybot_core::coded("note_summary_failed", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;
