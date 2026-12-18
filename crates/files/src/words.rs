@@ -30,7 +30,7 @@ pub const EDIT_FILE_NOTES: &[Note] = &[
         "改之前先用 read_file 看過，old_text 照看到的內容一字不差地寫，不要帶行號。",
     ),
     Note::plain("Windows 換行（CRLF）的檔案一樣用一般換行寫 old_text，存回去會保留原本的換行。"),
-    Note::plain("成功後會回傳改動處前後幾行，不用再讀一次確認。"),
+    Note::plain("成功後會回傳改動前後幾行；需驗證時讀回或跑測試。"),
     Note::plain("一次改一處；要改好幾處就依序呼叫好幾次。"),
     Note::plain("相對路徑從工作資料夾算起；新建時資料夾不存在會自動建立。"),
 ];

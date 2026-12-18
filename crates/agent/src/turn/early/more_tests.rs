@@ -89,3 +89,23 @@ async fn a_call_the_gate_would_ask_about_waits_for_the_whole_call() {
     assert_eq!(w.tool.live_runs.load(Ordering::SeqCst), 0);
     assert_eq!(*w.tool.did.lock().unwrap(), [1, 2]);
 }
+
+#[tokio::test]
+async fn early_start_defers_when_plan_mode_refuses_acting_call() {
+    let w = world("early-plan-refuse", None).await;
+    let mut first = pieces(&[HEAD, TAIL]);
+    first.extend([Step::Call(FULL.into()), Step::Done]);
+    w.fake.script_then(1, vec![first, then_answer()]);
+    w.agent
+        .send(
+            w.thread,
+            "m1".into(),
+            "/plan do work".into(),
+            crate::SendMode::Queue,
+        )
+        .await
+        .unwrap();
+    w.ended().await;
+    assert_eq!(w.tool.live_runs.load(Ordering::SeqCst), 0);
+    assert!(w.tool.did.lock().unwrap().is_empty());
+}
