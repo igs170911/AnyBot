@@ -70,3 +70,88 @@ async fn a_hand_that_is_not_there_cannot_be_asked() {
     let same = c.rig.hub.recheck(c.machine).await.unwrap();
     assert_eq!(same.screen_state, None);
 }
+
+struct ReadyAfterDelay;
+
+impl Rechecker for ReadyAfterDelay {
+    fn recheck(&self) -> BoxFuture<'_, Caps> {
+        Box::pin(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+            Caps::here(true, false, true).with_screen_state(Some(ScreenState {
+                ready: true,
+                code: String::new(),
+                params: serde_json::Value::Null,
+            }))
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_hand_with_not_checked_screen_warms_up_automatically_on_connect() {
+    let setup = anybot_tools::test_support::setup("machine-recheck-warmup", 0).await;
+    setup.db.ensure_host_name("main".into()).await.unwrap();
+    let certs = super::support::certs("Test Root");
+    let rig = super::support::rig_with(setup.db.clone(), &certs, Timing::default()).await;
+    let hand = super::support::hand("recheck-warmup-hand");
+    rig.db.open_pair_code("654321").await.unwrap();
+    let initial = Caps::here(true, false, true).with_screen_state(Some(ScreenState {
+        ready: false,
+        code: "not_checked".into(),
+        params: serde_json::Value::Null,
+    }));
+    let saved = anybot_machine::pair(
+        &rig.addr,
+        "654321",
+        "nas",
+        initial.clone(),
+        (&hand.db, &hand.vault, &hand.dir),
+    )
+    .await
+    .unwrap();
+    let key = hand
+        .vault
+        .reveal_for_request(&hand.db, saved.key_secret_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let id = saved.machine_id;
+    let runner = anybot_machine::Hand::new(
+        (saved, key, initial),
+        (hand.db.clone(), hand.dir.clone()),
+        Vec::new(),
+        (
+            anybot_machine::SessionCheck::default(),
+            anybot_machine::Asker::default(),
+            Arc::new(anybot_machine::HandRules::new(
+                &hand.dir,
+                std::env::home_dir().unwrap_or_default(),
+            )),
+        ),
+        Timing::default(),
+    )
+    .with_rechecker(Arc::new(ReadyAfterDelay));
+    let (stop, stop_rx) = tokio::sync::watch::channel(false);
+    let task = tokio::spawn(async move { runner.run(stop_rx).await });
+    // Without any manual recheck call, the host warms up the hand in the background.
+    let mut ready = false;
+    for _ in 0..40 {
+        if rig
+            .db
+            .get_machine(id)
+            .await
+            .unwrap()
+            .is_some_and(|m| m.caps_json.contains(r#""ready":true"#))
+        {
+            ready = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let _ = stop.send(true);
+    let _ = task.await;
+    rig.shut();
+    assert!(
+        ready,
+        "expected hand with not_checked screen_state to auto-recheck on connect"
+    );
+}

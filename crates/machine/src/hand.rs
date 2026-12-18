@@ -37,7 +37,7 @@ pub trait Rechecker: Send + Sync {
 pub struct Hand {
     saved: Saved,
     key: String,
-    caps: std::sync::Mutex<Caps>,
+    caps: Arc<std::sync::Mutex<Caps>>,
     rechecker: Option<Arc<dyn Rechecker>>,
     pub(crate) self_update: Option<Arc<dyn crate::SelfUpdate>>,
     live: Option<Arc<dyn crate::LiveScreen>>,
@@ -87,7 +87,7 @@ impl Hand {
         Self {
             saved,
             key,
-            caps: std::sync::Mutex::new(caps),
+            caps: Arc::new(std::sync::Mutex::new(caps)),
             rechecker: None,
             self_update: None,
             live: None,
@@ -213,17 +213,23 @@ impl Hand {
             .clone()
     }
 
-    /// Check again, remember the answer for the next connection, and send it to the host.
-    async fn rechecked(&self, id: String, out: mpsc::Sender<Msg>) {
-        let caps = match &self.rechecker {
-            Some(r) => r.recheck().await,
-            None => self.caps(),
-        };
-        *self
-            .caps
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = caps.clone();
-        let _ = out.send(Msg::Rechecked { id, caps }).await;
+    /// Check again in the background, remember the answer for the next connection, and send it to the host.
+    fn spawn_recheck(&self, id: String, out: mpsc::Sender<Msg>, running: &mut JoinSet<()>) {
+        let rechecker = self.rechecker.clone();
+        let caps_lock = self.caps.clone();
+        running.spawn(async move {
+            let caps = match rechecker {
+                Some(r) => r.recheck().await,
+                None => caps_lock
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone(),
+            };
+            *caps_lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = caps.clone();
+            let _ = out.send(Msg::Rechecked { id, caps }).await;
+        });
     }
 
     /// What the person did in a live view: on the screen, or in the tab of `thread`.
@@ -270,7 +276,9 @@ impl Hand {
                         Some(call @ Msg::Call { .. }) => {
                             self.begin_call(call, &out_tx, &mut running, &mut cancels);
                         }
-                        Some(Msg::Recheck { id }) => self.rechecked(id, out_tx.clone()).await,
+                        Some(Msg::Recheck { id }) => {
+                            self.spawn_recheck(id, out_tx.clone(), &mut running);
+                        }
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }
