@@ -153,6 +153,27 @@ pub fn curate_bot(text: &str) -> String {
     format!("Bot：{text}")
 }
 
+pub fn curate_notes(text: &str) -> String {
+    format!("工作筆記：{text}")
+}
+
+pub fn curate_tool_done(name: &str, text: &str) -> String {
+    format!("工具（{name}）：{text}")
+}
+
+pub fn curate_tool_failed(name: &str, text: &str) -> String {
+    format!("工具（{name} 失敗）：{text}")
+}
+
+pub fn curate_with_evidence(conversation: &str, evidence: &str) -> String {
+    if evidence.trim().is_empty() {
+        return conversation.to_owned();
+    }
+    format!(
+        "{conversation}\n\n【本段工作筆記與關鍵工具結果（僅供查證事實，不記一次性細節）】\n{evidence}"
+    )
+}
+
 pub const JOURNAL_SYSTEM: &str = "你替一個 Bot 寫當天的日誌。下面是這一天新增的對話（使用者和 Bot 說的話），以及當天記進記憶的筆記。\n\
 用繁體中文、Markdown 條列寫三件事：做了什麼、決定了什麼、連到哪些筆記（寫成 [[筆記標題]]）。\n\
 只寫對話裡有的，不要猜。直接回日誌內容，不要加開場白。";
