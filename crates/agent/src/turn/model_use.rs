@@ -4,6 +4,10 @@
 use std::time::Instant;
 
 use anybot_core::coded;
+use anybot_core::limits::{
+    TURN_BUDGET_CHECKPOINT_EVERY, TURN_BUDGET_MIN_STEPS, TURN_BUDGET_WARN_PCT,
+    TURN_BUDGET_WARN_SECS,
+};
 use anybot_provider::{ErrorKind, Thinking};
 use anybot_store::BotModel;
 use serde_json::{Value, json};
@@ -69,8 +73,10 @@ pub(super) fn model_ref(m: &BotModel) -> Value {
 /// for 3+ minutes at periodic checkpoints. Returns `None` during normal short
 /// turns so prompts stay uncluttered.
 pub(super) fn budget_note(step: u32, allowed: u32, elapsed_secs: u64) -> Option<String> {
-    let near_steps = allowed >= 4 && u64::from(step) * 4 >= u64::from(allowed) * 3;
-    let long_running = elapsed_secs >= 180 && step.is_multiple_of(5);
+    let near_steps = allowed >= TURN_BUDGET_MIN_STEPS
+        && u64::from(step) * 100 >= u64::from(allowed) * TURN_BUDGET_WARN_PCT;
+    let long_running =
+        elapsed_secs >= TURN_BUDGET_WARN_SECS && step.is_multiple_of(TURN_BUDGET_CHECKPOINT_EVERY);
     if near_steps || long_running {
         Some(crate::words::budget_progress(step, allowed, elapsed_secs))
     } else {

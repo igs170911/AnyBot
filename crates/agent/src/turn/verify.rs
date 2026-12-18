@@ -13,7 +13,7 @@ use crate::goal::digest;
 use crate::goal::verdict::{Ask, Verdict, parse};
 
 /// Most calls the check makes: the last one gets no tools, so it has to answer.
-const STEPS: usize = 6;
+const STEPS: usize = anybot_core::limits::VERIFY_LOOK_STEPS;
 
 /// What the check came to.
 pub(super) enum Checked {

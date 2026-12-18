@@ -10,7 +10,7 @@ use crate::Db;
 use crate::error::Result;
 
 /// Most steps listed for one task.
-const MAX_STEPS: usize = 2000;
+const MAX_STEPS: usize = anybot_core::limits::TASK_DETAIL_MAX_STEPS;
 /// Longest result excerpt kept per step, in characters.
 const EXCERPT: usize = 240;
 

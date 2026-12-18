@@ -3,7 +3,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Retries after the first attempt.
-pub const MAX_RETRIES: u32 = 3;
+pub const MAX_RETRIES: u32 = anybot_core::limits::PROVIDER_MAX_RETRIES;
 
 /// Waiting rules between attempts: base, 2x base, 4x base, each spread by
 /// 20 percent; a server's `Retry-After` wins, up to a cap.

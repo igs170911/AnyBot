@@ -16,7 +16,7 @@ use crate::projection::{Item, project};
 use crate::turn::{self, Outcome};
 
 /// Most hand-offs one message can cause.
-const MAX_HANDOFFS: usize = 8;
+const MAX_HANDOFFS: usize = anybot_core::limits::GROUP_MAX_HANDOFFS;
 
 /// The line left in the chat when the hand-off limit stops a round.
 const LIMIT_NOTICE: &str = "note_handoff_limit";

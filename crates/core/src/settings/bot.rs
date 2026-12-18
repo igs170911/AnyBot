@@ -1,6 +1,7 @@
 //! Settings of Bot behaviour: tools, permission mode, work folder and step limit.
 
 use super::{Group, Scope, SettingDef, SettingKind, any_text};
+use crate::limits::{TURN_MAX_STEPS_DEFAULT, TURN_MAX_STEPS_MAX, TURN_MAX_STEPS_MIN};
 
 pub(super) static DEFS: &[SettingDef] = &[
     SettingDef {
@@ -8,9 +9,9 @@ pub(super) static DEFS: &[SettingDef] = &[
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
-            min: 1,
-            max: 100_000,
-            default: 8000,
+            min: TURN_MAX_STEPS_MIN,
+            max: TURN_MAX_STEPS_MAX,
+            default: TURN_MAX_STEPS_DEFAULT,
         },
         internal: false,
     },
