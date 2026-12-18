@@ -7,7 +7,7 @@ import {
   Unplug,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { type Key, useT } from "../i18n";
 import "./eventChip.css";
 
@@ -57,6 +57,7 @@ export function EventChip({
   tags = [],
   line,
   onClick,
+  onContextMenu,
 }: {
   kind: EventKind;
   time: string;
@@ -65,6 +66,7 @@ export function EventChip({
   tags?: string[];
   line?: boolean;
   onClick?: () => void;
+  onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const t = useT();
   const Icon = ICONS[kind];
@@ -77,6 +79,7 @@ export function EventChip({
       aria-label={[time, title, state, ...tags].join(" ")}
       title={[title, state, ...tags].join(" · ")}
       onClick={onClick}
+      onContextMenu={onContextMenu}
     >
       <span className="ev-top">
         {avatar ? <span className="ev-avatar">{avatar}</span> : null}

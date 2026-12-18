@@ -12,6 +12,7 @@ import { emit } from "../../lib/events.testutil";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { stubBrowser } from "../../ui/browser.testutil";
+import { currentToasts, resetToasts } from "../../ui/toastStore";
 
 vi.mock(
   "../../lib/eventStream",
@@ -57,6 +58,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetToasts();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -131,5 +133,181 @@ describe("SchedulePage", () => {
     expect(Number(url.searchParams.get("from"))).toBe(
       new Date(2026, 11, 12).getTime(),
     );
+  });
+
+  it("right-clicking a schedule opens context actions: run, pause, edit, and undoable delete", async () => {
+    const api = fakeApi();
+    api.on("GET /schedule", (_b: unknown, _p: unknown, url: URL) =>
+      calendar(url),
+    );
+    api.on("POST /flows/:id/run", () => ({ run_id: 10 }));
+    api.on("POST /flows/:id/pause", () => ({
+      schedule: { next_ms: null, paused: true, paused_why: "", last_ms: null },
+    }));
+    api.on("POST /schedule/next", () => ({ next_ms: NOW + 3_600_000 }));
+    api.on("GET /flows/:id", () => ({
+      id: 1,
+      name: "brief",
+      graph: {
+        nodes: [
+          {
+            id: 1,
+            x: 0,
+            y: 0,
+            type: "trigger",
+            on: "schedule",
+            rule: { freq: "days", time: "07:00" },
+          },
+          {
+            id: 2,
+            x: 320,
+            y: 0,
+            type: "bot",
+            bot: 2,
+            task: "news",
+            files: false,
+          },
+        ],
+        edges: [{ from: 1, to: 2 }],
+        notes: [],
+      },
+      created_ms: 1,
+      updated_ms: 1,
+    }));
+    api.on("PUT /flows/:id", (b: unknown) => ({
+      id: 1,
+      ...(b as object),
+      created_ms: 1,
+      updated_ms: 2,
+    }));
+    api.on("DELETE /flows/:id", () => null);
+    api.on("POST /flows/:id/restore", () => ({
+      id: 1,
+      name: "brief",
+      graph: { nodes: [], edges: [], notes: [] },
+      created_ms: 1,
+      updated_ms: 3,
+    }));
+
+    render(<SchedulePage bots={BOTS} />);
+    const chip = (
+      await screen.findAllByRole("button", { name: "07:00 brief 還沒到" })
+    )[0];
+
+    fireEvent.contextMenu(chip, { clientX: 200, clientY: 160 });
+    expect(screen.getByRole("menu", { name: "排程操作" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "立即跑一次" }));
+    });
+    expect(api.called("POST /flows/:id/run")).toHaveLength(1);
+
+    fireEvent.contextMenu(chip, { clientX: 200, clientY: 160 });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "編輯排程" }));
+    });
+    expect(
+      await screen.findByRole("dialog", { name: "編輯排程" }),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "做什麼" }), {
+      target: { value: "每日晨報更新" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+    });
+    await waitFor(() => expect(api.called("PUT /flows/:id")).toHaveLength(1));
+
+    fireEvent.contextMenu(chip, { clientX: 200, clientY: 160 });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "刪除排程" }));
+    });
+    await waitFor(() =>
+      expect(api.called("DELETE /flows/:id")).toHaveLength(1),
+    );
+    const toastItem = currentToasts()[0];
+    expect(toastItem?.text).toContain("已刪除排程");
+    expect(toastItem?.undo).toBeTypeOf("function");
+    await act(async () => {
+      toastItem?.undo?.();
+    });
+    await waitFor(() =>
+      expect(api.called("POST /flows/:id/restore")).toHaveLength(1),
+    );
+  });
+
+  it("asks confirmation before deleting a multi-step scheduled workflow and supports slot right-click add", async () => {
+    const api = fakeApi();
+    api.on("GET /schedule", (_b: unknown, _p: unknown, url: URL) =>
+      calendar(url),
+    );
+    api.on("POST /schedule/next", () => ({ next_ms: NOW + 3_600_000 }));
+    api.on("GET /flows/:id", () => ({
+      id: 1,
+      name: "brief",
+      graph: {
+        nodes: [
+          {
+            id: 1,
+            x: 0,
+            y: 0,
+            type: "trigger",
+            on: "schedule",
+            rule: { freq: "days", time: "07:00" },
+          },
+          {
+            id: 2,
+            x: 320,
+            y: 0,
+            type: "bot",
+            bot: 2,
+            task: "news",
+            files: false,
+          },
+          {
+            id: 3,
+            x: 640,
+            y: 0,
+            type: "output",
+            bot: 2,
+            notify: true,
+            save: false,
+            text: "",
+          },
+        ],
+        edges: [
+          { from: 1, to: 2 },
+          { from: 2, to: 3 },
+        ],
+        notes: [],
+      },
+      created_ms: 1,
+      updated_ms: 1,
+    }));
+    api.on("DELETE /flows/:id", () => null);
+
+    const { container } = render(<SchedulePage bots={BOTS} />);
+    const chip = (
+      await screen.findAllByRole("button", { name: "07:00 brief 還沒到" })
+    )[0];
+
+    fireEvent.contextMenu(chip, { clientX: 200, clientY: 160 });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "刪除排程" }));
+    });
+    expect(
+      await screen.findByRole("dialog", { name: "刪除「brief」？" }),
+    ).toBeTruthy();
+    expect(api.called("DELETE /flows/:id")).toHaveLength(0);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "刪除" }));
+    });
+    await waitFor(() =>
+      expect(api.called("DELETE /flows/:id")).toHaveLength(1),
+    );
+
+    const cell = container.querySelector(".sch-cell");
+    expect(cell).toBeTruthy();
+    fireEvent.contextMenu(cell as Element, { clientX: 180, clientY: 220 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "在此時間新增排程" }));
+    expect(await screen.findByRole("dialog", { name: "新排程" })).toBeTruthy();
   });
 });

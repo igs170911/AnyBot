@@ -1,4 +1,5 @@
 import { CalendarClock } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { Schedule } from "../../lib/api/schedule";
@@ -15,11 +16,13 @@ export function Upcoming({
   now,
   bots,
   open,
+  onContextMenu,
 }: {
   list: Schedule[];
   now: number;
   bots: Bot[];
   open: (s: Schedule) => void;
+  onContextMenu?: (e: MouseEvent, s: Schedule) => void;
 }) {
   const t = useT();
   return (
@@ -30,7 +33,18 @@ export function Upcoming({
         <ul className="sch-upcoming">
           {list.map((s) => (
             <li key={s.id}>
-              <RowButton className="sch-up-row" onClick={() => open(s)}>
+              <RowButton
+                className="sch-up-row"
+                onClick={() => open(s)}
+                onContextMenu={
+                  onContextMenu
+                    ? (ev) => {
+                        ev.preventDefault();
+                        onContextMenu(ev, s);
+                      }
+                    : undefined
+                }
+              >
                 <ListRow
                   lead={<Avatar bots={bots} bot={s.bot} scale={2} />}
                   title={s.name}
