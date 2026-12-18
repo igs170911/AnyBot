@@ -160,6 +160,7 @@ impl Hub {
                         text: pieces.concat(),
                         is_error,
                         detail,
+                        error_kind: None,
                     };
                 }
                 Some(_) => {}

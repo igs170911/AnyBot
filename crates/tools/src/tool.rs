@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use anybot_core::tool_error::ToolErrorKind;
 use anybot_store::{Db, NewEvent};
 use serde_json::Value;
 use tokio::sync::watch;
@@ -28,6 +29,9 @@ pub struct ToolOutput {
     /// What the steps list shows besides the text (a diff of an edit); the
     /// model never sees it.
     pub detail: Option<Value>,
+    /// Optional explicit failure classification (`INV-err-1`); when `None` on
+    /// an error, the turn engine classifies from `outcome` and `text`.
+    pub error_kind: Option<ToolErrorKind>,
 }
 
 impl ToolOutput {
@@ -37,6 +41,7 @@ impl ToolOutput {
             text: text.into(),
             is_error: false,
             detail: None,
+            error_kind: None,
         }
     }
 
@@ -46,6 +51,17 @@ impl ToolOutput {
             text: text.into(),
             is_error: true,
             detail: None,
+            error_kind: None,
+        }
+    }
+
+    /// A failed run with an explicit structured error category (`INV-err-1`).
+    pub fn error_with_kind(kind: ToolErrorKind, text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_error: true,
+            detail: None,
+            error_kind: Some(kind),
         }
     }
 
@@ -53,6 +69,14 @@ impl ToolOutput {
     #[must_use]
     pub fn with_detail(mut self, detail: Value) -> Self {
         self.detail = Some(detail);
+        self
+    }
+
+    /// Tag an error result with an explicit failure category.
+    #[must_use]
+    pub fn with_error_kind(mut self, kind: ToolErrorKind) -> Self {
+        self.is_error = true;
+        self.error_kind = Some(kind);
         self
     }
 }

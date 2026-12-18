@@ -52,10 +52,15 @@ impl Turn<'_> {
                     args_json: args.to_string(),
                 };
                 let (hosted, answer) = match self.run_one(&call).await? {
-                    Ran::Result(text, is_error, picture) => {
+                    Ran::Result(text, is_error, picture, err_kind) => {
                         let error = is_error.then_some(text.as_str());
-                        self.tracker
-                            .record(&call.name, &call.args_json, error, false);
+                        self.tracker.record_classified(
+                            &call.name,
+                            &call.args_json,
+                            error,
+                            err_kind,
+                            false,
+                        );
                         let image = match picture {
                             Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
                             _ => None,

@@ -65,6 +65,12 @@ fn detail_is_added_beside_the_text_without_changing_it() {
     assert_eq!(out.detail, Some(json!({ "diff": "+a" })));
     let failed = ToolOutput::error("no").with_detail(json!(1));
     assert!(failed.is_error && failed.detail.is_some());
+    assert_eq!(failed.error_kind, None);
+    let typed = ToolOutput::error_with_kind(crate::ToolErrorKind::Transient, "timed out");
+    assert!(typed.is_error);
+    assert_eq!(typed.error_kind, Some(crate::ToolErrorKind::Transient));
+    let tagged = ToolOutput::error("stale").with_error_kind(crate::ToolErrorKind::StaleState);
+    assert_eq!(tagged.error_kind, Some(crate::ToolErrorKind::StaleState));
 }
 
 #[test]
