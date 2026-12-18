@@ -169,3 +169,41 @@ async fn repeated_no_progress_is_recorded_but_does_not_steer_the_loop_yet() {
     assert_eq!(l.ended().await["reason"], "done");
     assert!(l.bodies("loop.paused").await.is_empty());
 }
+
+// INV-err-1
+#[tokio::test]
+async fn tool_finished_records_structured_error_kind_and_guides_recovery() {
+    let probe = Probe::new("read_file", |args| {
+        match args["path"].as_str().unwrap_or("") {
+            "ok.txt" => ToolOutput::ok("hello"),
+            "explicit.txt" => {
+                ToolOutput::error_with_kind(anybot_tools::ToolErrorKind::Transient, "busy")
+            }
+            other => ToolOutput::error(format!("No such file or directory: {other}")),
+        }
+    });
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c0", "read_file", json!({ "path": "ok.txt" }))]),
+        1 => Reply::calls(&[("c1", "read_file", json!({ "path": "explicit.txt" }))]),
+        2 => Reply::calls(&[("c2", "read_file", json!({ "path": "m1.txt" }))]),
+        3 => Reply::calls(&[("c3", "read_file", json!({ "path": "m2.txt" }))]),
+        4 => Reply::calls(&[("c4", "read_file", json!({ "path": "m3.txt" }))]),
+        _ => Reply::text("已收斂"),
+    };
+    let l = lp("exec-error-kind", vec![probe], None, rule).await;
+    l.say("c1", "讀檔").await;
+    l.wait("turn.ended", 1).await;
+    let finished = l.bodies("tool.finished").await;
+    let by_id = |id: &str| finished.iter().find(|b| b["id"] == id).unwrap();
+    assert!(by_id("c0").get("error_kind").is_none());
+    assert_eq!(by_id("c1")["error_kind"], "transient");
+    assert_eq!(by_id("c2")["error_kind"], "not_found");
+    assert_eq!(by_id("c4")["error_kind"], "not_found");
+    let hints = l.bodies("loop.hint").await;
+    assert!(
+        hints
+            .iter()
+            .any(|h| h["text"].as_str().is_some_and(|t| t.contains("目標不存在"))),
+        "expected structured NotFound recovery hint in loop.hint: {hints:?}"
+    );
+}

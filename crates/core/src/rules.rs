@@ -7,7 +7,7 @@ mod ledger;
 mod shield;
 mod stream;
 mod verify;
-mod words;
+pub(crate) mod words;
 
 pub use assessment::{TaskAssessment, assess_turn};
 pub use cond::{CONDITIONS, FIXABLE, wants_simplified};

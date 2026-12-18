@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use anybot_core::tool_error::{ToolErrorKind, classify};
 use anybot_store::NewEvent;
 use serde_json::{Value, json};
 
@@ -36,10 +37,25 @@ pub(super) struct Ready {
 
 /// How one call came to an end.
 pub(super) enum Ran {
-    /// A result for the model: its text, whether it is an error, and the picture it took (#555).
-    Result(String, bool, Option<anybot_provider::Part>),
+    /// A result for the model: its text, whether it is an error, the picture it
+    /// took (#555), and its structured failure category when it failed (`INV-err-1`).
+    Result(
+        String,
+        bool,
+        Option<anybot_provider::Part>,
+        Option<ToolErrorKind>,
+    ),
     /// The user pressed stop.
     Stopped,
+}
+
+struct Finish<'a> {
+    outcome: &'a str,
+    text: &'a str,
+    detail: Option<Value>,
+    error_kind: Option<ToolErrorKind>,
+    began: Instant,
+    ran: bool,
 }
 
 impl Turn<'_> {
@@ -51,8 +67,18 @@ impl Turn<'_> {
         text: &str,
         began: Instant,
     ) -> Result<Ran> {
-        self.finished_with(call, outcome, text, None, began, false)
-            .await
+        self.finished_with(
+            call,
+            Finish {
+                outcome,
+                text,
+                detail: None,
+                error_kind: None,
+                began,
+                ran: false,
+            },
+        )
+        .await
     }
 
     /// `tool.finished` for a call that ran (its step counts for what comes after it).
@@ -64,34 +90,63 @@ impl Turn<'_> {
         detail: Option<Value>,
         began: Instant,
     ) -> Result<Ran> {
-        self.finished_with(call, outcome, text, detail, began, true)
-            .await
+        self.finished_with(
+            call,
+            Finish {
+                outcome,
+                text,
+                detail,
+                error_kind: None,
+                began,
+                ran: true,
+            },
+        )
+        .await
     }
 
-    async fn finished_with(
+    /// `tool.finished` for a call that produced a [`anybot_tools::ToolOutput`].
+    pub(super) async fn finished_output(
         &self,
         call: &Call,
         outcome: &str,
-        text: &str,
-        detail: Option<Value>,
+        out: anybot_tools::ToolOutput,
         began: Instant,
-        ran: bool,
     ) -> Result<Ran> {
+        self.finished_with(
+            call,
+            Finish {
+                outcome,
+                text: &out.text,
+                detail: out.detail,
+                error_kind: out.error_kind,
+                began,
+                ran: true,
+            },
+        )
+        .await
+    }
+
+    async fn finished_with(&self, call: &Call, f: Finish<'_>) -> Result<Ran> {
         // every result passes the secret filter here, whatever tool made it (FR-sec-11)
         let db = self.agent.db();
-        let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
+        let (text, detail) = self.agent.toolbox().redact(db, f.text, f.detail).await;
         self.replies.count_run();
         let text = self.read_result_rules(text).await?;
         // a result cut here is partial: a check that read only part of it checks nothing (INV-tool-4)
         let cut = clipped(&text);
         let text = clip(&text);
+        let err_kind = (!matches!(f.outcome, "done" | "stopped"))
+            .then(|| f.error_kind.unwrap_or_else(|| classify(f.outcome, &text)));
         let mut body = json!({
             "id": call.id,
             "name": call.name,
-            "outcome": outcome,
+            "outcome": f.outcome,
             "text": text,
-            "duration_ms": ms(began),
+            "duration_ms": ms(f.began),
         });
+        if let Some(kind) = err_kind {
+            body["error_kind"] = json!(kind.as_str());
+        }
         if cut {
             body["truncated"] = json!(true);
         }
@@ -99,14 +154,16 @@ impl Turn<'_> {
         if let Some(d) = detail {
             body["detail"] = d;
         }
-        if ran && let Some(p) = self.progress_of(&call.id, outcome, &text) {
+        if f.ran
+            && let Some(p) = self.progress_of(&call.id, f.outcome, &text)
+        {
             body["progress"] = p;
         }
         let ended_at = self.emit_step("tool.finished", body).await?;
-        self.end_step(&call.id, ran.then_some(ended_at));
-        Ok(match outcome {
+        self.end_step(&call.id, f.ran.then_some(ended_at));
+        Ok(match f.outcome {
             "stopped" => Ran::Stopped,
-            other => Ran::Result(text, other != "done", picture),
+            other => Ran::Result(text, other != "done", picture, err_kind),
         })
     }
 
@@ -240,8 +297,7 @@ impl Turn<'_> {
             }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
-                self.finished_with(call, outcome, &o.text, o.detail, r.began, true)
-                    .await
+                self.finished_output(call, outcome, o, r.began).await
             }
         }
     }
@@ -332,7 +388,7 @@ impl Turn<'_> {
             "duration_ms": 0,
         });
         self.emit_step("tool.finished", body).await?;
-        Ok(Ran::Result(text.to_owned(), true, None))
+        Ok(Ran::Result(text.to_owned(), true, None, None))
     }
 
     /// Read the 「立刻插話」 messages that arrived during the step (FR-loop-6):

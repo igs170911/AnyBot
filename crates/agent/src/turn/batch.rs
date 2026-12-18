@@ -149,15 +149,20 @@ impl Turn<'_> {
         let mut stopped = false;
         for (call, ran) in calls.into_iter().zip(ran) {
             match ran {
-                Some(Ran::Result(content, is_error, picture)) => {
+                Some(Ran::Result(content, is_error, picture, err_kind)) => {
                     pictures.extend(picture);
                     let error = is_error.then_some(content.as_str());
                     let read = self
                         .tools
                         .iter()
                         .any(|t| t.name() == call.name && t.kind() == Some("read"));
-                    self.tracker
-                        .record(&call.name, &call.args_json, error, read);
+                    self.tracker.record_classified(
+                        &call.name,
+                        &call.args_json,
+                        error,
+                        err_kind,
+                        read,
+                    );
                     results.push(Part::ToolResult {
                         id: call.id,
                         content,
