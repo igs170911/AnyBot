@@ -263,3 +263,44 @@ fn the_answer_parses_or_says_skip() {
         ("shop 註冊", "學會在 shop 註冊")
     );
 }
+
+// INV-evo-2
+#[tokio::test]
+async fn unverified_turns_do_not_install_skills_until_verified() {
+    let r = rig("unverified-gate", Some(DRAFT)).await;
+    r.ev("chat.user", json!({ "text": "幫我在 shop 註冊" }))
+        .await;
+    r.ev("turn.started", json!({})).await;
+    for i in 0..5 {
+        let id = format!("u-{i}");
+        let args = json!({ "action": "navigate", "url": SHOP });
+        r.ev(
+            "tool.call",
+            json!({ "id": id, "name": "browser", "args": args }),
+        )
+        .await;
+        r.ev(
+            "tool.finished",
+            json!({ "id": id, "name": "browser", "outcome": "done", "text": "ok", "duration_ms": 5 }),
+        )
+        .await;
+    }
+    r.ev("text.done", json!({ "text": "好了" })).await;
+    r.ev(
+        "turn.ended",
+        json!({ "reason": "done", "assessment": "unverified", "usage": {} }),
+    )
+    .await;
+    assert_eq!(r.learn.look_back(r.s.thread).await.unwrap(), None);
+    assert!(r.model.asked.lock().unwrap().is_empty());
+
+    // Once a subsequent turn verifies the task, learning proceeds.
+    r.ev("turn.started", json!({})).await;
+    r.ev(
+        "turn.ended",
+        json!({ "reason": "done", "assessment": "verified", "usage": {} }),
+    )
+    .await;
+    let learned = r.learn.look_back(r.s.thread).await.unwrap();
+    assert!(learned.is_some());
+}

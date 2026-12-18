@@ -1,6 +1,8 @@
 //! What a stretch of a conversation did, read from its events: what was said, the tools in order
 //! and how they ended, and whether it is a finished job worth looking back at (M4-29).
 
+use anybot_core::TaskAssessment;
+use anybot_core::evolution::{LearnEligibility, learn_eligibility};
 use anybot_store::Event;
 use serde_json::Value;
 
@@ -61,6 +63,8 @@ pub struct Stretch {
     pub steps: Vec<Step>,
     /// How the last turn ended (`done`, `stopped`, `failed`, `interrupted`).
     pub last_end: Option<String>,
+    /// Deterministic task assessment from the last `turn.ended` event, when present (INV-evo-2).
+    pub last_assessment: Option<TaskAssessment>,
     /// The Bot offered a skill itself (`save_skill`).
     pub saved: bool,
     /// The skills it read with `use_skill`.
@@ -104,7 +108,13 @@ pub fn read(events: &[Event]) -> Stretch {
                 }
             }
             "turn.started" => s.last_turn_acted = false,
-            "turn.ended" => s.last_end = Some(str_of(&b, "reason").to_owned()),
+            "turn.ended" => {
+                s.last_end = Some(str_of(&b, "reason").to_owned());
+                s.last_assessment = b
+                    .get("assessment")
+                    .and_then(Value::as_str)
+                    .and_then(TaskAssessment::parse);
+            }
             "tool.call" => {
                 let name = str_of(&b, "name");
                 s.saved |= name == "save_skill";
@@ -146,16 +156,20 @@ impl Stretch {
             .count()
     }
 
-    /// Whether to look back now, later or never (the old rule: five steps or more of real work,
-    /// a turn that finished, not one the Bot already offered a skill from).
+    /// Whether to look back now, later or never (INV-evo-2: five steps or more of real work,
+    /// a turn that finished and was not assessed unverified/partial/blocked/failed).
     pub fn verdict(&self) -> Verdict {
-        if self.saved {
-            return Verdict::Drop;
-        }
-        match self.last_end.as_deref() {
-            Some("done") if self.acted() >= MIN_STEPS => Verdict::Learn,
-            Some("done") if !self.last_turn_acted => Verdict::Drop,
-            _ => Verdict::Wait,
+        match learn_eligibility(
+            self.last_end.as_deref(),
+            self.last_assessment,
+            self.acted(),
+            MIN_STEPS,
+            self.saved,
+            self.last_turn_acted,
+        ) {
+            LearnEligibility::Learn => Verdict::Learn,
+            LearnEligibility::Wait => Verdict::Wait,
+            LearnEligibility::Drop => Verdict::Drop,
         }
     }
 

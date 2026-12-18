@@ -9,6 +9,7 @@ mod chinese;
 mod coded;
 mod events;
 pub mod evidence;
+pub mod evolution;
 mod face;
 mod gate;
 mod looks;
