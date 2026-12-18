@@ -1,5 +1,6 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../i18n";
 import { FakeRtc } from "./fakeRtc.testutil";
 import { useScreenVideo } from "./useScreenVideo";
 
@@ -90,5 +91,54 @@ describe("useScreenVideo", () => {
     rerender(<Probe on={false} />);
     expect(FakeRtc.made[1]?.closed).toBe(true);
     expect(FakeRtc.made.length).toBe(2);
+  });
+
+  it("reconnects_when_ice_fails_and_reports_timeout_if_no_frame_arrives", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    post.mockResolvedValue({ sdp: "answer" });
+    const { getByText } = render(<Probe on />);
+    await waitFor(() => expect(FakeRtc.made[0]?.remote).not.toBeNull());
+    const first = FakeRtc.made[0] as FakeRtc;
+    first.iceConnectionState = "failed";
+    act(() => first.oniceconnectionstatechange?.());
+    expect(first.closed).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1100);
+    });
+    await waitFor(() => expect(FakeRtc.made.length).toBe(2));
+    await waitFor(() => expect(FakeRtc.made[1]?.remote).not.toBeNull());
+    // When ICE stays stuck without any frame, surface the UDP timeout hint and retry.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_100);
+    });
+    expect(getByText(t("threads.live.streamTimeout"))).toBeTruthy();
+    expect(FakeRtc.made[1]?.closed).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100);
+    });
+    await waitFor(() => expect(FakeRtc.made.length).toBe(3));
+  });
+
+  it("detects_size_on_loadeddata_and_resumes_paused_playback", async () => {
+    post.mockResolvedValue({ sdp: "answer" });
+    const { container, getByText } = render(<Probe on />);
+    await waitFor(() => expect(FakeRtc.made[0]?.remote).not.toBeNull());
+    const el = container.querySelector("video") as HTMLVideoElement;
+    const play = vi.fn(() => Promise.resolve());
+    el.play = play;
+    Object.defineProperty(el, "paused", { value: true, configurable: true });
+    Object.defineProperty(el, "videoWidth", {
+      value: 1280,
+      configurable: true,
+    });
+    Object.defineProperty(el, "videoHeight", {
+      value: 720,
+      configurable: true,
+    });
+    act(() => {
+      el.dispatchEvent(new Event("loadeddata"));
+    });
+    expect(getByText("1280x720")).toBeTruthy();
+    await waitFor(() => expect(play).toHaveBeenCalled());
   });
 });

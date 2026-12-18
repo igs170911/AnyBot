@@ -94,7 +94,10 @@ export function ScreenPane({
             }
           />
         )}
-        <div hidden={!video.size}>
+        <div
+          className={video.size ? undefined : "live-video-pending"}
+          aria-hidden={!video.size}
+        >
           <Shot
             size={video.size ?? { w: 0, h: 0 }}
             taken={taken}

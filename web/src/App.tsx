@@ -147,8 +147,13 @@ function AppBody() {
       />
     );
   }
-  if (route.page === "chat" && route.view === "live" && route.live) {
-    return <LiveWindow thread={route.live.thread} source={route.live.source} />;
+  if (route.page === "chat" && route.view === "live") {
+    return (
+      <LiveWindow
+        thread={route.live?.thread ?? 0}
+        source={route.live?.source ?? ""}
+      />
+    );
   }
   return (
     <>

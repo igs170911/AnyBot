@@ -110,6 +110,8 @@ export const threads: Messages["threads"] = {
     screenAlt: "What the screen of {machine} shows now",
     screenNone: "This machine has no screen",
     streamFail: "The live picture could not start: {why}",
+    streamTimeout:
+      "Video timed out (check that UDP 7810–7899 is open on this machine); retrying",
     screenDrive: "Click here to drive the screen of {machine}",
     bar: {
       back: "Back",

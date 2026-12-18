@@ -108,6 +108,8 @@ export const threads = {
     screenAlt: "{machine} 的螢幕現在的畫面",
     screenNone: "這台機器沒有螢幕",
     streamFail: "即時畫面開不起來：{why}",
+    streamTimeout:
+      "畫面連線逾時（請確認這台機器的 UDP 7810–7899 沒有被防火牆擋住），正在重試",
     screenDrive: "點這裡操作 {machine} 的螢幕",
     bar: {
       back: "上一頁",

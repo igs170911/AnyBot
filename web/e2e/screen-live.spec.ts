@@ -327,6 +327,9 @@ test("a_pinned_screen_stays_opens_in_its_own_window_and_takes_a_drag", async ({
     });
     await expect(win.locator(".ui-drawer")).toHaveCount(0);
     await win.screenshot({ path: `${SCREENS}/live-window-1440.png` });
+    // malformed or bare #/live shows an empty state instead of a blank page
+    await win.goto("/#/live");
+    await expect(win.getByText("這個畫面現在看不到")).toBeVisible();
     await win.close();
     await page
       .locator(".ui-drawer")
