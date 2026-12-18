@@ -269,6 +269,8 @@ const TOOL: [EventDef; 7] = [
             f("args", Any),
             opt("kind", Str),
             opt("step", Any),
+            // a call started while the model was still writing it: `args` is what was written then
+            opt("partial", Bool),
         ],
     ),
     ev("tool.started", "a tool starts running", &[f("id", Str)]),

@@ -173,6 +173,7 @@ mod tests {
             stop,
             permit: Permit::signed(permit.to_owned()),
             sees: false,
+            more: None,
         }
     }
 

@@ -143,6 +143,21 @@ export function applyLoopEvent(
         })),
       };
     }
+    case "step.model": {
+      // a call started while the model was still writing it was recorded with what was written then: the step
+      // that names it has the whole call
+      const calls = Array.isArray(b.calls) ? (b.calls as Body[]) : [];
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          steps: (i.steps ?? []).map((s) => {
+            const c = calls.find((x) => str(x.id) === s.id);
+            return c ? { ...s, args: c.args ?? null } : s;
+          }),
+        })),
+      };
+    }
     case "tool.started":
       return {
         ...next,

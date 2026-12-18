@@ -90,6 +90,9 @@ impl Tool for Guarded {
     fn one_at_a_time(&self) -> bool {
         self.tool.one_at_a_time()
     }
+    fn items_field(&self, args: &Value) -> Option<&'static str> {
+        self.tool.items_field(args)
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         if let Err(why) = self.check.verify(self.tool.name(), &args, &ctx) {
             let text = crate::words::refused_permit(&why);

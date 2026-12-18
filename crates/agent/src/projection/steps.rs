@@ -163,6 +163,23 @@ fn text(v: &Value, key: &str) -> String {
         .to_owned()
 }
 
+/// A call started while the model was still writing it was recorded with what was written then; the step that names it
+/// has the whole call.
+fn whole_calls(steps: &mut [StepItem], step: &Value) -> bool {
+    for c in step
+        .get("calls")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(s) = steps.iter_mut().find(|s| s.id == text(c, "id")) {
+            s.args = c.get("args").cloned().unwrap_or(Value::Null);
+        }
+    }
+    // the event is the turn's own, not a step line's: not taken here
+    false
+}
+
 /// Apply a loop event to the turn's item. `false` if it is not one.
 pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
     let Item::Bot {
@@ -180,6 +197,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
     let b = body(e);
     let id = text(&b, "id");
     match e.data.kind.as_str() {
+        "step.model" => return whole_calls(steps, &b),
         "tool.call" => steps.push(StepItem {
             id,
             name: text(&b, "name"),

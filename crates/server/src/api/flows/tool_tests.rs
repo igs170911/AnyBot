@@ -46,6 +46,7 @@ async fn every_bot_can_call_it_and_the_canvas_reads_what_it_made() {
         stop: tokio::sync::watch::channel(false).1,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     };
     let args = json!({ "action": "create", "name": "晨報", "steps": [{ "task": "找新聞" }] });
     let out = tool.run(args, ctx).await;

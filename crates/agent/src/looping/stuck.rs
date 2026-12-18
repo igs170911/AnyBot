@@ -79,6 +79,21 @@ impl Tracker {
         }
     }
 
+    /// Whether the call being written (`partial`: what is known of its arguments) may become the call the newest one
+    /// was, so the repeat check cannot be done before it is complete.
+    pub(crate) fn may_repeat(&self, name: &str, partial: &Value) -> bool {
+        let Some((last, _)) = self.calls.last() else {
+            return false;
+        };
+        let Some(args) = last
+            .strip_prefix(name)
+            .and_then(|r| r.strip_prefix('\u{0}'))
+        else {
+            return false;
+        };
+        serde_json::from_str::<Value>(args).map_or(true, |a| super::may_be_same(partial, &a))
+    }
+
     /// Whether this call has been made so often in a row that it is not made again: the model must change its way.
     pub(crate) fn refuses(&self, name: &str, args: &str) -> bool {
         self.repeats(name, args) >= self.n
@@ -283,6 +298,24 @@ pub(crate) fn hint_for(method: Option<(usize, &str)>, teach: Option<&str>) -> St
 #[cfg(test)]
 mod tests {
     use super::{Stuck, Tracker};
+
+    // INV-early-3
+    #[test]
+    fn a_call_being_written_may_repeat_only_the_newest_call_that_goes_the_same_way() {
+        let mut t = Tracker::new(3);
+        let partial = serde_json::json!({ "action": "batch", "steps": [{ "n": 1 }] });
+        assert!(!t.may_repeat("computer", &partial));
+        t.record("computer", r#"{"action":"screenshot"}"#, None, false);
+        assert!(!t.may_repeat("computer", &partial));
+        t.record(
+            "computer",
+            r#"{"steps":[{"n":1},{"n":2}],"action":"batch"}"#,
+            None,
+            false,
+        );
+        assert!(t.may_repeat("computer", &partial));
+        assert!(!t.may_repeat("other", &partial));
+    }
 
     // FR-loop-9
     #[test]

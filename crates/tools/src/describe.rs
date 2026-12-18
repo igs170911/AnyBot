@@ -72,6 +72,9 @@ impl Tool for Shown {
     fn one_at_a_time(&self) -> bool {
         self.tool.one_at_a_time()
     }
+    fn items_field(&self, args: &Value) -> Option<&'static str> {
+        self.tool.items_field(args)
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         self.tool.run(args, ctx)
     }
@@ -110,5 +113,35 @@ mod tests {
         assert_eq!(some, "p\n- a\n- b terminal");
         assert_eq!(render("p", NOTES, |_| false), "p\n- a");
         assert_eq!(render("p", &[], |_| true), "p");
+    }
+
+    struct WithNotes;
+
+    impl Tool for WithNotes {
+        fn name(&self) -> &str {
+            "w"
+        }
+        fn description(&self) -> &str {
+            "d"
+        }
+        fn notes(&self) -> &[Note] {
+            NOTES
+        }
+        fn schema(&self) -> Value {
+            serde_json::json!({})
+        }
+        fn items_field(&self, _args: &Value) -> Option<&'static str> {
+            Some("steps")
+        }
+        fn run(&self, _a: Value, _c: crate::ToolContext) -> BoxFuture<'_, crate::ToolOutput> {
+            Box::pin(async { crate::ToolOutput::ok("") })
+        }
+    }
+
+    #[test]
+    fn a_tool_shown_with_its_notes_keeps_the_items_field() {
+        let shown = for_offered(vec![Arc::new(WithNotes)]);
+        assert!(shown[0].description().contains("- a"));
+        assert_eq!(shown[0].items_field(&Value::Null), Some("steps"));
     }
 }

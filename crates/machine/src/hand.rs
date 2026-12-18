@@ -346,6 +346,7 @@ impl Hand {
             stop,
             permit: Permit::signed(permit),
             sees,
+            more: None,
         };
         self.asker.track(&ctx.call_id, &id);
         let tool = self.tools.get(&name).cloned();

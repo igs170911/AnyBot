@@ -26,3 +26,5 @@ anybot-provider = { path = "../provider", features = ["test-support"] }
 anybot-store = { path = "../store", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }
+# the real screen tool on the fake screen, for the timing of a batch done while the model writes it (turn/husky_tests/early_real_tests.rs)
+anybot-screen = { path = "../screen", features = ["test-support"] }

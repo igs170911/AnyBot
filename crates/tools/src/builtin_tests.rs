@@ -19,6 +19,7 @@ async fn run(name: &str, args: Value, stop: watch::Receiver<bool>) -> ToolOutput
         stop,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     };
     let tool = builtin_tools()
         .into_iter()

@@ -79,6 +79,7 @@ pub(crate) async fn run(
         go_on: 0,
         goal,
         forced: Vec::new(),
+        early: Default::default(),
         mode: crate::goal::mode::mode_of(&replies.user, voice.is_some()),
         replies,
     };

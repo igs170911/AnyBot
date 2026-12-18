@@ -104,6 +104,11 @@ fn batch_step(props: &Map<String, Value>) -> Value {
     json!({ "type": "object", "properties": Value::Object(step), "required": ["action"] })
 }
 
+/// `args` made to fit the schema, the way a call is taken before it runs.
+pub(crate) fn fit(args: Value) -> Result<Value, String> {
+    anybot_tools::coerce_args(&schema(), args)
+}
+
 /// The model's schema of the arguments.
 pub fn schema() -> Value {
     let mut props = properties();
@@ -188,7 +193,7 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
 }
 
 /// Whether the arguments (or a batch's steps) name an element by a number.
-fn names_a_number(args: &Value) -> bool {
+pub(crate) fn names_a_number(args: &Value) -> bool {
     let own = ["id", "to_id"].iter().any(|k| args.get(*k).is_some());
     let steps = args
         .get("steps")
@@ -258,6 +263,10 @@ impl Tool for ComputerTool {
     }
     fn one_at_a_time(&self) -> bool {
         true
+    }
+    /// A batch can start while the model is still writing its steps: they come one by one in `ctx.more`.
+    fn items_field(&self, args: &Value) -> Option<&'static str> {
+        (text(args, "action") == Some("batch")).then_some("steps")
     }
     fn category(&self) -> Option<&str> {
         Some("screen")

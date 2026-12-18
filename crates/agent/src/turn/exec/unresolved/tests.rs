@@ -195,3 +195,68 @@ async fn a_reconciled_operation_unblocks_retry() {
 
     assert_eq!(act.count(), 1);
 }
+
+// INV-op-4
+// INV-early-4
+#[test]
+fn a_call_started_while_it_was_written_blocks_the_calls_that_go_on_from_it() {
+    let call = at(
+        1,
+        Some(900),
+        "tool.call",
+        &json!({
+            "id": "a", "name": "act", "partial": true,
+            "args": { "action": "batch", "steps": [{ "n": 1 }] },
+        }),
+    );
+    let started = at(2, Some(900), "tool.started", &json!({ "id": "a" }));
+    let (calls, starts) = (std::slice::from_ref(&call), std::slice::from_ref(&started));
+    let again = json!({ "action": "batch", "steps": [{ "n": 1 }, { "n": 2 }] });
+    let other = json!({ "action": "batch", "steps": [{ "n": 5 }, { "n": 2 }] });
+    assert!(unresolved_among(
+        calls,
+        starts,
+        &[],
+        &[],
+        901,
+        "act",
+        &again
+    ));
+    assert!(!unresolved_among(
+        calls,
+        starts,
+        &[],
+        &[],
+        901,
+        "act",
+        &other
+    ));
+    assert!(!unresolved_among(calls, starts, &[], &[], 901, "x", &again));
+    // a whole call is blocked by the same call only, not by one that goes on from it
+    let whole = at(
+        1,
+        Some(900),
+        "tool.call",
+        &json!({ "id": "a", "name": "act", "args": { "action": "batch" } }),
+    );
+    assert!(!unresolved_among(
+        std::slice::from_ref(&whole),
+        starts,
+        &[],
+        &[],
+        901,
+        "act",
+        &again
+    ));
+    // seen to its end, or settled by a person: no longer blocking
+    let finished = at(3, Some(900), "tool.finished", &json!({ "id": "a" }));
+    assert!(!unresolved_among(
+        calls,
+        starts,
+        std::slice::from_ref(&finished),
+        &[],
+        901,
+        "act",
+        &again
+    ));
+}

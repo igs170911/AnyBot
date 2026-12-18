@@ -79,6 +79,8 @@ pub struct ToolContext {
     pub permit: Permit,
     /// The model the result goes to takes pictures (not known to refuse them): a tool may answer with one (#697).
     pub sees: bool,
+    /// The items of the array [`Tool::items_field`] names, as the model writes them (before the call is complete); `None` when the call is not being written live.
+    pub more: Option<crate::Items>,
 }
 
 impl ToolContext {
@@ -137,6 +139,10 @@ pub trait Tool: Send + Sync {
     /// only machine (FR-set-35).
     fn ready(&self) -> bool {
         true
+    }
+    /// The array member of the arguments whose items the tool can take one by one while the model is still writing the call (`ctx.more`). Only a tool whose permission check does not depend on the items, and that asks the gate for each item itself, may name one.
+    fn items_field(&self, _args: &Value) -> Option<&'static str> {
+        None
     }
     /// Whether its calls work one thing every call shares (the screen and its one mouse, the one browser page): the
     /// calls of one step then run one after another in the order asked, never side by side.

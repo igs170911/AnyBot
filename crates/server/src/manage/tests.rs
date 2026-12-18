@@ -29,6 +29,7 @@ fn ctx(state: &AppState, bot: i64) -> ToolContext {
         stop: tokio::sync::watch::channel(false).1,
         permit: Permit::unchecked(),
         sees: false,
+        more: None,
     }
 }
 

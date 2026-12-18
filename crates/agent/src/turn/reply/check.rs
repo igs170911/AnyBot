@@ -166,6 +166,7 @@ impl Turn<'_> {
             stop: self.stop.clone(),
             permit: Permit::signed(String::new()),
             sees: false,
+            more: None,
         };
         let asked = self
             .agent

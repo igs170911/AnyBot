@@ -106,6 +106,7 @@ impl Setup {
             stop,
             permit: crate::Permit::unchecked(),
             sees: false,
+            more: None,
         };
         (ctx, tx)
     }
@@ -121,5 +122,27 @@ impl Setup {
         got.iter()
             .map(|e| serde_json::from_str(&e.data.body).unwrap_or_default())
             .collect()
+    }
+}
+
+/// A tool that takes the items of its `steps` array one by one (to test what wraps a tool keeps of that).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StepsTool;
+
+impl crate::Tool for StepsTool {
+    fn name(&self) -> &str {
+        "steps_tool"
+    }
+    fn description(&self) -> &str {
+        "test"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({ "type": "object" })
+    }
+    fn items_field(&self, _args: &Value) -> Option<&'static str> {
+        Some("steps")
+    }
+    fn run(&self, _a: Value, _c: ToolContext) -> BoxFuture<'_, crate::ToolOutput> {
+        Box::pin(async { crate::ToolOutput::ok("") })
     }
 }

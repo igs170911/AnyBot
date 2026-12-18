@@ -53,6 +53,7 @@ async fn a_guarded_tool_runs_only_with_a_permit_that_checks() {
         stop: stop.clone(),
         permit: Permit::signed(token.into()),
         sees: false,
+        more: None,
     };
     let check: Arc<dyn PermitCheck> = Arc::new(OnlyToken("good"));
     let tools = guarded(vec![Arc::new(Fixed("act", None))], &check);
@@ -63,4 +64,14 @@ async fn a_guarded_tool_runs_only_with_a_permit_that_checks() {
     let none: Arc<dyn PermitCheck> = Arc::new(RefuseAll);
     let shut = guarded(vec![Arc::new(Fixed("act", None))], &none);
     assert!(shut[0].run(json!({}), ctx("good")).await.is_error);
+}
+
+#[test]
+fn a_guarded_tool_keeps_the_items_field_of_what_it_wraps() {
+    let check: Arc<dyn PermitCheck> = Arc::new(RefuseAll);
+    let inner: Arc<dyn Tool> = Arc::new(crate::test_support::StepsTool);
+    let plain: Arc<dyn Tool> = Arc::new(Fixed("t", None));
+    let wrapped = guarded(vec![inner, plain], &check);
+    assert_eq!(wrapped[0].items_field(&json!({})), Some("steps"));
+    assert_eq!(wrapped[1].items_field(&json!({})), None);
 }

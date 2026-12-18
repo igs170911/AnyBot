@@ -143,6 +143,7 @@ proptest! {
             stop: tokio::sync::watch::channel(false).1,
             permit,
             sees: false,
+            more: None,
         };
         let args = if other_args { json!({ "n": n + 1 }) } else { signed_args };
         let out = rt.block_on(tools[0].run(args, ctx));

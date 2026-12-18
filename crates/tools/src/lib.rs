@@ -25,6 +25,7 @@ mod describe;
 mod embed;
 mod fills;
 mod gate;
+mod items;
 mod machines;
 pub mod needs;
 mod notes;
@@ -47,6 +48,7 @@ mod zone;
 #[cfg(test)]
 mod tests;
 
+pub use args::coerce as coerce_args;
 pub use ask::{ASK_WAIT, Questions};
 pub use browser_page::{BrowserPage, NoBrowserPage};
 pub use builtin::builtin_tools;
@@ -55,6 +57,7 @@ pub use describe::{Note, render};
 pub use embed::{EmbedState, Embedder, NoEmbedder};
 pub use fills::{FillInfo, Fills, NoFills, VaultFills};
 pub use gate::{Gate, GateCall, NoGate, Verdict};
+pub use items::{Follow, ItemScan, ItemSender, Items, channel as items_channel};
 pub use machines::{Machines, NoMachines, USE_MACHINE};
 pub use notes::{NOTES_EVENT, notes_text};
 pub use permit::{Permit, PermitCheck, RefuseAll, guarded};

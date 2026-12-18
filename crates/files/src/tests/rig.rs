@@ -73,6 +73,7 @@ impl Rig {
             stop: self.stop_rx.clone(),
             permit: anybot_tools::Permit::unchecked(),
             sees: false,
+            more: None,
         }
     }
 

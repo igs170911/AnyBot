@@ -1,5 +1,6 @@
 //! Whole turns through the real model husky (run by `make check-all`).
 
+mod early_real_tests;
 mod figure_real_tests;
 
 use std::future::Future;
