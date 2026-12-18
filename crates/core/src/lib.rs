@@ -25,6 +25,7 @@ mod rules;
 mod sandbox;
 mod settings;
 pub mod steps;
+pub mod tool_error;
 pub mod ui_surface;
 mod zone;
 

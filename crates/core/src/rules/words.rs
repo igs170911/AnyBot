@@ -55,3 +55,44 @@ pub fn model_says_yes(answer: &str) -> bool {
 
 /// How an answer says that something was not checked (FR-rule-18).
 pub const UNVERIFIED_SAID: &[&str] = &["沒驗證：", "沒驗證:"];
+
+/// Chinese phrases signalling a tool failed due to stale screen/file state.
+pub const ERR_STALE_ZH: &[&str] = &[
+    "畫面變了",
+    "已過期",
+    "已變動",
+    "版本衝突",
+    "不是唯一",
+    "找不到這段文字",
+    "對不上",
+];
+
+/// Chinese phrases signalling a tool was blocked by permission or policy.
+pub const ERR_PERMISSION_ZH: &[&str] =
+    &["被拒絕", "沒有權限", "無權限", "禁止", "不允許", "規則擋"];
+
+/// Chinese phrases signalling a transient timeout or network interruption.
+pub const ERR_TRANSIENT_ZH: &[&str] =
+    &["逾時", "超時", "連線中斷", "連線失敗", "暫時無法", "太頻繁"];
+
+/// Chinese phrases signalling a missing file, tool, bot, machine or element.
+pub const ERR_NOT_FOUND_ZH: &[&str] = &["找不到", "沒有這個", "沒有叫", "不存在"];
+
+/// Chinese phrases signalling invalid or malformed tool arguments.
+pub const ERR_INVALID_ARGS_ZH: &[&str] = &["參數不是合法的", "缺少參數", "需要 bot", "格式不正確"];
+
+#[cfg(test)]
+mod tests {
+    use super::{model_question, model_says_yes, rewrite};
+
+    #[test]
+    fn model_answer_and_rewrite_helpers_match_expected_format() {
+        assert!(model_says_yes("YES"));
+        assert!(model_says_yes("是的"));
+        assert!(model_says_yes("符合條件"));
+        assert!(!model_says_yes("NO"));
+        assert!(rewrite("不可用簡體").contains("不可用簡體"));
+        let (sys, usr) = model_question("c", "a");
+        assert!(sys.contains("YES") && usr.contains("條件：c"));
+    }
+}

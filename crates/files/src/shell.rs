@@ -233,7 +233,12 @@ async fn pipe_result(
         tokio::select! {
             code = ended(&mut exit) => {
                 let text = ended_text(files, ctx, work, code, &job.text()).await;
-                let out = ToolOutput { text, is_error: code != 0, detail: None };
+                let out = ToolOutput {
+                    text,
+                    is_error: code != 0,
+                    detail: None,
+                    error_kind: None,
+                };
                 return Done::Result(out);
             }
             () = tokio::time::sleep_until(deadline) => return timed_out(files, ctx, job, work, secs).await,
@@ -290,6 +295,7 @@ async fn interactive_result(
             text,
             is_error: code != 0,
             detail: None,
+            error_kind: None,
         });
     }
     if files.jobs.running_in_background(ctx.bot_id) >= MAX_BACKGROUND {

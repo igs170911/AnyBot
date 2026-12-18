@@ -10,6 +10,8 @@
 #[cfg(test)]
 mod fixed_tests;
 #[cfg(test)]
+mod fresh_tests;
+#[cfg(test)]
 mod mention_tests;
 #[cfg(test)]
 mod tests;
@@ -48,6 +50,7 @@ impl Tool for AskBot {
             "properties": {
                 "bot": { "type": "string", "description": crate::words::ASK_BOT_NAME },
                 "question": { "type": "string", "description": crate::words::ASK_BOT_QUESTION },
+                "fresh": { "type": "boolean", "description": crate::words::ASK_BOT_FRESH },
             },
             "required": ["bot", "question"],
         })
@@ -194,27 +197,43 @@ impl Agent {
             Err(why) => return Ok(ToolOutput::error(why)),
         };
         let me = bots.iter().find(|b| b.id == ctx.bot_id);
-        let title: String = format!("@{}", me.map_or("?", |b| b.name.as_str()))
-            .chars()
-            .take(40)
-            .collect();
-        let thread = self
-            .db()
-            .asked_thread(target.id, ctx.bot_id, title)
-            .await?
-            .ok_or(crate::error::Error::NotFound)?;
+        let asker_name = me.map_or("?", |b| b.name.as_str());
+        let fresh = args.get("fresh").and_then(Value::as_bool).unwrap_or(false);
+        let thread = if fresh {
+            let first_line = question.lines().next().unwrap_or("").trim();
+            let title: String = format!("@{asker_name}：{first_line}")
+                .chars()
+                .take(40)
+                .collect();
+            self.db()
+                .create_titled_thread(target.id, title)
+                .await?
+                .ok_or(crate::error::Error::NotFound)?
+        } else {
+            let title: String = format!("@{asker_name}").chars().take(40).collect();
+            self.db()
+                .asked_thread(target.id, ctx.bot_id, title)
+                .await?
+                .ok_or(crate::error::Error::NotFound)?
+        };
         let mut link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
+        if fresh {
+            link["fresh"] = json!(true);
+        }
         // the link is there while the Bot works, so the user can open its conversation
         let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
         let call_seq = ctx.emit("tool.progress", &live).await?;
-        let asked_by = json!({
+        let mut asked_by = json!({
             "bot_id": ctx.bot_id,
-            "name": me.map_or("?", |b| b.name.as_str()),
+            "name": asker_name,
             "thread_id": ctx.thread_id,
             "turn_id": ctx.turn_id,
             "seq": call_seq,
             "chain": chain,
         });
+        if fresh {
+            asked_by["fresh"] = json!(true);
+        }
         let (mut ended, mut stop, asked_seq) = self
             .start_asked(&thread, &question, &asked_by, &ctx.call_id)
             .await?;
