@@ -148,7 +148,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "AnyBot 自己的瀏覽器：網頁上的事（查資料、登入、註冊、下單、發文、填表、下載）都用它，照編號操作，不要看截圖猜座標。每個 Bot 有自己的設定檔，登入一次就會留著。";
+pub const BROWSER_DESC: &str = "Bot 內建瀏覽器：網頁登入、填表、操作一律照編號用它（不猜座標）；每個 Bot 有獨立設定檔會保留登入。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {
@@ -158,16 +158,15 @@ pub fn no_element(what: &str, by_id: bool) -> String {
     }
 }
 
-pub const NOTE_READ: &str =
-    "open 會回頁面的文字和每個可操作元素的編號 [n]，之後用 id 指定；每一步回來只說頁面變了什麼。";
+pub const NOTE_READ: &str = "open 回文字與元素編號 [n]，後續以 id 操作並回報變化。";
 
-pub const NOTE_REREAD: &str = "頁面變了就重新 read；不要猜編號。";
+pub const NOTE_REREAD: &str = "頁面變動後重新 read，不猜編號。";
 
-pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
+pub const NOTE_FETCH: &str = "只讀公開網頁文字時優先用 web_fetch。";
 
-pub const NOTE_LOGIN: &str = "需要登入時先用 vault_list 看有沒有存過；有就用 type 帶 secret 和 field 填（你看不到值，不要自己問密碼）。";
+pub const NOTE_LOGIN: &str = "登入先查 vault_list，有存就用 type+secret+field 填入。";
 /// The browser's tab has no window of its own (headless on a Mac): only the card opens it for the person (#670).
-pub const NOTE_HANDOFF: &str = "還沒登入又沒存過、碰到驗證碼（圖片、拼圖、「確認你是真人」）或兩步驟驗證時不要硬試、也不要停下來不說話：用 hand_over_computer，where 寫 browser，instruction 用白話寫要他做什麼，done_when 寫做完後頁面上會出現的字。這個分頁使用者自己看不到，問題卡會在他眼前打開它；他做完你會自動收到新的頁面，接著做；登入會留在設定檔。";
+pub const NOTE_HANDOFF: &str = "未存登入、驗證碼或 2FA 時呼叫 hand_over_computer（where 寫 browser，附 instruction 與 done_when），會替使用者開分頁並於完成後回新頁。";
 
 #[cfg(test)]
 mod tests;
@@ -241,7 +240,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。要登入或在網頁上操作改用 browser。";
+pub const FETCH_DESC: &str = "讀公開網頁文字（不連內部／本機）；需登入或互動改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
@@ -380,7 +379,8 @@ pub fn post_line(when: &str, post: &str, sent: &str) -> String {
     }
 }
 
-pub const SEARCH_DESC: &str = "在網路上搜尋，回傳每筆結果的標題、網址、日期和摘要。要找資料、不知道網址時先用這個，再用 web_fetch 讀你挑的網址，不要憑印象猜網址；讀不到就換另一個結果或 web.archive.org 的存檔，不要一直重試同一個。";
+pub const SEARCH_DESC: &str =
+    "網路搜尋（標題、網址、日期、摘要）；再以 web_fetch 讀選中結果，勿猜網址或重試失效連結。";
 pub const SEARCH_ARG_QUERY: &str = "as typed into a search engine";
 pub const SEARCH_ARG_COUNT: &str = "at most (default 8, max 10)";
 pub const SEARCH_BROWSER: &str = "瀏覽器搜尋頁";

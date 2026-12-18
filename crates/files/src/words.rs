@@ -2,94 +2,63 @@
 
 use anybot_tools::Note;
 
-pub const READ_FILE: &str = "讀一個文字檔，每行前面帶行號。";
+pub const READ_FILE: &str = "讀文字檔（帶行號）。";
 pub const READ_FILE_NOTES: &[Note] = &[
-    Note::plain("相對路徑從工作資料夾算起，~ 是家目錄。"),
     Note::plain(
-        "一次最多讀 2000 行（limit 可以調小）；沒讀完時結尾會寫「要接著讀用 offset=N」，照著再叫一次。",
+        "相對路徑以工作資料夾為準（~ 為家目錄）；最多 2000 行，可用 offset/limit 續讀，行號與 tab 非內容。",
     ),
-    Note::plain("行號和後面的 tab 不是檔案內容。"),
     Note::with(
         &["edit_file"],
-        "改檔案之前先用它看一次；edit_file 的 old_text 照這裡看到的寫，不要帶行號。",
+        "修改前先讀一次，edit_file 的 old_text 勿帶行號。",
     ),
-    Note::with(&["list_dir"], "資料夾不能讀，用 list_dir 看裡面有什麼。"),
-    Note::with(
-        &["search"],
-        "大檔案只要找一段時，先用 search 找到行號，再用 offset 讀那附近。",
-    ),
+    Note::with(&["list_dir"], "列目錄用 list_dir。"),
+    Note::with(&["search"], "大檔先用 search 找行號再以 offset 讀。"),
 ];
-pub const EDIT_FILE: &str =
-    "改一個文字檔：把 old_text 換成 new_text；old_text 留空表示新建，或把整個檔案覆寫成 new_text。";
+pub const EDIT_FILE: &str = "替換文字檔中 old_text 為 new_text（old_text 留空則新建或整檔覆寫）。";
 pub const EDIT_FILE_NOTES: &[Note] = &[
     Note::plain(
-        "old_text 要剛好出現 1 次；出現好幾次時多帶幾行前後文，或設 replace_all: true 全部換掉。",
+        "old_text 須唯一命中（否則多帶前後文或 replace_all: true）；自動保留 CRLF 並建父目錄。",
     ),
     Note::with(
         &["read_file"],
-        "改之前先用 read_file 看過，old_text 照看到的內容一字不差地寫，不要帶行號。",
+        "改前先 read_file，old_text 精準比對且不帶行號。",
     ),
-    Note::plain("Windows 換行（CRLF）的檔案一樣用一般換行寫 old_text，存回去會保留原本的換行。"),
-    Note::plain("成功後會回傳改動前後幾行；需驗證時讀回或跑測試。"),
-    Note::plain("一次改一處；要改好幾處就依序呼叫好幾次。"),
-    Note::plain("相對路徑從工作資料夾算起；新建時資料夾不存在會自動建立。"),
+    Note::plain("成功回傳改動前後幾行；需驗證時讀回或跑測試。"),
 ];
-pub const LIST_DIR: &str = "列出資料夾的內容：資料夾排前面，檔案後面帶大小。";
+pub const LIST_DIR: &str = "列目錄內容（資料夾優先，最多 2000 項）。";
 pub const LIST_DIR_NOTES: &[Note] = &[
-    Note::plain("不給 path 就是工作資料夾；相對路徑從工作資料夾算起。"),
-    Note::plain("最多列 2000 項，太多時列更裡面的資料夾。"),
-    Note::with(
-        &["search"],
-        "要在很多檔案裡找字用 search，不要一個一個資料夾列。",
-    ),
-    Note::with(&["read_file"], "要看檔案內容用 read_file。"),
+    Note::plain("不給 path 則列工作資料夾。"),
+    Note::with(&["search"], "跨檔找字用 search。"),
+    Note::with(&["read_file"], "看檔用 read_file。"),
 ];
-pub const SEARCH: &str = "在檔案裡搜尋文字（正規表示式），回傳「路徑:行號:內容」。";
+pub const SEARCH: &str =
+    "以正則搜尋檔案文字，回「路徑:行號:內容」（略過 .gitignore/.git/二進位）。";
 pub const SEARCH_NOTES: &[Note] = &[
-    Note::plain("不給 path 就搜工作資料夾；glob 只搜符合的檔名，例如 *.rs。"),
-    Note::plain("pattern 是正規表示式：要找 ( [ . * ? 這類字元本身，前面加 \\。"),
-    Note::plain("最多回 2000 行、每行最多 400 字；太多時把 path 或 glob 縮小。"),
-    Note::plain("會略過 .gitignore 裡的檔案、.git 資料夾和二進位檔。"),
-    Note::with(
-        &["read_file"],
-        "找到之後用 read_file 加 offset 讀那附近的完整內容。",
-    ),
+    Note::plain("預設搜工作資料夾，可用 glob 過濾；最多 2000 行。"),
+    Note::plain("正則特殊字元（. * + ? [ ] ( )）須跳脫。"),
+    Note::with(&["read_file"], "命中後用 read_file+offset 讀完整段落。"),
 ];
-pub const SHELL: &str = "用 /bin/sh -c 在工作資料夾執行一行指令，輸入已關閉。";
+pub const SHELL: &str = "於工作資料夾執行 /bin/sh -c 指令（stdin 關閉）。";
 pub const SHELL_NOTES: &[Note] = &[
-    Note::plain("timeout 預設 30 秒、最多 600 秒；跑很久的指令把 timeout 設大，不要在結尾加 &。"),
+    Note::plain("timeout 預設 30 秒（上限 600），勿用 &；支援 {{secret:名}} 與 env 傳入指令密鑰。"),
     Note::with(
         &["terminal"],
-        "超過 timeout 還沒結束會移到背景並給編號，之後用 terminal 加編號看進度或停止。",
+        "逾時轉背景或設 interactive: true 開 PTY 後，用 terminal 編號操作。",
     ),
-    Note::with(
-        &["terminal"],
-        "需要互動的程式（ssh、會問 y/n 的安裝程式）設 interactive: true 開虛擬終端機，再用 terminal 打字。",
-    ),
-    Note::with(
-        &["read_result"],
-        "輸出太長時只給頭尾，中間省略的部分照截斷訊息用 read_result 讀。",
-    ),
-    Note::plain(
-        "指令裡可以寫 {{secret:名稱}} 使用指令密鑰；env 列出要放進環境變數的指令密鑰名稱。",
-    ),
+    Note::with(&["read_result"], "輸出過長遭截斷時用 read_result 讀。"),
     Note::with(
         &["read_file", "edit_file"],
-        "看檔案、改檔案用 read_file 和 edit_file，比 cat、sed 準。",
+        "讀寫檔優先用 read_file／edit_file。",
     ),
 ];
-pub const TERMINAL: &str = "操作移到背景的指令或虛擬終端機。";
+pub const TERMINAL: &str = "操作背景指令或 PTY（screen／type／key／stop／list）。";
 pub const TERMINAL_NOTES: &[Note] = &[
-    Note::plain(
-        "action：screen 看目前畫面、type 打字（換行等於 Enter）、key 按鍵、stop 停止、list 列出背景指令。",
-    ),
-    Note::plain("key 可以是 Enter、Tab、Esc、Up、Down、Left、Right、Backspace、Ctrl-C…"),
-    Note::plain("wait 是等畫面穩定幾秒（預設 4，最多 120）；程式還在跑就過一下再看一次。"),
+    Note::plain("wait 等畫面穩定秒數（預設 4、上限 120）。"),
+    Note::plain("用完的背景指令與伺服器要 stop。"),
     Note::with(
         &["shell"],
-        "id 是 shell 給的編號；只有用 interactive 開的終端機能打字和按鍵。",
+        "id 由 shell 提供；僅 interactive 終端機可 type／key。",
     ),
-    Note::plain("用不到的背景指令要 stop：背景指令有數量上限。"),
 ];
 
 pub const NOT_TEXT: &str = "不是文字檔";
