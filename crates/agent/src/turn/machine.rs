@@ -206,6 +206,11 @@ impl Turn<'_> {
             self.emit("loop.hint", body).await?;
             results.push(Part::Text(n.text));
         }
+        if let Some(n) =
+            super::model_use::budget_note(self.step, self.allowed, self.started.elapsed().as_secs())
+        {
+            results.push(Part::Text(n));
+        }
         if !results.is_empty() {
             self.messages.push(Message {
                 role: Role::User,

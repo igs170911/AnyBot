@@ -11,13 +11,14 @@ pub const OTP_CN: &str = "验证码";
 pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
-pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式和桌面上的瀏覽器。它最慢：有 browser 工具時網頁上的事用 browser；沒有時網頁就在這裡用使用者自己的瀏覽器做（他的登入都在），照編號或名字點，不要看截圖猜座標；能用指令或程式自己的介面做的事不要用它。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼和多了／不見了／變了哪些元件，看得到圖的模型另附新截圖和編號清單（紅白準星是上次落點，沒反應可依準星微調）：照它接著做，不用再 screenshot 確認。有字的按鈕用 name，沒字的用 id，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
-pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
-pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完：填表單把每一格的 type 放進同一個 batch，打不進去的那格會停下；送出可以放最後一步。不要重新整理填到一半的表單，哪一格錯了只重打那一格。expect 寫做完畫面上應該出現的字，沒看到、失敗或換了程式就停下。batch 裡不能切換程式。";
-pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、他沒叫你做又收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。他在對話裡給的帳密、密碼箱裡有的照用；他沒給的密碼不要猜，系統的權限、密碼詢問框（sudo、鑰匙圈）不要替他按。";
-pub const NOTE_OPEN: &str = "開程式或用程式打開檔案一律用 open_app，不要用 shell 開有視窗的程式（會被沙盒擋）。不確定程式名就寫一般名稱（計算機、檔案管理員），會開這台裝的那個。";
-pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（圖上刻度即原圖座標）。";
+pub const DESC: &str = "操作桌面程式與桌面瀏覽器。有 browser 工具時網頁上的事用 browser；沒有時改用使用者自己的瀏覽器做，照編號或名字點，不要看截圖猜座標；能用指令或專用工具時勿用它。";
+pub const NOTE_ORDER: &str = "先 screenshot 看編號；每步會回變化與新圖（紅白準星為上次落點），不用重拍。有字的按鈕用 name，無字用 id，最後才用座標。type 預設整格取代（append 才續打）；選單用 menu，等待用 wait。";
+pub const NOTE_KEYS: &str = "key 與未指定欄位的 type 只送到截圖時最前面的程式，按 ctrl+w／ctrl+q／ctrl+s 前先確認前景程式沒換。";
+pub const NOTE_BATCH: &str = "2～16 步連續操作用 batch 一次做完（不可切程式），失敗或沒出現 expect 就停；表單哪格錯只重打該格。";
+pub const NOTE_HANDOFF: &str = "僅登入、驗證碼、付款、未授權且不可逆步驟用 hand_over_computer（填 instruction、done_when），做完會自動回新畫面。驗證碼一律立刻交出，勿猜勿打；系統權限或密碼框（sudo、鑰匙圈）不要替他按。已有帳密或密碼箱資料直接用。";
+pub const NOTE_OPEN: &str =
+    "開程式或用程式開檔用 open_app（勿用 shell），不確定名稱可寫一般詞（如計算機、檔案管理員）。";
+pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（刻度即原圖座標）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
@@ -412,12 +413,10 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、他沒叫你做又收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面，where 寫 browser；在桌面的程式，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
-pub const HAND_INSTRUCTION: &str =
-    "要使用者做什麼，一句白話，不提工具名稱（例如：搜尋網站跳出驗證，請在右邊打開的頁面完成驗證）";
-pub const HAND_WHERE: &str =
-    "要他做的地方：browser＝你自己的瀏覽器裡的頁面，screen＝桌面；不寫就用你最後操作的那一個";
-pub const HAND_DONE_WHEN: &str = "做完之後頁面或畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
+pub const HAND_DESC: &str = "請使用者親手做一步（僅限登入、驗證碼、付款、未授權且不可逆操作）。先帶到該頁再叫；where=browser 開瀏覽器分頁，screen 開桌面（預設最後操作處），完成後自動回傳新畫面。";
+pub const HAND_INSTRUCTION: &str = "一句白話說明要使用者做什麼（不提工具名）";
+pub const HAND_WHERE: &str = "browser＝Bot 瀏覽器分頁，screen＝桌面（省略則用最後操作處）";
+pub const HAND_DONE_WHEN: &str = "完成後畫面會出現的字（如「訂單已成立」），看到自動續跑";
 pub const HAND_DONE: &str = "我完成了";
 /// What separates the ways a `done_when` says the screen could look ("A或B", "A、B", "A/B").
 pub const DONE_WHEN_OR: &[char] = &['或', '、', '，', ',', '/', '／'];

@@ -96,7 +96,7 @@ use crate::agent::{Active, Agent};
 use crate::looping::{Estimator, LoopSettings, Tracker};
 use anybot_tools::Tool;
 
-use model_use::{model_ref, ms, switch_reason, thinking_of};
+use model_use::{effective_thinking, model_ref, ms, switch_reason};
 pub(crate) use pause::WAIT as PAUSE_WAIT;
 pub(crate) use prompt_log::Logged;
 pub(crate) use start::run;

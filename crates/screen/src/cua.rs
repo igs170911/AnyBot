@@ -17,6 +17,8 @@ use crate::backend::{Error, Result};
 
 /// How long one call may take before the driver counts as stuck.
 const CALL_TIMEOUT: Duration = Duration::from_secs(40);
+/// Most call timings kept in memory when nobody drains them (prevents unbounded growth on a long-running host).
+const MAX_LOG: usize = 256;
 
 /// The identity of the hand's app on a Mac (`hand_service/app.rs` in the server makes it).
 const HOST_BUNDLE_ID: &str = "com.anybot.hand";
@@ -210,10 +212,14 @@ impl Cua {
         let started = std::time::Instant::now();
         let out = self.call_inner(tool, args).await;
         let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        self.log
+        let mut log = self
+            .log
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((tool.to_owned(), ms));
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if log.len() >= MAX_LOG {
+            log.remove(0);
+        }
+        log.push((tool.to_owned(), ms));
         out
     }
 

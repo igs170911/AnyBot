@@ -17,6 +17,8 @@ const MOVED: i32 = 2;
 const LOOK_AGAIN: Duration = Duration::from_millis(120);
 /// How long a pointer seen moving is given to come to rest before the Bot says a person is at it.
 const SETTLE_AGAIN: Duration = Duration::from_millis(400);
+/// Most action timings kept in memory when nobody drains them.
+const MAX_PRESSED: usize = 256;
 
 fn far(a: (i32, i32), b: (i32, i32)) -> bool {
     (a.0 - b.0).abs() > MOVED || (a.1 - b.1).abs() > MOVED
@@ -170,7 +172,11 @@ impl Native {
         let done = self.do_act_now(act).await;
         let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
         let all = started.elapsed();
-        crate::native::lock(&self.pressed).push((ms(guard), ms(all - guard)));
+        let mut pressed = crate::native::lock(&self.pressed);
+        if pressed.len() >= MAX_PRESSED {
+            pressed.remove(0);
+        }
+        pressed.push((ms(guard), ms(all - guard)));
         done
     }
 

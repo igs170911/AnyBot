@@ -28,19 +28,30 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         .unwrap_or(DEFAULT_SECS)
         .clamp(1, MAX_SECS)
         .unsigned_abs();
+    s.ask_look(ctx).await?;
     let started = Instant::now();
     let end = started + Duration::from_secs(secs);
+    let mut stop = ctx.stop.clone();
     let found = loop {
+        if *stop.borrow() {
+            return Err(words::stopped());
+        }
         // looked at without telling the Bot's table: the changes are told against what it knew before the wait
-        let shot = s.shot().await?;
+        let mut shot = s.shot().await?;
+        s.mask_shot(ctx, &mut shot).await;
         if shows(&shot, &want) != gone {
             break true;
         }
         if Instant::now() >= end {
             break false;
         }
-        tokio::time::sleep(EVERY).await;
+        tokio::select! {
+            biased;
+            _ = stop.wait_for(|v| *v) => return Err(words::stopped()),
+            () = tokio::time::sleep(EVERY) => {}
+        }
     };
+    s.ask_look(ctx).await?;
     let what = if found {
         words::waited(&want, gone, started.elapsed().as_millis())
     } else {

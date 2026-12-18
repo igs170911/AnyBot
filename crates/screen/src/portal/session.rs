@@ -142,6 +142,10 @@ async fn play(o: &Open, ops: &[Op]) -> Result<(), String> {
                 r.notify_pointer_axis_discrete(s, Axis::Vertical, n, Default::default())
                     .await
             }
+            Op::ScrollHorizontal(n) => {
+                r.notify_pointer_axis_discrete(s, Axis::Horizontal, n, Default::default())
+                    .await
+            }
             Op::Key(k, down) => {
                 r.notify_keyboard_keysym(s, k, state(down), Default::default())
                     .await

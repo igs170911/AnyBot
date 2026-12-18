@@ -190,6 +190,7 @@ impl Turn<'_> {
             || self.place(name, &mut args).await.is_err()
             || super::place::hand_of(&args).is_some()
             || self.plan_refusal(name, &args).is_some()
+            || self.notes_refusal(name, &args).await?.is_some()
             || self.tracker.may_repeat(name, &head)
             || self.unresolved_may_repeat(tool.kind(), name, &head).await?
         {

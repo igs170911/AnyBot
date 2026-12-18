@@ -191,11 +191,16 @@ pub fn body(req: &Request) -> Value {
         map.insert("system".into(), json!([block]));
     }
     if !req.tools.is_empty() {
-        let tools: Vec<Value> = req
+        let mut tools: Vec<Value> = req
             .tools
             .iter()
             .map(|t| json!({ "name": t.name, "description": t.description, "input_schema": t.parameters }))
             .collect();
+        // mark the last tool definition as a cache breakpoint so the large fixed tool schemas stay cached
+        // even when system prompt sections (memories, skills) change across turns
+        if let Some(last) = tools.last_mut() {
+            last["cache_control"] = json!({ "type": "ephemeral" });
+        }
         map.insert("tools".into(), Value::Array(tools));
     }
     apply_thinking(map, req, wanted);
@@ -247,5 +252,25 @@ mod tests {
             b["messages"][2]["content"][0]["cache_control"]["type"],
             "ephemeral"
         );
+    }
+
+    #[test]
+    fn the_last_tool_definition_carries_a_cache_breakpoint() {
+        let mut r = Request::ask("m", "hi");
+        r.tools = vec![
+            crate::types::Tool {
+                name: "a".into(),
+                description: "first".into(),
+                parameters: serde_json::json!({"type": "object"}),
+            },
+            crate::types::Tool {
+                name: "b".into(),
+                description: "second".into(),
+                parameters: serde_json::json!({"type": "object"}),
+            },
+        ];
+        let b = body(&r);
+        assert!(b["tools"][0].get("cache_control").is_none());
+        assert_eq!(b["tools"][1]["cache_control"]["type"], "ephemeral");
     }
 }

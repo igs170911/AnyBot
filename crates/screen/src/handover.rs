@@ -57,13 +57,28 @@ fn text<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 impl HandOver {
+    /// The local screen to watch and report after handoff: the Bot's own desktop when it has one, else the host's;
+    /// `None` for another machine (whose screen cannot be read here).
+    async fn screen_for(&self, ctx: &ToolContext, at: Place) -> Option<Screen> {
+        let Place::Screen(m) = at else {
+            return None;
+        };
+        if m != anybot_store::HOST_ID {
+            return None;
+        }
+        if let Some(desks) = &self.screen.desks
+            && let Some((desk, _)) = desks.screen_of(ctx.bot_id, ctx.thread_id).await
+        {
+            return Some(desk);
+        }
+        Some(self.screen.clone())
+    }
+
     /// Look at the place until `want` is there. A screen is only watched on this computer: on another
     /// machine the person's button is the only way.
     async fn watch(&self, ctx: ToolContext, at: Place, want: Option<String>) -> String {
-        let watched = match at {
-            Place::Browser => true,
-            Place::Screen(m) => m == anybot_store::HOST_ID,
-        };
+        let local = self.screen_for(&ctx, at).await;
+        let watched = at == Place::Browser || local.is_some();
         let Some(want) = want.filter(|_| watched) else {
             return std::future::pending().await;
         };
@@ -76,9 +91,15 @@ impl HandOver {
                     .text(ctx.thread_id)
                     .await
                     .and_then(|t| on_page(&t, &ways).cloned()),
-                Place::Screen(_) => match self.screen.shot().await {
-                    Ok(shot) => ways.iter().find(|w| shows(&shot, w)).cloned(),
-                    Err(_) => None,
+                Place::Screen(_) => match local.as_ref() {
+                    Some(screen) => match screen.shot().await {
+                        Ok(mut shot) => {
+                            screen.mask_shot(&ctx, &mut shot).await;
+                            ways.iter().find(|w| shows(&shot, w)).cloned()
+                        }
+                        Err(_) => None,
+                    },
+                    None => None,
                 },
             };
             if let Some(seen) = seen {
@@ -127,10 +148,16 @@ impl HandOver {
                 None => ToolOutput::ok(line),
             };
         }
-        match self.screen.look(&ctx).await {
+        let Some(screen) = self.screen_for(&ctx, at).await else {
+            return ToolOutput::ok(line);
+        };
+        if screen.ask_look(&ctx).await.is_err() {
+            return ToolOutput::ok(line);
+        }
+        match screen.look(&ctx).await {
             Ok(seen) => {
-                let cursor = self.screen.backend.cursor();
-                report(&self.screen, &ctx, &seen, &[line], false, cursor, false).await
+                let cursor = screen.backend.cursor();
+                report(&screen, &ctx, &seen, &[line], false, cursor, false).await
             }
             Err(_) => ToolOutput::ok(line),
         }

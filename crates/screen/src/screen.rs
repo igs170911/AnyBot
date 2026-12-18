@@ -379,13 +379,22 @@ impl Screen {
         }
     }
 
-    /// The covered, numbered look at a picture taken a moment ago.
-    pub(crate) async fn see(&self, ctx: &ToolContext, mut shot: Shot) -> Seen {
+    /// Cover sensitive fields (when masking is on) and any captcha before anything reads `shot`.
+    pub(crate) async fn mask_shot(
+        &self,
+        ctx: &ToolContext,
+        shot: &mut Shot,
+    ) -> Option<crate::captcha::Found> {
         if Self::masking(ctx).await {
-            redact::mask(&mut shot);
+            redact::mask(shot);
         }
         // a code only a person may read is covered whatever the setting: the model never solves it (#585)
-        let code = crate::captcha::cover(&mut shot);
+        crate::captcha::cover(shot)
+    }
+
+    /// The covered, numbered look at a picture taken a moment ago.
+    pub(crate) async fn see(&self, ctx: &ToolContext, mut shot: Shot) -> Seen {
+        let code = self.mask_shot(ctx, &mut shot).await;
         let (_, _, scale) = fit(shot.frame.w, shot.frame.h);
         let mut tables = lock(&self.shared.tables);
         let table = tables.entry(ctx.bot_id).or_default();

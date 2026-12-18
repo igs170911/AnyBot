@@ -25,8 +25,10 @@ pub(crate) async fn run(
     let who = voice.map_or(thread.bot_id, |v| v.member.id);
     let base = base_of(agent, thread, voice).await?;
     let (skills, memory) = super::carry::sections(agent, thread, who, voice.is_some()).await?;
-    let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
+    let set = LoopSettings::load(db, agent.tuning(), who)
+        .await
+        .for_model(models.first().map(|m| m.model.as_str()));
     let (tools, bots) = offered(agent, who, voice.is_some()).await?;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let zone = anybot_tools::zone(db).await;

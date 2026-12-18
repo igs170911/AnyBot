@@ -63,6 +63,17 @@ impl Screen {
             .map_err(|why| words::blocked(&why))
     }
 
+    /// Ask the permission gate whether the Bot may look at what is currently in front.
+    pub(crate) async fn ask_look(&self, ctx: &ToolContext) -> Result<(), String> {
+        let front = self.front().await?;
+        let f = Facts {
+            app: front.program,
+            title: front.title,
+            text: String::new(),
+        };
+        self.ask(ctx, "look", &f).await
+    }
+
     /// Ask the gate whether secret `id` of `kind` may be typed where the screen shows `address` (empty when it
     /// cannot be read); `listed` is whether a login lists that site (FR-sec-13 to FR-sec-15).
     pub(crate) async fn ask_fill(

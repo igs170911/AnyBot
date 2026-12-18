@@ -3,7 +3,7 @@
 
 use std::str::FromStr;
 
-use chrono::{Offset, TimeZone, Timelike};
+use chrono::{Datelike, Offset, TimeZone, Timelike};
 use chrono_tz::Tz;
 
 /// One IANA time zone, e.g. `Asia/Taipei`.
@@ -74,6 +74,18 @@ impl Zone {
         self.format(ms, "%Y-%m-%d %H:%M")
     }
 
+    /// `HH:MM` here.
+    pub fn hhmm(&self, ms: i64) -> String {
+        self.format(ms, "%H:%M")
+    }
+
+    /// ISO weekday number here: `1` = Monday through `7` = Sunday.
+    pub fn weekday_num(&self, ms: i64) -> u8 {
+        self.0.timestamp_millis_opt(ms).single().map_or(0, |t| {
+            u8::try_from(t.weekday().number_from_monday()).unwrap_or(0)
+        })
+    }
+
     /// `UTC+08:00` (or `UTC-04:30`) at `ms`.
     pub fn utc_offset(&self, ms: i64) -> String {
         let s = self.offset_secs(ms);
@@ -102,7 +114,10 @@ mod tests {
         let tp = Zone::named("Asia/Taipei").unwrap();
         assert_eq!(tp.date(LATE), "2026-12-07");
         assert_eq!(tp.minute(LATE), "2026-12-07 07:30");
+        assert_eq!(tp.hhmm(LATE), "07:30");
+        assert_eq!(tp.weekday_num(LATE), 1);
         assert_eq!(Zone::UTC.date(LATE), "2026-12-06");
+        assert_eq!(Zone::UTC.weekday_num(LATE), 7);
         assert_eq!(tp.day(LATE), Zone::UTC.day(LATE) + 1);
         assert_eq!(tp.hour(LATE), 7);
         assert_eq!(tp.utc_offset(LATE), "UTC+08:00");

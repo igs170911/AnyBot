@@ -11,7 +11,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use super::host::Hosted;
-use super::{Call, Turn, model_ref, ms, switch_reason, thinking_of};
+use super::{Call, Turn, effective_thinking, model_ref, ms, switch_reason};
 use crate::error::Result;
 use crate::prompt::rejects_images;
 
@@ -191,7 +191,12 @@ impl Turn<'_> {
             model: m.model.clone(),
             messages,
             tools: self.tool_defs(),
-            thinking: thinking_of(&m.thinking),
+            thinking: effective_thinking(
+                &m.thinking,
+                self.mode,
+                self.goal.change || self.goal.bail_pivots > 0,
+                self.step,
+            ),
             // No limit here on purpose (#686): the OpenAI-compatible and Claude
             // adapters cap every call themselves (`OUTPUT_CAP`) and the turn
             // continues an answer cut by it. ACP (external) agents manage

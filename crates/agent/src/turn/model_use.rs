@@ -8,12 +8,37 @@ use anybot_provider::{ErrorKind, Thinking};
 use anybot_store::BotModel;
 use serde_json::{Value, json};
 
+use crate::goal::mode::Mode;
+
 pub(super) fn thinking_of(s: &str) -> Thinking {
     match s {
         "fast" => Thinking::Fast,
         "balanced" => Thinking::Balanced,
         "deep" => Thinking::Deep,
         _ => Thinking::Auto,
+    }
+}
+
+/// Resolve the effective `Thinking` effort for a step: an explicit user choice
+/// (`fast` / `balanced` / `deep`) is always respected; when set to `auto`, the
+/// engine steps effort up dynamically for planning, stuck/pivot recovery, and
+/// multi-step tool chains instead of relying on forceful prompt wording.
+pub(super) fn effective_thinking(
+    configured: &str,
+    mode: Mode,
+    escalating: bool,
+    step: u32,
+) -> Thinking {
+    let explicit = thinking_of(configured);
+    if explicit != Thinking::Auto {
+        return explicit;
+    }
+    if mode == Mode::Plan || escalating {
+        Thinking::Deep
+    } else if matches!(mode, Mode::Goal | Mode::Check) || step >= 2 {
+        Thinking::Balanced
+    } else {
+        Thinking::Auto
     }
 }
 
@@ -37,4 +62,70 @@ pub(super) fn ms(since: Instant) -> u64 {
 
 pub(super) fn model_ref(m: &BotModel) -> Value {
     json!({ "provider_id": m.provider_id, "model": m.model })
+}
+
+/// Optional tail progress reminder when a turn has consumed at least 75% of
+/// its step budget (when the limit is at least 4 steps) or has been running
+/// for 3+ minutes at periodic checkpoints. Returns `None` during normal short
+/// turns so prompts stay uncluttered.
+pub(super) fn budget_note(step: u32, allowed: u32, elapsed_secs: u64) -> Option<String> {
+    let near_steps = allowed >= 4 && u64::from(step) * 4 >= u64::from(allowed) * 3;
+    let long_running = elapsed_secs >= 180 && step.is_multiple_of(5);
+    if near_steps || long_running {
+        Some(crate::words::budget_progress(step, allowed, elapsed_secs))
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn budget_note_stays_quiet_until_near_limit_or_long_checkpoint() {
+        assert!(budget_note(1, 20, 5).is_none());
+        assert!(budget_note(14, 20, 60).is_none());
+        let near = budget_note(15, 20, 45).expect("75% step threshold");
+        assert!(near.contains("15/20") && near.contains("45 秒"), "{near}");
+        assert!(budget_note(4, 100, 200).is_none());
+        let long = budget_note(5, 100, 200).expect("long checkpoint");
+        assert!(long.contains("5/100"), "{long}");
+    }
+
+    #[test]
+    fn effective_thinking_respects_explicit_choice_and_scales_auto_effort() {
+        assert_eq!(
+            effective_thinking("fast", Mode::Plan, true, 5),
+            Thinking::Fast
+        );
+        assert_eq!(
+            effective_thinking("deep", Mode::Plain, false, 1),
+            Thinking::Deep
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Plain, false, 1),
+            Thinking::Auto
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Plain, false, 2),
+            Thinking::Balanced
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Goal, false, 1),
+            Thinking::Balanced
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Check, false, 1),
+            Thinking::Balanced
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Plan, false, 1),
+            Thinking::Deep
+        );
+        assert_eq!(
+            effective_thinking("auto", Mode::Plain, true, 1),
+            Thinking::Deep
+        );
+    }
 }

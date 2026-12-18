@@ -172,14 +172,42 @@ fn is_check(g: &Graph, id: NodeId) -> bool {
 }
 
 /// Add the `steps` of a call, each after the one it names or at the end;
-/// the new cards' numbers go into `touched`.
+/// the new cards' numbers go into `touched`. When `steps` is omitted or empty
+/// and top-level `task` is provided, creates a single Bot step for `who.me` so
+/// simple scheduled automations succeed in one call.
 pub fn add_steps(
     g: &mut Graph,
     v: &Value,
     who: &Who,
     touched: &mut Vec<NodeId>,
 ) -> Result<(), String> {
-    for st in v["steps"].as_array().into_iter().flatten() {
+    let items = v["steps"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if items.is_empty() {
+        let task = txt(v, "task");
+        if !task.is_empty() {
+            let after = layout::end(g);
+            let id = g.next_id();
+            place(
+                g,
+                after,
+                None,
+                false,
+                Node {
+                    id,
+                    x: 0.0,
+                    y: 0.0,
+                    kind: Kind::Bot {
+                        bot: who.me,
+                        task,
+                        files: false,
+                    },
+                },
+            );
+            touched.push(id);
+        }
+        return Ok(());
+    }
+    for st in items {
         let kind = kind_of(st, who)?;
         let after = match st["after"].as_u64() {
             Some(a) if g.node(a).is_some() => a,

@@ -223,11 +223,17 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
 impl Run<'_> {
     /// The words at the end: the program in front, the numbers, and the picture after the last step done.
     async fn finish(self, ctx: &ToolContext) -> Result<ToolOutput, String> {
+        let mut lines = self.lines;
         let seen = match self.last {
             Some(seen) => seen,
-            None => self.s.look(ctx).await?,
+            None => match self.s.ask_look(ctx).await {
+                Ok(()) => self.s.look(ctx).await?,
+                Err(why) => {
+                    lines.push(why);
+                    return Ok(ToolOutput::error(lines.join("\n")));
+                }
+            },
         };
-        let mut lines = self.lines;
         let front = &seen.shot.front;
         lines.push(words::front_now(&front.program, &front.title));
         lines.push(element_lines(&seen));
