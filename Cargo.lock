@@ -141,6 +141,7 @@ version = "0.1.0"
 dependencies = [
  "anybot-core",
  "anybot-provider",
+ "anybot-screen",
  "anybot-store",
  "anybot-tools",
  "proptest",
