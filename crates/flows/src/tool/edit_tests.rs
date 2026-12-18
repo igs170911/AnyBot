@@ -242,3 +242,14 @@ fn a_webhook_trigger_is_named_in_show_and_list() {
     assert!(describe(1, "審稿", &g, &who(), None).contains("#1 觸發：Webhook"));
     assert!(super::describe::list_line(1, "審稿", &g, None).ends_with("· Webhook"));
 }
+
+#[test]
+fn top_level_task_shortcut_creates_a_single_bot_step_when_steps_omitted() {
+    let g = made(&json!({ "task": "每晚整理今日待辦並提醒我" }));
+    assert_eq!(lines(&g), [(1, 2)]);
+    assert!(matches!(
+        &g.node(2).unwrap().kind,
+        Kind::Bot { bot: 1, task, files: false } if task == "每晚整理今日待辦並提醒我"
+    ));
+    assert!(g.check().is_ok());
+}

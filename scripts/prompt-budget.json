@@ -1,6 +1,6 @@
 {
-  "agent_fixed_tokens": 839,
-  "server_fixed_tokens": 6243,
+  "agent_fixed_tokens": 822,
+  "server_fixed_tokens": 6145,
   "raises": [
     {
       "key": "server_fixed_tokens",

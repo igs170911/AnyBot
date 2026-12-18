@@ -7,40 +7,40 @@ use crate::schedule::{Day, Freq, Rule};
 
 /// The tool's description. The argument help below is in English: it costs
 /// a quarter of the tokens and every Bot reads it every turn.
-pub const DESC: &str = "做、看、改、執行使用者的工作流（畫布上連起來的卡片，每一步的結果交給下一步）。要好幾步、好幾個 Bot、中間要判斷或先問過使用者的流程，說「工作流」「流程」「畫布」，或要排程（「每週四 9 點幫我…」＝create 加 schedule 和一張 bot 卡）時用。先 create 一次放好全部步驟，之後 edit 一次改一點並用一句話說改了什麼；改不是你剛做的工作流先 show 拿卡片編號。";
+pub const DESC: &str = "管理自動化與工作流（會出現在「自動化」頁並由系統排程執行）。凡提到定時、每晚／每週幾點、提醒、工作流或畫布一律用此工具：單步排程直接 create + schedule + task；多步則給 steps。修改非剛建的工作流先 show 取編號。";
 
 /// Help of `action`.
-pub const ARG_ACTION: &str = "delete asks the user first and needs id";
+pub const ARG_ACTION: &str = "delete asks first and needs id";
 /// Help of `id`.
-pub const ARG_ID: &str = "the workflow (numbers from list); default: the one changed last";
+pub const ARG_ID: &str = "workflow id (from list); default: latest";
+/// Help of `task`.
+pub const ARG_TASK: &str = "shortcut for one bot step when steps is omitted";
 /// Help of `steps`.
-pub const ARG_STEPS: &str = "create: the steps after the trigger, in order; edit: steps to add";
+pub const ARG_STEPS: &str = "ordered steps after trigger (create/edit)";
 /// Help of a step's `kind`.
-pub const ARG_KIND: &str = "prompt: text passed on; material: files; bot: Bot `bot` (empty = you) does task with its tools (hand_files: hands back files); model: asks a model, no tools (prompt, system, model, provider; empty = yours); check: bot judges condition, exits yes/no; approve: waits for the user (prompt: the question); output: to bot's chat, notify, save as a file; {結果} in text = the previous result's first line";
+pub const ARG_KIND: &str = "prompt(text); material(files); bot(bot,task,hand_files); model(prompt,system,model,provider); check(bot,condition→yes/no); approve(prompt); output(bot,notify,save,text; {結果}=prev line)";
 /// Help of a step's `after`.
-pub const ARG_AFTER: &str =
-    "edit: insert after step n (1 = trigger); default: at the end. New steps chain";
+pub const ARG_AFTER: &str = "edit: insert after step n (1=trigger)";
 /// Help of a step's `port`.
-pub const ARG_PORT: &str = "exit of a check";
+pub const ARG_PORT: &str = "check exit";
 /// Help of a step's `branch`.
-pub const ARG_BRANCH: &str =
-    "edit: run beside after's next step (in parallel) instead of in between";
+pub const ARG_BRANCH: &str = "edit: parallel branch beside after's next";
 /// Help of `change`.
-pub const ARG_CHANGE: &str = "edit: {step: n, ...the step fields to change}";
+pub const ARG_CHANGE: &str = "edit: {step: n, ...fields}";
 /// Help of `remove`.
-pub const ARG_REMOVE: &str = "edit: steps or notes to remove; their neighbours are joined";
+pub const ARG_REMOVE: &str = "edit: step/note ids to remove";
 /// Help of `connect`.
-pub const ARG_CONNECT: &str = "edit: lines [from, to], from a check [from, to, \"yes\"|\"no\"]";
+pub const ARG_CONNECT: &str = "edit: [from, to] or [from, to, \"yes\"|\"no\"]";
 /// Help of `disconnect`.
-pub const ARG_DISCONNECT: &str = "edit: lines [from, to] to remove";
+pub const ARG_DISCONNECT: &str = "edit: [from, to] lines to remove";
 /// Help of `notes`.
-pub const ARG_NOTES: &str = "sticky notes for people, never run; near: beside step n";
+pub const ARG_NOTES: &str = "sticky notes (near: step n)";
 /// Help of `tidy`.
-pub const ARG_TIDY: &str = "edit: lay the steps out again (only when asked)";
+pub const ARG_TIDY: &str = "edit: re-layout (only when asked)";
 /// Help of `schedule`.
-pub const ARG_SCHEDULE: &str = "timed trigger: once (date, time), minutes (every >= 5), hours, days, weeks (days: mo..su), months (day, or nth {week: 1-4|-1, day}), years (month, day); every = interval; time HH:MM local";
+pub const ARG_SCHEDULE: &str = "timed trigger (local clock; minutes every>=5; nth.week 1-4|-1)";
 /// Help of `manual_only`.
-pub const ARG_MANUAL: &str = "edit: drop the schedule, run only by hand";
+pub const ARG_MANUAL: &str = "edit: drop schedule";
 
 /// A workflow's name when none is given.
 pub const UNTITLED: &str = "未命名工作流";

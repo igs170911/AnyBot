@@ -281,3 +281,11 @@ async fn an_older_bot_gets_the_screen_rules_once_and_loses_the_ask_everything_ru
     }
     assert_eq!(screen_rules(&db.gate_rules(7).await.unwrap()), want);
 }
+
+#[tokio::test]
+async fn new_bot_default_harmless_rules_include_workflow_and_page() {
+    let db = Db::open(&temp_dir("gate-harmless-builtin")).unwrap();
+    let rules = db.gate_rules(42).await.unwrap();
+    assert_eq!(targets(&rules, "workflow"), 1);
+    assert_eq!(targets(&rules, "page"), 1);
+}

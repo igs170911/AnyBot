@@ -24,11 +24,26 @@ fn step() -> Value {
 }
 
 fn schedule() -> Value {
+    let day_enum = json!({ "type": "string", "enum": ["mo", "tu", "we", "th", "fr", "sa", "su"] });
     json!({
         "type": "object",
         "description": w::ARG_SCHEDULE,
         "properties": {
             "freq": { "type": "string", "enum": ["once", "minutes", "hours", "days", "weeks", "months", "years"] },
+            "every": { "type": "integer" },
+            "time": { "type": "string", "description": "HH:MM local" },
+            "date": { "type": "string", "description": "YYYY-MM-DD (once)" },
+            "days": { "type": "array", "items": day_enum },
+            "day": { "type": "integer" },
+            "nth": {
+                "type": "object",
+                "properties": {
+                    "week": { "type": "integer" },
+                    "day": day_enum,
+                },
+                "required": ["week", "day"],
+            },
+            "month": { "type": "integer" },
         },
         "required": ["freq"],
     })
@@ -44,6 +59,7 @@ pub fn schema() -> Value {
             "action": { "type": "string", "enum": ["list", "show", "create", "edit", "run", "stop", "delete"], "description": w::ARG_ACTION },
             "id": { "type": "integer", "description": w::ARG_ID },
             "name": { "type": "string" },
+            "task": { "type": "string", "description": w::ARG_TASK },
             "schedule": schedule(),
             "manual_only": { "type": "boolean", "description": w::ARG_MANUAL },
             "steps": { "type": "array", "items": step(), "description": w::ARG_STEPS },
@@ -83,5 +99,17 @@ mod tests {
             );
         }
         assert_eq!(s["required"], serde_json::json!(["action"]));
+    }
+
+    #[test]
+    fn the_schedule_schema_declares_every_rule_field_and_top_level_task() {
+        let s = super::schema();
+        assert!(s["properties"]["task"].is_object());
+        let sched = &s["properties"]["schedule"]["properties"];
+        for f in [
+            "freq", "every", "time", "date", "days", "day", "nth", "month",
+        ] {
+            assert!(sched[f].is_object(), "missing schedule.{f}");
+        }
     }
 }
