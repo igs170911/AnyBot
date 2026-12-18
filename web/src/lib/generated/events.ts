@@ -75,7 +75,7 @@ export type WorkNotesBody = { text: string };
 /** `context.collapsed` (v1): long tool results before a point are folded */
 export type ContextCollapsedBody = { before_seq: number };
 /** `context.summary` (v1): everything before a point was summarised */
-export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_user: string[]; state: string | null; manual?: boolean | null };
+export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_user: string[]; state: string | null; manual?: boolean | null; usage?: Record<string, unknown> | null };
 /** `goal.verdict` (v1): the independent check of a goal or of /check: passed or not, and what is missing */
 export type GoalVerdictBody = { scope: "goal" | "check"; passed: boolean; gaps: string[]; round: number; needs_person?: boolean | null; unclear?: boolean | null };
 /** `mcp.app_call` (v1): the screen of an MCP App in the chat called a tool of its server (the person said yes when it changes things) */

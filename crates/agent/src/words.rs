@@ -253,6 +253,14 @@ pub fn work_notes(notes: &str) -> String {
     format!("你的工作筆記（原文，用 work_notes 更新）：\n{notes}")
 }
 
+/// Unverified changes of the current turn preserved across a summary (`INV-ctx-4`).
+pub fn open_changes_note(targets: &[String]) -> String {
+    format!(
+        "本輪已修改但尚未回頭驗證的對象：{}（回答前請先確認結果）。",
+        targets.join("、")
+    )
+}
+
 /// Told after a crash cut the last turn short (FR-loop-18).
 pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
     let mut t =
