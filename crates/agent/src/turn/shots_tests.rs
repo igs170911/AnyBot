@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 
-use crate::prompt::shots::{DROPPED, KEEP};
+use crate::prompt::shots::{DROPPED, KEEP, PRUNE_AT};
 use crate::test_support::build;
 use crate::test_support::scripted::{Probe, Reply, Scripted, results_in};
 use anybot_provider::Part;
@@ -29,7 +29,7 @@ async fn each_screenshot_goes_to_the_model_and_only_the_newest_stay() {
             json!({"kind": "file", "file": {"id": id, "mime": "image/png", "name": "screen.png"}}),
         )
     });
-    let rounds = KEEP + 2;
+    let rounds = PRUNE_AT;
     let gw = Scripted::new(move |r| {
         let n = results_in(r);
         if n < rounds {
@@ -61,7 +61,15 @@ async fn each_screenshot_goes_to_the_model_and_only_the_newest_stay() {
     let first = steps[1].messages.last().unwrap();
     assert!(matches!(first.content[0], Part::ToolResult { .. }));
     assert!(matches!(&first.content[1], Part::Image { data, .. } if data == &[137, 80, 78, 71]));
-    // at the end only the newest few pictures are there; the older ones are a line
+    // between KEEP and PRUNE_AT - 1, earlier tool messages stay an exact prefix (preserves prompt cache)
+    let before_batch = &steps[KEEP + 1].messages;
+    let next_before_batch = &steps[KEEP + 2].messages;
+    assert_eq!(
+        before_batch[..],
+        next_before_batch[..before_batch.len()],
+        "prompt prefix stays intact between batch screenshot prunes"
+    );
+    // at the end (once PRUNE_AT is reached) only the newest KEEP pictures stay; older ones become a line
     let all: Vec<Part> = steps
         .last()
         .unwrap()

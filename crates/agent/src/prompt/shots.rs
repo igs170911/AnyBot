@@ -10,8 +10,10 @@ use serde_json::Value;
 use super::attach::Files;
 use crate::error::Result;
 
-/// How many of the newest pictures the model is given.
+/// How many of the newest pictures the model is given after a batch prune.
 pub(crate) const KEEP: usize = 3;
+/// High-water mark that triggers batch pruning (keeps prefix cache stable between prunes).
+pub(crate) const PRUNE_AT: usize = KEEP + 3;
 
 /// The name of a picture part that came from a tool (so only those are ever dropped).
 const PREFIX: &str = "shot:";
@@ -143,9 +145,18 @@ pub(crate) fn picture(id: &str, mime: &str, data: Vec<u8>, read: bool) -> Part {
     }
 }
 
-/// Keep only the newest `KEEP` tool pictures of `messages`; the older ones become a line.
+/// Keep tool pictures in batches to preserve the prompt prefix cache: nothing is rewritten until
+/// at least [`PRUNE_AT`] tool pictures accumulate, then older ones are dropped down to [`KEEP`].
 /// Pictures the person sent stay.
 pub(crate) fn prune(messages: &mut [Message]) {
+    let total = messages
+        .iter()
+        .flat_map(|m| &m.content)
+        .filter(|p| matches!(p, Part::Image { name, .. } if name.starts_with(PREFIX)))
+        .count();
+    if total < PRUNE_AT {
+        return;
+    }
     let mut seen = 0;
     for m in messages.iter_mut().rev() {
         for p in m.content.iter_mut().rev() {
@@ -234,25 +245,35 @@ mod tests {
 
     // FR-scr-1
     #[test]
-    fn older_tool_pictures_are_dropped_and_the_persons_stay() {
+    fn older_tool_pictures_are_dropped_in_batches_and_the_persons_stay() {
         let person = Part::Image {
             name: "photo.png".into(),
             mime: "image/png".into(),
             data: vec![0],
         };
-        let mut messages: Vec<Message> = (0..5)
+        let mut messages: Vec<Message> = (0..PRUNE_AT)
             .map(|i| Message {
                 role: Role::User,
                 content: vec![picture(&i.to_string(), "image/png", vec![0], false)],
             })
             .collect();
         messages[0].content.push(person);
+        // below the high-water mark, nothing in the prefix is rewritten (protects prompt cache)
+        let mut few = messages[..PRUNE_AT - 1].to_vec();
+        prune(&mut few);
+        assert!(
+            few.iter()
+                .all(|m| matches!(m.content[0], Part::Image { .. }))
+        );
+
+        // once PRUNE_AT is reached, older tool shots collapse down to KEEP while person's image stays
         prune(&mut messages);
         let kept: Vec<bool> = messages
             .iter()
             .map(|m| matches!(m.content[0], Part::Image { .. }))
             .collect();
-        assert_eq!(kept, [false, false, true, true, true]);
+        let expected: Vec<bool> = (0..PRUNE_AT).map(|i| i >= PRUNE_AT - KEEP).collect();
+        assert_eq!(kept, expected);
         assert!(matches!(&messages[0].content[1], Part::Image { name, .. } if name == "photo.png"));
     }
 }
