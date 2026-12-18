@@ -47,6 +47,33 @@ describe("loop events", () => {
     expect(bot(s).steps?.[0]?.result).toBe("結果");
   });
 
+  it("shows the whole arguments of a call that was started while it was written, once its step is written", () => {
+    const part = { action: "batch", steps: [{ n: 1 }] };
+    const whole = { action: "batch", steps: [{ n: 1 }, { n: 2 }] };
+    const early = [
+      start(),
+      ev("tool.call", { id: "a", name: "t", args: part, partial: true }),
+      ev("tool.started", { id: "a" }),
+    ];
+    expect(bot(run(early)).steps?.[0]?.args).toEqual(part);
+    const s = run([
+      ...early,
+      ev("step.model", {
+        step: 1,
+        text: "",
+        calls: [{ id: "a", name: "t", args: whole }],
+      }),
+      ev("tool.finished", {
+        id: "a",
+        outcome: "done",
+        text: "ok",
+        duration_ms: 1,
+      }),
+    ]);
+    expect(bot(s).steps?.[0]?.args).toEqual(whole);
+    expect(bot(s).steps).toHaveLength(1);
+  });
+
   it("shows the limit card until it is answered", () => {
     const paused = run([
       start(),

@@ -332,3 +332,29 @@ fn the_latest_check_of_the_goal_is_the_turns_verdict() {
     assert_eq!(got.gaps, ["要登入"]);
     assert!(view(Vec::new()).verdict.is_none());
 }
+
+#[test]
+fn a_call_started_while_written_shows_its_whole_arguments_once_its_step_is_written() {
+    let part = json!({"action": "batch", "steps": [{"n": 1}]});
+    let whole = json!({"action": "batch", "steps": [{"n": 1}, {"n": 2}]});
+    let early = vec![
+        (
+            "tool.call",
+            json!({"id": "a", "name": "t", "args": part, "partial": true}),
+        ),
+        ("tool.started", json!({"id": "a"})),
+    ];
+    assert_eq!(step(&view(early.clone()), "a").args, part);
+    let mut all = early;
+    all.push((
+        "step.model",
+        json!({"step": 1, "text": "", "calls": [{"id": "a", "name": "t", "args": whole}]}),
+    ));
+    all.push((
+        "tool.finished",
+        json!({"id": "a", "outcome": "done", "text": "ok", "duration_ms": 1}),
+    ));
+    let v = view(all);
+    assert_eq!(v.steps.len(), 1);
+    assert_eq!(step(&v, "a").args, whole);
+}
