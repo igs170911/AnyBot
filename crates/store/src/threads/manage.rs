@@ -119,6 +119,31 @@ impl Db {
         self.write(move |conn| insert_thread(conn, bot_id)).await
     }
 
+    /// A new, independent thread for `bot_id` with an initial custom title
+    /// (trimmed, single-line, capped at `MAX_TITLE_CHARS`). Leaves `asked_by_bot`
+    /// unset so it never collides with [`Self::asked_thread`] (`INV-ask-1`).
+    pub async fn create_titled_thread(&self, bot_id: i64, title: String) -> Result<Option<Thread>> {
+        let single_line: String = title
+            .replace(['\r', '\n'], " ")
+            .trim()
+            .chars()
+            .take(MAX_TITLE_CHARS)
+            .collect();
+        self.write(move |conn| {
+            let Some(t) = insert_thread(conn, bot_id)? else {
+                return Ok(None);
+            };
+            if !single_line.is_empty() {
+                conn.execute(
+                    "UPDATE threads SET title_custom = ?1 WHERE id = ?2",
+                    params![single_line, t.id],
+                )?;
+            }
+            load(conn, t.id)
+        })
+        .await
+    }
+
     /// A new thread whose history is `source`'s messages up to and including
     /// `seq`. The source is untouched. `None` if the source does not exist,
     /// is deleted, or has no such event.

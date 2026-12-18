@@ -346,8 +346,7 @@ impl Turn<'_> {
         } else {
             "done"
         };
-        self.finished_ran(&call, outcome, &out.text, out.detail, run.began)
-            .await?;
+        self.finished_output(&call, outcome, out, run.began).await?;
         Ok(())
     }
 
@@ -395,8 +394,7 @@ impl Turn<'_> {
         } else {
             "done"
         };
-        self.finished_ran(call, outcome, &out.text, out.detail, run.began)
-            .await
+        self.finished_output(call, outcome, out, run.began).await
     }
 
     /// A call started early that no step ran (the user pressed stop in between): it ends as stopped.

@@ -257,3 +257,39 @@ async fn a_bot_keeps_one_conversation_per_asker_until_it_is_deleted() {
             .is_none()
     );
 }
+
+// INV-ask-1
+#[tokio::test]
+async fn create_titled_thread_makes_isolated_threads_without_touching_asked_thread() {
+    let db = Db::open(&temp_dir("titled-thread")).unwrap();
+    let (a, b) = (bot(&db, "甲").await, bot(&db, "乙").await);
+    let iso1 = db
+        .create_titled_thread(b, "@甲：查第一件事\n第二行".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let iso2 = db
+        .create_titled_thread(b, "@甲：查第二件事".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(iso1.id, iso2.id);
+    assert_eq!(iso1.title(), "@甲：查第一件事 第二行");
+    let shared = db.asked_thread(b, a, "@甲".into()).await.unwrap().unwrap();
+    assert_ne!(shared.id, iso1.id);
+    assert_ne!(shared.id, iso2.id);
+    assert_eq!(
+        db.asked_thread(b, a, "@甲".into())
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        shared.id
+    );
+    assert!(
+        db.create_titled_thread(9999, "x".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

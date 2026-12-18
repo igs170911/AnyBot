@@ -114,12 +114,42 @@ pub fn hint_teach(text: &str) -> String {
 pub const NUDGE_SAME_CALL: &str = "【提醒】你好像在原地打轉：同樣的呼叫、同樣的參數連續做了好幾次。先想想為什麼沒有進展，換個做法。";
 pub const NUDGE_SAME_ERROR: &str =
     "【提醒】同一種錯誤連續出現好幾次。先想想原因，換個做法，不要用同樣的方式重試。";
+pub const NUDGE_PERMISSION_DENIED: &str = "【提醒】操作連續因權限規則被拒。不要再微調參數硬試這個受限資源，改走允許範圍內的做法，或向使用者說明受限處。";
 pub const STUCK_CHANGE: &str = "【換方法】同一件事已經連續做了好幾次，結果都一樣。現在一定要換一個方法（換編號或改用名字、換按鍵、換工具、換一條路線，或先看清楚畫面再做）；同樣的呼叫不會再執行。換了還是不行才請使用者幫忙。";
 pub const STUCK_OSCILLATING: &str = "【換方法】你在兩個動作之間來回打轉卻沒有進展。不要再重複這組循環，先想清楚卡住的根本原因，換一條完全不同的路線（換工具、改用鍵盤快捷鍵或指令、先查狀態再動手）。";
-pub fn stuck_errors_change(recent: &[String]) -> String {
+pub fn error_recovery_guidance(kind: anybot_core::tool_error::ToolErrorKind) -> &'static str {
+    use anybot_core::tool_error::ToolErrorKind;
+    match kind {
+        ToolErrorKind::PermissionDenied => {
+            "這是權限阻擋：停止重複呼叫受限操作，改用允許範圍內的替代路徑，或直接向使用者說明需要哪個權限。"
+        }
+        ToolErrorKind::InvalidArgs => {
+            "這是參數格式或欄位錯誤：對照工具定義修正欄位名稱、型別與必填項再呼叫，不要盲目換工具。"
+        }
+        ToolErrorKind::NotFound => {
+            "這是目標不存在：先列出目錄、搜尋或重新確認正確的路徑、檔名、元件名或對象名稱，不要猜測。"
+        }
+        ToolErrorKind::StaleState => {
+            "這是畫面或檔案狀態已過期：先重新讀取檔案或重新截圖取得最新內容與元件編號，再決定下一步。"
+        }
+        ToolErrorKind::Transient => {
+            "這是暫時性逾時或連線異常：檢查目標服務與條件、縮減單次範圍或改換其他做法，不要無限空轉重試。"
+        }
+        ToolErrorKind::ExecutionFailed => {
+            "從錯誤輸出找出根本原因，換一種完全不同的做法或工具做到成功。"
+        }
+    }
+}
+pub fn stuck_errors_change(
+    recent: &[String],
+    kind: Option<anybot_core::tool_error::ToolErrorKind>,
+) -> String {
     let list = recent.join("；");
+    let advice = kind
+        .map(error_recovery_guidance)
+        .unwrap_or("先從錯誤訊息找出根本原因，換一種完全不同的做法或工具做到成功");
     format!(
-        "【換方法】連續多次呼叫都失敗（{list}）。不要再微調同樣的參數重試，先從錯誤訊息找出根本原因，換一種完全不同的做法或工具做到成功；只有真的需要使用者本人處理（登入、驗證碼、付款、沒給的帳密）才停下來。"
+        "【換方法】連續多次呼叫都失敗（{list}）。不要再微調同樣的參數重試，{advice}；只有真的需要使用者本人處理（登入、驗證碼、付款、沒給的帳密）才停下來。"
     )
 }
 pub const GO_ON_BAIL_PIVOT: &str = "【先換方法再試】你剛才遇到困難就準備停下來或交給使用者。除非這件事真的只有使用者能做（登入、驗證碼、付款、沒給的帳密），否則不要輕易放棄：先用一兩句話想清楚剛才為什麼走不通，換一種完全不同的工具或路線做到成功並驗證結果。";
@@ -287,6 +317,8 @@ pub fn bots_section(lines: &str) -> String {
 }
 pub const ASK_BOT_NAME: &str = "要找的 Bot 的名字";
 pub const ASK_BOT_QUESTION: &str = "要它做的事或問題，連它需要的背景一起寫";
+pub const ASK_BOT_FRESH: &str =
+    "設為 true 時開全新獨立對話執行此子任務，不帶上次委派的脈絡；預設 false 延續共用對話";
 pub const ASK_BOT_NEEDS: &str = "ask_bot 需要 bot（名字）和 question（要它做的事）";
 pub fn ask_no_such_bot(name: &str, names: &[String]) -> String {
     if names.is_empty() {

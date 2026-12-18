@@ -1,6 +1,7 @@
 //! Telling when the Bot is going round in circles (FR-loop-9), and what to
 //! ask the model when it is.
 
+use anybot_core::tool_error::{ToolErrorKind, classify};
 use anybot_provider::{Message, Request, Role, Thinking};
 use serde_json::Value;
 
@@ -12,6 +13,8 @@ pub(crate) struct Tracker {
     /// only reads.
     calls: Vec<(String, bool)>,
     errors: Vec<String>,
+    /// Classified error kinds corresponding to `errors`.
+    error_kinds: Vec<ToolErrorKind>,
     /// Consecutive failed calls regardless of whether their error messages match.
     any_errors: usize,
     /// The model was already told about the repeats going on now.
@@ -64,6 +67,7 @@ impl Tracker {
             n: n.max(2),
             calls: Vec::new(),
             errors: Vec::new(),
+            error_kinds: Vec::new(),
             any_errors: 0,
             nudged: false,
             changed: false,
@@ -109,12 +113,17 @@ impl Tracker {
         Some(Stuck::Change(why))
     }
 
+    /// Most recent structured error category when the recent failures share a clear signal.
+    pub(crate) fn dominant_error_kind(&self) -> Option<ToolErrorKind> {
+        self.error_kinds.last().copied()
+    }
+
     /// Specific pivot guidance for the detected stuck condition.
     pub(crate) fn change_hint(&self, why: &'static str) -> String {
         match why {
             "stuck_oscillating" => crate::words::STUCK_OSCILLATING.to_owned(),
-            "stuck_consecutive_errors" if !self.errors.is_empty() => {
-                crate::words::stuck_errors_change(&self.errors)
+            "stuck_consecutive_errors" | "stuck_same_error" if !self.errors.is_empty() => {
+                crate::words::stuck_errors_change(&self.errors, self.dominant_error_kind())
             }
             _ => crate::words::STUCK_CHANGE.to_owned(),
         }
@@ -123,15 +132,30 @@ impl Tracker {
     /// One call and what came of it: `error` is the failure text, if it
     /// failed; `read` says the tool only reads (files, a search).
     pub(crate) fn record(&mut self, name: &str, args: &str, error: Option<&str>, read: bool) {
+        self.record_classified(name, args, error, None, read);
+    }
+
+    /// Like [`Self::record`], carrying an optional pre-classified [`ToolErrorKind`].
+    pub(crate) fn record_classified(
+        &mut self,
+        name: &str,
+        args: &str,
+        error: Option<&str>,
+        kind: Option<ToolErrorKind>,
+        read: bool,
+    ) {
         self.calls
             .push((format!("{name}\u{0}{}", canonical(args)), read));
         match error {
             Some(e) => {
+                let k = kind.unwrap_or_else(|| classify("failed", e));
                 self.errors.push(format!("{name}: {}", first_line(e)));
+                self.error_kinds.push(k);
                 self.any_errors += 1;
             }
             None => {
                 self.errors.clear();
+                self.error_kinds.clear();
                 self.any_errors = 0;
             }
         }
@@ -142,6 +166,9 @@ impl Tracker {
         let keep_errors = self.n.saturating_add(1);
         if self.errors.len() > keep_errors {
             self.errors.remove(0);
+        }
+        if self.error_kinds.len() > keep_errors {
+            self.error_kinds.remove(0);
         }
         if run(&self.calls) < 2 && !self.oscillating() && self.any_errors < 2 {
             self.nudged = false;
@@ -190,8 +217,12 @@ impl Tracker {
         }
         let read = self.calls.last().is_some_and(|c| c.1);
         let at = if read { 2 } else { (self.n - 1).max(2) };
+        let repeated_denied = self.error_kinds.last() == Some(&ToolErrorKind::PermissionDenied)
+            && run(&self.error_kinds) >= 2;
         let said = if run(&self.calls) >= at {
             crate::words::NUDGE_SAME_CALL
+        } else if repeated_denied {
+            crate::words::NUDGE_PERMISSION_DENIED
         } else if run(&self.errors) >= (self.n - 1).max(2) {
             crate::words::NUDGE_SAME_ERROR
         } else {
@@ -205,6 +236,7 @@ impl Tracker {
     pub(crate) fn reset(&mut self) {
         self.calls.clear();
         self.errors.clear();
+        self.error_kinds.clear();
         self.any_errors = 0;
         self.nudged = false;
         self.changed = false;
@@ -296,135 +328,4 @@ pub(crate) fn hint_for(method: Option<(usize, &str)>, teach: Option<&str>) -> St
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Stuck, Tracker};
-
-    // INV-early-3
-    #[test]
-    fn a_call_being_written_may_repeat_only_the_newest_call_that_goes_the_same_way() {
-        let mut t = Tracker::new(3);
-        let partial = serde_json::json!({ "action": "batch", "steps": [{ "n": 1 }] });
-        assert!(!t.may_repeat("computer", &partial));
-        t.record("computer", r#"{"action":"screenshot"}"#, None, false);
-        assert!(!t.may_repeat("computer", &partial));
-        t.record(
-            "computer",
-            r#"{"steps":[{"n":1},{"n":2}],"action":"batch"}"#,
-            None,
-            false,
-        );
-        assert!(t.may_repeat("computer", &partial));
-        assert!(!t.may_repeat("other", &partial));
-    }
-
-    // FR-loop-9
-    #[test]
-    fn the_same_call_in_another_key_order_counts_as_the_same() {
-        let mut t = Tracker::new(3);
-        t.record("shell", r#"{"a":1,"b":{"x":1,"y":2}}"#, None, false);
-        t.record("shell", r#"{"b":{"y":2,"x":1},"a":1}"#, None, false);
-        assert!(t.nudge().is_some(), "two in a row: a reminder first");
-        assert!(t.nudge().is_none(), "only once");
-        assert!(t.stuck().is_none());
-        t.record("shell", r#"{"a":1,"b":{"x":1,"y":2}}"#, None, false);
-        assert_eq!(t.stuck(), Some("stuck_same_call"));
-    }
-
-    #[test]
-    fn reads_are_reminded_sooner_than_other_calls() {
-        let mut t = Tracker::new(5);
-        t.record("shell", "{}", None, false);
-        t.record("shell", "{}", None, false);
-        t.record("shell", "{}", None, false);
-        assert!(t.nudge().is_none());
-        t.record("shell", "{}", None, false);
-        assert!(t.nudge().is_some());
-        let mut r = Tracker::new(5);
-        r.record("read_file", "{}", None, true);
-        r.record("read_file", "{}", None, true);
-        assert!(r.nudge().is_some());
-    }
-
-    #[test]
-    fn a_new_run_of_repeats_is_reminded_again() {
-        let mut t = Tracker::new(3);
-        t.record("a", "{}", Some("boom"), false);
-        t.record("b", "{}", Some("boom"), false);
-        assert!(t.nudge().is_none(), "different tools: not the same error");
-        t.record("b", "{\"x\":1}", Some("boom"), false);
-        assert_eq!(t.nudge(), Some(crate::words::NUDGE_SAME_ERROR));
-        t.record("c", "{}", None, false);
-        t.record("d", "{}", None, false);
-        t.record("d", "{}", None, false);
-        assert_eq!(t.nudge(), Some(crate::words::NUDGE_SAME_CALL));
-    }
-
-    // FR-loop-9
-    #[test]
-    fn stuck_means_change_the_way_first_and_the_person_only_after_that() {
-        let mut t = Tracker::new(3);
-        for _ in 0..3 {
-            t.record("computer", r#"{"action":"click","id":4}"#, None, false);
-        }
-        assert!(t.refuses("computer", r#"{"id":4,"action":"click"}"#));
-        assert!(!t.refuses("computer", r#"{"action":"click","id":5}"#));
-        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_same_call")));
-        // the same again (refused, so an error now): the person is asked
-        t.record(
-            "computer",
-            r#"{"action":"click","id":4}"#,
-            Some("refused"),
-            false,
-        );
-        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_same_call")));
-        // another way breaks the run: the next time it is a change of way again
-        t.record("computer", r#"{"action":"key","key":"Tab"}"#, None, false);
-        assert_eq!(t.verdict(), None);
-        for _ in 0..3 {
-            t.record("shell", "{}", None, false);
-        }
-        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_same_call")));
-    }
-
-    // FR-loop-9
-    #[test]
-    fn consecutive_different_errors_trigger_change_before_asking_the_person() {
-        let mut t = Tracker::new(3);
-        t.record("computer", r#"{"name":"A"}"#, Some("not found: A"), false);
-        t.record("computer", r#"{"name":"B"}"#, Some("not found: B"), false);
-        t.record("computer", r#"{"name":"C"}"#, Some("not found: C"), false);
-        assert_eq!(t.verdict(), None);
-        t.record("computer", r#"{"name":"D"}"#, Some("not found: D"), false);
-        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_consecutive_errors")));
-        let hint = t.change_hint("stuck_consecutive_errors");
-        assert!(hint.contains("not found: A") && hint.contains("not found: D"));
-        // another error without recovery asks the person
-        t.record("computer", r#"{"name":"E"}"#, Some("not found: E"), false);
-        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_consecutive_errors")));
-        // a successful call resets consecutive error tracking
-        t.record("computer", r#"{"action":"key","key":"F2"}"#, None, false);
-        assert_eq!(t.verdict(), None);
-    }
-
-    // FR-loop-9
-    #[test]
-    fn oscillating_between_two_calls_triggers_change_before_asking() {
-        let mut t = Tracker::new(3);
-        t.record("computer", r#"{"name":"Back"}"#, None, false);
-        t.record("computer", r#"{"name":"Reload"}"#, None, false);
-        t.record("computer", r#"{"name":"Back"}"#, None, false);
-        assert_eq!(t.verdict(), None);
-        t.record("computer", r#"{"name":"Reload"}"#, None, false);
-        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_oscillating")));
-        assert_eq!(
-            t.change_hint("stuck_oscillating"),
-            crate::words::STUCK_OSCILLATING
-        );
-        // continuing the cycle asks the person
-        t.record("computer", r#"{"name":"Back"}"#, None, false);
-        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_oscillating")));
-        // breaking out of the cycle resets
-        t.record("shell", r#"{"cmd":"ls"}"#, None, false);
-        assert_eq!(t.verdict(), None);
-    }
-}
+mod tests;
