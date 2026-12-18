@@ -25,7 +25,7 @@ const SILENT_FOR: Duration = Duration::from_secs(10);
 
 static CRYPTO: Once = Once::new();
 
-async fn bind() -> Result<(UdpSocket, u16), Error> {
+async fn bind_v4() -> Result<(UdpSocket, u16), Error> {
     for port in PORTS {
         if let Ok(s) = UdpSocket::bind(("0.0.0.0", port)).await {
             return Ok((s, port));
@@ -34,26 +34,128 @@ async fn bind() -> Result<(UdpSocket, u16), Error> {
     Err(Error::NoPort)
 }
 
+async fn bind_v6(skip: Option<u16>) -> Result<(UdpSocket, u16), Error> {
+    for port in PORTS {
+        if Some(port) == skip {
+            continue;
+        }
+        if let Ok(s) = UdpSocket::bind(("::", port)).await {
+            return Ok((s, port));
+        }
+    }
+    Err(Error::NoPort)
+}
+
+struct Bound {
+    socket: UdpSocket,
+    local: SocketAddr,
+}
+
+struct Sockets {
+    v4: Option<Bound>,
+    v6: Option<Bound>,
+}
+
+impl Sockets {
+    async fn bind(ips: &[IpAddr]) -> Result<(Self, Vec<SocketAddr>), Error> {
+        let mut v4_ips = Vec::new();
+        let mut v6_ips = Vec::new();
+        for &ip in ips {
+            match ip {
+                IpAddr::V4(_) if !v4_ips.contains(&ip) => v4_ips.push(ip),
+                IpAddr::V6(_) if !v6_ips.contains(&ip) => v6_ips.push(ip),
+                _ => {}
+            }
+        }
+        if v4_ips.is_empty() && v6_ips.is_empty() {
+            return Err(Error::Offer("no address".to_owned()));
+        }
+        let mut candidates = Vec::new();
+        let v4 = if let Some(&first) = v4_ips.first() {
+            let (socket, port) = bind_v4().await?;
+            for ip in v4_ips {
+                candidates.push(SocketAddr::new(ip, port));
+            }
+            Some(Bound {
+                socket,
+                local: SocketAddr::new(first, port),
+            })
+        } else {
+            None
+        };
+        let skip = v4.as_ref().map(|b| b.local.port());
+        let v6 = if let Some(&first) = v6_ips.first() {
+            match bind_v6(skip).await {
+                Ok((socket, port)) => {
+                    for ip in v6_ips {
+                        candidates.push(SocketAddr::new(ip, port));
+                    }
+                    Some(Bound {
+                        socket,
+                        local: SocketAddr::new(first, port),
+                    })
+                }
+                // Keep serving IPv4 when the host has no IPv6 stack.
+                Err(_) if v4.is_some() => None,
+                Err(e) => return Err(e),
+            }
+        } else {
+            None
+        };
+        Ok((Self { v4, v6 }, candidates))
+    }
+
+    async fn send(&self, to: SocketAddr, data: &[u8]) {
+        let target = match to {
+            SocketAddr::V4(_) => self.v4.as_ref(),
+            SocketAddr::V6(_) => self.v6.as_ref(),
+        };
+        if let Some(b) = target {
+            let _ = b.socket.send_to(data, to).await;
+        }
+    }
+
+    async fn recv<'a>(
+        &self,
+        buf4: &'a mut [u8],
+        buf6: &'a mut [u8],
+    ) -> std::io::Result<(&'a [u8], SocketAddr, SocketAddr)> {
+        match (&self.v4, &self.v6) {
+            (Some(v4), Some(v6)) => tokio::select! {
+                r = v4.socket.recv_from(buf4) => r.map(|(n, src)| (&buf4[..n], src, v4.local)),
+                r = v6.socket.recv_from(buf6) => r.map(|(n, src)| (&buf6[..n], src, v6.local)),
+            },
+            (Some(v4), None) => v4
+                .socket
+                .recv_from(buf4)
+                .await
+                .map(|(n, src)| (&buf4[..n], src, v4.local)),
+            (None, Some(v6)) => v6
+                .socket
+                .recv_from(buf6)
+                .await
+                .map(|(n, src)| (&buf6[..n], src, v6.local)),
+            (None, None) => std::future::pending().await,
+        }
+    }
+}
+
 /// Accept the browser's `offer` (SDP text) for `viewer` and return the answer (SDP text). The video is
 /// sent from a UDP port of ours, announced as `ips` (the addresses the browser reached this server by).
 pub async fn answer(offer: &str, viewer: Viewer, ips: &[IpAddr]) -> Result<String, Error> {
     CRYPTO.call_once(|| str0m::crypto::from_feature_flags().install_process_default());
     let offer = SdpOffer::from_sdp_string(offer).map_err(|e| Error::Offer(e.to_string()))?;
-    let (socket, port) = bind().await?;
+    let (sockets, candidates) = Sockets::bind(ips).await?;
     let mut rtc = Rtc::builder().build(Instant::now());
-    let mut first = None;
-    for ip in ips {
-        let addr = SocketAddr::new(*ip, port);
-        first.get_or_insert(addr);
+    for addr in candidates {
         let c = Candidate::host(addr, "udp").map_err(|e| Error::Offer(e.to_string()))?;
         rtc.add_local_candidate(c);
     }
-    let local = first.ok_or_else(|| Error::Offer("no address".to_owned()))?;
     let answer = rtc
         .sdp_api()
         .accept_offer(offer)
         .map_err(|e| Error::Offer(e.to_string()))?;
-    tokio::spawn(drive(rtc, socket, local, viewer));
+    tokio::spawn(drive(rtc, sockets, viewer));
     Ok(answer.to_sdp_string())
 }
 
@@ -66,11 +168,23 @@ struct Link {
     over: bool,
 }
 
+impl Link {
+    /// A viewer starts from a key picture after it has connected, never on a delta whose key was dropped before connect.
+    fn accept_au(&mut self, key: bool) -> bool {
+        if !self.connected {
+            return false;
+        }
+        self.seen_key |= key;
+        self.seen_key
+    }
+}
+
 fn event(link: &mut Link, viewer: &Viewer, ev: Event) {
     match ev {
         Event::IceConnectionStateChange(IceConnectionState::Disconnected) => link.over = true,
         Event::Connected => {
             link.connected = true;
+            link.seen_key = false;
             viewer.want_key();
         }
         Event::MediaAdded(m) if m.kind == MediaKind::Video => link.mid = Some(m.mid),
@@ -82,16 +196,14 @@ fn event(link: &mut Link, viewer: &Viewer, ev: Event) {
 /// Send what `str0m` has to send and read its events; the time it wants to be woken at.
 async fn flush(
     rtc: &mut Rtc,
-    socket: &UdpSocket,
+    sockets: &Sockets,
     link: &mut Link,
     viewer: &Viewer,
 ) -> Option<Instant> {
     loop {
         match rtc.poll_output() {
             Ok(Output::Timeout(t)) => return Some(t),
-            Ok(Output::Transmit(t)) => {
-                let _ = socket.send_to(&t.contents, t.destination).await;
-            }
+            Ok(Output::Transmit(t)) => sockets.send(t.destination, &t.contents).await,
             Ok(Output::Event(ev)) => event(link, viewer, ev),
             Err(_) => return None,
         }
@@ -119,12 +231,12 @@ fn write(rtc: &mut Rtc, link: &Link, au: &crate::Au, base: Instant) {
     );
 }
 
-async fn drive(mut rtc: Rtc, socket: UdpSocket, local: SocketAddr, mut viewer: Viewer) {
+async fn drive(mut rtc: Rtc, sockets: Sockets, mut viewer: Viewer) {
     let (base, mut heard) = (Instant::now(), Instant::now());
     let mut link = Link::default();
-    let mut buf = vec![0u8; 2000];
+    let (mut buf4, mut buf6) = (vec![0u8; 2000], vec![0u8; 2000]);
     while !link.over {
-        let Some(wake) = flush(&mut rtc, &socket, &mut link, &viewer).await else {
+        let Some(wake) = flush(&mut rtc, &sockets, &mut link, &viewer).await else {
             return;
         };
         let silent = if link.connected {
@@ -136,11 +248,11 @@ async fn drive(mut rtc: Rtc, socket: UdpSocket, local: SocketAddr, mut viewer: V
             return;
         }
         let input = tokio::select! {
-            got = socket.recv_from(&mut buf) => match got {
-                Ok((n, source)) => {
+            got = sockets.recv(&mut buf4, &mut buf6) => match got {
+                Ok((pkt, source, destination)) => {
                     heard = Instant::now();
-                    (&buf[..n]).try_into().ok().map(|contents| {
-                        Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination: local, contents })
+                    pkt.try_into().ok().map(|contents| {
+                        Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination, contents })
                     })
                 }
                 Err(_) => return,
@@ -148,9 +260,7 @@ async fn drive(mut rtc: Rtc, socket: UdpSocket, local: SocketAddr, mut viewer: V
             au = viewer.rx.recv() => {
                 match au {
                     Ok(au) => {
-                        // a viewer starts from a key picture, and after missing some, again from one
-                        link.seen_key |= au.key;
-                        if link.seen_key {
+                        if link.accept_au(au.key) {
                             write(&mut rtc, &link, &au, base);
                         }
                     }
@@ -169,5 +279,23 @@ async fn drive(mut rtc: Rtc, socket: UdpSocket, local: SocketAddr, mut viewer: V
         {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyframe_seen_before_connected_does_not_unlock_delta_frames() {
+        let mut link = Link::default();
+        // A keyframe arriving before ICE/DTLS connects is discarded and must not mark seen_key.
+        assert!(!link.accept_au(true));
+        assert!(!link.seen_key);
+        link.connected = true;
+        // Delta frames after connect stay gated until a post-connect keyframe arrives.
+        assert!(!link.accept_au(false));
+        assert!(link.accept_au(true));
+        assert!(link.accept_au(false));
     }
 }

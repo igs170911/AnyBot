@@ -35,6 +35,7 @@ pub struct Au {
 pub struct Out {
     tx: broadcast::Sender<Arc<Au>>,
     key: Arc<AtomicBool>,
+    error: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl Default for Out {
@@ -42,6 +43,7 @@ impl Default for Out {
         Self {
             tx: broadcast::channel(16).0,
             key: Arc::new(AtomicBool::new(true)),
+            error: Arc::default(),
         }
     }
 }
@@ -60,6 +62,22 @@ impl Out {
     /// Whether one was asked for since the last time (and forget it).
     pub fn take_key(&self) -> bool {
         self.key.swap(false, Ordering::SeqCst)
+    }
+
+    /// Remember (or clear) why encoding failed.
+    pub fn set_error(&self, why: Option<String>) {
+        *self
+            .error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = why;
+    }
+
+    /// Why encoding last failed, if it did.
+    pub fn error(&self) -> Option<String> {
+        self.error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// A new listener.
@@ -88,12 +106,12 @@ struct Work {
 }
 
 /// Convert `raster` (when there is one) into the picture and encode it.
-async fn encode(mut w: Work, raster: Option<Raster>, key: bool) -> (Work, Option<Vec<u8>>) {
+async fn encode(mut w: Work, raster: Option<Raster>, key: bool) -> (Work, Result<Vec<u8>, String>) {
     let done = tokio::task::spawn_blocking(move || {
         if let Some(r) = raster {
             from_rgba(&r.rgba, (r.w as usize, r.h as usize), &mut w.pic);
         }
-        let data = w.enc.encode(&w.pic, key).ok();
+        let data = w.enc.encode(&w.pic, key).map_err(|e| e.to_string());
         (w, data)
     })
     .await;
@@ -104,13 +122,13 @@ async fn encode(mut w: Work, raster: Option<Raster>, key: bool) -> (Work, Option
 }
 
 /// The encoder's thread panicked: there is nothing to give back, so the loop ends by an empty result.
-fn unreachable_work() -> (Work, Option<Vec<u8>>) {
+fn unreachable_work() -> (Work, Result<Vec<u8>, String>) {
     (
         Work {
             enc: Box::new(Dead),
             pic: I420::new(2, 2),
         },
-        None,
+        Err("the encoder stopped".to_owned()),
     )
 }
 
@@ -146,24 +164,47 @@ pub async fn run(mut screen: impl Grab, make: Arc<dyn Make>, out: Out) {
             if let Some(r) = got.as_ref().filter(|_| changed) {
                 let (w, h) = fit(r.w as usize, r.h as usize, MAX_WIDTH);
                 if work.as_ref().is_none_or(|k| (k.pic.w, k.pic.h) != (w, h)) {
-                    work = make.make(w, h).ok().map(|enc| Work {
-                        enc,
-                        pic: I420::new(w, h),
-                    });
-                    out.want_key();
+                    match make.make(w, h) {
+                        Ok(enc) => {
+                            work = Some(Work {
+                                enc,
+                                pic: I420::new(w, h),
+                            });
+                            out.want_key();
+                        }
+                        Err(e) => {
+                            work = None;
+                            out.set_error(Some(e.to_string()));
+                            out.want_key();
+                        }
+                    }
                 }
             }
             if let Some(w) = work.take() {
                 let key = key || out.take_key();
                 let (w, data) = encode(w, raster, key).await;
                 work = Some(w);
-                if let Some(data) = data.filter(|d| !d.is_empty()) {
-                    out.send(Au {
-                        key: is_key(&data),
-                        data,
-                        at: started,
-                    });
-                    sent = Instant::now();
+                match data {
+                    Ok(data) if !data.is_empty() => {
+                        out.set_error(None);
+                        out.send(Au {
+                            key: is_key(&data),
+                            data,
+                            at: started,
+                        });
+                        sent = Instant::now();
+                    }
+                    Ok(_) => {
+                        if key {
+                            out.want_key();
+                        }
+                    }
+                    Err(why) => {
+                        out.set_error(Some(why));
+                        if key {
+                            out.want_key();
+                        }
+                    }
                 }
             }
             if changed {
@@ -246,5 +287,30 @@ mod tests {
         assert!(out.take_key());
         assert!(is_key(Fixed::AU));
         assert!(!is_key(&[0, 0, 0, 1, 0x41, 1, 2]));
+    }
+
+    struct FailingMaker;
+    impl Make for FailingMaker {
+        fn make(&self, _: usize, _: usize) -> Result<Box<dyn Encoder>, crate::Error> {
+            Err(crate::Error::Encode("broken codec".to_owned()))
+        }
+    }
+
+    #[tokio::test]
+    async fn encoder_errors_are_reported_on_out_and_keep_the_key_request() {
+        let out = Out::default();
+        let task = tokio::spawn(run(
+            Screens(vec![raster(5)], 0),
+            Arc::new(FailingMaker),
+            out.clone(),
+        ));
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert!(
+            out.error().is_some_and(|e| e.contains("broken codec")),
+            "{:?}",
+            out.error()
+        );
+        assert!(out.take_key());
+        task.abort();
     }
 }
