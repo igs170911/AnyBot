@@ -216,6 +216,10 @@ export const system = {
     none: "還沒有檔案",
     max: "單一檔案上限（MB）",
     maxHelp: "Bot 交給你的檔案最大多少；資料夾壓成 zip 後算。",
+    tempKeep: "暫存截圖保留（小時）",
+    tempKeepHelp:
+      "中間操作截圖留多久；填 0 表示回合結束立刻清掉，正式展示的圖不受影響。",
+    tempKeepSaved: "暫存截圖保留時間",
     loadFailed: "讀不到檔案用量",
     saved: "單一檔案上限",
   },

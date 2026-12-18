@@ -11,6 +11,7 @@ import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
 
 const KEY = "files.max_mb";
+const TEMP_KEEP_KEY = "files.temp_keep_hours";
 
 /** 「檔案空間」: how much space files/ takes, the biggest files, and the size limit. */
 export function FilesCard() {
@@ -18,10 +19,17 @@ export function FilesCard() {
   const [usage, setUsage] = useState<FilesUsage | null>(null);
   const [failed, setFailed] = useState(false);
   const [max, setMax] = useState("");
+  const [tempKeep, setTempKeep] = useState("");
   const loadMax = useCallback(() => {
     api
       .getSetting(KEY)
       .then((r) => setMax(String(r.value)))
+      .catch(() => undefined);
+  }, []);
+  const loadTempKeep = useCallback(() => {
+    api
+      .getSetting(TEMP_KEEP_KEY)
+      .then((r) => setTempKeep(String(r.value)))
       .catch(() => undefined);
   }, []);
   useEffect(() => {
@@ -30,8 +38,10 @@ export function FilesCard() {
       .then(setUsage)
       .catch(() => setFailed(true));
     loadMax();
-  }, [loadMax]);
+    loadTempKeep();
+  }, [loadMax, loadTempKeep]);
   useSettingSync((c) => c.key === KEY, loadMax);
+  useSettingSync((c) => c.key === TEMP_KEEP_KEY, loadTempKeep);
   return (
     <div data-testid="files-card">
       <Section title={t("system.files.title")} hint={t("system.files.maxHelp")}>
@@ -76,6 +86,25 @@ export function FilesCard() {
             }}
           />
         </FieldRow>
+        <FieldRow label={t("system.files.tempKeep")}>
+          <TextField
+            id="files-temp-keep"
+            aria-label={t("system.files.tempKeep")}
+            className="files-max"
+            inputMode="numeric"
+            value={tempKeep}
+            onChange={(e) => setTempKeep(e.target.value)}
+            onBlur={() => {
+              const n = Number(tempKeep);
+              if (Number.isInteger(n) && n >= 0 && n <= 720)
+                void saving(
+                  () => api.putSetting(TEMP_KEEP_KEY, n),
+                  t("system.files.tempKeepSaved"),
+                );
+            }}
+          />
+        </FieldRow>
+        <p className="sub">{t("system.files.tempKeepHelp")}</p>
       </Section>
     </div>
   );

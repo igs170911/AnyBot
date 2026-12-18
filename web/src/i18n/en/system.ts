@@ -234,6 +234,10 @@ export const system: Messages["system"] = {
     max: "Largest file (MB)",
     maxHelp:
       "The biggest file a Bot may hand over; a folder counts as its zip.",
+    tempKeep: "Keep temporary screenshots (hours)",
+    tempKeepHelp:
+      "How long intermediate screenshots stay; 0 removes them when a turn ends. Shown screenshots are kept.",
+    tempKeepSaved: "Temporary screenshot retention",
     loadFailed: "Could not read the file usage",
     saved: "Largest file",
   },

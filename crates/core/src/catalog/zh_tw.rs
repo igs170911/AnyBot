@@ -286,6 +286,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.files.max_mb.help",
         "Bot 用 send_file 交給你的檔案最大多少；資料夾壓成 zip 後算。",
     ),
+    (
+        "settings.files.temp_keep_hours.label",
+        "暫存截圖保留（小時）",
+    ),
+    (
+        "settings.files.temp_keep_hours.help",
+        "Bot 操作畫面或瀏覽器拍的中間截圖留多久；填 0 表示這一輪結束立刻清掉，設成給你看或 send_file 寄出的正式圖不受影響。",
+    ),
     ("settings.appearance.language.label", "介面語言"),
     (
         "settings.appearance.language.help",

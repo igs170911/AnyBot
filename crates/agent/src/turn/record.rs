@@ -94,6 +94,16 @@ impl Turn<'_> {
         Ok((assessment, ledger.open.len()))
     }
 
+    /// Drop this thread's temporary screenshots when `files.temp_keep_hours` is `0`.
+    async fn sweep_temp_shots(&self) {
+        let db = self.agent.db();
+        if anybot_store::should_drop_on_turn_end(db.temp_keep_hours().await)
+            && let Err(e) = db.sweep_thread_temp_files(self.thread.id).await
+        {
+            eprintln!("cleaning turn screenshots failed: {e}");
+        }
+    }
+
     pub(super) async fn finish(&mut self, reason: &str, m: &BotModel) -> Result<()> {
         self.settle().await?;
         let stopped = reason == "stopped";
@@ -117,6 +127,7 @@ impl Turn<'_> {
             "provider_id": m.provider_id,
             "model": m.model,
         });
+        self.sweep_temp_shots().await;
         self.emit("turn.ended", body).await?;
         Ok(())
     }
@@ -140,6 +151,7 @@ impl Turn<'_> {
             "steps": self.step,
             "duration_ms": ms(self.started),
         });
+        self.sweep_temp_shots().await;
         self.emit("turn.ended", body).await?;
         Ok(())
     }

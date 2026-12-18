@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 
 pub use kind::{KINDS, detect};
 pub use list::{FileFilter, FileRow, FileUsage};
-pub use temp::TEMP_KEEP;
+pub use temp::{TEMP_KEEP, TEMP_ORPHAN_KEEP, should_drop_on_turn_end, temp_keep_duration};
 
 use crate::error::{Error, Result};
 use crate::settings::now_ms;

@@ -29,7 +29,12 @@ const HTTPS_OFF = {
 function base() {
   return {
     "GET /settings/:key": (_b: unknown, p: Record<string, string>) => ({
-      value: p.key === "files.max_mb" ? 50 : "light",
+      value:
+        p.key === "files.max_mb"
+          ? 50
+          : p.key === "files.temp_keep_hours"
+            ? 0
+            : "light",
       source: "db",
     }),
     "PUT /settings/:key": { value: 1, source: "db" },
@@ -260,6 +265,24 @@ describe("SystemPage cards", () => {
           .filter((c) => c.path === "/settings/files.max_mb")
           .map((c) => c.body),
       ).toEqual([{ value: 80 }]),
+    );
+    const keepBox = (await screen.findByLabelText(
+      t("system.files.tempKeep"),
+    )) as HTMLInputElement;
+    await waitFor(() => expect(keepBox.value).toBe("0"));
+    fireEvent.change(keepBox, { target: { value: "-1" } });
+    fireEvent.blur(keepBox);
+    fireEvent.change(keepBox, { target: { value: "24" } });
+    fireEvent.blur(keepBox);
+    fireEvent.change(keepBox, { target: { value: "0" } });
+    fireEvent.blur(keepBox);
+    await waitFor(() =>
+      expect(
+        api
+          .called("PUT /settings/:key")
+          .filter((c) => c.path === "/settings/files.temp_keep_hours")
+          .map((c) => c.body),
+      ).toEqual([{ value: 24 }, { value: 0 }]),
     );
   });
 

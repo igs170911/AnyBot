@@ -421,6 +421,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.files.max_mb.help",
         "The biggest file a Bot may hand over with send_file; a folder counts as its zip.",
     ),
+    (
+        "settings.files.temp_keep_hours.label",
+        "Keep temporary screenshots (hours)",
+    ),
+    (
+        "settings.files.temp_keep_hours.help",
+        "How long intermediate screen or browser screenshots stay; 0 removes them as soon as the turn ends. Screenshots shown to you or sent with send_file are kept.",
+    ),
     ("settings.appearance.language.label", "Interface language"),
     (
         "settings.appearance.language.help",
