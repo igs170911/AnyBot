@@ -1,13 +1,12 @@
-import { Workflow } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { type Flow, flowsApi } from "../../lib/api/flows";
 import { flowChatHref } from "../../lib/flowBeside";
-import { go, replace } from "../../lib/router";
+import { go } from "../../lib/router";
 import { AutomationTabs } from "../../ui/AutomationTabs";
-import { Button } from "../../ui/Button";
-import { EmptyState } from "../../ui/EmptyState";
+import { IconButton } from "../../ui/IconButton";
 import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { PHONE, useMedia } from "../../ui/useMedia";
@@ -16,7 +15,7 @@ import { ChatBeside, type ChatSlot, openChatBeside } from "./ChatBeside";
 import { FlowActions } from "./FlowActions";
 import { DeleteDialog, RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
-import { FlowsFrame } from "./FlowsFrame";
+import { FlowsOverview } from "./FlowsOverview";
 import { PhoneFlows } from "./PhoneFlows";
 import { RunBar } from "./RunBar";
 import { RunLog } from "./RunLog";
@@ -32,7 +31,10 @@ export const flowHref = (id?: number) =>
 
 type Asking = "rename" | "delete" | "versions" | "runs" | null;
 
-/** 自動化 › 工作流: the canvas of one workflow, the name menu over it (wiki 18). */
+/**
+ * 自動化 › 工作流 (wiki 18): overview management page at `#/automation`
+ * (Bot categorisation, search, pagination), and canvas editor at `#/automation/:id`.
+ */
 export function FlowsPage({
   bots,
   flowId,
@@ -54,17 +56,17 @@ export function FlowsPage({
   const lit = useLit(flowId ?? null);
   const sideBot = bots.find((b) => b.id === beside?.bot);
 
-  // no workflow in the address: open the latest one
-  useEffect(() => {
-    if (phone || flowId !== undefined || !flows?.length) return;
-    replace(flowHref(flows[0].id));
-  }, [phone, flowId, flows]);
-
   const make = (name: string, graph?: Flow["graph"]) =>
     flowsApi
       .createFlow(name, graph)
       .then((f) => go(flowHref(f.id)))
       .catch((e: unknown) => toast.failed(reasonOf(e)));
+
+  const copyFlow = (f: Flow, graph?: Flow["graph"]) =>
+    void make(
+      t("flows.copyName", { name: f.name }).slice(0, 60),
+      graph ?? f.graph,
+    );
 
   const remove = (f: Flow) => {
     setAsking(null);
@@ -86,38 +88,33 @@ export function FlowsPage({
     const f = doc.flow;
     if (a === "new") return void make(t("flows.untitled"));
     if (!f) return;
-    if (a === "copy")
-      return void make(
-        t("flows.copyName", { name: f.name }).slice(0, 60),
-        doc.graph ?? f.graph,
-      );
+    if (a === "copy") return copyFlow(f, doc.graph ?? f.graph);
     setAsking(a);
   };
 
-  if (flows === null) return <Page kind="full">{null}</Page>;
-  if (phone) return <PhoneFlows flows={flows} bots={bots} />;
-  // no workflow yet: the page reads like 日程, the empty state in the middle (docs/UI.md 七)
-  if (flows.length === 0)
+  if (phone) {
+    if (flows === null) return <Page kind="full">{null}</Page>;
+    return <PhoneFlows flows={flows} bots={bots} />;
+  }
+
+  if (flowId === undefined) {
     return (
-      <FlowsFrame full>
-        <div className="fl-empty">
-          <EmptyState
-            icon={Workflow}
-            text={t("flows.empty")}
-            action={
-              <Button onClick={() => void make(t("flows.untitled"))}>
-                {t("flows.new")}
-              </Button>
-            }
-          />
-        </div>
-      </FlowsFrame>
+      <FlowsOverview
+        bots={bots}
+        onCreate={() => void make(t("flows.untitled"))}
+        onCopy={(f) => copyFlow(f)}
+      />
     );
+  }
+
+  if (flows === null) return <Page kind="full">{null}</Page>;
+
   const menu = (
     <FlowMenu
       flow={doc.flow}
       flows={flows}
       open={(id) => go(flowHref(id))}
+      openAll={() => go(flowHref())}
       act={act}
     />
   );
@@ -126,6 +123,11 @@ export function FlowsPage({
       <div className="fl-split">
         <div className="fl-canvas">
           <div className="fl-top">
+            <IconButton
+              icon={ArrowLeft}
+              label={t("flows.overview.backToList")}
+              onClick={() => go(flowHref())}
+            />
             {menu}
             <span className="fl-top-fill" />
             <AutomationTabs value="flows" />
@@ -154,7 +156,7 @@ export function FlowsPage({
               />
             </div>
           ) : null}
-          {doc.flow && doc.graph && flowId !== undefined ? (
+          {doc.flow && doc.graph ? (
             <Canvas
               flowId={flowId}
               graph={doc.graph}
@@ -167,7 +169,7 @@ export function FlowsPage({
             />
           ) : null}
         </div>
-        {sideBot && beside && chat && flowId !== undefined ? (
+        {sideBot && beside && chat ? (
           <ChatBeside
             flow={flowId}
             bot={sideBot}
@@ -187,14 +189,14 @@ export function FlowsPage({
           }}
         />
       ) : null}
-      {asking === "versions" && flowId !== undefined ? (
+      {asking === "versions" ? (
         <Versions
           flowId={flowId}
           close={() => setAsking(null)}
           restored={doc.show}
         />
       ) : null}
-      {asking === "runs" && flowId !== undefined && doc.graph ? (
+      {asking === "runs" && doc.graph ? (
         <RunLog
           flowId={flowId}
           graph={doc.graph}

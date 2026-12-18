@@ -1,8 +1,11 @@
 import { request } from "../request";
+import type { RunState } from "./flowRuns";
 import type { Rule, ScheduleState } from "./schedule";
 
 /** A card's number; cards and notes share the numbers of one workflow. */
 export type NodeId = number;
+
+export type TriggerKind = "manual" | "schedule" | "webhook";
 
 export type Judge =
   | { by: "bot"; bot: number }
@@ -12,7 +15,7 @@ export type Judge =
 export type NodeKind =
   | {
       type: "trigger";
-      on?: "manual" | "schedule" | "webhook";
+      on?: TriggerKind;
       /** When, for a scheduled one (wiki 17 FR-sch-2). */
       rule?: Rule;
     }
@@ -71,6 +74,34 @@ export type Flow = {
   updated_ms: number;
   /** A scheduled one's timer; only one workflow read by itself has it. */
   schedule?: ScheduleState | null;
+  /** Server-derived summary fields returned by `GET /api/flows`. */
+  bot_ids?: number[];
+  step_count?: number;
+  trigger_kind?: TriggerKind;
+  schedule_paused?: boolean;
+  last_run_state?: RunState | null;
+  last_run_ms?: number | null;
+};
+
+export type FlowListQuery = {
+  /** `"all"`, `"none"` (unassigned), or a Bot id string. */
+  bot_id?: string;
+  q?: string;
+  trigger?: "all" | TriggerKind;
+  page?: number;
+  page_size?: number;
+};
+
+export type FlowListPage = {
+  flows: Flow[];
+  total: number;
+  all_total: number;
+  page: number;
+  page_size: number;
+  bot_counts: Record<string, number>;
+  unassigned_count: number;
+  /** True when the server returned pagination metadata directly. */
+  server_paged: boolean;
 };
 
 export type FlowVersion = {
@@ -103,12 +134,49 @@ export function fullGraph(g: Partial<Graph> | null | undefined): Graph {
 
 const withGraph = (f: Flow): Flow => ({ ...f, graph: fullGraph(f.graph) });
 
+function listQueryString(q?: FlowListQuery): string {
+  if (!q) return "";
+  const p = new URLSearchParams();
+  if (q.bot_id && q.bot_id !== "all") p.set("bot_id", q.bot_id);
+  if (q.q?.trim()) p.set("q", q.q.trim());
+  if (q.trigger && q.trigger !== "all") p.set("trigger", q.trigger);
+  if (q.page !== undefined) p.set("page", String(q.page));
+  if (q.page_size !== undefined) p.set("page_size", String(q.page_size));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+type RawList = {
+  flows: Flow[];
+  total?: number;
+  all_total?: number;
+  page?: number;
+  page_size?: number;
+  bot_counts?: Record<string, number>;
+  unassigned_count?: number;
+};
+
 /** `/api/flows`: workflows, their pictures and kept versions (wiki 18). */
 export const flowsApi = {
   flows: () =>
     request<{ flows: Flow[] }>("GET", "/flows").then((r) =>
       r.flows.map(withGraph),
     ),
+  listFlows: (query?: FlowListQuery): Promise<FlowListPage> =>
+    request<RawList>("GET", `/flows${listQueryString(query)}`).then((r) => {
+      const flows = r.flows.map(withGraph);
+      const server_paged = typeof r.total === "number";
+      return {
+        flows,
+        total: r.total ?? flows.length,
+        all_total: r.all_total ?? flows.length,
+        page: r.page ?? query?.page ?? 1,
+        page_size: r.page_size ?? query?.page_size ?? Math.max(flows.length, 1),
+        bot_counts: r.bot_counts ?? {},
+        unassigned_count: r.unassigned_count ?? 0,
+        server_paged,
+      };
+    }),
   flow: (id: number) => request<Flow>("GET", `/flows/${id}`).then(withGraph),
   createFlow: (name: string, graph?: Graph) =>
     request<Flow>("POST", "/flows", { name, graph }).then(withGraph),

@@ -267,6 +267,18 @@ impl Db {
             .await
     }
 
+    /// The newest run of each workflow (at most one row per `flow_id`).
+    pub async fn latest_flow_runs(&self) -> Result<Vec<FlowRun>> {
+        self.read(|c| {
+            runs_where(
+                c,
+                "id IN (SELECT MAX(id) FROM flow_runs GROUP BY flow_id)",
+                &[],
+            )
+        })
+        .await
+    }
+
     /// The cards of a run, by card number.
     pub async fn flow_steps(&self, run_id: i64) -> Result<Vec<FlowStep>> {
         self.read(move |c| {

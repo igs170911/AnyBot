@@ -81,10 +81,11 @@ function routes(extra = {}) {
 
 describe("FlowsPage", () => {
   // FR-wf-1, FR-wf-8
-  it("opens the latest workflow, shows its run waiting, and goes on", async () => {
+  it("opens the workflow overview first, then canvas shows its run waiting and goes on", async () => {
     const api = routes({ "POST /flow-runs/:run/continue": { ok: true } });
     const { rerender } = render(<FlowsPage bots={[]} />);
-    await waitFor(() => expect(window.location.hash).toBe("#/automation/3"));
+    const link = await screen.findByRole("link", { name: /晨報/ });
+    expect(link.getAttribute("href")).toBe("#/automation/3");
     rerender(<FlowsPage bots={[]} flowId={3} />);
     await waitFor(() =>
       expect(screen.getByText("等你確認：要寄出嗎？")).toBeTruthy(),
@@ -94,6 +95,8 @@ describe("FlowsPage", () => {
     await waitFor(() =>
       expect(api.called("POST /flow-runs/:run/continue")).toHaveLength(1),
     );
+    fireEvent.click(screen.getByRole("button", { name: "工作流總覽" }));
+    expect(window.location.hash).toBe("#/automation");
   });
 
   it("runs, and says why a run was refused", async () => {

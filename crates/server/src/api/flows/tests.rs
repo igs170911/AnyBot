@@ -129,3 +129,71 @@ async fn versions_are_kept_listed_and_restored() {
         StatusCode::NOT_FOUND
     );
 }
+
+fn bot_flow_graph(bot: i64, on: &str) -> Value {
+    let trig = if on == "schedule" {
+        json!({ "id": 1, "type": "trigger", "on": "schedule", "rule": { "freq": "days", "time": "09:00" } })
+    } else {
+        json!({ "id": 1, "type": "trigger", "on": on })
+    };
+    json!({
+        "nodes": [trig, { "id": 2, "type": "bot", "bot": bot, "task": "run", "files": false }],
+        "edges": [{ "from": 1, "to": 2 }],
+        "notes": []
+    })
+}
+
+#[tokio::test]
+async fn list_flows_supports_bot_filter_trigger_search_and_pagination() {
+    let mut c = login("flows_api_list_filter").await;
+    let no_bot_flow = json!({
+        "nodes": [trigger(), { "id": 2, "type": "prompt", "text": "only prompt" }],
+        "edges": [{ "from": 1, "to": 2 }],
+        "notes": []
+    });
+
+    for (name, graph) in [
+        ("Alpha Morning", bot_flow_graph(10, "schedule")),
+        ("Alpha Webhook", bot_flow_graph(10, "webhook")),
+        ("Beta Report", bot_flow_graph(20, "manual")),
+        ("Plain Prompt", no_bot_flow),
+    ] {
+        let r = c
+            .post("/api/flows", json!({ "name": name, "graph": graph }))
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED);
+    }
+
+    let all = c.get("/api/flows").await.json;
+    assert_eq!(all["total"], 4);
+    assert_eq!(all["all_total"], 4);
+    assert_eq!(all["bot_counts"]["10"], 2);
+    assert_eq!(all["bot_counts"]["20"], 1);
+    assert_eq!(all["unassigned_count"], 1);
+
+    let by_bot = c.get("/api/flows?bot_id=10").await.json;
+    assert_eq!(by_bot["total"], 2);
+    assert_eq!(by_bot["flows"].as_array().unwrap().len(), 2);
+    assert_eq!(by_bot["flows"][0]["bot_ids"], json!([10]));
+    assert_eq!(by_bot["flows"][0]["step_count"], 1);
+
+    let none_bot = c.get("/api/flows?bot_id=none").await.json;
+    assert_eq!(none_bot["total"], 1);
+    assert_eq!(none_bot["flows"][0]["name"], "Plain Prompt");
+
+    let by_trigger = c.get("/api/flows?trigger=schedule").await.json;
+    assert_eq!(by_trigger["total"], 1);
+    assert_eq!(by_trigger["flows"][0]["trigger_kind"], "schedule");
+
+    let by_q = c.get("/api/flows?q=alpha").await.json;
+    assert_eq!(by_q["total"], 2);
+
+    let p1 = c.get("/api/flows?page=1&page_size=2").await.json;
+    let p2 = c.get("/api/flows?page=2&page_size=2").await.json;
+    assert_eq!(p1["total"], 4);
+    assert_eq!(p1["page"], 1);
+    assert_eq!(p1["page_size"], 2);
+    assert_eq!(p1["flows"].as_array().unwrap().len(), 2);
+    assert_eq!(p2["flows"].as_array().unwrap().len(), 2);
+    assert_ne!(p1["flows"][0]["id"], p2["flows"][0]["id"]);
+}

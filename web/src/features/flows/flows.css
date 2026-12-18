@@ -788,3 +788,73 @@ a.fl-phone-step-title {
   gap: var(--s1);
   margin-top: var(--s2);
 }
+
+.fl-phone-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* Overview management page (`#/automation`) */
+.fl-bot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.fl-bot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+}
+
+.fl-bot-chip:hover {
+  background: var(--raise);
+}
+
+.fl-bot-chip.active {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  font-weight: 600;
+}
+
+.fl-chip-count {
+  color: var(--sub);
+}
+
+.fl-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.fl-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding-top: var(--s1);
+}
+
+.fl-pager-info {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fl-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.fl-pager-gap {
+  padding: 0 var(--s1);
+  color: var(--sub);
+}
