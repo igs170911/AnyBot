@@ -3,6 +3,8 @@
 //! screen afterwards; the first step that fails, does not show it, or leaves
 //! another program in front stops the rest.
 
+use std::time::Instant;
+
 use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::Value;
 
@@ -60,15 +62,29 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     if let Some(why) = steps.iter().find_map(banned) {
         return Err(why.to_owned());
     }
+    let hint = s.make_way().await?;
+    let began = Instant::now();
     let start = s.front().await?;
-    let mut lines = Vec::new();
+    let mut lines: Vec<String> = hint.map(str::to_owned).into_iter().collect();
     let mut last: Option<Seen> = None;
     let mut stopped = false;
     for (i, one) in steps.iter().enumerate() {
         let n = i + 1;
+        // the person moved in since the first step went out: the rest was written for a screen that is not theirs now
+        if i > 0 && s.person_since(began) {
+            lines.push(words::batch_person(n));
+            stopped = true;
+            break;
+        }
         let action = text(one, "action").unwrap_or_default();
         let what = match step(s, ctx, action, one).await {
             Ok(what) => what,
+            // the wheel held back for doing nothing a moment ago is told, and the batch goes on (it only stops at a click,
+            // typing or an opened program that did nothing)
+            Err(why) if why == words::REPEAT_NO_EFFECT && !crate::idle::stops_batch(one) => {
+                lines.push(words::step_ok(n, &why));
+                continue;
+            }
             Err(why) => {
                 lines.push(words::step_failed(n, &why));
                 stopped = true;
@@ -76,12 +92,14 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
             }
         };
         let (mut told, seen) = s.after(ctx, what, one).await?;
+        // the steps were written from one picture; what a step did itself is no reason to refuse the next (3a)
+        s.note_given(ctx.bot_id, &seen.shot.frame);
         // the program in front and the list are told once, at the end
         told.before = None;
         told.now = None;
         told.list = None;
         lines.push(words::step_ok(n, &told.text()));
-        stopped = told.failed();
+        stopped = told.failed() || (told.idle() && crate::idle::stops_batch(one));
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen.shot, w))

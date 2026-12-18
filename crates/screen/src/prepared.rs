@@ -17,6 +17,16 @@ use crate::provision::Provision;
 /// How long a failed preparation is cached before the next call tries again on its own.
 const RETRY_COOLDOWN: Duration = Duration::from_secs(5);
 
+/// How old the last answer about a ready driver may be before a peek renews it (in the background).
+const PEEK_AGE: Duration = Duration::from_secs(5);
+
+/// The last answer of a ready driver and whether someone is already renewing it.
+#[derive(Default)]
+struct Seen {
+    last: std::sync::Mutex<Option<(Status, Instant)>>,
+    renewing: std::sync::atomic::AtomicBool,
+}
+
 enum Slot {
     Ready(Arc<dyn Backend>),
     Failed(NotReady, Instant),
@@ -33,6 +43,8 @@ pub struct Prepared {
     desktop: bool,
     retry_cooldown: Duration,
     state: Mutex<Option<Slot>>,
+    peek_age: Duration,
+    seen: Arc<Seen>,
 }
 
 impl Prepared {
@@ -44,7 +56,20 @@ impl Prepared {
             desktop,
             retry_cooldown: RETRY_COOLDOWN,
             state: Mutex::new(None),
+            peek_age: PEEK_AGE,
+            seen: Arc::new(Seen::default()),
         }
+    }
+
+    /// Override how old a remembered answer may be before a peek renews it.
+    #[must_use]
+    pub fn with_peek_age(mut self, age: Duration) -> Self {
+        self.peek_age = age;
+        self
+    }
+
+    fn remember(&self, status: &Status) {
+        remember(&self.seen, status);
     }
 
     /// Override how long a failed preparation is cached before retrying automatically.
@@ -64,6 +89,37 @@ impl Prepared {
             .as_ref()
             .ok_or_else(|| NotReady::new("no_adapter"))?;
         open(path)
+    }
+
+    /// A ready driver's status as last seen: the driver is not asked on every peek (it takes about a tenth of a
+    /// second), an old answer is renewed in the background, and the first one is asked for.
+    async fn peek_ready(&self, b: Arc<dyn Backend>) -> Status {
+        let known = self
+            .seen
+            .last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let Some((status, at)) = known else {
+            let status = b.status().await;
+            self.remember(&status);
+            return status;
+        };
+        if at.elapsed() >= self.peek_age
+            && !self
+                .seen
+                .renewing
+                .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            let seen = self.seen.clone();
+            tokio::spawn(async move {
+                let fresh = b.status().await;
+                remember(&seen, &fresh);
+                seen.renewing
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+        status
     }
 
     async fn get(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
@@ -87,11 +143,20 @@ impl Prepared {
     }
 }
 
+fn remember(seen: &Seen, status: &Status) {
+    let mut last = seen.last.lock().unwrap_or_else(|e| e.into_inner());
+    *last = Some((status.clone(), Instant::now()));
+}
+
 impl Backend for Prepared {
     fn status(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             match self.get().await {
-                Ok(b) => b.status().await,
+                Ok(b) => {
+                    let status = b.status().await;
+                    self.remember(&status);
+                    status
+                }
                 Err(n) => Status::NotReady(n),
             }
         })
@@ -158,7 +223,7 @@ impl Backend for Prepared {
                 }
             };
             match ready {
-                Ok(b) => b.status().await,
+                Ok(b) => self.peek_ready(b).await,
                 Err(s) => s,
             }
         })
@@ -167,6 +232,7 @@ impl Backend for Prepared {
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             *self.state.lock().await = None;
+            *self.seen.last.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.status().await
         })
     }

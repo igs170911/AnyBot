@@ -73,6 +73,7 @@ async fn ask(client: Arc<OpenAi>, system: String, case: &'static Case) -> String
         max_tokens: Some(2500),
         session: None,
         host: None,
+        cwd: None,
     };
     let mut rx = client.chat(&req);
     let mut text = String::new();

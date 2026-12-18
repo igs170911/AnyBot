@@ -135,6 +135,7 @@ async fn run_one(client: Arc<OpenAi>, model: String, case: EvalCase) -> CaseResu
         max_tokens: Some(1200),
         session: None,
         host: None,
+        cwd: None,
     };
     let mut rx = client.chat(&req);
     let mut text = String::new();

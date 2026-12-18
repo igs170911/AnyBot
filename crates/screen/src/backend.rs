@@ -203,11 +203,21 @@ pub trait Backend: Send + Sync {
     }
     /// The program in front now, without a picture.
     fn front(&self) -> BoxFuture<'_, Result<App>>;
+    /// Where the window of `front` is on the screen, when this desktop can say (a wheel with no target turns over the
+    /// middle of it, not over a bigger window of another program behind it that shows beside it).
+    fn front_rect(&self, _front: &App) -> BoxFuture<'_, Option<Rect>> {
+        Box::pin(async { None })
+    }
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
     /// Where the pointer is now, in screen pixels, when this desktop can tell (the
     /// report names it); `None` when it cannot.
     fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
+    /// When a person last used this desktop's mouse or keyboard, when it can tell that from the Bot's own input
+    /// (INV-screen-6); `None`: it cannot, and the Bot does not give way.
+    fn user_activity(&self) -> Option<std::sync::Arc<crate::user::Activity>> {
         None
     }
     /// Do one thing the person did in the live view. The person's own hand is not "someone else moving the

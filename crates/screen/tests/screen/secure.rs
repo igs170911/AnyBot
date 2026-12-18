@@ -68,7 +68,17 @@ async fn a_click_by_point_is_judged_by_what_is_there_now_not_by_the_last_look() 
     assert!(num(&first.text, "Open files") > 0);
     // the window changes after the Bot looked: the Pay button is now where the calculator was
     w.fake.show("shop");
-    // Pay now is (20,20,160,40): its middle (100,40) is (80,32) as the Bot sees it
+    // Pay now is (20,20,160,40): its middle (100,40) is (80,32) as the Bot sees it. The point was chosen from the
+    // picture of the calculator: it is refused (INV-screen-4), and nothing is done
+    let held = w.call(json!({"action": "click", "x": 80, "y": 32})).await;
+    assert!(
+        held.is_error && held.text.contains("畫面變了"),
+        "{}",
+        held.text
+    );
+    assert!(w.fake.acts().is_empty());
+    // once the Bot has looked again, the point is judged by what is there
+    w.shot().await;
     w.call(json!({"action": "click", "x": 80, "y": 32})).await;
     let last = w.judge.args().pop().unwrap_or_default();
     assert_eq!(last["text"], "Pay now");

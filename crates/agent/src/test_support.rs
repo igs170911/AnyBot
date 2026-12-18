@@ -27,6 +27,8 @@ pub fn temp_db(name: &str) -> Db {
 #[derive(Clone)]
 pub enum Step {
     Text(&'static str),
+    /// A piece of a tool call's arguments, still being written.
+    ArgsPiece(&'static str),
     Wait(Duration),
     /// Wait until the test calls `notify_one` on it.
     Gate(Arc<tokio::sync::Notify>),
@@ -127,6 +129,11 @@ impl Gateway for Fake {
                 for s in steps {
                     let ev = match s {
                         Step::Text(t) => Event::TextDelta { text: t.into() },
+                        Step::ArgsPiece(d) => Event::ToolArgsDelta {
+                            id: "c1".into(),
+                            name: "t".into(),
+                            delta: d.into(),
+                        },
                         Step::Wait(d) => {
                             tokio::time::sleep(d).await;
                             continue;

@@ -157,6 +157,7 @@ pub(crate) async fn report(
     let (png, ext, w, h) = shown_small(&picture);
     if w > 0 {
         s.set_shown_scale(ctx.bot_id, f64::from(seen.shot.frame.w) / f64::from(w));
+        s.note_given(ctx.bot_id, &seen.shot.frame);
     }
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));

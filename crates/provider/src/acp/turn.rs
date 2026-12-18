@@ -11,6 +11,7 @@ use tokio::time::{Instant, timeout_at};
 use super::client;
 use super::handshake::needs_login;
 use super::host::HostLink;
+use super::internal;
 use super::permission;
 use super::serve;
 use super::wire::{Incoming, Peer};
@@ -238,7 +239,7 @@ async fn step(
                 Update::Text(text) => Event::TextDelta { text },
                 Update::Thought(text) => Event::ThinkingDelta { text },
                 Update::Plan(e) => e,
-                Update::Acted => return acted(live, spec, id, tx).await,
+                Update::Acted => return acted(live, spec, id, update, tx).await,
                 Update::Ignore => return Step::Go,
             };
             if emit(tx, ev).await {
@@ -296,7 +297,9 @@ async fn host_update(
 ) -> Option<Step> {
     // the loop sees what the agent does; nothing is cut off here
     if let Some(mut ask) = permission::acted(update, &mut live.calls) {
-        ask.own = live.confined || permission::inside(&ask, &live.cwd);
+        let inside = permission::inside(&ask, &live.cwd);
+        ask.own = internal::own_place(live.in_work, live.confined, inside)
+            || permission::is_internal(&ask.id, &live.calls, &spec.kind);
         let next = serve::acted(live, spec, host, ask, id, tx).await;
         if matches!(next, Step::Go) {
             settle(host, &live.calls, update).await;
@@ -320,19 +323,42 @@ async fn settle(host: &HostLink, calls: &permission::Calls, update: &Value) {
 }
 
 /// The agent started working without asking: stop it and say so.
-async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Event>) -> Step {
-    Step::Over(guard(live, spec, id, tx).await)
+async fn acted(
+    live: &mut Live,
+    spec: &AgentSpec,
+    id: u64,
+    update: &Value,
+    tx: &mpsc::Sender<Event>,
+) -> Step {
+    let what = update
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Step::Over(guard(live, spec, id, what, tx).await)
 }
 
-/// Stop an agent that acted before asking, and say so.
+/// Most characters of what the agent did that the notice shows.
+const WHAT_CHARS: usize = 80;
+
+/// Stop an agent that acted before asking, and say so: what it did (`what`,
+/// the agent's title for it, may be empty) and what the person can do.
 pub(super) async fn guard(
     live: &mut Live,
     spec: &AgentSpec,
     id: u64,
+    what: &str,
     tx: &mpsc::Sender<Event>,
 ) -> Ended {
     cancel(live, id).await;
-    let text = coded("agent_acted_unasked", &[("name", &spec.name)]);
+    let what: String = what.chars().take(WHAT_CHARS).collect();
+    let text = if what.trim().is_empty() {
+        coded("agent_acted_unasked", &[("name", &spec.name)])
+    } else {
+        coded(
+            "agent_acted_unasked_what",
+            &[("name", &spec.name), ("what", what.trim())],
+        )
+    };
     emit(tx, Event::Notice { text }).await;
     emit(
         tx,

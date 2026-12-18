@@ -126,8 +126,9 @@ async fn a_batch_has_two_to_sixteen_steps() {
         assert!(out.is_error && out.text.contains("2 到 16"), "{}", out.text);
     }
     assert!(w.call(json!({"action": "batch"})).await.is_error);
+    // each click is another button: the same click twice onto a screen that did not change would stop it
     let sixteen: Vec<Value> = (0..16)
-        .map(|_| json!({"action": "click", "name": "Ready"}))
+        .map(|i| json!({"action": "click", "name": if i % 2 == 0 { "1" } else { "2" }}))
         .collect();
     assert!(!w.call(steps(&Value::Array(sixteen))).await.is_error);
     assert!(matches!(w.fake.acts()[0], Act::Click { .. }));

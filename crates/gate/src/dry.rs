@@ -16,7 +16,23 @@ impl PermissionGate {
         self.dry_outcome(call).await == Some(Outcome::Block)
     }
 
+    /// The code of why the rules block `call` outright, if they do.
+    pub(super) async fn blocked_because(
+        &self,
+        call: &anybot_tools::GateCall,
+    ) -> Option<&'static str> {
+        let j = self.dry_judgement(call).await?;
+        (j.outcome == Outcome::Block).then(|| j.why.code())
+    }
+
     async fn dry_outcome(&self, call: &anybot_tools::GateCall) -> Option<Outcome> {
+        self.dry_judgement(call).await.map(|j| j.outcome)
+    }
+
+    async fn dry_judgement(
+        &self,
+        call: &anybot_tools::GateCall,
+    ) -> Option<super::judge::Judgement> {
         let s = self.setup(call.bot_id).await.ok()?;
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
         let own = self.inner.own.as_path();
@@ -33,7 +49,7 @@ impl PermissionGate {
             &Base { home, work },
         );
         self.ask_if_unsandboxed(&mut j, &call.tool).await;
-        Some(j.outcome)
+        Some(j)
     }
 }
 
@@ -92,5 +108,88 @@ mod tests {
                 .iter()
                 .all(|e| { !e.data.kind.starts_with("gate.") })
         );
+    }
+
+    #[tokio::test]
+    async fn block_why_names_why_a_call_is_blocked_without_asking() {
+        let s = setup("gate-dry-why", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let shell = call(
+            s.bot,
+            s.thread,
+            "shell",
+            json!({ "command": "cat ~/.ssh/id_rsa" }),
+        );
+        assert_eq!(g.block_why(&shell).await, Some("rule"));
+        let now = call(s.bot, s.thread, "now", json!({}));
+        assert_eq!(g.block_why(&now).await, None);
+        let own = anybot_tools::paths::data_dir(&s.db).join("anybot.db");
+        let edit = call(
+            s.bot,
+            s.thread,
+            "edit_file",
+            json!({ "path": own.display().to_string() }),
+        );
+        assert_eq!(g.block_why(&edit).await, Some("own_data"));
+    }
+
+    // INV-acp-2
+    #[tokio::test]
+    async fn an_unasked_write_in_the_work_folder_follows_the_rules_not_the_place() {
+        use anybot_store::NewGateRule;
+        let s = setup("gate-dry-work", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        let write = |rel: &str| {
+            call(
+                s.bot,
+                s.thread,
+                "edit_file",
+                json!({ "path": work.join(rel).display().to_string() }),
+            )
+        };
+        assert!(
+            g.would_allow(&write("x.md")).await,
+            "the template allows the work folder"
+        );
+        s.db.gate_add_rule(
+            s.bot,
+            NewGateRule {
+                category: "file".into(),
+                action: "*".into(),
+                target: "{workdir}/secret/**".into(),
+                machine: "*".into(),
+                result: "block".into(),
+                note: "no secret".into(),
+                enabled: true,
+                hook: Default::default(),
+            },
+        )
+        .await
+        .unwrap();
+        g.refresh(s.bot).await;
+        assert!(
+            !g.would_allow(&write("secret/k.txt")).await,
+            "the person's rule applies"
+        );
+        assert!(g.would_allow(&write("x.md")).await);
+    }
+
+    // INV-risk-2
+    #[tokio::test]
+    async fn an_unasked_write_of_an_agents_command_settings_is_never_allowed() {
+        let s = setup("gate-dry-settings", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        for rel in [".claude/settings.json", ".mcp.json", ".codex/config.toml"] {
+            let c = call(
+                s.bot,
+                s.thread,
+                "edit_file",
+                json!({ "path": work.join(rel).display().to_string() }),
+            );
+            assert!(!g.would_allow(&c).await, "{rel}");
+            assert_eq!(g.block_why(&c).await, Some("own_data"), "{rel}");
+        }
     }
 }

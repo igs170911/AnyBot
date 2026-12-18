@@ -176,6 +176,28 @@ async fn fallback_on_auth_error_writes_note() {
     assert_eq!(providers, [1, 2, 2]);
 }
 
+// INV-provider-2
+#[tokio::test]
+async fn no_fallback_after_only_an_arguments_piece() {
+    let s = setup("turn-nofallback-args", 2).await;
+    two_models(&s).await;
+    s.fake.script(
+        1,
+        vec![
+            Step::ArgsPiece("{\"a\":"),
+            Step::Fail(ErrorKind::Unreachable),
+        ],
+    );
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    assert!(
+        !kinds(&s.db, s.thread)
+            .await
+            .contains(&"model.switched".to_owned())
+    );
+    assert_eq!(s.fake.calls().len(), 1);
+}
+
 #[tokio::test]
 async fn no_fallback_after_output_started() {
     let s = setup("turn-nofallback", 2).await;

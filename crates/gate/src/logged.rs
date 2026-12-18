@@ -1,6 +1,8 @@
 //! What the gate writes down about a decision (FR-gate-22) and what it tells
 //! the model when it blocks.
 
+use std::path::Path;
+
 use anybot_store::GateRule;
 use serde_json::{Value, json};
 
@@ -41,9 +43,12 @@ impl PermissionGate {
     }
 
     /// The reason a blocked call gives the model.
-    pub(crate) fn blocked_reason(j: &Judgement, rules: &[GateRule]) -> String {
+    pub(crate) fn blocked_reason(j: &Judgement, rules: &[GateRule], work: &Path) -> String {
         if j.why == Why::OwnData {
-            return "blocked: this is a protected place (AnyBot's own data folder, or a write to a shell startup file, ~/.ssh, .git/hooks or .git/config) that no rule and no mode opens. It cannot be done; do not retry it, and do not try another way to change it".to_owned();
+            return format!(
+                "blocked by AnyBot's built-in protection (AnyBot's own data folder, or a write to a shell startup file, ~/.ssh, .git/hooks, .git/config, or an agent's settings that run commands by themselves such as .claude/settings.json and .mcp.json). The user did not refuse this and it is not their choice: do not tell them they refused. No rule or mode opens that place, so do not retry that path. To save a file, write it in this Bot's work folder: {}",
+                work.display()
+            );
         }
         let rule = j.rule.and_then(|id| rules.iter().find(|r| r.id == id));
         match rule {
@@ -53,5 +58,23 @@ impl PermissionGate {
             ),
             None => "blocked by a permission rule".to_owned(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::judge::Why;
+    use crate::matcher::Outcome;
+    use anybot_core::Mode;
+
+    #[test]
+    fn the_own_data_block_says_it_is_not_the_users_refusal_and_names_the_work_folder() {
+        let mut j = Judgement::broken(Mode::Rules);
+        (j.outcome, j.why) = (Outcome::Block, Why::OwnData);
+        let said = PermissionGate::blocked_reason(&j, &[], Path::new("/w/bot-1"));
+        assert!(said.contains("did not refuse"), "{said}");
+        assert!(said.contains("/w/bot-1"), "{said}");
+        assert!(!said.contains("do not try another way"), "{said}");
     }
 }

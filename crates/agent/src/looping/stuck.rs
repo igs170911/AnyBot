@@ -226,6 +226,7 @@ pub(crate) fn analysis_request(model: &str, messages: &[Message]) -> Request {
         max_tokens: None,
         session: None,
         host: None,
+        cwd: None,
     }
 }
 

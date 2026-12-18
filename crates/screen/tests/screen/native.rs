@@ -31,6 +31,8 @@ pub(crate) struct FakeInput {
     pub(crate) cursor: Mutex<Vec<(i32, i32)>>,
     pub(crate) front: Option<App>,
     pub(crate) front_pid: Option<u32>,
+    /// The shadow margins a Chromium window reports (left, top).
+    pub(crate) extents: Option<(i32, i32)>,
     /// Clicks fail: the field cannot be reached.
     pub(crate) no_click: bool,
 }
@@ -89,6 +91,9 @@ impl Input for FakeInput {
     }
     fn front_pid(&self) -> Option<u32> {
         self.front_pid
+    }
+    fn gtk_frame_extents(&self, _window_id: i64) -> Option<(i32, i32)> {
+        self.extents
     }
     fn front(&self) -> Option<App> {
         self.front.clone()

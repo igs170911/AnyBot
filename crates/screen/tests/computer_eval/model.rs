@@ -413,6 +413,7 @@ pub fn finish(e: &Eval, job: &Job<'_>, model: &str, r: &Done) {
             guard_ms: 0,
             press_ms: 0,
             phases: Vec::new(),
+            reads: 0,
             note: String::new(),
             shot: String::new(),
         })

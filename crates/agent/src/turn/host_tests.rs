@@ -10,6 +10,15 @@ use serde_json::json;
 #[cfg(test)]
 mod edit_tests;
 
+#[cfg(test)]
+mod internal_tests;
+
+#[cfg(test)]
+mod blocked_tests;
+
+#[cfg(test)]
+mod work_tests;
+
 use crate::Decision;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::{L, lp};

@@ -170,6 +170,10 @@ pub struct Request {
     /// Where an external agent hands back what it asks of AnyBot (tool
     /// calls, permission questions); `None` for chat only.
     pub host: Option<crate::HostLink>,
+    /// Where an external agent works: the Bot's work folder. `None` (probes,
+    /// one-off and background requests) keeps it in its own folder under
+    /// AnyBot's data.
+    pub cwd: Option<std::path::PathBuf>,
 }
 
 impl Request {
@@ -183,6 +187,7 @@ impl Request {
             max_tokens: None,
             session: None,
             host: None,
+            cwd: None,
         }
     }
 }
@@ -321,11 +326,15 @@ impl Event {
         }
     }
 
-    /// Whether this event shows the model has started answering.
+    /// Whether this event shows the model has started answering (any text, thinking, or part of
+    /// a call). After one, the same request is never asked again from the start.
     pub fn is_output(&self) -> bool {
         matches!(
             self,
-            Self::TextDelta { .. } | Self::ThinkingDelta { .. } | Self::ToolCall { .. }
+            Self::TextDelta { .. }
+                | Self::ThinkingDelta { .. }
+                | Self::ToolArgsDelta { .. }
+                | Self::ToolCall { .. }
         )
     }
 }

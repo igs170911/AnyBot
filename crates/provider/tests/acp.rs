@@ -233,7 +233,10 @@ async fn acting_without_asking_stops_the_turn_with_a_notice() {
     assert_eq!(
         events[n - 2],
         Event::Notice {
-            text: anybot_core::coded("agent_acted_unasked", &[("name", "測試 Agent")])
+            text: anybot_core::coded(
+                "agent_acted_unasked_what",
+                &[("name", "測試 Agent"), ("what", "rm -rf")]
+            )
         }
     );
     assert_eq!(

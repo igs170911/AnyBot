@@ -26,7 +26,7 @@ async fn a_step_answers_a_model_that_sees_with_the_picture_after_it_and_the_whol
         json!({"action": "hover", "name": "2"}),
         json!({"action": "wait", "text": "Ready"}),
         json!({"action": "batch", "steps": [
-            {"action": "click", "name": "1"}, {"action": "click", "name": "+"}
+            {"action": "click", "name": "2"}, {"action": "click", "name": "+"}
         ]}),
     ] {
         let out = w.call_seeing(args.clone()).await;
@@ -51,7 +51,8 @@ async fn the_picture_is_the_look_the_step_took_and_not_a_second_one() {
         let w = &w;
         async move {
             let before = w.fake.looks();
-            let args = json!({"action": "click", "name": "1"});
+            // another button each time: the same click on a screen that did not change is not sent
+            let args = json!({"action": "click", "name": if seeing { "2" } else { "1" }});
             if seeing {
                 w.call_seeing(args).await;
             } else {

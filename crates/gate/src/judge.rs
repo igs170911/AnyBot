@@ -29,7 +29,7 @@ pub enum Why {
     /// This machine has no sandbox, so a command is asked (FR-gate-19).
     NoSandbox,
     /// It touches a protected place: AnyBot's own data folder (NFR-bot-3), or
-    /// writes a shell startup file, `~/.ssh` or `.git/hooks`; blocked in every mode.
+    /// writes a shell startup file, `~/.ssh`, `.git/hooks` or an agent's settings that run commands (`.claude/settings.json`, `.mcp.json`…); blocked in every mode.
     OwnData,
     /// The `anybot` tool is about to widen what a Bot may do: asked in every mode.
     Loosen,

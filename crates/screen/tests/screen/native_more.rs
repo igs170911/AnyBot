@@ -374,11 +374,9 @@ async fn a_window_behind_that_gave_nothing_is_not_read_again_on_the_next_look() 
             .count()
     };
     assert_eq!(reads("107907950088672"), 2, "the one in front, each time");
-    assert_eq!(
-        reads("107907976138976"),
-        1,
-        "the one behind gave nothing: once"
-    );
+    // the one behind lies wholly under the one in front, whose elements are not numbered whatever they are (INV-screen-3):
+    // it is not read at all (it was read once, to find it gave nothing, before M6-polish.2)
+    assert_eq!(reads("107907976138976"), 0, "wholly covered: never read");
 }
 
 // #698: a field whose text the driver did not give is looked up in the desktop's tree; with no desktop to ask it stays

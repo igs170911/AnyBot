@@ -140,3 +140,46 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <li>拆法：5b.1 介面和掃描器（行為不變）→ 5b.2 修正 provider 片段送出後不重來 → 5b.3 batch 逐項收 → 5b.4 對話引擎邊寫邊做 → 5b.5 中斷、截斷、復原 → 5b.6 真的量（改前改後）。新不變量 INV-early-1～5、INV-provider-2。</li>
 <li>先量的風險：husky 和各家服務是不是真的把參數分很多片段送、模型是不是先寫 action 再寫 steps；不是的話這一層在那個服務上沒效果（5b.2 順便量）。</li>
 </ul>
+
+<h3>M6-操作打磨：.2、.5b1、.5b2 紀錄（待搬）</h3>
+<p><b>.2</b>（4976eced 診斷、ff04d36e 拆檔、be9a2f57 滾輪修正、7839e913＋e972720f 2b）：診斷＝每個動作只讀 1 次元件，慢在「後面最多 3 個視窗每次都重讀」（前景一動、被蓋住的像素變了就判成有變），各約 0.5 秒串行。改＝只比對沒被前景蓋住的部分、整個被蓋住的不讀（INV-screen-3，屬性測試）。<b>驗證</b>（真桌面、debug 組建、同時段各 3 次，每步中位數 ms，改前→改後）：wheel 2072→1329、copy-paste 1777→992、x 1867→1062；read 1232～1296→527～600。結論：<b>變快</b>。限制：一台、3 次、debug 組建、跟桌面視窗排列有關。</p>
+<p><b>滾輪 bug</b>：沒指定目標的滾輪挑「所有視窗裡最大的元件」的中心，落到測試視窗外使用者自己的 Chrome 上（實測落點 960,556）。修＝只算前景視窗裡的元件，沒有就用視窗中心。測試修前失敗、修後通過（含屬性測試，反例檔已 commit）。改前 9/9 次在這步失敗，改後 9/9 通過。</p>
+<p><b>.5b2</b>（4e2c4ebc，合併 9ce08769）：<code>is_output</code> 算進 ToolArgsDelta；INV-provider-2。修前同一個請求打了 4 次、agent 出現 model.switched；修後 provider 185 passed。代價：參數寫到一半斷線不再自動重試。</p>
+<p><b>husky 量測</b>（三個模型各 3 次，一次呼叫 5 個動作）：參數只分 3～4 大塊，5 個動作的結尾都在最後一塊；整個呼叫 0.7～1.4 秒寫完。<b>邊寫邊執行在 husky 上能省 0 ms</b>；外接 Agent 不受惠。Anthropic 等逐字串流的 API 沒量（要花錢）。</p>
+<p><b>.5b1</b>（5f29c37e，分支 early-items，<b>沒合併</b>）：Items、ItemScan、items_field、ToolContext.more、INV-early-1，tools 97 passed。沒人用，等使用者決定 5b.3～5b.5 要不要做才合；不做就丟掉這個分支。</p>
+<p><b>還沒做</b>：評測失敗時不關自己開的 Chrome（會殘留視窗、污染下一次的數字）；release 組建下 glance／nap 的實際時間；驅動讀前景視窗本身約 0.55 秒。</p>
+
+<h3>M6-操作打磨：.4 紀錄（待搬）</h3>
+<p><b>改了</b>：crates/screen 的 user.rs（Activity：最後一次使用者輸入的時間、靜止 1.5 秒、最多等 60 秒）、x11/watch.rs（XInput2 raw 事件，來源裝置名含 XTEST 的算自己的）、x11/wheel.rs、x11/typing.rs（動作中停）、screen/person.rs（動手前讓開）、batch.rs、tool.rs、clock.rs（新一段 yield）、Input／Backend 多 user_activity、FakeScreen 可模擬使用者；docs/INVARIANTS.md 加 INV-screen-6、7。commit 4efda1f2（4a）、d0e11c26（4b）。</p>
+<p><b>決定</b>：x11rb 開既有的 <code>xinput</code> 功能（要 XInput2 raw 事件，沒加新套件）。只有真桌面（<code>x11::probe</code>）監聽，Bot 自己的 Xvfb 不看。X11 有 Activity 時，舊的「輪詢滑鼠位置」（FR-scr-17）不再用，只留給 Hyprland 這類 X11 以外取得位置的桌面（不是兩套並存：同一個「使用者在用」判斷，來源不同）。動手前等完後清掉上一次的畫面，走既有的過期路線（編號對不上就拒絕並給新清單、座標點擊走 INV-screen-4）。沒做：連按兩次 Esc 全停（要接對話引擎停止一輪）、螢幕上畫提示、新設定。</p>
+<p><b>各系統</b>：X11＝這次做了；Wayland wlr／portal＝沒做（將來：wlr 沒有全域輸入事件，只能用 ext-idle-notify 問閒置時間，分不出自己；portal 看不到）；Mac＝沒做（將來：CGEventTap 看 kCGEventSourceStateID／來源 pid，要輔助使用權限）；Windows＝沒做（將來：低階 hook 的 LLMHF_INJECTED 旗標）。</p>
+<p><b>驗證</b>：①真桌面（本機 TigerVNC :3，裝置 id 4、5 是 Virtual core XTEST，6、7 是 TigerVNC）用 <code>xinput test-xi2 --root</code> 加 xdotool 實測：XTEST 的事件 sourceid 都是 4／5；Bot 自己的 Input（X11 pointer／key／scroll）真送 5 輪，<code>real_desktop_own_input_is_not_taken_for_a_person</code> 通過；對照組（暫時把過濾拿掉）會失敗，證明事件真的收得到。②Xvfb 上（<code>real_xvfb_*</code>）：打字停在中途、滾輪停在中途、拖曳被打斷後滑鼠鍵放開，都過。③假螢幕整合測試 tests/screen/person.rs 7 個（等靜止後動手並重看、不停手的人 60 秒上限內回「使用者正在用」且沒送任何輸入、編號過期被拒、打字停在 3/5、batch 步驟間停、batch 打字被打斷）；user.rs 屬性測試 4 個。cargo test -p anybot-screen：lib 226 passed（1 個 xauth 的測試在這個 worktree 路徑太長 SUN_LEN 失敗，改之前就一樣）、screen 144 passed。④真桌面評測各 2 次全過，yield 段 0 ms、「a person stepped in」0 次，每步中位數（ms，第一次／第二次）：wheel 1317／1312、copy-paste 983／1015、x 1063／1269（基準約 910／920／1060～1330，量不出差別）。</p>
+<p><b>沒驗證</b>：真人的輸入（沒辦法自動模擬：xdotool 走 XTEST 會被當自己的）：真的「使用者一動就讓開」只用單元層驗證了過濾和停手，沒有真人實機走過一次，請使用者在 Bot 操作時動一下滑鼠確認。對話引擎端沒接「連按兩次 Esc」。</p>
+
+<h2>M6-外接 Agent 被擋就停（待搬）</h2>
+<p><b>來由</b>（使用者 12-17）：「使用 Claude Code 方案只要東西沒有開啟（權限等）會直接停止，至少要跳出提示使用者要怎麼幫忙，你看一下水哥哥」。正式資料（唯讀）水哥哥 12-17 11:47 的對話：前兩輪 Claude Code 自己叫內建的 ToolSearch 被當成「沒問就動手」8 秒停掉、通知被收進「看過程」；第三輪寫檔到 <code>agents/&lt;對話&gt;</code>（在 AnyBot 自己的資料夾）被 own_data 擋，Agent 跟使用者說「你拒絕了」。</p>
+<ul>
+<li><b>.1</b> ebb183a9 修正：認 <code>_meta.claudeCode.toolName</code>，Claude Code 叫 AnyBot 自己的工具不再多算一步。修前 <code>a_call_is_the_own_server_by_its_real_tool_name</code> 失敗，修後 acp::permission 14 過。</li>
+<li><b>.2</b> 346ed07b 修正：<code>acp/internal.rs</code> 白名單（claude：ToolSearch、ListMcpResourcesTool、Skill、ListAgents、TaskStop、SendMessage；四個條件全成立才算），INV-acp-1。其他 5 家空著，要錄到真的呼叫才列。</li>
+<li><b>.3</b> 3afc2298 修正：<code>agent_acted_unasked</code>（帶做了什麼、去哪改）和新的 <code>agent_step_blocked</code>（AnyBot 擋的、不是你拒絕的＋原因）留在聊天裡；<code>Gate::block_why</code>；給模型的字不再說 do not try another way、指到工作資料夾。e2e <code>zz-acp-stopped.spec.ts</code> 過，截圖 target/review-1217/acp-stopped-notice.png。</li>
+<li><b>.4</b> e12cd7d9 修正：<code>Request.cwd</code>＝Bot 的工作資料夾；有給 cwd 時 inside／confined 不再算 own，交給規則（INV-acp-2）；cwd 變了重開會話。修前 acp_cwd 兩個測試失敗、修後 3 過。</li>
+<li><b>.5</b> af892466 修正：會讓外接 Agent 自動執行指令的設定檔（.claude/settings.json、settings.local.json、.claude/hooks/**、.mcp.json、.codex/config.toml、.codex/hooks*、.gemini/settings.json、.cursor/mcp.json、.cursor/hooks.json、opencode.json(c)、.opencode/**）寫入列為受保護（和 .git/hooks 同級，INV-risk-2 先改文件）。監督者決定，原因：Bot 能在工作資料夾寫這些檔讓外接 Agent 替它執行指令、繞過權限閘。gate 164 過。</li>
+</ul>
+<p><b>沒驗證</b>：沒用真的 Claude Code 跑；其他 5 家的設定檔名和內部工具沒對到原始碼；<code>agent_step_blocked</code> 沒有 e2e。<b>沒做、另議</b>：事後補問的核准卡（允許後原地接著做）；CLI 沒裝、金鑰不對、額度用完的訊息沒指到怎麼處理；使用者自己放在工作資料夾的專案設定照樣載入（不擋）。</p>
+<h3>M6-操作打磨 .3、.4 紀錄（待搬）</h3>
+<p><b>.3</b>（5156d387、37479654、bd964c14＋兩個修正，合併 0305a6d0）：座標點擊前比對目標附近 240×108（INV-screen-4）；點擊、打字、滾輪、開程式沒反應就明講並擋同一個動作重送，按鍵一律不判斷，滾輪沒反應 batch 不停（INV-screen-5）；評測失敗時收掉自己開的程式、前景防呆在 X11 有效。真桌面 6 次全過，每步中位數 wheel 908／920、copy-paste 928／919、x 1335／1059（量不出差別）。</p>
+<p><b>.4</b>（4efda1f2、d0e11c26，合併 f1ab6191）：X11 用 XInput2 raw 事件分出使用者的輸入（XTEST 來源算自己的，INV-screen-6）；動手前等使用者靜止 1.5 秒、最多 60 秒，動手中停手並放開按鍵，batch 步驟間停（INV-screen-7）。真桌面 6 次全過、yield 0 ms、沒有誤判。<b>真人輸入沒有實機驗證</b>（要使用者自己動一下滑鼠確認）；Wayland、Mac、Windows、連按兩次 Esc 沒做。</p>
+
+<h2>12-17 完整檢查和後續修正（待搬）</h2>
+<p><b>來由</b>：M6-操作打磨、M6-外接 Agent 被擋就停 合進 main 後，在 main 跑一次 <code>make check-all</code>。</p>
+<ul>
+<li><b>硬碟滿</b>：第一次跑到 agent 的單元測試時硬碟剩 0，4 個測試因為寫不了暫存資料失敗（No space left on device），proptest 還往兩個反例檔各寫一行假反例（已還原，沒提交）。清掉增量快取、覆蓋率快取、兩條早已合併的舊 worktree、三個 <code>anybot-install-test…</code> Docker 資料卷（使用者同意）後重跑。</li>
+<li><b>拖慢正式主機</b>：檢查跑 store 測試時，正式主機有請求等了 19.9 秒（13:47，日誌）。35653d7c 設定：<code>scripts/lowprio.sh</code>，<code>check</code>／<code>check-full</code>／<code>check-all</code>／<code>coverage</code> 一開始把 make 降到 nice 19、ionice 閒置；增量快取 40GB 改 20GB 就清。</li>
+<li><b>開對話固定慢 0.1 秒</b>：742b3cdb 修正：<code>Prepared::peek</code> 記住上次的狀態，超過 5 秒才在背景重問，<code>recheck</code> 當場重問（INV-screen-8）。<b>驗證</b>：假驅動（每次 150ms）20 次 peek 改前 3.03 秒、改後不到 0.15 秒，結論變快；限制：只量一次、是模擬的，沒量真驅動和端點本身，要裝上正式主機後看日誌確認。修前 <code>peeking_at_a_ready_screen_does_not_ask_the_driver_each_time</code> 失敗、修後通過。</li>
+<li>9dc65ee6 文件：<code>user.rs</code> 的說明連到私有常數，cargo doc 擋。</li>
+<li><b>覆蓋率</b>：screen 96.8%（門檻 97）。1771146e 補 7 個測試（前景視窗範圍、後面視窗最多讀 3 個和沿用、被蓋住的不讀、陰影邊界位移），main 上量到 97.3%，22 個模組全過。</li>
+<li>83b3dc37 修正：app 的 <code>second_instance_is_refused</code> 和 <code>a_service_finds_the_persons_own_programs_and_login_path_first</code> 偶發失敗（別的測試剛 fork 的子程序短暫佔住鎖和剛寫好的腳本；降優先權後更容易撞到），改成多等一下再試。各撞到一次，修後連跑三次過。</li>
+</ul>
+<p><b>檢查結果</b>：靜態、單元測試、文件、規格對照、覆蓋率過；e2e 287 個裡 284 過，<code>gateui</code> 停止 Bot、<code>messages</code> 重新產生兩個單獨重跑過（負載）；真桌面 22 個裡 20 過，<code>writer-docx</code> 單獨重跑過。</p>
+<p><b>還沒過、不是這批造成的</b>：① <code>flows.spec.ts</code> 200 張卡片的流暢度（NFR-wf-1）：平移 48～50 幀，門檻 50，連跑 4 次都差一點，這批沒改工作流畫面，原因沒查出來，門檻沒動；② 真桌面 <code>a_sum_is_worked_out_in_calc</code>：這台沒裝 LibreOffice Calc，12-16 就是這樣；③ <code>real_a_chromium_downloaded_after_asking_opens_a_page</code>：這台系統不讓下載來的 Chromium 開沙盒。</p>
+<p><b>正式主機看到的</b>：水哥哥請島圖（外接 Agent）產的圖存在 <code>agents/&lt;對話&gt;</code>，讀取和 send_file 都被 own_data 擋（M6-外接 Agent 被擋就停 .4 修的同一個根因）；使用者 12-17 14:53 自己裝了新版（裝到 <code>~/.local/lib/anybot2</code>，舊的還在 <code>/usr/lib/anybot</code>）。「請外接 Agent 產圖再送到聊天」沒用真的 Claude Code 驗過。</p>

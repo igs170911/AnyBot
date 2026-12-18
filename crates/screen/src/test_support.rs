@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 use crate::frame::Frame;
+use crate::user::Activity;
 
 /// A scene with a calculator, a files window, a shop, a card page, a page asking for a picture code and a window of
 /// AnyBot itself.
@@ -87,6 +88,8 @@ struct State {
     /// The part of a field's text that is selected (in characters): typing without `replace` takes its place.
     selected: HashMap<String, (usize, usize)>,
     focus: Option<String>,
+    /// The element last clicked: it shows as pressed, so clicking another is a visible change and the same again is not.
+    clicked: Option<String>,
     scroll: i32,
     acts: Vec<Act>,
     status: Status,
@@ -99,6 +102,12 @@ struct State {
     cursor: Option<(i32, i32)>,
     /// Elements a look does not reach (the end of a big page's tree), found only by looking for their name.
     deep: Vec<Element>,
+    /// The person at this screen, when it is one that is watched (M6-polish.4).
+    person: Option<Arc<Activity>>,
+    /// The person moves in right after this many actions were sent.
+    person_after_acts: Option<usize>,
+    /// The person moves in while text is typed, after this many characters.
+    person_while_typing: Option<usize>,
 }
 
 /// The fake screen. Cloning shares the same screen.
@@ -122,6 +131,7 @@ impl FakeScreen {
                 typed: HashMap::new(),
                 selected: HashMap::new(),
                 focus: None,
+                clicked: None,
                 scroll: 0,
                 acts: Vec::new(),
                 status: Status::Ready,
@@ -130,6 +140,9 @@ impl FakeScreen {
                 deaf: false,
                 cursor: None,
                 deep: Vec::new(),
+                person: None,
+                person_after_acts: None,
+                person_while_typing: None,
             })),
         }
     }
@@ -180,6 +193,23 @@ impl FakeScreen {
     /// Let typed text reach its field, or not.
     pub fn set_cursor(&self, at: Option<(i32, i32)>) {
         self.with(|s| s.cursor = at);
+    }
+
+    /// A screen where the person at the desk is watched: `activity` is told of their input.
+    #[must_use]
+    pub fn watching(self, activity: Arc<Activity>) -> Self {
+        self.with(|s| s.person = Some(activity));
+        self
+    }
+
+    /// The person uses the mouse right after `n` actions were sent.
+    pub fn person_after_acts(&self, n: usize) {
+        self.with(|s| s.person_after_acts = Some(n));
+    }
+
+    /// The person uses the keyboard while text is typed, after `n` characters.
+    pub fn person_while_typing(&self, n: usize) {
+        self.with(|s| s.person_while_typing = Some(n));
     }
 
     /// Elements past what a look reads, found only by [`Backend::find`].
@@ -249,7 +279,10 @@ impl State {
         let mut frame = Frame::new(
             self.scene.width,
             self.scene.height,
-            color(&format!("{}{}{typed}", self.now, self.scroll)),
+            color(&format!(
+                "{}{}{typed}{:?}",
+                self.now, self.scroll, self.clicked
+            )),
         );
         let elements: Vec<Element> = screen
             .elements
@@ -291,8 +324,9 @@ impl State {
         let Some(hit) = hit else { return Ok(()) };
         let (key, goto, role) = (hit.key.clone(), hit.goto.clone(), hit.role.clone());
         if role == "text field" {
-            self.focus = Some(key);
+            self.focus = Some(key.clone());
         }
+        self.clicked = Some(key);
         if let Some(to) = goto {
             self.now = to;
         }
@@ -317,6 +351,15 @@ impl State {
                 }
                 let key = self.focus.clone().unwrap_or_else(|| "_".to_owned());
                 let sel = self.selected.remove(&key);
+                // a person moving in stops the typing where it is, as the real keyboard does
+                let (text, stopped) = match (self.person_while_typing, &self.person) {
+                    (Some(n), Some(p)) if n < text.chars().count() => {
+                        p.touch();
+                        let of = text.chars().count();
+                        (text.chars().take(n).collect::<String>(), Some((n, of)))
+                    }
+                    _ => (text.clone(), None),
+                };
                 let field = self.typed.entry(key).or_default();
                 if *replace {
                     field.clear();
@@ -328,10 +371,17 @@ impl State {
                 let (head, tail): (String, String) =
                     (chars[..from].iter().collect(), chars[to..].iter().collect());
                 *field = format!("{head}{text}{tail}");
-                Ok(())
+                match stopped {
+                    Some((done, of)) => Err(Error::NotReady(NotReady::with(
+                        "user_took_over",
+                        serde_json::json!({"done": done, "of": of}),
+                    ))),
+                    None => Ok(()),
+                }
             }
             Act::Scroll { lines, .. } | Act::ScrollHorizontal { lines, .. } => {
-                self.scroll += lines;
+                // a page has an end and a top: past them the wheel shows nothing
+                self.scroll = (self.scroll + lines).clamp(0, 9);
                 Ok(())
             }
             Act::OpenApp { name, .. } => {
@@ -355,6 +405,10 @@ impl State {
 }
 
 impl Backend for FakeScreen {
+    fn user_activity(&self) -> Option<Arc<Activity>> {
+        self.with(|s| s.person.clone())
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         self.with(|s| s.cursor)
     }
@@ -399,7 +453,13 @@ impl Backend for FakeScreen {
                     return Err(Error::NotReady(NotReady::new(&n.code)));
                 }
                 s.acts.push(act.clone());
-                s.apply(&act)
+                let done = s.apply(&act);
+                if s.person_after_acts == Some(s.acts.len())
+                    && let Some(p) = &s.person
+                {
+                    p.touch();
+                }
+                done
             })
         })
     }

@@ -18,6 +18,8 @@ use crate::table::{Delta, Table, View};
 use crate::words;
 
 mod gate;
+mod person;
+mod settle;
 pub(crate) use gate::Facts;
 
 /// How long to wait for a picture to stop changing (FR-scr-5).
@@ -54,6 +56,10 @@ struct Shared {
     last_click: Mutex<HashMap<i64, (i32, i32)>>,
     /// Effective screen-to-shown scale of the last picture sent to each Bot.
     shown_scale: Mutex<HashMap<i64, f64>>,
+    /// The picture each Bot was last given: what it chose its coordinates from (M6-polish.3a).
+    given: Mutex<HashMap<i64, Arc<Frame>>>,
+    /// The action each Bot last sent that changed nothing on the screen (M6-polish.3b).
+    idle: Mutex<HashMap<i64, crate::idle::Idle>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -103,6 +109,7 @@ fn still(shot: &Shot, now: &Frame) -> bool {
 /// A backend failure as the sentence the model reads.
 pub(crate) fn said(e: &Error) -> String {
     match e {
+        Error::NotReady(n) if n.code == "user_took_over" => words::took_over(&n.params),
         Error::NotReady(n) => words::not_ready(n),
         Error::Failed(why) => words::failed(why),
     }
@@ -256,8 +263,58 @@ impl Screen {
         // a send is read back and told in the same result (#685)
         let (seen, sent) = crate::posting::after(self, ctx, seen).await;
         let what = sent.map_or(what.clone(), |line| format!("{what}\n{line}"));
-        let o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
+        let mut o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
+        self.judge_effect(ctx.bot_id, args, &mut o, &seen);
         Ok((o, seen))
+    }
+
+    /// Only an action that should change the screen can be told to have done nothing; one that did nothing is
+    /// remembered, so that the same one is not sent again onto the same screen (M6-polish.3b).
+    fn judge_effect(
+        &self,
+        bot: i64,
+        args: &serde_json::Value,
+        o: &mut crate::Outcome,
+        seen: &Seen,
+    ) {
+        let judged = crate::idle::judged(args);
+        if !judged && o.moved == Some(false) {
+            o.moved = None;
+        }
+        let mut idle = lock(&self.shared.idle);
+        if judged && o.idle() {
+            idle.insert(
+                bot,
+                crate::idle::Idle {
+                    sig: crate::idle::Sig::of(args),
+                    frame: Arc::new(seen.shot.frame.clone()),
+                },
+            );
+        } else {
+            idle.remove(&bot);
+        }
+    }
+
+    /// `Err` when `args` is the action that just did nothing and the screen is still the one it left: it is not sent
+    /// again. A screen that moved since forgets it.
+    pub(crate) async fn repeat_refused(
+        &self,
+        bot: i64,
+        args: &serde_json::Value,
+    ) -> Result<(), String> {
+        let Some(last) = lock(&self.shared.idle).get(&bot).cloned() else {
+            return Ok(());
+        };
+        if !crate::idle::Sig::of(args).same(&last.sig) {
+            return Ok(());
+        }
+        match self.glance().await {
+            Ok(now) if now.nearly(&last.frame) => Err(words::REPEAT_NO_EFFECT.to_owned()),
+            _ => {
+                lock(&self.shared.idle).remove(&bot);
+                Ok(())
+            }
+        }
     }
 
     /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
@@ -305,84 +362,6 @@ impl Screen {
     async fn nap(&self, d: Duration) {
         let _lap = self.shared.clock.lap(Phase::Nap);
         tokio::time::sleep(d).await;
-    }
-
-    /// Wait briefly after an action for the UI to start painting; returns `(frame, already_stable)`.
-    async fn first_glance(&self, within: Option<crate::backend::Rect>) -> (Option<Frame>, bool) {
-        let before_act = lock(&self.shared.seen_last).clone();
-        self.nap(self.settle).await;
-        let mut prev = self.glance().await.ok();
-        let mut stable = false;
-        if !self.settle.is_zero() {
-            for _ in 0..2 {
-                let same_as_before =
-                    matches!((&before_act, &prev), (Some(a), Some(b)) if a.nearly_in(b, within));
-                if !same_as_before {
-                    break;
-                }
-                self.nap(self.settle).await;
-                let cur = self.glance().await.ok();
-                stable = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
-                prev = cur;
-            }
-        }
-        (prev, stable)
-    }
-
-    /// The look after an action, once the picture has stopped changing, for at most a second (FR-scr-5). The quick
-    /// pictures, which cost almost nothing, are compared until two in a row are (nearly) the same in the window looked at
-    /// last; then the elements are read once, and a quick picture afterwards that is (nearly) the one the read began with
-    /// in the window of the elements says nothing moved meanwhile and they are true; else, or when the read found no
-    /// elements yet (a dialog comes up before it can be read), they are read again (#538: no long pause first, and
-    /// nothing a read missed is believed).
-    pub(crate) async fn settled(&self) -> Result<Shot, String> {
-        let end = Instant::now() + SETTLE_MAX;
-        let mut within = lock(&self.shared.looked)
-            .as_ref()
-            .and_then(|l| region(&l.shot));
-        let (mut prev, mut stable) = self.first_glance(within).await;
-        // a window with no elements at all (a terminal) stays so: only one more reading is given to it
-        let mut empty_again = true;
-        let mut first = true;
-        loop {
-            while !stable && Instant::now() < end {
-                self.nap(self.settle).await;
-                let cur = self.glance().await.ok();
-                let same = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
-                prev = cur;
-                if same || prev.is_none() {
-                    break;
-                }
-            }
-            if std::mem::take(&mut first)
-                && let Some(shot) = self.kept_for(prev.as_ref()).await
-            {
-                return Ok(shot);
-            }
-            stable = false;
-            let shot = self.read(prev.take()).await?;
-            prev = self.glance().await.ok();
-            let waits = shot.elements.is_empty() && std::mem::take(&mut empty_again);
-            let done = !waits && prev.as_ref().is_none_or(|f| still(&shot, f));
-            if done || Instant::now() >= end {
-                return Ok(shot);
-            }
-            within = region(&shot);
-        }
-    }
-
-    /// The last full look, when the picture now is (nearly) the one it was made of in the same program and window: what
-    /// the action did moved nothing, so the elements of that look are still true and are not read again.
-    async fn kept_for(&self, now: Option<&Frame>) -> Option<Shot> {
-        let now = now?;
-        let shot = {
-            let looked = lock(&self.shared.looked);
-            let l = looked.as_ref()?;
-            (!l.shot.elements.is_empty() && l.at.elapsed() < SEEN_FOR && still(&l.shot, now))
-                .then(|| l.shot.clone())?
-        };
-        let front = self.backend.front().await.ok()?;
-        (front == shot.front).then_some(shot)
     }
 
     pub(crate) async fn front(&self) -> Result<App, String> {
@@ -464,6 +443,16 @@ impl Screen {
         if scale > 0.0 {
             lock(&self.shared.shown_scale).insert(bot, scale);
         }
+    }
+
+    /// `bot` was given this picture: its coordinates are judged against it.
+    pub(crate) fn note_given(&self, bot: i64, frame: &Frame) {
+        lock(&self.shared.given).insert(bot, Arc::new(frame.clone()));
+    }
+
+    /// The picture `bot` was last given.
+    pub(crate) fn given(&self, bot: i64) -> Option<Arc<Frame>> {
+        lock(&self.shared.given).get(&bot).cloned()
     }
 
     /// Actual screen-to-picture scale of the last image sent to `bot`.

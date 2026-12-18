@@ -9,6 +9,7 @@ mod command;
 mod env;
 mod handshake;
 mod host;
+mod internal;
 mod lean;
 mod level;
 mod mcp;
@@ -152,6 +153,9 @@ pub(crate) struct Live {
     /// The agent's own sandbox keeps what it does unasked inside its working
     /// folder (`modes::confines`, and the sandbox starts here).
     confined: bool,
+    /// The agent works in the Bot's work folder (`Request::cwd`), which is
+    /// the person's, not a folder AnyBot made for the agent alone.
+    in_work: bool,
 }
 
 impl Live {
@@ -229,6 +233,7 @@ impl Acp {
             client_used: false,
             sandbox_told: false,
             confined: false,
+            in_work: false,
         };
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
@@ -303,12 +308,23 @@ impl Acp {
         self.dir.join(name)
     }
 
+    /// Where the agent works for `req`: the folder it names (made if need be),
+    /// else the agent's own folder for the conversation.
+    fn place(&self, req: &Request) -> PathBuf {
+        let cwd = req
+            .cwd
+            .clone()
+            .unwrap_or_else(|| self.cwd(req.session.as_deref()));
+        let _ = std::fs::create_dir_all(&cwd);
+        cwd
+    }
+
     async fn answer(&self, req: &Request, tx: &mpsc::Sender<Event>) -> Result<(), ProviderError> {
         let key = req
             .session
             .as_ref()
             .map(|s| format!("{}|{}|{s}", self.spec.key, self.spec.command));
-        let cwd = self.cwd(req.session.as_deref());
+        let cwd = self.place(req);
         let slot = match key.as_deref().and_then(|k| self.pool.get(k)) {
             Some(slot) => slot,
             None => {
@@ -326,13 +342,7 @@ impl Acp {
             *live = self.start_live(&cwd, None, req).await?;
         }
         let names = lent_names(req);
-        if live.mcp.is_some() && live.primed && names != live.listed {
-            // a tool was added or taken away: the agent only reads the list
-            // when a session starts, so start one, taking the talk back if it can
-            let parked = live.caps.any().then(|| live.parked());
-            live.peer.kill().await;
-            *live = self.start_live(&cwd, parked.as_ref(), req).await?;
-        }
+        self.restart_if_stale(&mut live, &cwd, &names, req).await?;
         self.choose_model(&mut live, &req.model, tx).await;
         let mut text =
             prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
@@ -377,6 +387,29 @@ impl Acp {
     /// Start a program with a session: the `parked` one taken back when the
     /// agent allows, else a new one. When `req` lends a host, its tools are
     /// offered to the agent over MCP.
+    /// Start the agent's session again when it no longer fits the turn: it
+    /// is in another folder than the turn asks for (the Bot's work folder
+    /// changed, or the session began before work folders were used), or a
+    /// tool was added or taken away (the agent only reads the list when a
+    /// session starts). The talk is taken back if the agent can, else the
+    /// history is sent again.
+    async fn restart_if_stale(
+        &self,
+        live: &mut Live,
+        cwd: &std::path::Path,
+        names: &[String],
+        req: &Request,
+    ) -> Result<(), ProviderError> {
+        let tools_changed = live.mcp.is_some() && live.primed && names != live.listed;
+        if live.cwd == cwd && !tools_changed {
+            return Ok(());
+        }
+        let parked = live.caps.any().then(|| live.parked());
+        live.peer.kill().await;
+        *live = self.start_live(cwd, parked.as_ref(), req).await?;
+        Ok(())
+    }
+
     async fn start_live(
         &self,
         cwd: &std::path::Path,
@@ -420,6 +453,7 @@ impl Acp {
             client_used: false,
             sandbox_told: false,
             confined,
+            in_work: req.cwd.is_some(),
         })
     }
 

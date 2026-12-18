@@ -308,7 +308,7 @@ impl PermissionGate {
             }
             Outcome::Block => {
                 self.log(call, &j, &setup.rules, "block", "rule").await;
-                Verdict::Deny(Self::blocked_reason(&j, &setup.rules))
+                Verdict::Deny(Self::blocked_reason(&j, &setup.rules, &setup.work))
             }
             Outcome::Ask => {
                 if self.refused_before(call) {
@@ -387,6 +387,10 @@ impl Gate for PermissionGate {
 
     fn would_block<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, bool> {
         Box::pin(self.blocks_outright(call))
+    }
+
+    fn block_why<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, Option<&'static str>> {
+        Box::pin(self.blocked_because(call))
     }
 
     fn hides(&self, bot_id: i64, tool: &str) -> bool {

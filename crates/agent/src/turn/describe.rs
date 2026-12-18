@@ -188,6 +188,7 @@ impl Turn<'_> {
             max_tokens: None,
             session: None,
             host: None,
+            cwd: None,
         };
         let (text, usage, mut failed) = self.read_answer(c.provider_id, req).await;
         if text.trim().is_empty() && failed.is_none() {

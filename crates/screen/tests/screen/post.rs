@@ -163,6 +163,8 @@ async fn ctrl_enter_in_a_box_with_words_is_a_send_and_is_refused_after_a_post() 
         text: WORDS.into(),
     };
     assert!(r.setup.db.record_browser_post(row, 60).await.is_ok());
+    // the screen moves on (the same key onto the same screen is not sent again, 3b)
+    r.call(json!({"action": "scroll"})).await;
     let keys = r.fake.acts().len();
     let again = r.call(json!({"action": "key", "key": "ctrl+Enter"})).await;
     assert!(
@@ -208,6 +210,7 @@ async fn a_program_with_no_address_is_never_blocked_and_says_nothing_was_checked
     r.call(json!({"action": "type", "name": "Text", "text": WORDS}))
         .await;
     for _ in 0..2 {
+        r.call(json!({"action": "scroll"})).await;
         let out = r.call(json!({"action": "click", "name": "送出"})).await;
         assert!(!out.is_error && out.text.contains("沒有查"), "{}", out.text);
     }

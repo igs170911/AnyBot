@@ -126,7 +126,30 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.agent_stalled", "{name} 太久沒有輸出，已經停掉"),
     ("err.agent_exited", "Agent 程序突然結束了"),
     ("err.agent_exited_tail", "Agent 程序突然結束了：{tail}"),
-    ("err.agent_acted_unasked", "{name} 沒先問就動手，已經停下來"),
+    (
+        "err.agent_acted_unasked",
+        "{name} 沒先問就做了一個動作，這不在這個 Bot 可以不問就做的範圍，所以把它停下來了（已經做的不會復原）。要讓它做：到這個 Bot 的「權限」把這類動作設成允許，或把模式改成「全部放行」，再傳一次訊息。",
+    ),
+    (
+        "err.agent_acted_unasked_what",
+        "{name} 沒先問就做了「{what}」，這不在這個 Bot 可以不問就做的範圍，所以把它停下來了（已經做的不會復原）。要讓它做：到這個 Bot 的「權限」把這類動作設成允許，或把模式改成「全部放行」，再傳一次訊息。",
+    ),
+    (
+        "err.agent_step_blocked",
+        "這一步是 AnyBot 擋下的，不是你拒絕的：{what}。原因：{why}。",
+    ),
+    (
+        "err.agent_block_own_data",
+        "AnyBot 自己的資料、受保護的位置和會自動執行指令的設定檔不能動；檔案請放在這個 Bot 的工作資料夾",
+    ),
+    (
+        "err.agent_block_rule",
+        "這個 Bot 的「權限」規則不允許這類動作；要允許請到「權限」修改",
+    ),
+    (
+        "err.agent_block_plan",
+        "正在規劃中，規劃結束前不會動手；請先結束規劃",
+    ),
     (
         "err.agent_sandbox_blocked",
         "{name} 在這台電腦還不能跑指令、也不能寫檔：系統還沒允許它的沙盒。到「管理 › 系統 › 這台電腦」按「安裝」，輸入這台電腦的密碼就好",

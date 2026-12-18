@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e9a1806a36c45f89b444d450d736b965f996f973e2f690c1f323dca0339fe505 # shrinks to prefix = "/h/u/AnyBot/B/", which = 0, mode = AllowAll, tool = "edit_file"

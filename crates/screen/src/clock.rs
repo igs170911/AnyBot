@@ -25,20 +25,32 @@ pub(crate) enum Phase {
     Outcome,
     /// Making the answer the model gets (the picture and its words).
     Reply,
+    /// Waiting for the person at the desk to stop (M6-polish.4): their time, not the Bot's.
+    Yield,
 }
 
-const NAMES: [&str; 9] = [
-    "look", "gate", "send", "glance", "nap", "read", "settle", "outcome", "reply",
+/// How many phases there are.
+const PHASES: usize = 10;
+
+const NAMES: [&str; PHASES] = [
+    "look", "gate", "send", "glance", "nap", "read", "settle", "outcome", "reply", "yield",
 ];
 
 /// How long each phase took in one action, and the whole of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Timing {
     pub total: Duration,
-    phases: [Duration; 9],
+    phases: [Duration; PHASES],
+    laps: [u32; PHASES],
 }
 
 impl Timing {
+    /// How many times the screen was read with its elements (each is a driver walk of the windows).
+    #[must_use]
+    pub fn reads(&self) -> u32 {
+        self.laps[Phase::Read as usize]
+    }
+
     /// Every phase by name, then `other` (the part of the whole that no phase claimed: the sum of all of them is the total).
     #[must_use]
     pub fn parts(&self) -> Vec<(&'static str, Duration)> {
@@ -53,7 +65,8 @@ struct State {
     stack: Vec<Phase>,
     since: Instant,
     began: Instant,
-    phases: [Duration; 9],
+    phases: [Duration; PHASES],
+    laps: [u32; PHASES],
 }
 
 impl State {
@@ -80,7 +93,8 @@ impl Default for Clock {
                 stack: Vec::new(),
                 since: now,
                 began: now,
-                phases: [Duration::ZERO; 9],
+                phases: [Duration::ZERO; PHASES],
+                laps: [0; PHASES],
             }),
             last: Mutex::new(None),
         }
@@ -104,7 +118,8 @@ impl Clock {
         let now = Instant::now();
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         s.stack.clear();
-        s.phases = [Duration::ZERO; 9];
+        s.phases = [Duration::ZERO; PHASES];
+        s.laps = [0; PHASES];
         s.since = now;
         s.began = now;
     }
@@ -117,6 +132,7 @@ impl Clock {
             Timing {
                 total: s.began.elapsed(),
                 phases: s.phases,
+                laps: s.laps,
             }
         };
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(timing);
@@ -134,6 +150,7 @@ impl Clock {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         s.charge();
         s.stack.push(phase);
+        s.laps[phase as usize] += 1;
         Lap(self.clone())
     }
 }

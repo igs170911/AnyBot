@@ -168,6 +168,12 @@ impl Turn<'_> {
         ended
     }
 
+    /// The Bot's work folder: where an external agent is asked to work.
+    async fn work_folder(&self) -> Option<std::path::PathBuf> {
+        let home = std::env::home_dir()?;
+        Some(anybot_tools::paths::work_dir(self.agent.db(), self.who, &home).await)
+    }
+
     async fn attempt_inner(
         &mut self,
         m: &BotModel,
@@ -175,6 +181,7 @@ impl Turn<'_> {
         link: HostLink,
         host_rx: &mut mpsc::Receiver<HostCall>,
     ) -> Result<Ended> {
+        let cwd = self.work_folder().await;
         let req = Request {
             model: m.model.clone(),
             messages,
@@ -187,6 +194,7 @@ impl Turn<'_> {
             max_tokens: None,
             session: Some(self.session_key()),
             host: Some(link),
+            cwd,
         };
         let gateway = self.agent.inner.gateway.clone();
         let started = tokio::select! {

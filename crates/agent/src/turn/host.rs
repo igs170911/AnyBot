@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 mod acp_edit;
+mod blocked;
 
 use super::exec::Ran;
 use super::machine::Phase;
@@ -164,6 +165,7 @@ impl Turn<'_> {
         let mut stop = self.stop.clone();
         // while a plan is written nothing that acts is allowed (/plan)
         let refused = self.plan_refusal(&call.name, &ask.args);
+        let planning = refused.is_some();
         let verdict = match refused {
             Some(why) => Some(Verdict::Deny(why)),
             None => tokio::select! {
@@ -178,7 +180,18 @@ impl Turn<'_> {
                 return Ok((true, Hosted::Go));
             }
             None => ("stopped", "stopped".to_owned()),
-            Some(Verdict::Deny(why)) => ("denied", why),
+            Some(Verdict::Deny(why)) => {
+                // not the person's refusal: AnyBot blocked it without asking
+                let blocked = if planning {
+                    Some("plan")
+                } else {
+                    gate.block_why(&gate_call).await
+                };
+                if let Some(code) = blocked {
+                    self.tell_blocked(ask, code).await?;
+                }
+                ("denied", why)
+            }
         };
         self.tracker
             .record(&call.name, &call.args_json, Some(text.as_str()), false);

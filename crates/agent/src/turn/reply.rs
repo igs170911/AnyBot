@@ -47,6 +47,8 @@ pub(super) struct Replies {
     pub(super) unverified: bool,
     /// AnyBot stopped the external agent for something it did unasked: its last words say so, nothing to look at.
     pub(super) guarded: bool,
+    /// Reasons (codes) AnyBot's own blocks were already told to the person in this turn.
+    pub(super) blocks_told: Vec<String>,
 }
 
 impl Replies {

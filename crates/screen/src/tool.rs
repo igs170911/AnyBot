@@ -227,7 +227,11 @@ async fn dispatch_timed(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<T
         "wait" => wait::run(s, ctx, args).await,
         // an action answers with what changed and its numbers, and the picture after it for a model that sees (#697)
         _ => {
-            let what = step(s, ctx, action, args).await?;
+            let hint = s.make_way().await?;
+            let what = step(s, ctx, action, args)
+                .await
+                .map_err(|why| words::told(hint, &why))?;
+            let what = words::told(hint, &what);
             let (o, seen) = s.after(ctx, what, args).await?;
             let _lap = s.lap(crate::clock::Phase::Reply);
             Ok(crate::observe::answer(s, ctx, o, &seen).await)

@@ -229,7 +229,27 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.agent_acted_unasked",
-        "{name} started acting without asking and was stopped",
+        "{name} did something without asking first. That is outside what this Bot may do unasked, so it was stopped (what it already did is not undone). To let it: open this Bot's Permissions and allow this kind of action, or switch the mode to Allow all, then send another message.",
+    ),
+    (
+        "err.agent_acted_unasked_what",
+        "{name} did \"{what}\" without asking first. That is outside what this Bot may do unasked, so it was stopped (what it already did is not undone). To let it: open this Bot's Permissions and allow this kind of action, or switch the mode to Allow all, then send another message.",
+    ),
+    (
+        "err.agent_step_blocked",
+        "AnyBot blocked this step; you did not refuse it: {what}. Reason: {why}.",
+    ),
+    (
+        "err.agent_block_own_data",
+        "AnyBot's own data, protected places and settings files that run commands automatically cannot be changed; put files in this Bot's work folder",
+    ),
+    (
+        "err.agent_block_rule",
+        "This Bot's Permissions rules do not allow this kind of action; change them in Permissions to allow it",
+    ),
+    (
+        "err.agent_block_plan",
+        "A plan is being written and nothing acts until it ends; finish the plan first",
     ),
     (
         "err.agent_sandbox_blocked",
