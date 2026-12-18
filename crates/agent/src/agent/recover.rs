@@ -66,6 +66,11 @@ impl Agent {
             "resume": resume,
             "usage": {},
         });
+        if anybot_store::should_drop_on_turn_end(self.db().temp_keep_hours().await)
+            && let Err(e) = self.db().sweep_thread_temp_files(thread.id).await
+        {
+            eprintln!("cleaning interrupted turn screenshots failed: {e}");
+        }
         self.note(thread, turn, "turn.ended", body).await?;
         self.note_interrupted(thread).await
     }

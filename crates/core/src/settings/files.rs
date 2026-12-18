@@ -35,4 +35,15 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    SettingDef {
+        key: "files.temp_keep_hours",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 0,
+            max: 720,
+            default: 0,
+        },
+        internal: false,
+    },
 ];

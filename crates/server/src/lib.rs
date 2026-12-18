@@ -218,8 +218,8 @@ async fn purge_skills(state: &AppState) {
 
 /// Every hour: remove what was attached but never sent with a message
 /// and is more than a day old (FR-out-13), and large content (whole tool
-/// outputs and prompts) not used for 30 days (FR-act-6), and screenshots
-/// older than 7 days (M4-13), and the event table's upkeep.
+/// outputs and prompts) not used for 30 days (FR-act-6), and temporary
+/// screenshots past `files.temp_keep_hours` (M4-13), and the event table's upkeep.
 async fn hourly_file_cleanup(state: AppState) {
     const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
     loop {
@@ -247,7 +247,8 @@ async fn hourly_file_cleanup(state: AppState) {
             Ok(_) => {}
             Err(e) => eprintln!("tidying the events failed: {e}"),
         }
-        if let Err(e) = state.db().sweep_temp_files(anybot_store::TEMP_KEEP).await {
+        let keep = anybot_store::temp_keep_duration(state.db().temp_keep_hours().await);
+        if let Err(e) = state.db().sweep_temp_files(keep).await {
             eprintln!("cleaning old screenshots failed: {e}");
         }
         purge_skills(&state).await;
