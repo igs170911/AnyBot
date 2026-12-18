@@ -11,7 +11,7 @@ export function failText(e: unknown): string {
  * The calendar of [from, to): read once, and again whenever a workflow
  * changes, runs, misses a time or is paused — in this tab or another.
  */
-export function useCalendar(from: number, to: number) {
+export function useCalendar(from: number, to: number, revision = 0) {
   const [cal, setCal] = useState<Calendar | null>(null);
   const [error, setError] = useState("");
   const asked = useRef(0);
@@ -28,10 +28,11 @@ export function useCalendar(from: number, to: number) {
     }
   }, [from, to]);
   useEffect(() => {
+    void revision;
     void load();
     return onServerEvent((e) => {
       if (e.kind.startsWith("flow.")) void load();
     });
-  }, [load]);
+  }, [load, revision]);
   return { cal, error, reload: load };
 }

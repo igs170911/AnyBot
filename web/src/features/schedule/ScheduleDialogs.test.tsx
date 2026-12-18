@@ -194,4 +194,27 @@ describe("ScheduleCard", () => {
     expect(screen.getByRole("button", { name: "繼續" })).toBeTruthy();
     expect(screen.getByText(/已暫停/)).toBeTruthy();
   });
+
+  it("offers edit and delete buttons when callbacks are supplied", () => {
+    fakeApi().on("GET /flows/:id/runs", () => ({ runs: [] }));
+    const onClose = vi.fn();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    const s = sched();
+    render(
+      <ScheduleCard
+        schedule={s}
+        bots={BOTS}
+        now={NOW}
+        onClose={onClose}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "編輯" }));
+    expect(onEdit).toHaveBeenCalledWith(s);
+    fireEvent.click(screen.getByRole("button", { name: "刪除" }));
+    expect(onDelete).toHaveBeenCalledWith(s);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

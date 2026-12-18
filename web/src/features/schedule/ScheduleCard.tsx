@@ -15,8 +15,8 @@ import type { Entry } from "./model";
 
 /**
  * A schedule's card (wiki 17 FR-sch-17): its Bot, this time and how it went,
- * how it repeats, how the last run went and what it does; 打開對話, 現在跑一次,
- * 暫停／繼續 and 打開畫布.
+ * how it repeats, how the last run went and what it does; 刪除、編輯、打開對話、
+ * 現在跑一次、暫停／繼續 and 打開畫布.
  */
 export function ScheduleCard({
   schedule: s,
@@ -24,12 +24,16 @@ export function ScheduleCard({
   bots,
   now,
   onClose,
+  onEdit,
+  onDelete,
 }: {
   schedule: Schedule;
   entry?: Entry;
   bots: Bot[];
   now: number;
   onClose: () => void;
+  onEdit?: (s: Schedule) => void;
+  onDelete?: (s: Schedule) => void;
 }) {
   const t = useT();
   const [last, setLast] = useState<FlowRun | null | undefined>(undefined);
@@ -63,6 +67,27 @@ export function ScheduleCard({
       onClose={onClose}
       footer={
         <>
+          {onDelete ? (
+            <Button
+              variant="danger"
+              onClick={() => {
+                onClose();
+                onDelete(s);
+              }}
+            >
+              {t("schedule.card.delete")}
+            </Button>
+          ) : null}
+          {onEdit ? (
+            <Button
+              onClick={() => {
+                onClose();
+                onEdit(s);
+              }}
+            >
+              {t("schedule.card.edit")}
+            </Button>
+          ) : null}
           <Button onClick={() => go(`#/automation/${s.id}`)}>
             {t("schedule.card.openCanvas")}
           </Button>

@@ -1,8 +1,10 @@
+import { type MouseEvent, useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import { DAYS } from "../../lib/api/schedule";
 import { EventChip } from "../../ui/EventChip";
 import { RowButton } from "../../ui/RowButton";
 import { addDays, clock, dayStart } from "./dates";
+import { dateAtHour } from "./formRule";
 import { type Entry, ofDay } from "./model";
 
 const CELL_MAX = 3;
@@ -19,6 +21,8 @@ export function MonthGrid({
   now,
   pick,
   openDay,
+  onEntryMenu,
+  onSlotMenu,
 }: {
   from: number;
   /** The month shown, 0 to 11. */
@@ -27,12 +31,33 @@ export function MonthGrid({
   now: number;
   pick: (e: Entry) => void;
   openDay: (day: number) => void;
+  onEntryMenu?: (e: MouseEvent, entry: Entry) => void;
+  onSlotMenu?: (pos: { x: number; y: number }, at: number) => void;
 }) {
   const t = useT();
+  const gridRef = useRef<HTMLDivElement>(null);
   const today = dayStart(now);
   const cells = [...Array(42).keys()].map((i) => addDays(from, i));
+
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || !onSlotMenu) return;
+    const handle = (ev: globalThis.MouseEvent) => {
+      if (ev.defaultPrevented) return;
+      const cell = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-slot-at]",
+      );
+      const raw = cell?.dataset.slotAt;
+      if (!raw) return;
+      ev.preventDefault();
+      onSlotMenu({ x: ev.clientX, y: ev.clientY }, Number(raw));
+    };
+    el.addEventListener("contextmenu", handle);
+    return () => el.removeEventListener("contextmenu", handle);
+  }, [onSlotMenu]);
+
   return (
-    <div className="sch-month">
+    <div ref={gridRef} className="sch-month">
       {DAYS.map((d) => (
         <span key={d} className="sch-col-head">
           {t(`schedule.wd.${d}`)}
@@ -47,7 +72,7 @@ export function MonthGrid({
           date.getMonth() !== month ? "sch-out" : "",
         ].join(" ");
         return (
-          <div key={d} className={cls}>
+          <div key={d} data-slot-at={dateAtHour(d, 9)} className={cls}>
             <RowButton className="sch-mday" onClick={() => openDay(d)}>
               {date.getDate()}
             </RowButton>
@@ -60,6 +85,15 @@ export function MonthGrid({
                 tags={e.tags}
                 line
                 onClick={() => pick(e)}
+                onContextMenu={
+                  onEntryMenu
+                    ? (ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        onEntryMenu(ev, e);
+                      }
+                    : undefined
+                }
               />
             ))}
             {here.length > CELL_MAX ? (
