@@ -182,3 +182,60 @@ async fn hand_over_respects_look_gate() {
         out.text
     );
 }
+
+struct FailAct(Arc<FakeScreen>);
+
+impl crate::backend::Backend for FailAct {
+    fn status(&self) -> BoxFuture<'_, crate::backend::Status> {
+        self.0.status()
+    }
+    fn shot(&self) -> BoxFuture<'_, crate::backend::Result<crate::backend::Shot>> {
+        self.0.shot()
+    }
+    fn front(&self) -> BoxFuture<'_, crate::backend::Result<crate::backend::App>> {
+        self.0.front()
+    }
+    fn act(&self, _: crate::backend::Act) -> BoxFuture<'_, crate::backend::Result<()>> {
+        Box::pin(async {
+            Err(crate::backend::Error::Failed(
+                "simulated send failure".into(),
+            ))
+        })
+    }
+}
+
+#[tokio::test]
+async fn posting_pending_is_cleared_when_send_fails() {
+    let s = setup("scr-post-fail", 1).await;
+    let (ctx, _stop) = s.ctx("c6");
+    let fake = Arc::new(FakeScreen::demo());
+    fake.show("code");
+    let fail_screen =
+        Screen::new(Arc::new(FailAct(fake)), Arc::new(AllowAll)).with_settle(Duration::ZERO);
+    fail_screen.posting().draft(ctx.bot_id, "hello reply");
+    let _ = fail_screen.look(&ctx).await.expect("look");
+    let res = crate::act::step(
+        &fail_screen,
+        &ctx,
+        "click",
+        &json!({"action": "click", "name": "送出"}),
+    )
+    .await;
+    assert!(res.is_err(), "act failure must propagate");
+    assert!(
+        !fail_screen.posting().has_pending(ctx.bot_id),
+        "failed send must not leave a stale Pending post behind"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn x11_extra_shift_preserves_shift_when_ctrl_is_held() {
+    let shift = vec![50];
+    // ctrl (37) is held, shift is not: must add shift
+    assert_eq!(crate::x11::extra_shift(&[37], shift.clone()), vec![50]);
+    // ctrl + shift already held: must not double-press shift
+    assert!(crate::x11::extra_shift(&[37, 50], shift.clone()).is_empty());
+    // nothing held: add shift
+    assert_eq!(crate::x11::extra_shift(&[], shift), vec![50]);
+}

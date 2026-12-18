@@ -43,6 +43,37 @@ fn a_process_is_on_a_display_only_by_its_exact_variable() {
     assert!(!on_display(b"XDISPLAY=:93\0", ":93"));
 }
 
+#[test]
+fn dropping_one_desk_only_removes_its_own_subdir() {
+    let base = anybot_store::scratch::path("screen-tests", "desk-iso");
+    let d1 = desk_dir(&base, 91, 1);
+    let d2 = desk_dir(&base, 92, 2);
+    std::fs::create_dir_all(&d1).unwrap();
+    std::fs::create_dir_all(&d2).unwrap();
+    std::fs::write(d1.join("xauthority-91"), b"a").unwrap();
+    std::fs::write(d2.join("xauthority-92"), b"b").unwrap();
+    assert_ne!(d1, base);
+    assert_ne!(d1, d2);
+    let procs = Procs {
+        display: ":91".to_owned(),
+        group: None,
+        children: Vec::new(),
+        dir: d1.clone(),
+    };
+    drop(procs);
+    // wait for the background cleanup thread (1500ms)
+    let removed = (0..30).any(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        !d1.exists()
+    });
+    assert!(removed, "dropped desk dir should be removed");
+    assert!(
+        d2.join("xauthority-92").exists(),
+        "sibling desk files must stay intact"
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Started on this computer's Xvfb (no real desktop is touched): the display answers XTest, a program opened with the
 /// desk's variables runs there, and closing the desk ends it.
 #[tokio::test]

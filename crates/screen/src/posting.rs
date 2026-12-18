@@ -58,6 +58,16 @@ impl Posting {
             lock(&self.drafts).insert(bot, text.to_owned());
         }
     }
+
+    /// Discard an in-flight send when the underlying input action failed before sending.
+    pub(crate) fn cancel(&self, bot: i64) {
+        lock(&self.sending).remove(&bot);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_pending(&self, bot: i64) -> bool {
+        lock(&self.sending).contains_key(&bot)
+    }
 }
 
 /// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).

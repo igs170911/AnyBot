@@ -4,6 +4,7 @@
 //! Dock, the menu bar and drags). On Windows the driver does both.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anybot_tools::BoxFuture;
@@ -291,7 +292,9 @@ impl Native {
     }
 
     async fn desktop(&self) -> Result<Frame> {
-        let file = self.scratch_file("desktop.png").await?;
+        static SHOT_SEQ: AtomicU64 = AtomicU64::new(1);
+        let id = SHOT_SEQ.fetch_add(1, Ordering::Relaxed);
+        let file = self.scratch_file(&format!("desktop-{id}.png")).await?;
         let out = self
             .cua
             .call(

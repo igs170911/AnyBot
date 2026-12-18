@@ -249,8 +249,8 @@ impl X11 {
             self.sync()?;
             (spare, false, Some((spare, per)))
         };
-        let shift_key = if shift && held.is_empty() {
-            modifier_keys_in(map, first, SHIFT)?
+        let shift_key = if shift {
+            extra_shift(held, modifier_keys_in(map, first, SHIFT)?)
         } else {
             Vec::new()
         };
@@ -295,6 +295,14 @@ impl X11 {
             .ok()?;
         Some(r.value)
     }
+}
+
+/// Shift keycodes to press for a shifted keysym, excluding any already held.
+pub(crate) fn extra_shift(held: &[Keycode], shift_keys: Vec<Keycode>) -> Vec<Keycode> {
+    shift_keys
+        .into_iter()
+        .filter(|k| !held.contains(k))
+        .collect()
 }
 
 fn guard(m: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {

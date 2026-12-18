@@ -78,8 +78,7 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
     );
     crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
     let what = hit.describe();
-    s.note_click(ctx.bot_id, hit.at);
-    send(
+    if let Err(why) = send(
         s,
         Act::Click {
             at: hit.at,
@@ -89,7 +88,12 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
             mods,
         },
     )
-    .await?;
+    .await
+    {
+        s.posting().cancel(ctx.bot_id);
+        return Err(why);
+    }
+    s.note_click(ctx.bot_id, hit.at);
     Ok(words::done(&words::clicked(&what, right, double)))
 }
 
@@ -163,9 +167,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
             .await;
             tokio::time::sleep(std::time::Duration::from_millis(60)).await;
         }
-        s.note_click(ctx.bot_id, hit.at);
         let what = hit.describe();
-        s.posting().draft(ctx.bot_id, &typed);
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
         // a one-line field's old text is replaced, as a person selects it first; `append` keeps it (OLD AnyBot)
         let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
@@ -179,6 +181,8 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
             },
         )
         .await?;
+        s.note_click(ctx.bot_id, hit.at);
+        s.posting().draft(ctx.bot_id, &typed);
         if let Some(field) = field {
             s.expect_typed(field, typed);
         }
@@ -190,16 +194,16 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Err(words::CAPTCHA_NO_TYPE.to_owned());
     }
     ask_front(s, ctx, &front).await?;
-    s.posting().draft(ctx.bot_id, &typed);
     send(
         s,
         Act::Type {
-            text: typed,
+            text: typed.clone(),
             into: None,
             replace: false,
         },
     )
     .await?;
+    s.posting().draft(ctx.bot_id, &typed);
     Ok(words::done(&words::typed_front(&front.program)))
 }
 
@@ -211,13 +215,17 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
         let seen = s.look(ctx).await?;
         crate::posting::before(s, ctx, &seen, true).await?;
     }
-    send(
+    if let Err(why) = send(
         s,
         Act::Key {
             combo: combo.clone(),
         },
     )
-    .await?;
+    .await
+    {
+        s.posting().cancel(ctx.bot_id);
+        return Err(why);
+    }
     Ok(words::done(&words::pressed(&combo, &front.program)))
 }
 
@@ -316,7 +324,6 @@ async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Str
     let to = to.ok_or(words::NEED_TARGET)?;
     s.ask(ctx, "operate", &facts(&seen, &from)).await?;
     let what = words::dragged(&from.describe(), &to.describe());
-    s.note_click(ctx.bot_id, to.at);
     send(
         s,
         Act::Drag {
@@ -325,6 +332,7 @@ async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Str
         },
     )
     .await?;
+    s.note_click(ctx.bot_id, to.at);
     Ok(words::done(&what))
 }
 

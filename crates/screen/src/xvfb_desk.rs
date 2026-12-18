@@ -8,6 +8,7 @@ use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, kill_process, kill_process_group};
@@ -32,6 +33,13 @@ const LAST: u16 = 189;
 const START: Duration = Duration::from_secs(5);
 /// The cookie's kind.
 const COOKIE: &[u8] = b"MIT-MAGIC-COOKIE-1";
+/// Monotonic counter so each own desktop (and each retry attempt) gets its own scratch folder.
+static DESK_SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// The isolated folder under `base` for one Xvfb instance on display `display` with unique `tag`.
+pub(crate) fn desk_dir(base: &Path, display: u16, tag: u64) -> PathBuf {
+    base.join(format!("desk-{display}-{tag}"))
+}
 
 /// The first display number from `from` with neither a socket in `x11` nor a lock file in `tmp`.
 pub(crate) fn free_display(x11: &Path, tmp: &Path, from: u16) -> Option<u16> {
@@ -206,7 +214,9 @@ fn start(
     for _ in 0..3 {
         let n = free_display(x11_dir, Path::new("/tmp"), from).ok_or("no free display number")?;
         from = n + 1;
-        let auth = dir.join(format!("xauthority-{n}"));
+        let own_dir = desk_dir(dir, n, DESK_SEQ.fetch_add(1, Ordering::Relaxed));
+        std::fs::create_dir_all(&own_dir).map_err(|e| e.to_string())?;
+        let auth = own_dir.join(format!("xauthority-{n}"));
         std::fs::write(
             &auth,
             crate::xauth::wild_entry(&n.to_string(), COOKIE, &cookie),
@@ -236,7 +246,7 @@ fn start(
             display: display.clone(),
             group,
             children: vec![child],
-            dir: dir.to_path_buf(),
+            dir: own_dir,
         };
         let Ok(x) = x else { continue };
         let group = group.unwrap_or(0);

@@ -38,6 +38,8 @@ pub(crate) enum Op {
     Button(i32, bool),
     /// The wheel, in notches; negative is up.
     Scroll(i32),
+    /// The horizontal wheel, in notches; negative is left.
+    ScrollHorizontal(i32),
     /// A keysym down (`true`) or up.
     Key(i32, bool),
     /// A pause, in milliseconds.
@@ -226,6 +228,14 @@ impl Input for Portal {
 
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
         self.send(vec![self.move_to(at), Op::Wait(STEP), Op::Scroll(lines)])
+    }
+
+    fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        self.send(vec![
+            self.move_to(at),
+            Op::Wait(STEP),
+            Op::ScrollHorizontal(lines),
+        ])
     }
 
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
