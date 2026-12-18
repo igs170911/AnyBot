@@ -188,7 +188,7 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
 }
 
 /// Whether the arguments (or a batch's steps) name an element by a number.
-fn names_a_number(args: &Value) -> bool {
+pub(crate) fn names_a_number(args: &Value) -> bool {
     let own = ["id", "to_id"].iter().any(|k| args.get(*k).is_some());
     let steps = args
         .get("steps")
@@ -258,6 +258,10 @@ impl Tool for ComputerTool {
     }
     fn one_at_a_time(&self) -> bool {
         true
+    }
+    /// A batch can start while the model is still writing its steps: they come one by one in `ctx.more`.
+    fn items_field(&self, args: &Value) -> Option<&'static str> {
+        (text(args, "action") == Some("batch")).then_some("steps")
     }
     fn category(&self) -> Option<&str> {
         Some("screen")

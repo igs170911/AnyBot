@@ -147,6 +147,12 @@ pub const REGION_EMPTY: &str = "這一塊不在畫面上";
 pub const NEED_STEPS: &str = "batch 要給 2 到 16 個步驟 steps";
 pub const BATCH_NO_APP: &str =
     "batch 裡不能切換程式（open_app、alt+tab、super 這類鍵）；先用 open_app 切過去再 screenshot";
+/// A batch written live went past its last step.
+pub const BATCH_TOO_MANY: &str = "batch 最多 16 個步驟";
+
+pub fn batch_stopped(step: usize) -> String {
+    format!("使用者按了停止，第 {step} 步起沒有做。")
+}
 pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot、zoom、wait 或 menu";
 
 /// What the user does on a Mac where `app` (empty: not known) may not use the screen yet.

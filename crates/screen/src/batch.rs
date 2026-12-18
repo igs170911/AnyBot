@@ -49,32 +49,77 @@ pub(crate) fn shows(shot: &Shot, want: &str) -> bool {
         })
 }
 
-/// Do the steps of `args.steps`. Each step is told the way a single action is, with what changed and its numbers; at
-/// the end the program in front and the whole list of numbers, with the picture for a model that sees (#697).
-pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
-    let steps = args
-        .get("steps")
-        .and_then(Value::as_array)
-        .ok_or(words::NEED_STEPS)?;
-    if !STEPS.contains(&steps.len()) {
-        return Err(words::bad_steps(steps.len()));
+/// Where the steps of one batch come from: the whole list the call was written with, or (a call still being written,
+/// `ctx.more`) one by one as the model finishes each.
+enum Source {
+    Fixed(std::vec::IntoIter<Value>),
+    Live(anybot_tools::Items),
+}
+
+impl Source {
+    /// The steps of `args`, checked as a whole before any is done; or the live ones.
+    fn of(ctx: &ToolContext, args: &Value) -> Result<Self, String> {
+        if let Some(more) = &ctx.more {
+            return Ok(Self::Live(more.clone()));
+        }
+        let steps = args
+            .get("steps")
+            .and_then(Value::as_array)
+            .ok_or(words::NEED_STEPS)?;
+        if !STEPS.contains(&steps.len()) {
+            return Err(words::bad_steps(steps.len()));
+        }
+        if let Some(why) = steps.iter().find_map(banned) {
+            return Err(why.to_owned());
+        }
+        Ok(Self::Fixed(steps.clone().into_iter()))
     }
-    if let Some(why) = steps.iter().find_map(banned) {
-        return Err(why.to_owned());
+
+    async fn next(&mut self) -> Option<Value> {
+        match self {
+            Self::Fixed(it) => it.next(),
+            Self::Live(items) => items.next().await,
+        }
     }
-    let hint = s.make_way().await?;
-    let began = Instant::now();
-    let start = s.front().await?;
-    let mut lines: Vec<String> = hint.map(str::to_owned).into_iter().collect();
-    let mut last: Option<Seen> = None;
-    let mut stopped = false;
-    for (i, one) in steps.iter().enumerate() {
-        let n = i + 1;
+
+    fn live(&self) -> bool {
+        matches!(self, Self::Live(_))
+    }
+}
+
+/// What a batch has done so far.
+struct Run<'a> {
+    s: &'a Screen,
+    ctx: &'a ToolContext,
+    began: Instant,
+    start: String,
+    lines: Vec<String>,
+    last: Option<Seen>,
+    stopped: bool,
+}
+
+impl Run<'_> {
+    /// Why the step the model has just written may not be done, for the steps that were not checked up front (a batch
+    /// written live): the whole batch is checked first when it comes complete, this one is checked at its turn.
+    fn refused(&self, i: usize, one: &Value) -> Option<String> {
+        if i >= *STEPS.end() {
+            return Some(words::BATCH_TOO_MANY.to_owned());
+        }
+        if let Some(why) = banned(one) {
+            return Some(why.to_owned());
+        }
+        (crate::tool::names_a_number(one) && self.s.last_front(self.ctx.bot_id).is_none())
+            .then(|| words::NO_LOOK_SHOWN.to_owned())
+    }
+
+    /// Do step `i`, telling how it went; `stopped` says the rest is not to be done.
+    async fn step(&mut self, i: usize, one: &Value) -> Result<(), String> {
+        let (s, ctx, n) = (self.s, self.ctx, i + 1);
         // the person moved in since the first step went out: the rest was written for a screen that is not theirs now
-        if i > 0 && s.person_since(began) {
-            lines.push(words::batch_person(n));
-            stopped = true;
-            break;
+        if i > 0 && s.person_since(self.began) {
+            self.lines.push(words::batch_person(n));
+            self.stopped = true;
+            return Ok(());
         }
         let action = text(one, "action").unwrap_or_default();
         let what = match step(s, ctx, action, one).await {
@@ -82,13 +127,13 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
             // the wheel held back for doing nothing a moment ago is told, and the batch goes on (it only stops at a click,
             // typing or an opened program that did nothing)
             Err(why) if why == words::REPEAT_NO_EFFECT && !crate::idle::stops_batch(one) => {
-                lines.push(words::step_ok(n, &why));
-                continue;
+                self.lines.push(words::step_ok(n, &why));
+                return Ok(());
             }
             Err(why) => {
-                lines.push(words::step_failed(n, &why));
-                stopped = true;
-                break;
+                self.lines.push(words::step_failed(n, &why));
+                self.stopped = true;
+                return Ok(());
             }
         };
         let (mut told, seen) = s.after(ctx, what, one).await?;
@@ -98,38 +143,88 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         told.before = None;
         told.now = None;
         told.list = None;
-        lines.push(words::step_ok(n, &told.text()));
-        stopped = told.failed() || (told.idle() && crate::idle::stops_batch(one));
+        self.lines.push(words::step_ok(n, &told.text()));
+        self.stopped = told.failed() || (told.idle() && crate::idle::stops_batch(one));
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen.shot, w))
             .map(str::to_owned);
-        last = Some(seen);
-        if now != start.program {
-            lines.push(words::batch_front(n, &start.program, &now));
-            stopped = true;
+        self.last = Some(seen);
+        if now != self.start {
+            self.lines.push(words::batch_front(n, &self.start, &now));
+            self.stopped = true;
         } else if let Some(w) = want {
-            lines.push(words::expect_missing(n, &w));
-            stopped = true;
+            self.lines.push(words::expect_missing(n, &w));
+            self.stopped = true;
         }
-        if stopped {
+        Ok(())
+    }
+}
+
+/// Do the steps of `args.steps`, or those the model writes while the call is still being written (`ctx.more`). Each
+/// step is told the way a single action is, with what changed and its numbers; at the end the program in front and the
+/// whole list of numbers, with the picture for a model that sees (#697).
+pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
+    let mut source = Source::of(ctx, args)?;
+    let hint = s.make_way().await?;
+    let start = s.front().await?.program;
+    let mut run = Run {
+        s,
+        ctx,
+        began: Instant::now(),
+        start,
+        lines: hint.map(str::to_owned).into_iter().collect(),
+        last: None,
+        stopped: false,
+    };
+    let mut done = 0;
+    while let Some(one) = source.next().await {
+        let n = done + 1;
+        if source.live() {
+            // the user pressed stop: what was written is not done
+            let why = if *ctx.stop.borrow() {
+                Some(words::batch_stopped(n))
+            } else {
+                run.refused(done, &one)
+                    .map(|why| words::step_failed(n, &why))
+            };
+            if let Some(line) = why {
+                run.lines.push(line);
+                run.stopped = true;
+                break;
+            }
+        }
+        run.step(done, &one).await?;
+        done += 1;
+        if run.stopped {
             break;
         }
     }
-    let seen = match last {
-        Some(seen) => seen,
-        None => s.look(ctx).await?,
-    };
-    let front = &seen.shot.front;
-    lines.push(words::front_now(&front.program, &front.title));
-    lines.push(element_lines(&seen));
-    let mut out = ToolOutput::ok(lines.join("\n"));
-    out.is_error = stopped;
-    // the picture after the last step done, for a model that sees (#697)
-    Ok(match crate::observe::picture(s, ctx, &seen).await {
-        Some(d) => out.with_detail(d),
-        None => out,
-    })
+    if source.live() && done < *STEPS.start() && !run.stopped {
+        run.lines.push(words::bad_steps(done));
+        run.stopped = true;
+    }
+    run.finish(ctx).await
+}
+
+impl Run<'_> {
+    /// The words at the end: the program in front, the numbers, and the picture after the last step done.
+    async fn finish(self, ctx: &ToolContext) -> Result<ToolOutput, String> {
+        let seen = match self.last {
+            Some(seen) => seen,
+            None => self.s.look(ctx).await?,
+        };
+        let mut lines = self.lines;
+        let front = &seen.shot.front;
+        lines.push(words::front_now(&front.program, &front.title));
+        lines.push(element_lines(&seen));
+        let mut out = ToolOutput::ok(lines.join("\n"));
+        out.is_error = self.stopped;
+        Ok(match crate::observe::picture(self.s, ctx, &seen).await {
+            Some(d) => out.with_detail(d),
+            None => out,
+        })
+    }
 }
 
 #[cfg(test)]

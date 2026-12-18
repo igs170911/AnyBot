@@ -82,6 +82,34 @@ impl World {
         self.tool.run(args, ctx).await
     }
 
+    /// A call written live: `feed` hands over its steps (and may press stop) while the tool is already working.
+    pub async fn call_live<F, Fut>(&self, args: Value, feed: F) -> ToolOutput
+    where
+        F: FnOnce(anybot_tools::ItemSender, tokio::sync::watch::Sender<bool>) -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
+        let (mut ctx, stop) = self.setup.ctx("c1");
+        let (tx, items) = anybot_tools::items_channel();
+        ctx.more = Some(items);
+        let (out, ()) = tokio::join!(self.tool.run(args, ctx), feed(tx, stop));
+        out
+    }
+
+    /// The tool as the Bot gets it.
+    pub fn tool(&self) -> &Arc<dyn Tool> {
+        &self.tool
+    }
+
+    /// Wait until the screen has been acted on `n` times.
+    pub async fn wait_acts(&self, n: usize) {
+        for _ in 0..500 {
+            if self.fake.acts().len() >= n {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     /// The same, for a model that sees pictures (#697).
     pub async fn call_seeing(&self, args: Value) -> ToolOutput {
         let (mut ctx, _stop) = self.setup.ctx("c1");

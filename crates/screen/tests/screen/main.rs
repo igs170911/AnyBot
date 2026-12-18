@@ -2,6 +2,7 @@
 
 mod act;
 mod batch;
+mod batch_live;
 mod behind;
 mod captcha;
 mod clock;
