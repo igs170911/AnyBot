@@ -43,6 +43,7 @@ export const SETTINGS = {
 export const PAGE_ROUTES = {
   "GET /settings": SETTINGS,
   "GET /gate/rules": { rules: [] },
+  "GET /gate/capabilities": { capabilities: [] },
   "GET /providers": { providers: [] },
   "GET /history/bot/:id": { changes: [] },
 };

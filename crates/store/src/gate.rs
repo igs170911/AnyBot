@@ -1,6 +1,7 @@
 //! The permission gate's rules: one list per Bot, a template for new Bots,
 //! how often each rule matched, and the keys of the gate's own tables.
 
+mod capabilities;
 mod text;
 
 pub use text::{Proposed, engine_rule};
@@ -151,9 +152,9 @@ fn default_rules() -> Result<Vec<NewGateRule>> {
     Ok(out)
 }
 
-const COLUMNS: &str = "id, bot_id, category, action, target, machine, result, note, enabled, hits, last_hit_ms, phase, how, replace, status, version, prev, cases";
+pub(super) const COLUMNS: &str = "id, bot_id, category, action, target, machine, result, note, enabled, hits, last_hit_ms, phase, how, replace, status, version, prev, cases";
 
-fn from_row(r: &Row<'_>) -> rusqlite::Result<GateRule> {
+pub(super) fn from_row(r: &Row<'_>) -> rusqlite::Result<GateRule> {
     Ok(GateRule {
         id: r.get(0)?,
         bot_id: r.get(1)?,
@@ -190,7 +191,7 @@ fn check(r: &NewGateRule) -> Result<()> {
     Ok(())
 }
 
-fn insert(conn: &Connection, bot_id: i64, r: &NewGateRule, sort: i64) -> Result<i64> {
+pub(super) fn insert(conn: &Connection, bot_id: i64, r: &NewGateRule, sort: i64) -> Result<i64> {
     conn.execute(
         "INSERT INTO gate_rules
            (bot_id, category, action, target, machine, result, note, enabled, sort, created_ms,
@@ -218,7 +219,7 @@ fn insert(conn: &Connection, bot_id: i64, r: &NewGateRule, sort: i64) -> Result<
 }
 
 /// The template's rows, then a Bot's copy, each made once.
-fn seed(conn: &Connection, bot_id: i64, data_dir: &str) -> Result<()> {
+pub(super) fn seed(conn: &Connection, bot_id: i64, data_dir: &str) -> Result<()> {
     let seeded = |id: i64| -> Result<bool> {
         Ok(conn
             .query_row("SELECT 1 FROM gate_seeded WHERE bot_id = ?1", [id], |_| {
@@ -263,11 +264,11 @@ fn seed(conn: &Connection, bot_id: i64, data_dir: &str) -> Result<()> {
 }
 
 /// Tell the pages that a Bot's rules changed (the Bot is in the event).
-fn changed(tx: &rusqlite::Transaction<'_>, bot_id: i64) -> Result<()> {
+pub(super) fn changed(tx: &rusqlite::Transaction<'_>, bot_id: i64) -> Result<u64> {
     let mut e = NewEvent::new("gate.rules_changed", "user", "{}");
     e.bot_id = Some(bot_id);
-    insert_in(tx, &e)?;
-    Ok(())
+    let (seq, _) = insert_in(tx, &e)?;
+    Ok(seq)
 }
 
 impl Db {

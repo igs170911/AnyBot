@@ -10,12 +10,13 @@ mod review_tests;
 #[cfg(test)]
 mod tests;
 
+use anybot_core::capabilities::{CapabilityId, CapabilityLevel};
 use anybot_gate::{Choice, Judgement, TryInput};
-use anybot_store::{Error, GATE_TEMPLATE, GateRule, Hook, NewGateRule, ViewCtx};
+use anybot_store::{Device, Error, GATE_TEMPLATE, GateRule, Hook, NewGateRule, ViewCtx};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post, put};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -26,6 +27,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/gate/rules", get(list).post(add))
         .route("/gate/rules/{id}", put(update).delete(remove))
+        .route("/gate/capabilities", get(capabilities).put(set_capability))
         .route("/gate/open", get(open_bots))
         .route("/gate/try", post(try_it))
         .route("/gate/answer", post(answer))
@@ -311,4 +313,47 @@ async fn sandbox(
 async fn sandbox_status(State(state): State<AppState>) -> Json<Value> {
     let e = state.engine();
     Json(json!({ "engine": e.code(), "available": e.available() }))
+}
+
+async fn capabilities(
+    State(state): State<AppState>,
+    Query(q): Query<BotQuery>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, q.bot).await?;
+    let caps: Vec<Value> = state
+        .db()
+        .gate_capabilities(q.bot)
+        .await
+        .map_err(map)?
+        .into_iter()
+        .map(|c| c.to_json())
+        .collect();
+    Ok(Json(json!({ "capabilities": caps })))
+}
+
+#[derive(Deserialize)]
+struct CapabilityBody {
+    bot: i64,
+    capability: String,
+    level: String,
+}
+
+async fn set_capability(
+    State(state): State<AppState>,
+    Extension(device): Extension<Device>,
+    Json(body): Json<CapabilityBody>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, body.bot).await?;
+    let cap = CapabilityId::parse(&body.capability).ok_or_else(|| code("bad_capability"))?;
+    let level = CapabilityLevel::parse(&body.level).ok_or_else(|| code("bad_capability"))?;
+    let actor = format!("device:{}", device.id);
+    let caps: Vec<Value> = state
+        .db()
+        .gate_apply_capability(body.bot, cap, level, &actor)
+        .await
+        .map_err(map)?
+        .into_iter()
+        .map(|c| c.to_json())
+        .collect();
+    Ok(Json(json!({ "capabilities": caps })))
 }

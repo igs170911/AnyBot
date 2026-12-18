@@ -277,3 +277,60 @@ async fn an_attachment_is_checked_when_it_is_uploaded_and_the_refusal_is_logged(
     assert_eq!(logged[0].data.bot_id, Some(b));
     assert!(logged[0].data.body.contains("KEY.pem"));
 }
+
+#[tokio::test]
+async fn capabilities_get_and_put_sync_tool_switch_and_rules_together() {
+    let mut c = login("gate_caps").await;
+    let b = bot(&mut c).await;
+
+    let initial = c.get(&format!("/api/gate/capabilities?bot={b}")).await;
+    assert_eq!(initial.status, StatusCode::OK);
+    let caps = initial.json["capabilities"].as_array().unwrap();
+    assert_eq!(caps.len(), 4);
+
+    let updated = c
+        .send(
+            Method::PUT,
+            "/api/gate/capabilities",
+            Some(json!({ "bot": b, "capability": "files", "level": "develop" })),
+            &[],
+        )
+        .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    let files = updated.json["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == "files")
+        .unwrap();
+    assert_eq!(files["level"], "develop");
+    assert_eq!(files["tool_enabled"], true);
+    assert_eq!(files["aligned"], true);
+
+    // Setting and rules are both updated in sync.
+    let setting = c
+        .get(&format!("/api/settings/bot.tools.files?bot={b}"))
+        .await;
+    assert_eq!(setting.json["value"], json!(true));
+    let rules = c.get(&format!("/api/gate/rules?bot={b}")).await;
+    assert!(
+        rules.json["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["category"] == "command"
+                && r["target"] == "cargo"
+                && r["result"] == "allow")
+    );
+
+    // Invalid capability/level combination returns 400.
+    let bad = c
+        .send(
+            Method::PUT,
+            "/api/gate/capabilities",
+            Some(json!({ "bot": b, "capability": "files", "level": "interact" })),
+            &[],
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+}

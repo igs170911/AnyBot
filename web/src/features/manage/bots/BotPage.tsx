@@ -46,6 +46,7 @@ function Instructions({
 
 function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
   const { settings, error, set, reset } = useBotSettings(who);
+  const gateBot = isDefault ? 0 : Number(who);
   return (
     <>
       {settings && (
@@ -53,12 +54,13 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
           settings={settings}
           set={set}
           botId={isDefault ? undefined : Number(who)}
+          capBot={gateBot}
         />
       )}
       {settings && <MachinesCard settings={settings} set={set} />}
       {settings && (
         <RulesPanel
-          bot={isDefault ? 0 : Number(who)}
+          bot={gateBot}
           mode={String(settings["bot.permission_mode"]?.value ?? "rules")}
         />
       )}
