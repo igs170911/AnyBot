@@ -1,9 +1,21 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
+import { fakeApi } from "../lib/fakeApi.testutil";
 import { AbilityCards, ToolToggles } from "./AbilityCards";
+import { resetToasts } from "./toastStore";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetToasts();
+  vi.unstubAllGlobals();
+});
 const on = { value: true, source: "bot" };
 
 describe("ToolToggles", () => {
@@ -63,5 +75,69 @@ describe("AbilityCards", () => {
         }) as HTMLInputElement
       ).checked,
     ).toBe(true);
+  });
+
+  it("loads_capability_levels_updates_atomically_and_offers_one_click_align", async () => {
+    const initial = [
+      {
+        id: "files",
+        setting_key: "bot.tools.files",
+        tool_enabled: true,
+        level: "workspace",
+        levels: ["off", "read", "workspace", "develop"],
+        allow_rules: 3,
+        aligned: false,
+        mismatch: "delete_blocked_by_wildcard_ask",
+      },
+      {
+        id: "screen",
+        setting_key: "bot.tools.screen",
+        tool_enabled: true,
+        level: "look",
+        levels: ["off", "look", "operate"],
+        allow_rules: 1,
+        aligned: true,
+        mismatch: null,
+      },
+    ];
+    const api = fakeApi({
+      "GET /gate/capabilities": { capabilities: initial },
+      "PUT /gate/capabilities": (b: unknown) => {
+        const body = b as { capability: string; level: string };
+        return {
+          capabilities: initial.map((c) =>
+            c.id === body.capability
+              ? { ...c, level: body.level, aligned: true, mismatch: null }
+              : c,
+          ),
+        };
+      },
+    });
+    render(<AbilityCards settings={{}} set={vi.fn()} capBot={3} />);
+    expect(
+      await screen.findByText(t("ui.ability.mismatchDeleteAsk")),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("ui.ability.align") }),
+    );
+    await waitFor(() =>
+      expect(api.called("PUT /gate/capabilities")).toHaveLength(1),
+    );
+    expect(api.called("PUT /gate/capabilities")[0]?.body).toEqual({
+      bot: 3,
+      capability: "files",
+      level: "workspace",
+    });
+    fireEvent.click(
+      screen.getByRole("radio", { name: t("ui.ability.levelDevelop") }),
+    );
+    await waitFor(() =>
+      expect(api.called("PUT /gate/capabilities")).toHaveLength(2),
+    );
+    expect(api.called("PUT /gate/capabilities")[1]?.body).toEqual({
+      bot: 3,
+      capability: "files",
+      level: "develop",
+    });
   });
 });

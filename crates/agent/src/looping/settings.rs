@@ -5,7 +5,7 @@ use anybot_store::{Db, ViewCtx};
 
 /// Old tool results are collapsed once this percent of the window would go
 /// at once; in between the history stays as it was (the prompt cache).
-pub(crate) const COLLAPSE_BATCH_PCT: u32 = 10;
+pub(crate) const COLLAPSE_BATCH_PCT: u32 = anybot_core::limits::CONTEXT_COLLAPSE_BATCH_PCT;
 
 /// Internal values of the loop and the threads. They were settings until
 /// wiki 103 cut them; the defaults are the old ones. Tests change them
@@ -32,11 +32,11 @@ pub(crate) struct Tuning {
 impl Default for Tuning {
     fn default() -> Self {
         Self {
-            max_threads: 3,
-            stuck_count: 3,
-            start_pct: 50,
-            stop_pct: 85,
-            keep: 6,
+            max_threads: anybot_core::limits::MAX_CONCURRENT_THREADS,
+            stuck_count: anybot_core::limits::TURN_STUCK_REPEAT,
+            start_pct: anybot_core::limits::CONTEXT_START_PCT,
+            stop_pct: anybot_core::limits::CONTEXT_STOP_PCT,
+            keep: anybot_core::limits::CONTEXT_KEEP_RECENT,
             window: anybot_core::CONTEXT_WINDOW,
             collapse_batch_pct: COLLAPSE_BATCH_PCT,
         }
@@ -71,7 +71,9 @@ impl LoopSettings {
             device: None,
         };
         let steps = db.get_setting("bot.max_steps", ctx).await.ok();
-        let steps = steps.and_then(|(v, _)| v.as_u64()).unwrap_or(8000);
+        let default_steps =
+            u64::try_from(anybot_core::limits::TURN_MAX_STEPS_DEFAULT).unwrap_or(8_000);
+        let steps = steps.and_then(|(v, _)| v.as_u64()).unwrap_or(default_steps);
         Self {
             max_steps: u32::try_from(steps).unwrap_or(u32::MAX),
             stuck_count: tuning.stuck_count,

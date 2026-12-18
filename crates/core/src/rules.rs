@@ -27,10 +27,10 @@ pub const PHASES: &[&str] = &["message", "before", "after", "reply"];
 pub const HOWS: &[&str] = &["fix", "retry", "ask", "flag"];
 
 /// How many times the model is asked about the rules of one turn (FR-rule-3).
-pub const MAX_MODEL_ASKS: u32 = 3;
+pub const MAX_MODEL_ASKS: u32 = crate::limits::REPLY_RULE_MAX_MODEL_ASKS;
 
 /// How many times an answer is sent back to be written again (FR-rule-4).
-pub const MAX_RETRIES: u32 = 2;
+pub const MAX_RETRIES: u32 = crate::limits::REPLY_RULE_MAX_RETRIES;
 
 /// A rule on text, as the engine reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]

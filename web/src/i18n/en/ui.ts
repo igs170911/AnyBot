@@ -109,6 +109,7 @@ export const ui: Messages["ui"] = {
   ability: {
     files: "Files and commands",
     browser: "Browser",
+    screen: "Screen",
     manage: "Manage AnyBot",
     askAll: "Ask for all",
     rules: "By rules",
@@ -117,6 +118,21 @@ export const ui: Messages["ui"] = {
     toggledOff: "{label} off",
     title: "What it can do",
     permission: "Permissions",
+    bundlesHint:
+      "Picking a capability level updates both the tool switch and its matching rules together",
+    levelOff: "Off",
+    levelRead: "Read",
+    levelWorkspace: "Workspace",
+    levelDevelop: "Develop",
+    levelInteract: "Interact",
+    levelLook: "Look",
+    levelOperate: "Operate",
+    levelOn: "On",
+    levelSaved: "{label} set to “{level}”",
+    align: "Align rules",
+    mismatchNoRules: "Tool is on, but it has no matching allow rules",
+    mismatchDeleteAsk:
+      "Workspace delete is allowed, but the default wildcard delete ask rule overrides it",
   },
   agent: {
     missing: "Not installed",

@@ -3,7 +3,7 @@
 //! that way; like browser-use and OpenHands, the loop does not take such an answer as the end and tells it to go on.
 
 /// How many times one turn is told to go on (a model that keeps stopping is let stop then).
-pub(super) const MAX_GO_ON: u32 = 5;
+pub(super) const MAX_GO_ON: u32 = anybot_core::limits::TURN_MAX_GO_ON;
 /// Answers longer than this are a report, not a sentence about the next step.
 const SHORT: usize = 240;
 
@@ -20,7 +20,7 @@ fn open_items(notes: &str, n: usize) -> Vec<&str> {
 }
 
 /// How many times in a row a turn with an open goal may stop again without a tool call before the person is asked.
-pub(super) const GOAL_IDLE: u32 = 4;
+pub(super) const GOAL_IDLE: u32 = anybot_core::limits::TURN_GOAL_IDLE_MAX;
 
 /// The goal set with /goal, while it is an open item of the notes (#goal: done to the end, it does not stop).
 pub(super) fn open_goal(notes: Option<&str>) -> Option<String> {

@@ -18,9 +18,9 @@ use crate::goal::verdict::{Ask, Verdict};
 use crate::goal_words;
 
 /// How many times one turn runs the check before the person is asked.
-pub(super) const MAX_CHECKS: u32 = 5;
+pub(super) const MAX_CHECKS: u32 = anybot_core::limits::GOAL_MAX_CHECKS;
 /// How many times a non-/goal turn that already used tools is pushed to pivot instead of bailing out.
-pub(super) const MAX_BAIL_PIVOT: u32 = 2;
+pub(super) const MAX_BAIL_PIVOT: u32 = anybot_core::limits::GOAL_MAX_BAIL_PIVOTS;
 
 /// What a turn keeps about its goal.
 #[derive(Debug, Default)]

@@ -27,7 +27,7 @@ use crate::projection::{Item, Status, project};
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// Most Bots on one chain of asking: the one the user talks to and two more.
-pub(crate) const MAX_CHAIN: usize = 3;
+pub(crate) const MAX_CHAIN: usize = anybot_core::limits::DELEGATE_MAX_CHAIN;
 
 /// The tool `ask_bot(bot, question)`; made for each turn, because it starts
 /// another turn of the same agent.

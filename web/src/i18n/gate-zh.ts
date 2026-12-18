@@ -101,6 +101,10 @@ export const gateZh = {
     unverified: "改了東西沒確認就退回去確認",
     harmless: "無害的內建工具",
     bots: "找別的 Bot 幫忙",
+    cap_files: "能力包：檔案與指令",
+    cap_browser: "能力包：瀏覽器",
+    cap_screen: "能力包：螢幕",
+    cap_manage: "能力包：管理 AnyBot",
   },
   text: {
     moment: {
@@ -276,6 +280,7 @@ export const gateZh = {
     bad_cases: "測試案例太多或太長",
     case_failed: "這條規則抓不到它的測試案例，先改規則或案例",
     no_earlier: "沒有上一版可以還原",
+    bad_capability: "不認得這個能力等級",
     unknown: "沒做成：{text}",
   },
 };

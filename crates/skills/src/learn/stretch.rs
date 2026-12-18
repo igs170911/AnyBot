@@ -20,7 +20,7 @@ pub const ACTING: &[&str] = &[
 ];
 
 /// How many acting steps that worked make a job worth looking back at.
-pub const MIN_STEPS: usize = 5;
+pub const MIN_STEPS: usize = anybot_core::limits::LEARN_MIN_STEPS;
 /// Longest piece of one message or tool text shown to the model, in characters.
 const PIECE: usize = 1500;
 /// Most of the conversation shown, in characters; the newest is kept.
@@ -28,7 +28,7 @@ const TALK: usize = 8000;
 /// Longest arguments of one step shown, in characters.
 const ARGS: usize = 240;
 /// Most steps shown; the newest are kept.
-const STEPS: usize = 80;
+const STEPS: usize = anybot_core::limits::LEARN_MAX_STEPS;
 
 /// One tool the Bot used.
 #[derive(Debug, Clone, PartialEq)]

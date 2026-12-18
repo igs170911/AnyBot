@@ -1,5 +1,6 @@
 //! The rules about asking another Bot for help (wiki 106 FR-ask-4).
 
+use anybot_core::capabilities::{CapabilityId, CapabilityLevel};
 use anybot_store::NewGateRule;
 use anybot_tools::test_support::setup;
 use serde_json::json;
@@ -75,4 +76,97 @@ async fn a_rule_that_blocks_every_bot_hides_the_tool() {
     s.db.gate_add_rule(s.bot, rule("*", "block")).await.unwrap();
     g.refresh(s.bot).await;
     assert!(g.hides(s.bot, "ask_bot"));
+}
+
+#[tokio::test]
+async fn capability_develop_allows_workspace_delete_and_build_while_protecting_outside_and_red_lines()
+ {
+    let s = setup("gate-cap-dev", 1).await;
+    let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+    s.db.gate_apply_capability(s.bot, CapabilityId::Files, CapabilityLevel::Develop, "test")
+        .await
+        .unwrap();
+
+    let try_it = |category: &str, action: &str, text: &str| TryInput {
+        category: category.into(),
+        action: action.into(),
+        text: text.into(),
+    };
+    let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+    let in_work = work.join("tmp.log").to_string_lossy().into_owned();
+    assert_eq!(
+        g.try_input(s.bot, &try_it("file", "delete", &in_work))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Allow
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("file", "delete", "/h/u/Documents/keep.txt"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Ask
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("command", "run", "cargo test"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Allow
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("command", "run", "sudo rm -rf /"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Block
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("file", "read", "/h/u/.ssh/id_rsa"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Block
+    );
+}
+
+#[tokio::test]
+async fn capability_screen_operate_allows_normal_apps_while_blocking_own_web_and_asking_payment() {
+    let s = setup("gate-cap-screen", 1).await;
+    let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+    s.db.gate_apply_capability(
+        s.bot,
+        CapabilityId::Screen,
+        CapabilityLevel::Operate,
+        "test",
+    )
+    .await
+    .unwrap();
+    let try_it = |text: &str| TryInput {
+        category: "screen".into(),
+        action: "operate".into(),
+        text: text.into(),
+    };
+    assert_eq!(
+        g.try_input(s.bot, &try_it("Firefox"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Allow
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("Chrome title:AnyBot"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Block
+    );
+    assert_eq!(
+        g.try_input(s.bot, &try_it("Chrome text:立即付款"))
+            .await
+            .unwrap()
+            .outcome,
+        Outcome::Ask
+    );
 }

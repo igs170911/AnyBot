@@ -107,6 +107,10 @@ export const gateEn: Shape<typeof gateZh> = {
     unverified: "Send back changes that were never checked",
     harmless: "Harmless built-in tools",
     bots: "Asking other Bots for help",
+    cap_files: "Capability bundle: Files and commands",
+    cap_browser: "Capability bundle: Browser",
+    cap_screen: "Capability bundle: Screen",
+    cap_manage: "Capability bundle: Manage AnyBot",
   },
   text: {
     moment: {
@@ -286,6 +290,7 @@ export const gateEn: Shape<typeof gateZh> = {
     case_failed:
       "The rule does not catch its test cases; change the rule or the case first",
     no_earlier: "There is no earlier version to go back to",
+    bad_capability: "Unknown capability level",
     unknown: "Not done: {text}",
   },
 };

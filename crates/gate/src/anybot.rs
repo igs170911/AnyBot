@@ -165,6 +165,11 @@ mod tests {
             ("POST", "/gate/rules", json!({})),
             ("POST", "/gate/rules/accept", json!({})),
             ("PUT", "/gate/rules/9/", json!({})),
+            (
+                "PUT",
+                "/gate/capabilities",
+                json!({"bot": 2, "capability": "files", "level": "develop"}),
+            ),
             ("POST", "/skills/s/trust", json!({})),
             ("PUT", "/skills/s/allowed-tools/rules", json!({})),
             ("POST", "/machines/pair-code", json!({})),

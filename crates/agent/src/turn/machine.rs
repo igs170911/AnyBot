@@ -45,7 +45,7 @@ pub(super) enum End {
 }
 
 /// How many times an answer cut at the output limit is continued.
-const MAX_CONTINUE: u32 = 3;
+const MAX_CONTINUE: u32 = anybot_core::limits::TURN_MAX_CONTINUES;
 
 /// Said when even a summary does not make the conversation fit.
 pub(super) const TOO_LONG: &str = "too_long_final";
