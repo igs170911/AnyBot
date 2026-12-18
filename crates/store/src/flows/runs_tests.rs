@@ -136,3 +136,33 @@ async fn the_runs_are_the_same_when_rebuilt_from_the_events() {
         before
     );
 }
+
+#[tokio::test]
+async fn latest_flow_runs_returns_the_newest_run_per_flow() {
+    let db = Db::open(&temp_dir("flow-runs-latest")).unwrap();
+    let r1 = ev(
+        &db,
+        "flow.run",
+        json!({ "flow_id": 1, "state": "failed", "by": "manual" }),
+    )
+    .await;
+    let r2 = ev(
+        &db,
+        "flow.run",
+        json!({ "flow_id": 1, "state": "done", "by": "schedule" }),
+    )
+    .await;
+    let r3 = ev(
+        &db,
+        "flow.run",
+        json!({ "flow_id": 2, "state": "running", "by": "manual" }),
+    )
+    .await;
+    assert_ne!(r1, r2);
+    let latest = db.latest_flow_runs().await.unwrap();
+    assert_eq!(latest.len(), 2);
+    let f1 = latest.iter().find(|r| r.flow_id == 1).unwrap();
+    let f2 = latest.iter().find(|r| r.flow_id == 2).unwrap();
+    assert_eq!((f1.id, f1.state.as_str()), (r2, "done"));
+    assert_eq!((f2.id, f2.state.as_str()), (r3, "running"));
+}

@@ -125,4 +125,20 @@ describe("workflows on a phone", () => {
       expect(api.called("POST /flows/:id/run")[0].path).toContain("/flows/2/"),
     );
   });
+
+  it("paginates when there are more than 10 workflows on a phone", async () => {
+    fakeApi({
+      "GET /flows/:id/runs": { runs: [] },
+    });
+    const many = [...Array(12).keys()].map((i) =>
+      flow(i + 1, `工作流 ${i + 1}`, "manual"),
+    );
+    render(<PhoneFlows flows={many} bots={bots} />);
+    expect(screen.getByText("第 1 / 2 頁・共 12 個")).toBeTruthy();
+    expect(screen.getByText("工作流 1")).toBeTruthy();
+    expect(screen.queryByText("工作流 11")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "下一頁" }));
+    expect(await screen.findByText("工作流 11")).toBeTruthy();
+    expect(screen.getByText("工作流 12")).toBeTruthy();
+  });
 });

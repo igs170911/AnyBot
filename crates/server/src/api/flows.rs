@@ -1,14 +1,15 @@
 //! `/api/flows`: workflows, their pictures and kept versions (wiki 18).
 //! Runs are in `flow_runs.rs`.
 
+mod summary;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
 mod tool_tests;
 
-use anybot_flows::{Error as FlowError, Graph, Invalid};
+use anybot_flows::{Error as FlowError, Graph, Invalid, JOB_KIND};
 use anybot_store::{Flow, FlowVersion};
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -92,10 +93,14 @@ fn name_of(name: &str) -> Result<String, ApiError> {
     Ok(n.to_owned())
 }
 
-async fn list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+async fn list(
+    State(state): State<AppState>,
+    Query(query): Query<summary::ListQuery>,
+) -> Result<Json<Value>, ApiError> {
     let flows = state.db().list_flows().await?;
-    let views: Vec<Value> = flows.iter().map(view).collect();
-    Ok(Json(json!({ "flows": views })))
+    let jobs = state.db().jobs(JOB_KIND).await?;
+    let runs = state.db().latest_flow_runs().await?;
+    Ok(Json(summary::list_response(&flows, &jobs, &runs, &query)))
 }
 
 #[derive(Deserialize)]
