@@ -220,6 +220,11 @@ async fn parallel_fresh_asks_to_same_bot_run_on_distinct_threads() {
     let t1 = done[0]["detail"]["thread_id"].as_i64().unwrap();
     let t2 = done[1]["detail"]["thread_id"].as_i64().unwrap();
     assert_ne!(t1, t2, "parallel fresh calls must use distinct threads");
-    assert_eq!(done[0]["text"], "甲結果");
-    assert_eq!(done[1]["text"], "乙結果");
+    let by_id = |id: &str| {
+        done.iter()
+            .find(|d| d["id"] == id)
+            .and_then(|d| d["text"].as_str())
+    };
+    assert_eq!(by_id("p1"), Some("甲結果"));
+    assert_eq!(by_id("p2"), Some("乙結果"));
 }
