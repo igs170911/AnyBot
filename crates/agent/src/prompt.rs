@@ -340,13 +340,18 @@ fn say(e: &Event) -> Option<String> {
     (!t.trim().is_empty()).then(|| figures::shrink(t, e.seq))
 }
 
-/// The date line for a user message: with the first one, and when the day
-/// (in `zone`) changed since the last one that had it.
+/// The clock line for a user message: with the first one, and whenever the
+/// local minute (in `zone`) changed since the last one that had it. Because
+/// each historical event's `at_ms` never changes, this gives the model a real
+/// clock without invalidating prompt prefix caches.
 fn date_note(zone: &anybot_core::Zone, e: &Event, last: &mut String) -> Option<String> {
-    let day = zone.date(e.at_ms);
-    if *last == day {
+    let stamp = zone.minute(e.at_ms);
+    if *last == stamp {
         return None;
     }
-    *last = day;
-    Some(crate::words::environment(last, zone.name()))
+    *last = stamp;
+    let day = zone.date(e.at_ms);
+    let weekday = zone.weekday_num(e.at_ms);
+    let hhmm = zone.hhmm(e.at_ms);
+    Some(crate::words::environment(&day, zone.name(), weekday, &hhmm))
 }

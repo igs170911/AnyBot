@@ -38,7 +38,24 @@ fn the_date_is_said_with_the_first_message_and_again_on_a_new_day() {
     let text = m[1].text_joined();
     assert_eq!(text.matches("【環境】").count(), 2, "{text}");
     assert!(text.contains("2026-12-03") && text.contains("2026-12-04"));
+    assert!(text.contains("週四 00:00") && text.contains("週五 00:00"));
     assert!(!m[0].text_joined().contains("【環境】"));
+}
+
+#[test]
+fn the_clock_updates_across_minutes_on_the_same_day() {
+    let t0 = 1_796_256_000_000; // 2026-12-03 00:00 UTC
+    let events = vec![
+        user(1, t0 + 1_000, "早安"),
+        user(2, t0 + 15 * 60_000, "十五分鐘後"),
+    ];
+    let replay = Replay {
+        dated: Some(anybot_core::Zone::UTC),
+        ..Replay::default()
+    };
+    let m = build_messages_with("", &events, &Files::new(), replay);
+    let text = m[1].text_joined();
+    assert!(text.contains("00:00") && text.contains("00:15"), "{text}");
 }
 
 #[tokio::test]

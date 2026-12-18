@@ -48,8 +48,27 @@ pub fn group_note(group: &str, members: &str, me: &str) -> String {
 }
 pub const MEMBER_SEPARATOR: &str = "、";
 
-pub fn environment(date: &str, zone: &str) -> String {
-    format!("【環境】今天的日期是 {date}（{zone}）。")
+pub fn environment(date: &str, zone: &str, weekday_num: u8, hhmm: &str) -> String {
+    let wd = match weekday_num {
+        1 => "週一",
+        2 => "週二",
+        3 => "週三",
+        4 => "週四",
+        5 => "週五",
+        6 => "週六",
+        7 => "週日",
+        _ => "",
+    };
+    format!("【環境】今天的日期是 {date}（{zone}），現在時間 {wd} {hhmm}。")
+}
+
+/// Tail progress hint injected only when a turn is nearing its step limit or
+/// has been running for several minutes, giving the model a sense of budget.
+pub fn budget_progress(step: u32, allowed: u32, elapsed_secs: u64) -> String {
+    let spent = took(elapsed_secs);
+    format!(
+        "【進度】已執行第 {step}/{allowed} 步（耗時 {spent}）；若接近上限請優先收斂交付或先回報目前進度。"
+    )
 }
 
 pub const SUMMARY_USER: &str = "使用者";

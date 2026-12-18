@@ -38,3 +38,33 @@ pub(super) fn ms(since: Instant) -> u64 {
 pub(super) fn model_ref(m: &BotModel) -> Value {
     json!({ "provider_id": m.provider_id, "model": m.model })
 }
+
+/// Optional tail progress reminder when a turn has consumed at least 75% of
+/// its step budget (when the limit is at least 4 steps) or has been running
+/// for 3+ minutes at periodic checkpoints. Returns `None` during normal short
+/// turns so prompts stay uncluttered.
+pub(super) fn budget_note(step: u32, allowed: u32, elapsed_secs: u64) -> Option<String> {
+    let near_steps = allowed >= 4 && u64::from(step) * 4 >= u64::from(allowed) * 3;
+    let long_running = elapsed_secs >= 180 && step.is_multiple_of(5);
+    if near_steps || long_running {
+        Some(crate::words::budget_progress(step, allowed, elapsed_secs))
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn budget_note_stays_quiet_until_near_limit_or_long_checkpoint() {
+        assert!(budget_note(1, 20, 5).is_none());
+        assert!(budget_note(14, 20, 60).is_none());
+        let near = budget_note(15, 20, 45).expect("75% step threshold");
+        assert!(near.contains("15/20") && near.contains("45 秒"), "{near}");
+        assert!(budget_note(4, 100, 200).is_none());
+        let long = budget_note(5, 100, 200).expect("long checkpoint");
+        assert!(long.contains("5/100"), "{long}");
+    }
+}
