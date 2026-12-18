@@ -338,11 +338,66 @@ pub fn ask_too_deep(max: usize) -> String {
 pub fn ask_stopped(name: &str) -> String {
     format!("「{name}」被停止了，沒有回答。")
 }
+pub fn ask_timed_out(name: &str) -> String {
+    format!("「{name}」等待確認逾時沒有回應，已被停止。")
+}
 pub fn ask_failed(name: &str, why: &str) -> String {
     format!("「{name}」沒能回答：{why}")
 }
 pub fn ask_no_text(name: &str) -> String {
     format!("「{name}」做完了，但沒有寫回答的文字。")
+}
+pub fn ask_incomplete(
+    name: &str,
+    assessment: &str,
+    open_effects: usize,
+    steps: u64,
+    failed_tools: &[String],
+    partial: &str,
+) -> String {
+    let mut lines = vec![format!(
+        "「{name}」未完整完成（狀態：{assessment}，未確認變更：{open_effects} 項，已做 {steps} 步）。"
+    )];
+    append_ask_context(&mut lines, failed_tools, partial);
+    lines.push("請勿直接當作已完成：請依上述進度縮小範圍重派（可加 fresh: true）、自己接手收尾，或如實向使用者說明已完成與未完成的部分。".to_owned());
+    lines.join("\n")
+}
+pub fn ask_with_context(
+    head: String,
+    steps: u64,
+    failed_tools: &[String],
+    partial: &str,
+) -> String {
+    let mut lines = vec![head];
+    if steps > 0 {
+        lines.push(format!("已執行步數：{steps} 步。"));
+    }
+    append_ask_context(&mut lines, failed_tools, partial);
+    lines.push("請勿默默結束或當作已完成：請依上述進度決定縮小範圍重派（可加 fresh: true）、自己接手完成，或明確告訴使用者做到哪裡與失敗原因。".to_owned());
+    lines.join("\n")
+}
+fn append_ask_context(lines: &mut Vec<String>, failed_tools: &[String], partial: &str) {
+    if !failed_tools.is_empty() {
+        lines.push(format!("失敗或受阻工具：{}", failed_tools.join("；")));
+    }
+    if !partial.is_empty() {
+        let excerpt: String = partial.chars().take(400).collect();
+        lines.push(format!("對方目前回覆摘錄：{excerpt}"));
+    }
+}
+pub fn ask_waiting_approval(name: &str, tool: &str) -> String {
+    format!("「{name}」正在等待權限核准（{tool}），請點開其對話處理。")
+}
+pub fn ask_waiting_pause(name: &str, kind: &str) -> String {
+    let why = if kind == "limit" {
+        "達到步數上限"
+    } else {
+        "遇到卡住確認"
+    };
+    format!("「{name}」暫停中（{why}），請點開其對話決定是否繼續。")
+}
+pub fn ask_resumed(name: &str) -> String {
+    format!("「{name}」已收到處理，繼續執行中。")
 }
 /// The first message of the Bot that was asked, as its model reads it.
 pub fn asked_by(name: &str, text: &str) -> String {

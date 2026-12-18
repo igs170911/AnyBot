@@ -11,6 +11,9 @@
 mod fixed_tests;
 #[cfg(test)]
 mod fresh_tests;
+mod handoff;
+#[cfg(test)]
+mod handoff_tests;
 #[cfg(test)]
 mod mention_tests;
 #[cfg(test)]
@@ -25,7 +28,9 @@ use tokio::sync::watch;
 use crate::agent::Agent;
 use crate::error::Result;
 use crate::interject::thread_event;
-use crate::projection::{Item, Status, project};
+#[cfg(test)]
+use crate::projection::Item;
+use crate::projection::project;
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// Most Bots on one chain of asking: the one the user talks to and two more.
@@ -116,23 +121,10 @@ fn ids_of(v: &Value) -> Vec<i64> {
 }
 
 /// How the asked Bot's last turn ended, as the result the asking Bot gets.
+#[cfg(test)]
 fn result_of(name: &str, items: &[Item]) -> ToolOutput {
-    let last = items.iter().rev().find_map(|i| match i {
-        Item::Bot {
-            text,
-            status,
-            error,
-            ..
-        } => Some((text, *status, error)),
-        _ => None,
-    });
-    match last {
-        Some((text, Status::Done, _)) if !text.trim().is_empty() => ToolOutput::ok(text.trim()),
-        Some((_, Status::Done, _)) => ToolOutput::error(crate::words::ask_no_text(name)),
-        Some((_, Status::Stopped, _)) => ToolOutput::error(crate::words::ask_stopped(name)),
-        Some((_, _, Some(e))) => ToolOutput::error(crate::words::ask_failed(name, &e.message)),
-        _ => ToolOutput::error(crate::words::ask_failed(name, "?")),
-    }
+    let mut link = json!({});
+    handoff::summarize(name, &[], items, &mut link)
 }
 
 impl Agent {
@@ -234,15 +226,31 @@ impl Agent {
         if fresh {
             asked_by["fresh"] = json!(true);
         }
-        let (mut ended, mut stop, asked_seq) = self
+        let (ended, mut stop, asked_seq) = self
             .start_asked(&thread, &question, &asked_by, &ctx.call_id)
             .await?;
         // the question's place in the conversation, for the link from the answer
         link["seq"] = json!(asked_seq);
-        let _ = ended.wait_for(|over| *over).await;
+        handoff::wait_and_relay(
+            self.db(),
+            thread.id,
+            &target.name,
+            asked_seq,
+            ended,
+            &link,
+            ctx,
+        )
+        .await;
         stop.armed = false;
-        let items = project(&self.db().thread_history(thread.id).await?);
-        Ok(result_of(&target.name, &items).with_detail(link))
+        let history = self.db().thread_history(thread.id).await?;
+        let turn_events: Vec<_> = history
+            .iter()
+            .filter(|e| e.seq >= asked_seq)
+            .cloned()
+            .collect();
+        let items = project(&history);
+        let out = handoff::summarize(&target.name, &turn_events, &items, &mut link);
+        Ok(out.with_detail(link))
     }
 
     /// Put the question into the new thread as its first message and start
