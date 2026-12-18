@@ -27,6 +27,7 @@ mod describe;
 mod describe_real_tests;
 #[cfg(test)]
 mod describe_tests;
+mod early;
 mod exec;
 #[cfg(test)]
 mod exec_tests;
@@ -225,6 +226,8 @@ struct Turn<'a> {
     forced: Vec<Call>,
     /// The kind of turn the person's message started (/plan, its approval, /check).
     mode: crate::goal::mode::Mode,
+    /// The first call of the step, started while the model writes it.
+    early: early::Early,
 }
 
 impl Turn<'_> {

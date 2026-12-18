@@ -48,6 +48,7 @@ mod zone;
 #[cfg(test)]
 mod tests;
 
+pub use args::coerce as coerce_args;
 pub use ask::{ASK_WAIT, Questions};
 pub use browser_page::{BrowserPage, NoBrowserPage};
 pub use builtin::builtin_tools;

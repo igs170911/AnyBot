@@ -7,6 +7,8 @@ use serde_json::Value;
 use crate::error::Result;
 use crate::turn::Turn;
 
+type Logs = (Vec<Event>, Vec<Event>, Vec<Event>, Vec<Event>);
+
 impl Turn<'_> {
     /// The refusal text when this call repeats an unfinished operation of an earlier turn.
     /// Reads are never refused: running them again is harmless.
@@ -19,20 +21,7 @@ impl Turn<'_> {
         if kind == Some("read") {
             return Ok(None);
         }
-        let db = self.agent.db();
-        let thread = self.thread.id;
-        let calls = db
-            .thread_events_of_kind(thread, "tool.call", 0, u64::MAX)
-            .await?;
-        let started = db
-            .thread_events_of_kind(thread, "tool.started", 0, u64::MAX)
-            .await?;
-        let finished = db
-            .thread_events_of_kind(thread, "tool.finished", 0, u64::MAX)
-            .await?;
-        let reconciled = db
-            .thread_events_of_kind(thread, "op.reconciled", 0, u64::MAX)
-            .await?;
+        let (calls, started, finished, reconciled) = self.call_logs().await?;
         let hit = unresolved_among(
             &calls,
             &started,
@@ -44,10 +33,79 @@ impl Turn<'_> {
         );
         Ok(hit.then(|| crate::words::UNRESOLVED_REFUSED.to_owned()))
     }
+
+    /// Whether the call being written (`partial`: what is known of its arguments) may become an unfinished operation of
+    /// an earlier turn: then it is not started before it is complete (INV-op-4).
+    pub(in crate::turn) async fn unresolved_may_repeat(
+        &self,
+        kind: Option<&str>,
+        name: &str,
+        partial: &Value,
+    ) -> Result<bool> {
+        if kind == Some("read") {
+            return Ok(false);
+        }
+        let (calls, started, finished, reconciled) = self.call_logs().await?;
+        let open = open_calls(&calls, &started, &finished, &reconciled, self.id, name);
+        Ok(open
+            .iter()
+            .any(|(args, _)| crate::looping::may_be_same(args, partial)))
+    }
+
+    async fn call_logs(&self) -> Result<Logs> {
+        let db = self.agent.db();
+        let thread = self.thread.id;
+        let all = |kind: &'static str| db.thread_events_of_kind(thread, kind, 0, u64::MAX);
+        Ok((
+            all("tool.call").await?,
+            all("tool.started").await?,
+            all("tool.finished").await?,
+            all("op.reconciled").await?,
+        ))
+    }
 }
 
-/// Whether an earlier turn (not `turn`) called `name` with `args`, started it, and neither a
-/// result nor a human reconciliation was recorded after it started.
+/// The arguments of the calls of `name` in earlier turns (not `turn`) that were started, and neither a result nor a
+/// human reconciliation was recorded after it started; and whether each was written only in part (a call that was started
+/// while the model was still writing it, and the turn broke off before the rest came).
+fn open_calls(
+    calls: &[Event],
+    started: &[Event],
+    finished: &[Event],
+    reconciled: &[Event],
+    turn: i64,
+    name: &str,
+) -> Vec<(Value, bool)> {
+    calls
+        .iter()
+        .filter_map(|call| {
+            let body = body_of(call);
+            if call.data.turn_id == Some(turn)
+                || body.get("name").and_then(Value::as_str) != Some(name)
+            {
+                return None;
+            }
+            let id = id_of(call)?;
+            let start = started
+                .iter()
+                .filter(|e| e.seq > call.seq && id_of(e).as_deref() == Some(id.as_str()))
+                .map(|e| e.seq)
+                .min()?;
+            let ended = |list: &[Event]| {
+                list.iter()
+                    .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()))
+            };
+            if ended(finished) || ended(reconciled) {
+                return None;
+            }
+            let partial = body.get("partial").and_then(Value::as_bool) == Some(true);
+            Some((body.get("args").cloned().unwrap_or(Value::Null), partial))
+        })
+        .collect()
+}
+
+/// Whether an earlier turn (not `turn`) called `name` with `args` (or with a beginning of them: a call written in part),
+/// started it, and neither a result nor a human reconciliation was recorded after it started.
 pub(crate) fn unresolved_among(
     calls: &[Event],
     started: &[Event],
@@ -57,33 +115,11 @@ pub(crate) fn unresolved_among(
     name: &str,
     args: &Value,
 ) -> bool {
-    calls.iter().any(|call| {
-        let body = body_of(call);
-        if call.data.turn_id == Some(turn)
-            || body.get("name").and_then(Value::as_str) != Some(name)
-            || body.get("args") != Some(args)
-        {
-            return false;
-        }
-        let Some(id) = id_of(call) else {
-            return false;
-        };
-        let Some(start) = started
-            .iter()
-            .filter(|e| e.seq > call.seq && id_of(e).as_deref() == Some(id.as_str()))
-            .map(|e| e.seq)
-            .min()
-        else {
-            return false;
-        };
-        let has_end = finished
-            .iter()
-            .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()));
-        let has_reconcile = reconciled
-            .iter()
-            .any(|e| e.seq > start && id_of(e).as_deref() == Some(id.as_str()));
-        !has_end && !has_reconcile
-    })
+    open_calls(calls, started, finished, reconciled, turn, name)
+        .iter()
+        .any(|(was, partial)| {
+            was == args || (*partial && crate::looping::starts_with_args(was, args))
+        })
 }
 
 fn body_of(e: &Event) -> Value {

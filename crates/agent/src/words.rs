@@ -107,6 +107,11 @@ pub const GO_ON_BAIL_PIVOT: &str = "【先換方法再試】你剛才遇到困�
 pub const REPEAT_REFUSED: &str =
     "這一步沒有執行：同樣的呼叫已經連續做了好幾次，結果都一樣。換一個方法。";
 pub const UNRESOLVED_REFUSED: &str = "這一步沒有執行：同樣的操作在之前的一輪已經開始過，但沒有看到結果，可能已經做過了。先用讀取確認現在的狀態，或問使用者，不要直接重做。";
+/// The call was started while it was written, and what was written in the end is not what was done.
+pub const EARLY_MISMATCH: &str = "【注意】這個呼叫是邊寫邊做的，最後寫完的參數和已經做的對不上，所以只做到已經做的那幾步，後面的沒有做。先看畫面確認現在的狀態，再重新決定。";
+/// The task of a call started while it was written broke.
+pub const EARLY_BROKE: &str =
+    "這一步執行到一半出了問題，可能已經做了一部分。先看畫面確認現在的狀態。";
 pub const HINT_CONTINUE: &str = "請繼續，這次換一個做法。";
 
 /// How the Bot reports its work and treats permissions and quoted text;

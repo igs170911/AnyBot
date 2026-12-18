@@ -75,10 +75,15 @@ impl Source {
         Ok(Self::Fixed(steps.clone().into_iter()))
     }
 
-    async fn next(&mut self) -> Option<Value> {
+    /// The next step; a step written live is taken the way the call is (a number written as text…), or what is wrong.
+    async fn next(&mut self) -> Option<Result<Value, String>> {
         match self {
-            Self::Fixed(it) => it.next(),
-            Self::Live(items) => items.next().await,
+            Self::Fixed(it) => it.next().map(Ok),
+            Self::Live(items) => {
+                let item = items.next().await?;
+                let whole = serde_json::json!({ "action": "batch", "steps": [item] });
+                Some(crate::tool::fit(whole).map(|mut v| v["steps"][0].take()))
+            }
         }
     }
 
@@ -178,8 +183,16 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         stopped: false,
     };
     let mut done = 0;
-    while let Some(one) = source.next().await {
+    while let Some(next) = source.next().await {
         let n = done + 1;
+        let one = match next {
+            Ok(one) => one,
+            Err(why) => {
+                run.lines.push(words::step_failed(n, &why));
+                run.stopped = true;
+                break;
+            }
+        };
         if source.live() {
             // the user pressed stop: what was written is not done
             let why = if *ctx.stop.borrow() {

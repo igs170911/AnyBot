@@ -29,6 +29,12 @@ pub enum Step {
     Text(&'static str),
     /// A piece of a tool call's arguments, still being written.
     ArgsPiece(&'static str),
+    /// Like `ArgsPiece` for a piece made at run time.
+    ArgsText(String),
+    /// The whole call `c1` of the tool `t`, with these arguments.
+    Call(String),
+    /// The call ends at the output limit.
+    Length,
     Wait(Duration),
     /// Wait until the test calls `notify_one` on it.
     Gate(Arc<tokio::sync::Notify>),
@@ -47,10 +53,58 @@ pub enum Step {
     Note(&'static str),
 }
 
+impl Step {
+    /// The event the step sends; `None` for a step that only waits.
+    fn event(self) -> Option<Event> {
+        let call = |t: &str| (String::from("c1"), t.to_owned());
+        Some(match self {
+            Self::Text(t) => Event::TextDelta { text: t.into() },
+            Self::ArgsPiece(d) => Self::ArgsText(d.into()).event()?,
+            Self::ArgsText(delta) => {
+                let (id, name) = call("t");
+                Event::ToolArgsDelta { id, name, delta }
+            }
+            Self::Call(args_json) => {
+                let (id, name) = call("t");
+                Event::ToolCall {
+                    id,
+                    name,
+                    args_json,
+                }
+            }
+            Self::Length => Event::Done {
+                reason: DoneReason::Length,
+            },
+            Self::Wait(_) | Self::Gate(_) | Self::Pass(_) | Self::Hang => return None,
+            Self::Usage(i, o) => Event::Usage {
+                input: i,
+                output: o,
+                cache_read: 0,
+                cache_write: 0,
+            },
+            Self::Plan(k, p) => Event::PlanUsage {
+                kind: k.into(),
+                percent: Some(p),
+                resets_at_ms: Some(1_800_000_000_000),
+                status: "allowed".into(),
+            },
+            Self::Done => Event::Done {
+                reason: DoneReason::Stop,
+            },
+            Self::Fail(k) => Event::error(ProviderError::new(k)),
+            Self::Notice(t) => Event::Notice { text: t.into() },
+            Self::Note(t) => Event::Note { text: t.into() },
+        })
+    }
+}
+
 /// What a scripted service does with each call, by provider id.
 #[derive(Default)]
 pub struct Fake {
     scripts: Mutex<HashMap<i64, Vec<Step>>>,
+    /// The answers to the first requests, one script each, before `scripts` answers (a model that asks for a tool and then
+    /// answers).
+    sequence: Mutex<HashMap<i64, std::collections::VecDeque<Vec<Step>>>>,
     /// Used instead of `scripts` when the request carries a picture.
     image_scripts: Mutex<HashMap<i64, Vec<Step>>>,
     /// Requests of turns seen, as (provider id, request).
@@ -65,6 +119,11 @@ pub struct Fake {
 impl Fake {
     pub fn script(&self, provider: i64, steps: Vec<Step>) {
         self.scripts.lock().unwrap().insert(provider, steps);
+    }
+
+    /// What the provider does with its first requests, one script for each; later ones go by `script`.
+    pub fn script_then(&self, provider: i64, steps: Vec<Vec<Step>>) {
+        self.sequence.lock().unwrap().insert(provider, steps.into());
     }
 
     /// What the provider does with a request that carries a picture.
@@ -118,58 +177,36 @@ impl Gateway for Fake {
                 .get(&provider_id)
                 .cloned();
             let scripts = self.scripts.lock().unwrap();
-            let own = images
-                .filter(|_| with_image)
-                .or_else(|| scripts.get(&provider_id).cloned());
+            let next = self
+                .sequence
+                .lock()
+                .unwrap()
+                .get_mut(&provider_id)
+                .and_then(std::collections::VecDeque::pop_front);
+            let own = next.or_else(|| {
+                images
+                    .filter(|_| with_image)
+                    .or_else(|| scripts.get(&provider_id).cloned())
+            });
             own.unwrap_or_else(|| vec![Step::Text("好"), Step::Done])
         };
         Box::pin(async move {
             let (tx, rx) = mpsc::channel(16);
             tokio::spawn(async move {
                 for s in steps {
-                    let ev = match s {
-                        Step::Text(t) => Event::TextDelta { text: t.into() },
-                        Step::ArgsPiece(d) => Event::ToolArgsDelta {
-                            id: "c1".into(),
-                            name: "t".into(),
-                            delta: d.into(),
-                        },
-                        Step::Wait(d) => {
-                            tokio::time::sleep(d).await;
-                            continue;
-                        }
-                        Step::Gate(n) => {
-                            n.notified().await;
-                            continue;
-                        }
+                    match &s {
+                        Step::Wait(d) => tokio::time::sleep(*d).await,
+                        Step::Gate(n) => n.notified().await,
                         Step::Pass(sem) => {
                             if let Ok(p) = sem.acquire().await {
                                 p.forget();
                             }
-                            continue;
                         }
-                        Step::Hang => {
-                            tokio::time::sleep(Duration::from_secs(600)).await;
-                            continue;
-                        }
-                        Step::Usage(i, o) => Event::Usage {
-                            input: i,
-                            output: o,
-                            cache_read: 0,
-                            cache_write: 0,
-                        },
-                        Step::Plan(k, p) => Event::PlanUsage {
-                            kind: k.into(),
-                            percent: Some(p),
-                            resets_at_ms: Some(1_800_000_000_000),
-                            status: "allowed".into(),
-                        },
-                        Step::Done => Event::Done {
-                            reason: DoneReason::Stop,
-                        },
-                        Step::Fail(k) => Event::error(ProviderError::new(k)),
-                        Step::Notice(t) => Event::Notice { text: t.into() },
-                        Step::Note(t) => Event::Note { text: t.into() },
+                        Step::Hang => tokio::time::sleep(Duration::from_secs(600)).await,
+                        _ => {}
+                    }
+                    let Some(ev) = s.event() else {
+                        continue;
                     };
                     if tx.send(ev).await.is_err() {
                         return;

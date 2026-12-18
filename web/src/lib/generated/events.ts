@@ -51,7 +51,7 @@ export type ModelCallBody = { provider_id: number; model: string; input: number;
 /** `model.switched` (v1): the turn went on with a fallback model */
 export type ModelSwitchedBody = { from: { provider_id: number; model: string; label: string }; to: { provider_id: number; model: string; label: string }; reason: string };
 /** `tool.call` (v1): the model asked for a tool */
-export type ToolCallBody = { id: string; name: string; args: unknown; kind?: string | null; step?: unknown | null };
+export type ToolCallBody = { id: string; name: string; args: unknown; kind?: string | null; step?: unknown | null; partial?: boolean | null };
 /** `tool.started` (v1): a tool starts running */
 export type ToolStartedBody = { id: string };
 /** `tool.progress` (v1): output so far of a running command, or what the step shows while it runs */

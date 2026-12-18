@@ -104,6 +104,11 @@ fn batch_step(props: &Map<String, Value>) -> Value {
     json!({ "type": "object", "properties": Value::Object(step), "required": ["action"] })
 }
 
+/// `args` made to fit the schema, the way a call is taken before it runs.
+pub(crate) fn fit(args: Value) -> Result<Value, String> {
+    anybot_tools::coerce_args(&schema(), args)
+}
+
 /// The model's schema of the arguments.
 pub fn schema() -> Value {
     let mut props = properties();

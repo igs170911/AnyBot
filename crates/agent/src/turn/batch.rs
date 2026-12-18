@@ -111,6 +111,7 @@ impl Turn<'_> {
             over
         };
         let (over, ran) = tokio::join!(check, run_all(rx));
+        me.early_leftover().await?;
         let mut by_index: Vec<Option<Ran>> = calls.iter().map(|_| None).collect();
         for (i, r) in over.into_iter().chain(ran) {
             if let Some(slot) = by_index.get_mut(i) {

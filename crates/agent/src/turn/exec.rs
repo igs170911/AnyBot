@@ -121,6 +121,10 @@ impl Turn<'_> {
     /// Name the call and ask the gate (FR-loop-4). The gate answers one call
     /// at a time: an approval card is shown for one call at a time.
     pub(super) async fn admit(&self, call: &Call) -> Result<Admit> {
+        // started while the model was writing it: it has been through the gate, and has its call and start events
+        if let Some(run) = self.early_take(&call.id) {
+            return Ok(Admit::Over(self.early_finish(call, run).await?, false));
+        }
         let began = Instant::now();
         let tool = self.tools.iter().find(|t| t.name() == call.name).cloned();
         let schema = tool.as_ref().map_or(Value::Null, |t| t.schema());
@@ -279,7 +283,7 @@ impl Turn<'_> {
     }
 
     /// Whether the model in use takes pictures: not known to refuse them, and pictures not taken out of this turn (#697).
-    async fn sees(&self) -> bool {
+    pub(super) async fn sees(&self) -> bool {
         let Some(m) = self.model() else {
             return false;
         };

@@ -162,9 +162,14 @@ impl Turn<'_> {
     /// allowed to do and never reported is unknown once the attempt is over.
     async fn attempt_once(&mut self, m: &BotModel, messages: Vec<Message>) -> Result<Ended> {
         let (link, mut host_rx) = HostLink::new();
+        self.early.reset();
         let ended = self.attempt_inner(m, messages, link, &mut host_rx).await;
         self.report_queued(&mut host_rx).await?;
         self.close_unseen().await?;
+        if let Ok(e) = &ended {
+            // a call started while it was written, whose end never came
+            self.early_end(matches!(e, Ended::Done)).await?;
+        }
         ended
     }
 
@@ -281,14 +286,17 @@ impl Turn<'_> {
                 Event::TextDelta { text } => pending.push_str(&text),
                 Event::ThinkingDelta { text } => self.step_think.0.push_str(&text),
                 Event::ThinkingSignature { signature } => self.step_think.1 = signature,
-                // Pieces of a call still being written: the whole call comes
-                // later in `ToolCall`, so nothing to do with them yet.
-                Event::ToolArgsDelta { .. } => {}
+                // Pieces of a call still being written: the first call of the step may start now (early.rs);
+                // the whole call comes later in `ToolCall`.
+                Event::ToolArgsDelta { id, name, delta } => {
+                    self.early_delta(&id, &name, &delta).await?;
+                }
                 Event::ToolCall {
                     id,
                     name,
                     args_json,
                 } => {
+                    self.early_complete(&id, &args_json);
                     self.step_calls.push(Call {
                         id,
                         name,
