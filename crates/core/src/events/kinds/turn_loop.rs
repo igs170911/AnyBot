@@ -1,7 +1,7 @@
 //! Event kinds of the loop of a turn: its cards, hints, work notes, summaries and the check of a goal, and what
 //! the screen of an MCP App in the chat did (its tool calls, the context it leaves for the next turn).
 
-use super::super::Ty::{Arr, Bool, Int, Str, Strs, Ts};
+use super::super::Ty::{Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
@@ -60,6 +60,7 @@ pub(super) const LOOP: [EventDef; 10] = [
             f("recent_user", Strs),
             null("state", Str),
             opt("manual", Bool),
+            opt("usage", Obj),
         ],
     ),
     ev(

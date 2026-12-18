@@ -1,6 +1,7 @@
 //! The background tidying of memory (FR-mem-26, 28, NFR-mem-4): after a turn a conversation is read once it has been quiet, and what is worth keeping goes into notes.
 
 mod apply;
+mod evidence;
 mod journal;
 mod rule;
 #[cfg(test)]
@@ -201,6 +202,8 @@ impl Curation {
             .filter(|e| e.seq <= batch_last)
             .cloned()
             .collect();
+        let evidence = evidence::extract(&batch_events, evidence::EVIDENCE_CHARS);
+        let talk = words::curate_with_evidence(&talk, &evidence);
         let related = self.related(bot, &batch_events).await;
         let input = words::curate_input(&talk, &related);
         // no model, or it failed: nothing is marked as read, the next time takes it in
@@ -224,11 +227,17 @@ impl Curation {
 
     /// The chunks the model is shown next to the conversation: what the person said, searched.
     async fn related(&self, bot: i64, events: &[Event]) -> String {
-        let said: Vec<String> = events
+        let mut said: Vec<String> = events
             .iter()
             .filter(|e| e.data.kind == "chat.user")
             .filter_map(text_of)
             .collect();
+        let user_chars: usize = said.iter().map(|s| s.chars().count()).sum();
+        if user_chars < 20
+            && let Some(notes) = evidence::latest_notes(events, 200)
+        {
+            said.push(notes);
+        }
         let query: String = said.join(" ").chars().take(600).collect();
         let ask = Ask {
             bot: Some(bot),
