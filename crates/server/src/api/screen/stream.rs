@@ -25,8 +25,17 @@ struct Offer {
     sdp: String,
 }
 
-/// The addresses the video is announced as: the one the page reached this server by.
+/// The addresses the video is announced as: the one the page reached this server by, falling back to
+/// this computer's LAN/Tailscale addresses when the host name cannot be resolved locally (e.g. `.local`,
+/// Tailscale MagicDNS or a reverse proxy).
 async fn addresses(headers: &HeaderMap) -> Vec<IpAddr> {
+    addresses_with(headers, crate::tls::lan_ips).await
+}
+
+async fn addresses_with(
+    headers: &HeaderMap,
+    fallback: impl FnOnce() -> Vec<IpAddr>,
+) -> Vec<IpAddr> {
     let host = headers
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())
@@ -38,10 +47,31 @@ async fn addresses(headers: &HeaderMap) -> Vec<IpAddr> {
     if let Ok(ip) = name.parse::<IpAddr>() {
         return vec![ip];
     }
-    match tokio::net::lookup_host((name, 0)).await {
-        Ok(found) => found.map(|a| a.ip()).take(4).collect(),
-        Err(_) => Vec::new(),
+    let mut ips = Vec::new();
+    if let Ok(found) = tokio::net::lookup_host((name, 0)).await {
+        for addr in found {
+            let ip = addr.ip();
+            if !ips.contains(&ip) {
+                ips.push(ip);
+            }
+            if ips.len() >= 4 {
+                break;
+            }
+        }
     }
+    let needs_lan = ips.is_empty()
+        || (!name.eq_ignore_ascii_case("localhost") && ips.iter().all(IpAddr::is_loopback));
+    if needs_lan {
+        for ip in fallback() {
+            if !ips.contains(&ip) {
+                ips.push(ip);
+            }
+            if ips.len() >= 4 {
+                break;
+            }
+        }
+    }
+    ips
 }
 
 fn stream_error(why: &str) -> ApiError {
@@ -71,17 +101,19 @@ async fn offer(
             .get()
             .await
             .map_err(|e| stream_error(&e.to_string()))?;
-        Arc::new(LocalProducer { backend, make })
+        Arc::new(LocalProducer::new(backend, make, key, video.clone()))
     } else if m.is_host {
         let make = video
             .encoders
             .get()
             .await
             .map_err(|e| stream_error(&e.to_string()))?;
-        Arc::new(LocalProducer {
-            backend: state.screen().backend().clone(),
+        Arc::new(LocalProducer::new(
+            state.screen().backend().clone(),
             make,
-        })
+            key,
+            video.clone(),
+        ))
     } else {
         Arc::new(HandProducer {
             hub: state.hub().clone(),
@@ -117,6 +149,11 @@ mod tests {
             addresses(&with("localhost:7700"))
                 .await
                 .contains(&IpAddr::from([127, 0, 0, 1]))
+        );
+        let tailscale = IpAddr::from([100, 64, 0, 5]);
+        assert_eq!(
+            addresses_with(&with("host.invalid:7700"), || vec![tailscale, lan]).await,
+            vec![tailscale, lan]
         );
     }
 }
