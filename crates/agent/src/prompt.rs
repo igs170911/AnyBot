@@ -250,6 +250,7 @@ fn build(
         if group.is_none() && !redone {
             match kind {
                 "step.model" => calls.step(e, replay.model, &mut out),
+                "tool.call" => calls.called(e),
                 "tool.started" => calls.began(e),
                 "tool.finished" => calls.finished(e, collapse, files, &mut out),
                 "loop.hint" => hint(&mut calls, &mut out, e),

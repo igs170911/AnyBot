@@ -374,6 +374,49 @@ async fn a_call_that_may_be_the_one_just_made_again_is_not_started_early() {
     assert_eq!(w.events("tool.call").await.len(), 2);
 }
 
+// INV-early-4
+#[tokio::test]
+async fn a_restart_after_a_step_began_early_tells_the_model_it_may_have_run_and_runs_nothing_again()
+{
+    let reference = world("early-crash-ref", None).await;
+    let mut first = pieces(&[HEAD, TAIL]);
+    first.extend([Step::Call(FULL.into()), Step::Done]);
+    reference.fake.script_then(1, vec![first, then_answer()]);
+    reference.say().await;
+    reference.ended().await;
+    let log: Vec<_> = reference
+        .db
+        .read_since(0, 10_000)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.data.thread_id == Some(reference.thread))
+        .map(|e| e.data)
+        .collect();
+    let at = |kind: &str| log.iter().position(|e| e.kind == kind).unwrap();
+    let (started, finished) = (at("tool.started"), at("tool.finished"));
+    let mut resumed = 0;
+    for cut in started + 1..=finished {
+        let w = world(&format!("early-crash-{cut}"), None).await;
+        for e in &log[..cut] {
+            w.db.append(e.clone()).await.unwrap();
+        }
+        if w.agent.resume(w.thread).await.is_err() {
+            continue;
+        }
+        resumed += 1;
+        wait_for(&w.db, w.thread, "turn.ended", 2).await;
+        assert!(
+            w.tool.did.lock().unwrap().is_empty(),
+            "cut {cut}: ran again"
+        );
+        let calls = w.fake.calls();
+        let seen = format!("{:?}", calls.last().unwrap().1.messages);
+        assert!(seen.contains("可能已經執行過"), "cut {cut}: {seen}");
+    }
+    assert!(resumed >= 1);
+}
+
 /// The call text cut into pieces at these places.
 fn cut(at: &[usize]) -> Vec<Step> {
     let mut at: Vec<usize> = at.iter().map(|a| a % (FULL.len() - 1) + 1).collect();

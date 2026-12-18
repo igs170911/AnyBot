@@ -213,3 +213,62 @@ fn after_a_summary_the_turn_says_what_it_called_and_old_words_are_dated() {
     let none = build(&e[..5], None);
     assert!(!none.iter().any(|m| m.text_joined().contains("【事實")));
 }
+
+fn partial_call() -> Vec<Event> {
+    vec![
+        stored(1, "chat.user", &json!({ "text": "做" })),
+        stored(
+            2,
+            "tool.call",
+            &json!({ "id": "a", "name": "x", "partial": true,
+                "args": { "action": "batch", "steps": [{ "n": 1 }] } }),
+        ),
+        stored(3, "tool.started", &json!({ "id": "a" })),
+    ]
+}
+
+// INV-early-4
+#[test]
+fn a_call_started_while_written_that_never_got_its_step_is_told_as_one_that_may_have_run() {
+    let m = build(&partial_call(), None);
+    let uses: Vec<&Part> = parts(&m[2])
+        .iter()
+        .filter(|p| matches!(p, Part::ToolUse { .. }))
+        .collect();
+    assert!(
+        matches!(uses[..], [Part::ToolUse { args_json, .. }] if args_json.contains(r#""n":1"#)),
+        "{m:?}"
+    );
+    assert!(
+        matches!(&parts(&m[3])[0], Part::ToolResult { content, is_error: true, .. } if content.contains("可能已經執行過")),
+        "{m:?}"
+    );
+}
+
+// INV-early-3
+#[test]
+fn a_call_started_while_written_reads_the_same_as_one_that_was_not_once_its_step_is_written() {
+    let whole = json!({ "action": "batch", "steps": [{ "n": 1 }, { "n": 2 }] });
+    let step = stored(
+        4,
+        "step.model",
+        &json!({ "text": "", "calls": [{ "id": "a", "name": "x", "args": whole }] }),
+    );
+    let done = stored(
+        5,
+        "tool.finished",
+        &json!({ "id": "a", "outcome": "done", "text": "did 1,2" }),
+    );
+    let mut early = partial_call();
+    early.extend([step.clone(), done.clone()]);
+    let plain = vec![
+        stored(1, "chat.user", &json!({ "text": "做" })),
+        step,
+        stored(3, "tool.started", &json!({ "id": "a" })),
+        done,
+    ];
+    assert_eq!(
+        format!("{:?}", build(&early, None)),
+        format!("{:?}", build(&plain, None))
+    );
+}

@@ -138,12 +138,15 @@ pub(crate) fn collapse_before(events: &[Event]) -> u64 {
 pub(super) struct Calls {
     open: Vec<String>,
     started: HashSet<String>,
+    /// Calls started while the model was still writing them, whose step is not written (yet): `(id, name, args)`.
+    partial: Vec<(String, String, Value)>,
 }
 
 impl Calls {
     /// Close the open calls with a note saying what is known: the model must
     /// be told a call that may have run (FR-loop-18).
     pub fn flush(&mut self, out: &mut Vec<Message>) {
+        self.partial_calls(out);
         if self.open.is_empty() {
             return;
         }
@@ -165,10 +168,47 @@ impl Calls {
         super::push_parts(out, Role::User, parts);
     }
 
+    /// A call started while it was written (`tool.call` with `partial`): its step comes after it when the turn went on;
+    /// if the turn broke off first (a restart), the model reads it as the call it was, with the note that it may have run.
+    pub fn called(&mut self, e: &Event) {
+        let b = body(e);
+        if b.get("partial").and_then(Value::as_bool) == Some(true) {
+            let args = b.get("args").cloned().unwrap_or(Value::Null);
+            self.partial.push((text(&b, "id"), text(&b, "name"), args));
+        }
+    }
+
+    /// The partial calls that no step came to name, as calls of the model waiting for their notes.
+    fn partial_calls(&mut self, out: &mut Vec<Message>) {
+        let parts: Vec<Part> = std::mem::take(&mut self.partial)
+            .into_iter()
+            .map(|(id, name, args)| {
+                self.open.push(id.clone());
+                Part::ToolUse {
+                    id,
+                    name,
+                    args_json: args.to_string(),
+                }
+            })
+            .collect();
+        if !parts.is_empty() {
+            super::push_parts(out, Role::Assistant, parts);
+        }
+    }
+
     /// A step of the model that asked for tools.
     pub fn step(&mut self, e: &Event, model: Option<&str>, out: &mut Vec<Message>) {
-        self.flush(out);
         let b = body(e);
+        // the calls this step names are the partial ones it comes after
+        let named: Vec<String> = b
+            .get("calls")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|c| text(c, "id"))
+            .collect();
+        self.partial.retain(|(id, ..)| !named.contains(id));
+        self.flush(out);
         let mut parts = Vec::new();
         if let Some(t) = b.get("thinking")
             && model.is_some_and(|m| text(t, "model") == m)
