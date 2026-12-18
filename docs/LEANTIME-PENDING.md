@@ -169,3 +169,17 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <h3>M6-操作打磨 .3、.4 紀錄（待搬）</h3>
 <p><b>.3</b>（5156d387、37479654、bd964c14＋兩個修正，合併 0305a6d0）：座標點擊前比對目標附近 240×108（INV-screen-4）；點擊、打字、滾輪、開程式沒反應就明講並擋同一個動作重送，按鍵一律不判斷，滾輪沒反應 batch 不停（INV-screen-5）；評測失敗時收掉自己開的程式、前景防呆在 X11 有效。真桌面 6 次全過，每步中位數 wheel 908／920、copy-paste 928／919、x 1335／1059（量不出差別）。</p>
 <p><b>.4</b>（4efda1f2、d0e11c26，合併 f1ab6191）：X11 用 XInput2 raw 事件分出使用者的輸入（XTEST 來源算自己的，INV-screen-6）；動手前等使用者靜止 1.5 秒、最多 60 秒，動手中停手並放開按鍵，batch 步驟間停（INV-screen-7）。真桌面 6 次全過、yield 0 ms、沒有誤判。<b>真人輸入沒有實機驗證</b>（要使用者自己動一下滑鼠確認）；Wayland、Mac、Windows、連按兩次 Esc 沒做。</p>
+
+<h2>12-17 完整檢查和後續修正（待搬）</h2>
+<p><b>來由</b>：M6-操作打磨、M6-外接 Agent 被擋就停 合進 main 後，在 main 跑一次 <code>make check-all</code>。</p>
+<ul>
+<li><b>硬碟滿</b>：第一次跑到 agent 的單元測試時硬碟剩 0，4 個測試因為寫不了暫存資料失敗（No space left on device），proptest 還往兩個反例檔各寫一行假反例（已還原，沒提交）。清掉增量快取、覆蓋率快取、兩條早已合併的舊 worktree、三個 <code>anybot-install-test…</code> Docker 資料卷（使用者同意）後重跑。</li>
+<li><b>拖慢正式主機</b>：檢查跑 store 測試時，正式主機有請求等了 19.9 秒（13:47，日誌）。35653d7c 設定：<code>scripts/lowprio.sh</code>，<code>check</code>／<code>check-full</code>／<code>check-all</code>／<code>coverage</code> 一開始把 make 降到 nice 19、ionice 閒置；增量快取 40GB 改 20GB 就清。</li>
+<li><b>開對話固定慢 0.1 秒</b>：742b3cdb 修正：<code>Prepared::peek</code> 記住上次的狀態，超過 5 秒才在背景重問，<code>recheck</code> 當場重問（INV-screen-8）。<b>驗證</b>：假驅動（每次 150ms）20 次 peek 改前 3.03 秒、改後不到 0.15 秒，結論變快；限制：只量一次、是模擬的，沒量真驅動和端點本身，要裝上正式主機後看日誌確認。修前 <code>peeking_at_a_ready_screen_does_not_ask_the_driver_each_time</code> 失敗、修後通過。</li>
+<li>9dc65ee6 文件：<code>user.rs</code> 的說明連到私有常數，cargo doc 擋。</li>
+<li><b>覆蓋率</b>：screen 96.8%（門檻 97）。1771146e 補 7 個測試（前景視窗範圍、後面視窗最多讀 3 個和沿用、被蓋住的不讀、陰影邊界位移），main 上量到 97.3%，22 個模組全過。</li>
+<li>83b3dc37 修正：app 的 <code>second_instance_is_refused</code> 和 <code>a_service_finds_the_persons_own_programs_and_login_path_first</code> 偶發失敗（別的測試剛 fork 的子程序短暫佔住鎖和剛寫好的腳本；降優先權後更容易撞到），改成多等一下再試。各撞到一次，修後連跑三次過。</li>
+</ul>
+<p><b>檢查結果</b>：靜態、單元測試、文件、規格對照、覆蓋率過；e2e 287 個裡 284 過，<code>gateui</code> 停止 Bot、<code>messages</code> 重新產生兩個單獨重跑過（負載）；真桌面 22 個裡 20 過，<code>writer-docx</code> 單獨重跑過。</p>
+<p><b>還沒過、不是這批造成的</b>：① <code>flows.spec.ts</code> 200 張卡片的流暢度（NFR-wf-1）：平移 48～50 幀，門檻 50，連跑 4 次都差一點，這批沒改工作流畫面，原因沒查出來，門檻沒動；② 真桌面 <code>a_sum_is_worked_out_in_calc</code>：這台沒裝 LibreOffice Calc，12-16 就是這樣；③ <code>real_a_chromium_downloaded_after_asking_opens_a_page</code>：這台系統不讓下載來的 Chromium 開沙盒。</p>
+<p><b>正式主機看到的</b>：水哥哥請島圖（外接 Agent）產的圖存在 <code>agents/&lt;對話&gt;</code>，讀取和 send_file 都被 own_data 擋（M6-外接 Agent 被擋就停 .4 修的同一個根因）；使用者 12-17 14:53 自己裝了新版（裝到 <code>~/.local/lib/anybot2</code>，舊的還在 <code>/usr/lib/anybot</code>）。「請外接 Agent 產圖再送到聊天」沒用真的 Claude Code 驗過。</p>
