@@ -186,6 +186,7 @@ impl Turn<'_> {
                 .unwrap_or_default(),
         );
         if super::args::read(&args.to_string(), &schema).1.is_some()
+            || self.machine_may_follow(name, &args).await?
             || self.place(name, &mut args).await.is_err()
             || super::place::hand_of(&args).is_some()
             || self.plan_refusal(name, &args).is_some()
@@ -206,6 +207,10 @@ impl Turn<'_> {
             stop: self.stop.clone(),
         };
         let gate = self.agent.toolbox().gate().clone();
+        // a call that would put a card up waits for the whole call, as it always did: nothing here waits for a person
+        if !gate.would_allow(&ask).await {
+            return Ok(false);
+        }
         let mut stop = self.stop.clone();
         let verdict = tokio::select! {
             biased;
@@ -222,6 +227,19 @@ impl Turn<'_> {
         shown["step"] = self.plan_step(id, name, &args).await?;
         self.emit_step("tool.call", shown).await?;
         self.emit_step("tool.started", json!({ "id": id })).await?;
+        self.early_spawn(id, name, tool, args, permit).await;
+        Ok(true)
+    }
+
+    /// Run the tool with the items written so far and the ones still to come.
+    async fn early_spawn(
+        &self,
+        id: &str,
+        name: &str,
+        tool: std::sync::Arc<dyn anybot_tools::Tool>,
+        args: Value,
+        permit: anybot_tools::Permit,
+    ) {
         let (send, items) = items_channel();
         for item in &self.early.sent {
             send.send(item.clone());
@@ -248,7 +266,22 @@ impl Turn<'_> {
             full: None,
             mismatch: false,
         });
-        Ok(true)
+    }
+
+    /// Whether the machine the call is for may still be written after the steps: the tool can go to another machine,
+    /// this Bot has one, and the part written so far does not say which. Then the steps could be done on the wrong one.
+    async fn machine_may_follow(&self, name: &str, head: &Value) -> Result<bool> {
+        if !self.agent.toolbox().machines().remote(name) {
+            return Ok(false);
+        }
+        let named = head["machine"]
+            .as_str()
+            .is_some_and(|m| !m.trim().is_empty());
+        if named {
+            return Ok(false);
+        }
+        let all = self.agent.db().list_machines().await?;
+        Ok(all.iter().any(|m| !m.is_host))
     }
 
     /// The call `id` is complete: no more items come, and what was done is compared with what was written.
@@ -382,4 +415,6 @@ impl Turn<'_> {
 }
 
 #[cfg(test)]
-mod tests;
+mod more_tests;
+#[cfg(test)]
+pub(super) mod tests;

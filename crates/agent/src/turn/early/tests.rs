@@ -14,10 +14,10 @@ use crate::SendMode;
 use crate::test_support::{Fake, Step, build, wait_for};
 
 /// A tool called `t` that takes the `steps` of a batch one by one when it is given them, and says what it did.
-struct Batch {
-    did: Mutex<Vec<i64>>,
-    live: AtomicBool,
-    live_runs: std::sync::atomic::AtomicUsize,
+pub(super) struct Batch {
+    pub(super) did: Mutex<Vec<i64>>,
+    pub(super) live: AtomicBool,
+    pub(super) live_runs: std::sync::atomic::AtomicUsize,
 }
 
 impl Tool for Batch {
@@ -82,15 +82,38 @@ impl Gate for Deny {
     }
 }
 
-struct World {
-    fake: Arc<Fake>,
-    tool: Arc<Batch>,
-    db: anybot_store::Db,
-    agent: crate::Agent,
-    thread: i64,
+/// The tool `t` can go to another machine; what runs there says so.
+struct Hands;
+
+impl anybot_tools::Machines for Hands {
+    fn remote(&self, tool: &str) -> bool {
+        tool == "t"
+    }
+    fn run<'a>(
+        &'a self,
+        _machine: i64,
+        _tool: &'a str,
+        _args: Value,
+        _ctx: ToolContext,
+    ) -> BoxFuture<'a, ToolOutput> {
+        Box::pin(async { ToolOutput::ok("ran there") })
+    }
 }
 
-async fn world(name: &str, gate: Option<Arc<dyn Gate>>) -> World {
+pub(super) struct World {
+    pub(super) fake: Arc<Fake>,
+    pub(super) tool: Arc<Batch>,
+    pub(super) db: anybot_store::Db,
+    pub(super) agent: crate::Agent,
+    pub(super) thread: i64,
+}
+
+pub(super) async fn world(name: &str, gate: Option<Arc<dyn Gate>>) -> World {
+    world_with(name, gate, false).await
+}
+
+/// `hands`: the tool can go to another machine and this Bot has one.
+pub(super) async fn world_with(name: &str, gate: Option<Arc<dyn Gate>>, hands: bool) -> World {
     let fake = Arc::new(Fake::default());
     let tool = Arc::new(Batch {
         did: Mutex::new(Vec::new()),
@@ -99,7 +122,15 @@ async fn world(name: &str, gate: Option<Arc<dyn Gate>>) -> World {
     });
     let mut tb = Toolbox::empty().with_gate(gate.unwrap_or_else(|| Arc::new(AllowAll)));
     tb.register(tool.clone());
+    if hands {
+        tb = tb.with_machines(Arc::new(Hands));
+    }
     let (db, agent, _bot, thread) = build(name, 1, fake.clone(), tb).await;
+    if hands {
+        db.add_machine("手".into(), "k".into(), "f".into(), "{}".into(), "1".into())
+            .await
+            .unwrap();
+    }
     World {
         fake,
         tool,
@@ -110,14 +141,14 @@ async fn world(name: &str, gate: Option<Arc<dyn Gate>>) -> World {
 }
 
 impl World {
-    async fn say(&self) {
+    pub(super) async fn say(&self) {
         self.agent
             .send(self.thread, "m1".into(), "做".into(), SendMode::Queue)
             .await
             .unwrap();
     }
 
-    async fn events(&self, kind: &str) -> Vec<Value> {
+    pub(super) async fn events(&self, kind: &str) -> Vec<Value> {
         let all = self.db.thread_history(self.thread).await.unwrap();
         all.iter()
             .filter(|e| e.data.kind == kind)
@@ -126,7 +157,7 @@ impl World {
     }
 
     /// The kinds of the events of the call and its step, in order.
-    async fn order(&self) -> Vec<String> {
+    pub(super) async fn order(&self) -> Vec<String> {
         let all = self.db.thread_history(self.thread).await.unwrap();
         all.into_iter()
             .map(|e| e.data.kind)
@@ -139,7 +170,7 @@ impl World {
             .collect()
     }
 
-    async fn wait_did(&self, n: usize) {
+    pub(super) async fn wait_did(&self, n: usize) {
         for _ in 0..500 {
             if self.tool.did.lock().unwrap().len() >= n {
                 return;
@@ -149,30 +180,30 @@ impl World {
         unreachable!("the tool did not get {n} items");
     }
 
-    async fn ended(&self) {
+    pub(super) async fn ended(&self) {
         wait_for(&self.db, self.thread, "turn.ended", 1).await;
     }
 
     /// What the model was sent after its call: the call and its result, as written.
-    fn replayed(&self) -> String {
+    pub(super) fn replayed(&self) -> String {
         let calls = self.fake.calls();
         let last = &calls.last().unwrap().1;
         format!("{:?}", &last.messages[last.messages.len() - 2..])
     }
 }
 
-fn pieces(texts: &[&str]) -> Vec<Step> {
+pub(super) fn pieces(texts: &[&str]) -> Vec<Step> {
     texts
         .iter()
         .map(|t| Step::ArgsText((*t).to_owned()))
         .collect()
 }
 
-const HEAD: &str = r#"{"action":"batch","steps":[{"n":1},"#;
-const TAIL: &str = r#"{"n":2}]}"#;
-const FULL: &str = r#"{"action":"batch","steps":[{"n":1},{"n":2}]}"#;
+pub(super) const HEAD: &str = r#"{"action":"batch","steps":[{"n":1},"#;
+pub(super) const TAIL: &str = r#"{"n":2}]}"#;
+pub(super) const FULL: &str = r#"{"action":"batch","steps":[{"n":1},{"n":2}]}"#;
 
-fn then_answer() -> Vec<Step> {
+pub(super) fn then_answer() -> Vec<Step> {
     vec![Step::Text("好"), Step::Done]
 }
 
