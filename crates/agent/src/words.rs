@@ -309,6 +309,8 @@ pub fn bots_section(lines: &str) -> String {
 }
 pub const ASK_BOT_NAME: &str = "要找的 Bot 的名字";
 pub const ASK_BOT_QUESTION: &str = "要它做的事或問題，連它需要的背景一起寫";
+pub const ASK_BOT_FRESH: &str =
+    "設為 true 時開全新獨立對話執行此子任務，不帶上次委派的脈絡；預設 false 延續共用對話";
 pub const ASK_BOT_NEEDS: &str = "ask_bot 需要 bot（名字）和 question（要它做的事）";
 pub fn ask_no_such_bot(name: &str, names: &[String]) -> String {
     if names.is_empty() {
