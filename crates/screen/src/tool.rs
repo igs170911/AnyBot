@@ -9,7 +9,7 @@ use crate::act::{step, text};
 use crate::batch;
 use crate::frame::smaller;
 use crate::report::{elements_in, report, save_png};
-use crate::screen::{Facts, Screen};
+use crate::screen::Screen;
 use crate::wait;
 use crate::words;
 
@@ -135,13 +135,7 @@ const NOTES: &[Note] = &[
 
 /// Only look: the picture and the numbered elements.
 async fn screenshot(s: &Screen, ctx: &ToolContext, shown: bool) -> Result<ToolOutput, String> {
-    let front = s.front().await?;
-    let f = Facts {
-        app: front.program,
-        title: front.title,
-        text: String::new(),
-    };
-    s.ask(ctx, "look", &f).await?;
+    s.ask_look(ctx).await?;
     let seen = s.look(ctx).await?;
     Ok(report(s, ctx, &seen, &[], false, s.backend.cursor(), shown).await)
 }
@@ -154,13 +148,7 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     };
     let w = n("w").unwrap_or(320);
     let h = n("h").unwrap_or(240);
-    let front = s.front().await?;
-    let f = Facts {
-        app: front.program,
-        title: front.title,
-        text: String::new(),
-    };
-    s.ask(ctx, "look", &f).await?;
+    s.ask_look(ctx).await?;
     let seen = s.look(ctx).await?;
     let scale = s.shown_scale(ctx.bot_id).unwrap_or(seen.scale);
     let at = |v: i64| (v as f64 * scale).round() as i32;

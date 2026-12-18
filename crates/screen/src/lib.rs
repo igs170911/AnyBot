@@ -18,6 +18,8 @@ mod desktop;
 mod fill;
 mod frame;
 mod gather;
+#[cfg(test)]
+mod guard_tests;
 mod handover;
 mod hold;
 mod idle;
