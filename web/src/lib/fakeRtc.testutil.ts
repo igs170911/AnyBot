@@ -2,10 +2,12 @@
 export class FakeRtc {
   static made: FakeRtc[] = [];
   connectionState = "new";
+  iceConnectionState = "new";
   closed = false;
   remote: RTCSessionDescriptionInit | null = null;
   ontrack: ((e: unknown) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
+  oniceconnectionstatechange: (() => void) | null = null;
   constructor() {
     FakeRtc.made.push(this);
   }

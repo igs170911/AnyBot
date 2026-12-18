@@ -51,4 +51,10 @@ describe("LiveWindow", () => {
     expect(socks).toHaveLength(0);
     expect(screen.getByText(t("threads.live.standaloneNone"))).toBeTruthy();
   });
+
+  it("shows_empty_state_when_opened_without_a_source", () => {
+    render(<LiveWindow thread={0} source="" />);
+    expect(socks).toHaveLength(0);
+    expect(screen.getByText(t("threads.live.standaloneNone"))).toBeTruthy();
+  });
 });

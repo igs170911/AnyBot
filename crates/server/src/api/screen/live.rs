@@ -38,7 +38,7 @@ async fn live(
         let input = state.clone();
         serve(
             socket,
-            move |tx, _poke| pump(state, m, tx),
+            move |tx, _poke| pump(state, m, viewer.thread, tx),
             move |body| {
                 let state = input.clone();
                 async move {
@@ -101,11 +101,14 @@ pub(crate) async fn readiness(state: &AppState, m: &Machine) -> Readiness {
 }
 
 /// The `state` event now.
-async fn state_now(state: &AppState, id: i64) -> Value {
+async fn state_now(state: &AppState, id: i64, thread: Option<i64>) -> Value {
     let Ok(Some(m)) = state.db().get_machine(id).await else {
         return json!({ "id": id, "screen": false });
     };
     let r = readiness(state, &m).await;
+    let error_key = super::desk_of(state, &m, thread)
+        .await
+        .map_or(id, |(k, _)| k);
     let holder = match state.screen_hold().holder(id) {
         Some((bot, thread)) => {
             let name = match state.db().get_bot(bot).await {
@@ -127,13 +130,19 @@ async fn state_now(state: &AppState, id: i64) -> Value {
         "params": r.params,
         "holder": holder,
         "taken": state.screen_hold().is_taken(id),
-        "stream_error": state.video().error(id),
+        "stream_error": state.video().error(error_key),
     })
 }
 
 /// Tell the page the state when it changed; `false` when the page is gone.
-async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Down>) -> bool {
-    let now = state_now(state, id).await;
+async fn tell(
+    state: &AppState,
+    id: i64,
+    thread: Option<i64>,
+    told: &mut Value,
+    tx: &mpsc::Sender<Down>,
+) -> bool {
+    let now = state_now(state, id, thread).await;
     if now != *told {
         if tx.send(Down::State(now.clone())).await.is_err() {
             return false;
@@ -145,10 +154,10 @@ async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Dow
 
 /// Send the state of the screen of `m` whenever it changes, until the page is gone. The picture does not come
 /// over this socket: it is the WebRTC video of `stream`.
-pub(super) async fn pump(state: AppState, m: Machine, tx: mpsc::Sender<Down>) {
+pub(super) async fn pump(state: AppState, m: Machine, thread: Option<i64>, tx: mpsc::Sender<Down>) {
     let mut told = Value::Null;
     loop {
-        if !tell(&state, m.id, &mut told, &tx).await {
+        if !tell(&state, m.id, thread, &mut told, &tx).await {
             return;
         }
         tokio::select! {

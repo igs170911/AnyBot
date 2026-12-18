@@ -25,7 +25,7 @@ async fn open(state: &AppState) -> (mpsc::Receiver<Down>, tokio::task::JoinHandl
     let host = state.db().get_machine(HOST_ID).await.ok().flatten();
     let (tx, rx) = mpsc::channel(1);
     let m = host.unwrap_or_else(|| unreachable!("the host is a machine"));
-    (rx, tokio::spawn(pump(state.clone(), m, tx)))
+    (rx, tokio::spawn(pump(state.clone(), m, None, tx)))
 }
 
 fn named(item: &Down) -> String {
@@ -98,7 +98,7 @@ async fn a_hand_without_a_screen_or_offline_is_told_so_and_nothing_is_watched() 
     for (id, screen) in [(nas, false), (with, true)] {
         let m = state.db().get_machine(id).await.unwrap().unwrap();
         let (tx, mut rx) = mpsc::channel(1);
-        let task = tokio::spawn(pump(state.clone(), m, tx));
+        let task = tokio::spawn(pump(state.clone(), m, None, tx));
         let first = named(&next(&mut rx, Duration::from_secs(5)).await.unwrap());
         assert!(first.contains(&format!("\"screen\":{screen}")), "{first}");
         // not connected: not ready, so no picture

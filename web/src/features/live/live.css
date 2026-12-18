@@ -6,6 +6,18 @@
   border-radius: var(--r2);
 }
 
+/* Keep the <video> in layout while waiting for the first frame: display: none stalls decoding in Safari and hardware-decoded Chromium. */
+.live-video-pending {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .btn.live-drive {
   display: block;
   width: 100%;

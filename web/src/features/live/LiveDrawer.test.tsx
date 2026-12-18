@@ -431,4 +431,16 @@ describe("LiveDrawer with both", () => {
     );
     expect(drawer.dataset.full).toBeUndefined();
   });
+
+  it("keeps_video_laid_out_without_hidden_attribute_while_waiting_for_first_frame", async () => {
+    await opened("screen");
+    act(() => tell({ id: 1, machine: "studio", screen: true, ready: true }));
+    const video = document.querySelector("video");
+    expect(video).not.toBeNull();
+    // Never use HTML hidden (display: none), which stalls decoding in Safari and Chromium.
+    expect(video?.closest("[hidden]")).toBeNull();
+    expect(video?.closest(".live-video-pending")).not.toBeNull();
+    showVideo(1280, 720);
+    expect(video?.closest(".live-video-pending")).toBeNull();
+  });
 });

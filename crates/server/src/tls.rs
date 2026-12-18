@@ -22,7 +22,7 @@ pub(crate) use certs::{
 };
 pub(crate) use downloads::routes as download_routes;
 pub(crate) use mux::{Mux, Peer};
-pub(crate) use names::hostname;
+pub(crate) use names::{hostname, lan_ips};
 pub(crate) use redirect::{Plain, to_https};
 
 fn msg(code: &str, params: &[(&str, &str)]) -> String {

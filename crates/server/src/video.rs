@@ -107,15 +107,70 @@ impl Grab for BackendGrab {
 pub struct LocalProducer {
     pub backend: Arc<dyn Backend>,
     pub make: Arc<dyn Make>,
+    pub key: i64,
+    pub video: Video,
+    pub quiet: std::time::Duration,
+}
+
+impl LocalProducer {
+    pub fn new(backend: Arc<dyn Backend>, make: Arc<dyn Make>, key: i64, video: Video) -> Self {
+        Self {
+            backend,
+            make,
+            key,
+            video,
+            quiet: QUIET,
+        }
+    }
+}
+
+async fn stall_reason(out: &Out, backend: &dyn Backend) -> String {
+    if let Some(why) = out.error() {
+        return why;
+    }
+    match backend.peek().await {
+        Status::NotReady(n) => n.code,
+        Status::Ready => "no_picture".to_owned(),
+    }
 }
 
 impl Producer for LocalProducer {
     fn run(self: Arc<Self>, out: Out) -> BoxFuture<'static, ()> {
-        Box::pin(anybot_stream::run(
-            BackendGrab(self.backend.clone()),
-            self.make.clone(),
-            out,
-        ))
+        Box::pin(async move {
+            self.video.set_error(self.key, None);
+            let mut rx = out.subscribe();
+            let grab = anybot_stream::run(
+                BackendGrab(self.backend.clone()),
+                self.make.clone(),
+                out.clone(),
+            );
+            let watch = async {
+                let mut told = false;
+                loop {
+                    let next = tokio::time::timeout(self.quiet, rx.recv()).await;
+                    let Ok(next) = next else {
+                        if !told {
+                            told = true;
+                            let why = stall_reason(&out, self.backend.as_ref()).await;
+                            self.video.set_error(self.key, Some(why));
+                        }
+                        continue;
+                    };
+                    match next {
+                        Ok(_) => {
+                            told = false;
+                            self.video.set_error(self.key, None);
+                        }
+                        Err(RecvError::Lagged(_)) => out.want_key(),
+                        Err(RecvError::Closed) => return,
+                    }
+                }
+            };
+            tokio::select! {
+                () = grab => {}
+                () = watch => {}
+            }
+        })
     }
 }
 
@@ -133,6 +188,8 @@ impl Producer for HandProducer {
             let Ok(mut watch) = self.hub.watch(self.id).await else {
                 return;
             };
+            // Starting a watch already begins the hand's encoder with a key picture.
+            let _ = out.take_key();
             loop {
                 // a frame, the end of the session, or (after a while) a turn to look at what the viewers want
                 let got = tokio::select! {
@@ -208,10 +265,7 @@ impl HandVideo {
                 let Ok(next) = next else {
                     if !told {
                         told = true;
-                        let why = match self.backend.peek().await {
-                            Status::NotReady(n) => n.code,
-                            Status::Ready => "no_picture".to_owned(),
-                        };
+                        let why = stall_reason(&video, self.backend.as_ref()).await;
                         if out.send(video_error_frame(&why)).await.is_err() {
                             return;
                         }
@@ -337,5 +391,39 @@ mod tests {
         assert!(shown.error(3).is_some_and(|w| w.contains("offline")));
         shown.set_error(3, None);
         assert_eq!(shown.error(3), None);
+    }
+
+    #[tokio::test]
+    async fn a_local_screen_that_stops_giving_pictures_reports_the_error_and_clears_it_on_recovery()
+    {
+        let dir = anybot_store::scratch::path("server-tests", "local-video-err");
+        let fake = FakeScreen::demo();
+        fake.set_status(Status::NotReady(anybot_screen::NotReady::new("permission")));
+        let video = Video::new(&dir);
+        let make = video.encoders.get().await.unwrap();
+        let mut prod = LocalProducer::new(Arc::new(fake.clone()), make, 1, video.clone());
+        prod.quiet = std::time::Duration::from_millis(80);
+        let out = Out::default();
+        let task = tokio::spawn(Arc::new(prod).run(out));
+        let mut got = None;
+        for _ in 0..30 {
+            if let Some(err) = video.error(1) {
+                got = Some(err);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        assert_eq!(got.as_deref(), Some("permission"));
+        fake.set_status(Status::Ready);
+        let mut cleared = false;
+        for _ in 0..30 {
+            if video.error(1).is_none() {
+                cleared = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        task.abort();
+        assert!(cleared, "expected error to clear once frames resume");
     }
 }

@@ -365,6 +365,20 @@ impl Hub {
         let _ = db.touch_machine(machine.id, now_ms()).await;
         let _ = self.inner.changes.send(machine.id);
         self.send_bots_to(&live.out).await;
+        // Pairing does not wait for the screen driver check; warm it up in the background once online.
+        if live.caps.screen
+            && live
+                .caps
+                .screen_state
+                .as_ref()
+                .is_some_and(|s| !s.ready && s.code == "not_checked")
+        {
+            let hub = self.clone();
+            let id = machine.id;
+            tokio::spawn(async move {
+                let _ = hub.recheck(id).await;
+            });
+        }
         self.run(&live, &mut link, out_rx).await;
         {
             let mut map = lock(&self.inner.live);
