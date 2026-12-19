@@ -1,9 +1,15 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { login, pick, SCREENS } from "./helpers";
 
-/** Deleting from a Bot's work folder on the 檔案 page: one, then several at once. */
+/** Managing a Bot's work folder on the 檔案 page: mkdir, upload, rename, search, delete. */
 
 const WORK = path.resolve(import.meta.dirname, "../../target/e2e-delete-work");
 let bot = 0;
@@ -40,6 +46,19 @@ async function openWork(page: Page) {
   await expect(page.getByRole("button", { name: /^a\.txt/ })).toBeVisible();
 }
 
+async function clickRowDelete(page: Page, name: string) {
+  const row = page
+    .locator(".wd-list li")
+    .filter({
+      has: page.getByRole("button", {
+        name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+      }),
+    })
+    .first();
+  await row.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: "刪除" }).click();
+}
+
 async function shots(page: Page, tag: string) {
   const box = page.getByRole("checkbox", { name: "選取 b.txt" });
   await box.check();
@@ -60,7 +79,7 @@ async function shots(page: Page, tag: string) {
   return dlg;
 }
 
-test("delete one file, then select several (with a folder) and delete them", async ({
+test("create folder, upload file, rename, search, and delete one or several", async ({
   page,
   context,
 }) => {
@@ -68,12 +87,59 @@ test("delete one file, then select several (with a folder) and delete them", asy
   await prepare(context);
   await openWork(page);
 
-  await page.getByRole("button", { name: "刪除 a.txt" }).click();
+  // create a new folder
+  await page.getByRole("button", { name: "新增資料夾" }).click();
+  const mkDlg = page.getByRole("dialog");
+  await mkDlg.getByRole("textbox", { name: "名稱" }).fill("assets");
+  await mkDlg.getByRole("button", { name: "確定" }).click();
+  await expect(page.getByRole("button", { name: /^assets/ })).toBeVisible();
+  expect(existsSync(path.join(WORK, "assets"))).toBe(true);
+
+  // upload a file directly into the folder
+  await page.getByTestId("wd-upload-input").setInputFiles({
+    name: "uploaded.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("uploaded-bytes"),
+  });
+  await expect(
+    page.getByRole("button", { name: /^uploaded\.txt/ }),
+  ).toBeVisible();
+  expect(readFileSync(path.join(WORK, "uploaded.txt"), "utf8")).toBe(
+    "uploaded-bytes",
+  );
+
+  // rename uploaded.txt -> renamed.txt via the row menu
+  const upRow = page
+    .locator(".wd-list li")
+    .filter({ has: page.getByRole("button", { name: /^uploaded\.txt/ }) })
+    .first();
+  await upRow.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: "重新命名" }).click();
+  const renDlg = page.getByRole("dialog");
+  await renDlg.getByRole("textbox", { name: "名稱" }).fill("renamed.txt");
+  await renDlg.getByRole("button", { name: "確定" }).click();
+  await expect(
+    page.getByRole("button", { name: /^renamed\.txt/ }),
+  ).toBeVisible();
+  expect(existsSync(path.join(WORK, "renamed.txt"))).toBe(true);
+  await page.screenshot({ path: `${SCREENS}/workdir-manage-desktop.png` });
+
+  // search filters the current folder
+  const search = page.getByRole("searchbox", {
+    name: "搜尋這一層的檔案或資料夾",
+  });
+  await search.fill("renamed");
+  await expect(page.locator(".wd-list li")).toHaveCount(1);
+  await search.fill("");
+  await expect(page.getByRole("button", { name: /^a\.txt/ })).toBeVisible();
+
+  // delete one file via the row menu
+  await clickRowDelete(page, "a.txt");
   const one = page.getByRole("dialog");
   await expect(one).toContainText("刪除 a.txt？");
   await one.getByRole("button", { name: "取消" }).click();
   expect(existsSync(path.join(WORK, "a.txt"))).toBe(true);
-  await page.getByRole("button", { name: "刪除 a.txt" }).click();
+  await clickRowDelete(page, "a.txt");
   await page.getByRole("dialog").getByRole("button", { name: "刪除" }).click();
   await expect(page.getByRole("button", { name: /^a\.txt/ })).toHaveCount(0);
   expect(existsSync(path.join(WORK, "a.txt"))).toBe(false);
@@ -89,13 +155,14 @@ test("delete one file, then select several (with a folder) and delete them", asy
   await expect(page.getByRole("button", { name: /^keep\.txt/ })).toBeVisible();
 });
 
-test("the same on a phone: tick boxes and delete buttons are reachable", async ({
+test("the same on a phone: tick boxes, tools and delete buttons are reachable", async ({
   page,
   context,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepare(context);
   await openWork(page);
+  await page.screenshot({ path: `${SCREENS}/workdir-manage-phone.png` });
   const dlg = await shots(page, "phone");
   await dlg.getByRole("button", { name: "刪除" }).click();
   await expect(page.getByRole("button", { name: /^old/ })).toHaveCount(0);
@@ -141,7 +208,7 @@ for (const [tag, width, height] of [
       return dlg;
     };
     // the long name alone: it is in the title of the question
-    await page.getByRole("button", { name: `刪除 ${long}` }).click();
+    await clickRowDelete(page, long);
     const one = await fits();
     await page.screenshot({
       path: `${SCREENS}/workdir-delete-${tag}-long-confirm.png`,

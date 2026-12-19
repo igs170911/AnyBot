@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -75,6 +76,20 @@ function setup(routes: Record<string, unknown> = {}) {
   });
 }
 
+function rowOf(name: string): HTMLElement {
+  const row = screen
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .closest("li");
+  if (!row) throw new Error(`missing row for ${name}`);
+  return row;
+}
+
+function openRowMenu(name: string) {
+  fireEvent.click(
+    within(rowOf(name)).getByRole("button", { name: t("common.more") }),
+  );
+}
+
 describe("WorkDirBrowser", () => {
   it("says so when there are no Bots", () => {
     fakeApi({});
@@ -82,19 +97,21 @@ describe("WorkDirBrowser", () => {
     expect(screen.getByText(t("outputs.work.noBots"))).toBeTruthy();
   });
 
-  it("lists the first Bot's work folder with the root path as the first crumb", async () => {
+  // FR-out-12
+  it("lists the first Bot's work folder without a dead single-option machine select", async () => {
     const api = setup();
     render(<WorkDirBrowser bots={BOTS} />);
     expect(await screen.findByText("notes.md")).toBeTruthy();
     expect(screen.getByRole("button", { name: "/home/w" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("outputs.work.machine") }),
+    ).toBeNull();
     const u = api.called("GET /workdir")[0].url;
     expect(u.searchParams.get("bot")).toBe("1");
     expect(u.searchParams.get("machine")).toBe("host");
     expect(
-      screen
-        .getByLabelText(`${t("outputs.download")} notes.md`)
-        .getAttribute("href"),
-    ).toBe("/api/workdir/file?bot=1&path=notes.md&download=1");
+      screen.getByRole("button", { name: `${t("outputs.download")} notes.md` }),
+    ).toBeTruthy();
   });
 
   it("opens a folder, shows the crumbs and goes back up through them", async () => {
@@ -108,6 +125,20 @@ describe("WorkDirBrowser", () => {
     expect(crumbs.textContent).toContain("src");
     fireEvent.click(screen.getByRole("button", { name: "/home/w" }));
     expect(await screen.findByText("notes.md")).toBeTruthy();
+  });
+
+  it("filters entries in the current folder and resets when navigating", async () => {
+    setup();
+    render(<WorkDirBrowser bots={BOTS} />);
+    await screen.findByText("notes.md");
+    const box = screen.getByRole("searchbox", {
+      name: t("outputs.work.search"),
+    });
+    fireEvent.change(box, { target: { value: "notes" } });
+    expect(screen.getByText("notes.md")).toBeTruthy();
+    expect(screen.queryByText("src")).toBeNull();
+    fireEvent.change(box, { target: { value: "nope" } });
+    expect(screen.getByText(t("outputs.work.emptyFiltered"))).toBeTruthy();
   });
 
   it("opening a file previews it with a type guessed from its name", async () => {
@@ -137,25 +168,102 @@ describe("WorkDirBrowser", () => {
     );
   });
 
-  it("shows an empty folder and a server error", async () => {
+  it("shows skeleton while loading, empty state, and ErrorNote with retry on error", async () => {
     setup({ "GET /workdir": { root: "/w", entries: [] } });
     render(<WorkDirBrowser bots={BOTS} />);
+    expect(
+      screen.getByRole("status", { name: t("common.loading") }),
+    ).toBeTruthy();
     expect(await screen.findByText(t("outputs.work.empty"))).toBeTruthy();
     cleanup();
-    setup({ "GET /workdir": () => reply(403, { error: "no access" }) });
+    let tries = 0;
+    setup({
+      "GET /workdir": () => {
+        tries += 1;
+        return tries === 1 ? reply(403, { error: "no access" }) : ROOT;
+      },
+    });
     render(<WorkDirBrowser bots={BOTS} />);
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).toBeTruthy(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByText("notes.md")).toBeTruthy();
   });
 
-  // FR-out-12
-  it("changing the machine reloads the folder for it", async () => {
-    const api = setup();
+  it("creates a folder, handles duplicate error inline, renames and uploads files", async () => {
+    let entries = [...ROOT.entries];
+    const api = setup({
+      "GET /workdir": () => ({ root: "/home/w", entries }),
+      "POST /workdir/mkdir": (body: { name: string }) => {
+        if (body.name === "src")
+          return reply(409, { code: "workdir_exists", error: "exists" });
+        entries = [
+          { name: body.name, dir: true, bytes: 0, mtime_ms: 2 },
+          ...entries,
+        ];
+        return { ok: true, path: body.name, name: body.name };
+      },
+      "POST /workdir/rename": (body: { path: string; name: string }) => {
+        entries = entries.map((e) =>
+          e.name === body.path ? { ...e, name: body.name } : e,
+        );
+        return { ok: true, path: body.name, from: body.path, name: body.name };
+      },
+      "POST /workdir/upload": (_b: unknown, _p: unknown, url: URL) => {
+        const name = url.searchParams.get("name") ?? "f";
+        if (name === "bad.txt") return reply(409, { code: "workdir_exists" });
+        entries = [...entries, { name, dir: false, bytes: 3, mtime_ms: 3 }];
+        return { ok: true, path: name, name, bytes: 3 };
+      },
+    });
+
     render(<WorkDirBrowser bots={BOTS} />);
     await screen.findByText("notes.md");
-    pickOption(t("outputs.work.machine"), t("outputs.work.host"));
-    expect(api.called("GET /workdir").length).toBeGreaterThanOrEqual(1);
+
+    // mkdir duplicate -> inline error, then valid name -> created
+    fireEvent.click(
+      screen.getByRole("button", { name: t("outputs.work.newFolder") }),
+    );
+    const input = screen.getByRole("textbox", {
+      name: t("outputs.work.nameLabel"),
+    });
+    fireEvent.change(input, { target: { value: "src" } });
+    fireEvent.click(screen.getByRole("button", { name: t("common.confirm") }));
+    expect(await screen.findByText(t("err.workdir_exists"))).toBeTruthy();
+    fireEvent.change(input, { target: { value: "docs" } });
+    fireEvent.click(screen.getByRole("button", { name: t("common.confirm") }));
+    expect(await screen.findByText("docs")).toBeTruthy();
+
+    // rename a file via the row menu
+    openRowMenu("notes.md");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("outputs.work.rename") }),
+    );
+    const renInput = screen.getByRole("textbox", {
+      name: t("outputs.work.nameLabel"),
+    });
+    fireEvent.change(renInput, { target: { value: "readme.md" } });
+    fireEvent.click(screen.getByRole("button", { name: t("common.confirm") }));
+    expect(await screen.findByText("readme.md")).toBeTruthy();
+
+    // upload one good file and one duplicate file
+    const fileInput = screen.getByTestId("wd-upload-input");
+    fireEvent.change(fileInput, {
+      target: {
+        files: [
+          new File(["abc"], "good.txt", { type: "text/plain" }),
+          new File(["dup"], "bad.txt", { type: "text/plain" }),
+        ],
+      },
+    });
+    expect(await screen.findByText("good.txt")).toBeTruthy();
+    await waitFor(() =>
+      expect(currentToasts().map((x) => x.text)).toContain(
+        t("ui.toast.failed", {
+          reason: t("outputs.work.notUploaded", { names: "bad.txt" }),
+        }),
+      ),
+    );
+    expect(api.called("POST /workdir/upload")).toHaveLength(2);
   });
 
   describe("deleting", () => {
@@ -170,12 +278,14 @@ describe("WorkDirBrowser", () => {
         screen.getByRole("button", { name: t("outputs.work.deleteSelected") }),
       );
 
-    it("asks first for one row, and cancelling deletes nothing", async () => {
+    it("asks first for one row via the row menu, and cancelling deletes nothing", async () => {
       const api = setup();
       render(<WorkDirBrowser bots={BOTS} />);
+      await screen.findByText("notes.md");
+      openRowMenu("notes.md");
       fireEvent.click(
-        await screen.findByRole("button", {
-          name: t("outputs.work.delete", { name: "notes.md" }),
+        screen.getByRole("menuitem", {
+          name: t("outputs.work.deleteSelected"),
         }),
       );
       expect(
@@ -283,7 +393,7 @@ describe("WorkDirBrowser", () => {
       );
     });
 
-    it("reloads when another tab deleted in this Bot's folder, and closes a deleted preview", async () => {
+    it("reloads on workdir.deleted and workdir.changed for this Bot only", async () => {
       let n = 0;
       const api = setup({
         "GET /workdir": () => {
@@ -296,7 +406,7 @@ describe("WorkDirBrowser", () => {
       await screen.findByRole("dialog");
       emit("workdir.deleted", { bot_id: 2 });
       expect(api.called("GET /workdir")).toHaveLength(1);
-      emit("workdir.deleted", { bot_id: 1 });
+      emit("workdir.changed", { bot_id: 1 });
       expect(await screen.findByText(t("outputs.work.empty"))).toBeTruthy();
     });
   });

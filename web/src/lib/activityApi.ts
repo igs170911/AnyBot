@@ -164,6 +164,24 @@ export const activityApi = {
       machine,
       paths,
     }),
+  workdirMkdir: (bot: number, path: string, name: string, machine = "host") =>
+    request<{ ok: boolean; path: string; name: string }>(
+      "POST",
+      "/workdir/mkdir",
+      { bot, machine, path, name },
+    ),
+  workdirRename: (bot: number, path: string, name: string, machine = "host") =>
+    request<{ ok: boolean; path: string; from: string; name: string }>(
+      "POST",
+      "/workdir/rename",
+      { bot, machine, path, name },
+    ),
+  workdirUpload: (bot: number, path: string, file: File, machine = "host") =>
+    request<{ ok: boolean; path: string; name: string; bytes: number }>(
+      "POST",
+      `/workdir/upload${queryString({ bot, path, name: file.name, machine })}`,
+      file,
+    ),
 };
 
 /** Where the bytes of a file are. `view` counts as opened (the second tick). */
