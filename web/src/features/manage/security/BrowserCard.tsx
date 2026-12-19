@@ -10,6 +10,7 @@ import { ErrorNote } from "../../../ui/ErrorNote";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
 import { AssignDialog, NewProfileDialog } from "./BrowserDialogs";
 import { BrowserSettings } from "./BrowserSettings";
 
@@ -63,8 +64,12 @@ export function BrowserCard() {
       {failed ? (
         <ErrorNote text={t("security.browser.loadFailed")} retry={load} />
       ) : null}
+      {!data && !failed ? <Skeleton rows={2} /> : null}
       {data && !data.available ? (
         <ErrorNote text={t("security.browser.noBrowser")} />
+      ) : null}
+      {data?.blocked === "userns_blocked" ? (
+        <ErrorNote text={t("security.browser.usernsBlocked")} />
       ) : null}
       {data?.profiles.map((p) => {
         const names = p.bots

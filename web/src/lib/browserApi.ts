@@ -14,6 +14,8 @@ export type BrowserOverview = {
   available: boolean;
   /** Why the Bot's browser runs headless instead of on a screen of its own (`null`: it does not). */
   headless?: "no_screen" | null;
+  /** Why the Bot's browser last refused to start (`null`: not blocked). */
+  blocked?: "userns_blocked" | null;
   profiles: BrowserProfile[];
 };
 

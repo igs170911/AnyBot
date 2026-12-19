@@ -15,7 +15,7 @@ use tokio::sync::Mutex;
 use crate::error::{Error, Result};
 use crate::find::find_browser;
 use crate::instance::Instance;
-use crate::launch::Display;
+use crate::launch::{Display, StartBlocked};
 use crate::page::Page;
 
 mod popups;
@@ -78,7 +78,8 @@ pub(crate) struct Inner {
     pub(crate) desktop_first: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
-    display: StdMutex<Option<Display>>,
+    pub(crate) display: StdMutex<Option<Display>>,
+    pub(crate) blocked: StdMutex<Option<StartBlocked>>,
     refused: StdMutex<HashMap<i64, String>>,
     /// The system browser (Firefox or Safari) when it is the one in use (#665).
     pub(crate) sys: Mutex<Option<crate::sys::Driver>>,
@@ -133,6 +134,7 @@ impl Browser {
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
                 display: StdMutex::new(None),
+                blocked: StdMutex::new(None),
                 refused: StdMutex::new(HashMap::new()),
                 sys: Mutex::new(None),
                 sys_test: StdMutex::new(None),
@@ -262,16 +264,6 @@ impl Browser {
         self.system_close().await;
     }
 
-    /// Where the browser's windows are: as the last one started, else as the next one will be (its own windows).
-    pub fn display(&self) -> Display {
-        self.inner
-            .display
-            .lock()
-            .ok()
-            .and_then(|d| *d)
-            .unwrap_or(Display::Own)
-    }
-
     /// The browser that would be started, if there is one.
     pub fn executable(&self) -> Option<PathBuf> {
         let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
@@ -359,10 +351,16 @@ impl Browser {
         }
         if let Slot::Vacant(slot) = all.entry(profile.id) {
             let exe = self.ensure_executable(ctx).await?;
-            let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
-            if let Ok(mut d) = self.inner.display.lock() {
-                *d = Some(inst.display());
-            }
+            let inst = match Instance::start(&exe, &self.profile_dir(profile.id)).await {
+                Ok(inst) => {
+                    self.note_started(inst.display());
+                    inst
+                }
+                Err(err) => {
+                    self.note_start_error(&err);
+                    return Err(err);
+                }
+            };
             let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
             if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
                 anybot_tools::watchdog::start(&program, pgid);
