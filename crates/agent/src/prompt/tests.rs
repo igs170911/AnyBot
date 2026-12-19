@@ -47,8 +47,8 @@ fn prompt_has_instructions_and_history() {
     let system = texts(&m[0]).join("");
     assert!(system.starts_with("你是小幫手\n\n【做事的規則】"));
     assert!(system.contains("\n\n【顯示方式】"));
-    // draw when there is something to draw, stay plain for a short answer or when asked (M6-圖文)
-    assert!(system.contains("能用圖或卡一眼看懂就畫"));
+    // visual-first rich presentation by default, stay plain for a short answer or when asked (M6-圖文)
+    assert!(system.contains("預設圖形化為主"));
     assert!(system.contains("簡答、純文字要求不畫"));
     assert!(system.contains("只用真資料"));
     assert!(system.contains("```widget"));
@@ -171,6 +171,27 @@ fn every_prompt_asks_for_traditional_chinese_and_no_emoji() {
     assert!(system.contains("繁體中文"), "{system}");
     assert!(system.contains("不用簡體字"), "{system}");
     assert!(system.contains("不用 emoji"), "{system}");
+}
+
+#[test]
+fn every_prompt_asks_for_rich_visual_first_replies() {
+    let m = build_messages(
+        "",
+        &[stored(1, "chat.user", &json!({ "text": "比較一下方案" }))],
+    );
+    let system = texts(&m[0]).join("\n");
+    for phrase in [
+        "預設圖形化為主",
+        "圖文穿插",
+        "忌純文字牆",
+        "視覺總覽",
+        "## 分節",
+        "> [!TIP]/[!NOTE]/[!WARNING]",
+        "圖文並茂展開重點與實例",
+    ] {
+        assert!(system.contains(phrase), "missing {phrase} in:\n{system}");
+    }
+    assert!(!system.contains("只補充偏離或風險"), "{system}");
 }
 
 // FR-wf-22: a message typed beside the canvas says which workflow 「這個」 is

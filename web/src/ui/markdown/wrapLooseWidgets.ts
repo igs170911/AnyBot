@@ -11,10 +11,25 @@ const FENCE_OPEN = /^\s*(`{3,}|~{3,})/;
 const AB_OPEN = /^<ab-([a-z][a-z0-9-]*)(?=[\s>/])[^>]*>/i;
 
 function findClosingTag(text: string, from: number, tag: string): number {
-  const close = `</ab-${tag}>`;
-  const lower = text.toLowerCase();
-  const idx = lower.indexOf(close.toLowerCase(), from);
-  return idx === -1 ? -1 : idx + close.length;
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const token = new RegExp(
+    `<ab-${escaped}(?=[\\s>/])[^>]*>|</ab-${escaped}\\s*>`,
+    "gi",
+  );
+  token.lastIndex = from;
+  let depth = 1;
+  let match = token.exec(text);
+  while (match !== null) {
+    const raw = match[0];
+    if (raw.startsWith("</")) {
+      depth--;
+      if (depth === 0) return token.lastIndex;
+    } else if (!raw.endsWith("/>")) {
+      depth++;
+    }
+    match = token.exec(text);
+  }
+  return -1;
 }
 
 function consumeLooseRun(text: string, start: number): number {
@@ -26,7 +41,9 @@ function consumeLooseRun(text: string, start: number): number {
     if (!m) break;
     const tag = m[1] ?? "";
     const afterOpen = cursor + m[0].length;
-    const closeEnd = findClosingTag(text, afterOpen, tag);
+    const closeEnd = m[0].endsWith("/>")
+      ? afterOpen
+      : findClosingTag(text, afterOpen, tag);
     if (closeEnd === -1) break;
     end = closeEnd;
     cursor = closeEnd;
