@@ -1,5 +1,5 @@
 import { Eye, MessageSquare, Pencil, Send, Terminal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type Task, type TaskStep } from "../../lib/activityApi";
 import {
@@ -11,6 +11,8 @@ import {
 } from "../../lib/activityState";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../ui/Button";
+import { ErrorNote } from "../../ui/ErrorNote";
+import { Skeleton } from "../../ui/Skeleton";
 
 const KINDS = [
   { key: "read", Icon: Eye, label: "tasks.did.read" },
@@ -59,11 +61,16 @@ export function TaskDetail({ task }: { task: Task }) {
   const t = useT();
   const [steps, setSteps] = useState<TaskStep[] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError("");
     let live = true;
     activityApi
       .task(task.id)
-      .then((r) => live && setSteps(r.steps))
+      .then((r) => {
+        if (!live) return;
+        setSteps(r.steps);
+        setError("");
+      })
       .catch(
         (e) =>
           live &&
@@ -73,15 +80,14 @@ export function TaskDetail({ task }: { task: Task }) {
       live = false;
     };
   }, [task.id, t]);
+  useEffect(load, [load]);
   const groups = groupSteps(steps ?? []);
   const none = steps !== null && task.steps === 0;
   const took = (task.ended_ms ?? task.last_ms) - task.started_ms;
   return (
     <section className="td" aria-label={t("tasks.did.title")}>
-      {error ? <p className="msg bad">{error}</p> : null}
-      {steps === null && !error ? (
-        <p className="sub">{t("tasks.loading")}</p>
-      ) : null}
+      {error ? <ErrorNote text={error} retry={load} /> : null}
+      {steps === null && !error ? <Skeleton rows={2} /> : null}
       {none ? <p className="sub">{t("tasks.did.none")}</p> : null}
       <Did groups={groups} />
       <p className="td-sum">

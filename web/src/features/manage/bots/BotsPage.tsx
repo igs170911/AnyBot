@@ -10,10 +10,12 @@ import { daysLeft } from "./daysLeft";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 import { Button } from "../../../ui/Button";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { ListRow } from "../../../ui/ListRow";
 import { Page } from "../../../ui/Page";
 import { RowActions } from "../../../ui/RowActions";
 import { SearchField } from "../../../ui/SearchField";
+import { Skeleton } from "../../../ui/Skeleton";
 import { TileCard } from "../../../ui/TileCard";
 
 function Grid({
@@ -35,6 +37,7 @@ function Grid({
     try {
       setBots(await api.bots());
       setGone(await api.bots(true));
+      setError("");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("bots.loadFailed"));
     }
@@ -62,7 +65,8 @@ function Grid({
         </Button>
       }
     >
-      {error && <p className="msg bad">{error}</p>}
+      {error ? <ErrorNote text={error} retry={() => void reload()} /> : null}
+      {bots === null && !error ? <Skeleton rows={4} /> : null}
       {bots && bots.length > FILTER_FROM && (
         <SearchField
           label={t("shell.filter")}

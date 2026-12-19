@@ -1,12 +1,14 @@
 import { Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { humanBytes } from "../../../lib/activityState";
 import { api, type Storage } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { FieldRow } from "../../../ui/FieldRow";
 import { IconButton } from "../../../ui/IconButton";
 import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
 import { toast } from "../../../ui/toastStore";
 import "./storage.css";
 
@@ -15,12 +17,17 @@ export function StorageCard() {
   const t = useT();
   const [data, setData] = useState<Storage | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(false);
     api
       .storage()
-      .then(setData)
+      .then((s) => {
+        setData(s);
+        setFailed(false);
+      })
       .catch(() => setFailed(true));
   }, []);
+  useEffect(load, [load]);
   const copy = async () => {
     if (data && (await copyText(data.path)))
       toast.saved(t("system.storage.copied"));
@@ -36,8 +43,9 @@ export function StorageCard() {
         }
       >
         {failed ? (
-          <p className="msg bad">{t("system.storage.loadFailed")}</p>
+          <ErrorNote text={t("system.storage.loadFailed")} retry={load} />
         ) : null}
+        {!data && !failed ? <Skeleton rows={3} /> : null}
         {data ? (
           <>
             <FieldRow label={t("system.storage.path")}>

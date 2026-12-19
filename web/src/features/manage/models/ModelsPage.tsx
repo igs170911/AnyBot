@@ -9,7 +9,9 @@ import "./models.css";
 import "./service.css";
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { Page } from "../../../ui/Page";
+import { Skeleton } from "../../../ui/Skeleton";
 
 /** `#/manage/models/<id>` opens that service (the error card's 看用量 goes there). */
 export function ModelsPage({ sub }: { sub?: string }) {
@@ -22,6 +24,7 @@ export function ModelsPage({ sub }: { sub?: string }) {
   const reload = useCallback(async () => {
     try {
       setList(await api.providers());
+      setError("");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("models.loadFailed"));
     }
@@ -55,7 +58,8 @@ export function ModelsPage({ sub }: { sub?: string }) {
         </Button>
       }
     >
-      {error && <p className="msg bad">{error}</p>}
+      {error ? <ErrorNote text={error} retry={() => void reload()} /> : null}
+      {list === null && !error ? <Skeleton rows={3} /> : null}
       {list?.length === 0 && <EmptyState icon={Cpu} text={t("models.empty")} />}
       {list && list.length > 0 && (
         <ul className="services">

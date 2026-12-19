@@ -253,9 +253,10 @@ describe("TaskList", () => {
     fireEvent.click(await screen.findByRole("button", { name: /do thing 1/ }));
     expect(await screen.findByText(t("tasks.did.none"))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /do thing 2/ }));
-    await waitFor(() =>
-      expect(document.querySelector(".td .msg.bad")).toBeTruthy(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") }),
+    ).toBeTruthy();
   });
 });
 

@@ -1,5 +1,5 @@
 import { MessageSquare } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
@@ -8,9 +8,11 @@ import { useBotDelete } from "../../../ui/BotDelete";
 import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { ModelCard } from "../../../ui/ModelCard";
 import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
 import { TextArea } from "../../../ui/TextArea";
 import { saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
@@ -45,7 +47,7 @@ function Instructions({
 }
 
 function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
-  const { settings, error, set, reset } = useBotSettings(who);
+  const { settings, error, set, reset, reload } = useBotSettings(who);
   const gateBot = isDefault ? 0 : Number(who);
   return (
     <>
@@ -72,7 +74,7 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
           reset={reset}
         />
       )}
-      {error && <p className="msg bad">{error}</p>}
+      {error ? <ErrorNote text={error} retry={reload} /> : null}
     </>
   );
 }
@@ -105,13 +107,19 @@ export function BotPage({ who }: { who: string }) {
   const [rev, setRev] = useState(0);
   const pack = botPack(() => {});
 
-  useEffect(() => {
+  const loadBot = useCallback(() => {
     if (isDefault) return;
+    setError("");
     api
       .bot(Number(who))
-      .then(setBot)
+      .then((b) => {
+        setBot(b);
+        setError("");
+      })
       .catch(() => setError(t("bots.notFound")));
   }, [who, isDefault]);
+
+  useEffect(loadBot, [loadBot]);
 
   async function save(patch: BotPatch) {
     if (!bot) return;
@@ -147,7 +155,8 @@ export function BotPage({ who }: { who: string }) {
             remove={() => del.ask(bot)}
           />
         )}
-        {error && <p className="msg bad">{error}</p>}
+        {!isDefault && !bot && !error ? <Skeleton rows={4} /> : null}
+        {error ? <ErrorNote text={error} retry={loadBot} /> : null}
         {bot?.kind === "group" && <GroupBody chat={bot} />}
         {bot && bot.kind !== "group" && (
           <Instructions
