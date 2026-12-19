@@ -21,6 +21,8 @@ pub(crate) struct Failure {
     /// The service refused the request and named `reasoning_effort` as the
     /// problem (in `error.param` or its message).
     pub(crate) names_reasoning: bool,
+    /// The service refused the request and named `prompt_cache_key`.
+    pub(crate) names_cache_key: bool,
     /// The same for the output cap (`max_tokens`, `max_completion_tokens`).
     pub(crate) names_cap: bool,
     /// What the service said, for reading numbers out of a limit error.
@@ -33,6 +35,7 @@ impl From<ProviderError> for Failure {
             err,
             retry_after: None,
             names_reasoning: false,
+            names_cache_key: false,
             names_cap: false,
             said: String::new(),
         }
@@ -81,11 +84,18 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
                 let m = m.to_ascii_lowercase();
                 m.contains("reasoning_effort") || m.contains("reasoningeffort")
             }));
+    let names_cache_key = matches!(status, 400 | 422)
+        && (e["param"].as_str() == Some("prompt_cache_key")
+            || message.is_some_and(|m| {
+                let m = m.to_ascii_lowercase();
+                m.contains("prompt_cache_key") || m.contains("promptcachekey")
+            }));
     let names_cap = matches!(status, 400 | 422) && names_cap(e["param"].as_str(), message);
     Failure {
         err,
         retry_after,
         names_reasoning,
+        names_cache_key,
         names_cap,
         said: message.unwrap_or_default().to_owned(),
     }
@@ -175,7 +185,7 @@ mod tests {
     #[test]
     fn a_failure_from_an_error_names_nothing() {
         let f = Failure::from(ProviderError::new(ErrorKind::Temporary));
-        assert!(!f.names_reasoning && !f.names_cap && f.said.is_empty());
+        assert!(!f.names_reasoning && !f.names_cache_key && !f.names_cap && f.said.is_empty());
     }
 
     #[test]
