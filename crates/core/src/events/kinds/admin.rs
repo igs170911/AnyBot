@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 58] = [
+pub(super) const ADMIN: [EventDef; 59] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -142,6 +142,16 @@ pub(super) const ADMIN: [EventDef; 58] = [
         "workdir.deleted",
         "files or folders were deleted from a Bot's work folder",
         &[f("bot_id", Int), f("paths", Strs)],
+    ),
+    ev(
+        "workdir.changed",
+        "a folder was created, a file was uploaded, or an item was renamed in a Bot's work folder",
+        &[
+            f("bot_id", Int),
+            f("action", Ts("\"mkdir\" | \"rename\" | \"upload\"")),
+            f("path", Str),
+            opt("from", Str),
+        ],
     ),
     ev(
         "secret",

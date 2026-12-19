@@ -89,6 +89,43 @@
   font-size: var(--fs-caption);
 }
 
+.wd-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  border: 1px dashed transparent;
+  border-radius: var(--r2);
+}
+
+.wd-zone.dragging {
+  border-color: var(--acc);
+  background: var(--raise);
+  padding: var(--s1);
+}
+
+.wd-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.wd-drop-banner {
+  margin: 0;
+  padding: var(--s2);
+  border: 1px dashed var(--acc);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--acc);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
+
+.wd-field-err {
+  margin: var(--s1) 0 0;
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
 .wd-crumbs {
   display: flex;
   flex-wrap: wrap;

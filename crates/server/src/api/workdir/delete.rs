@@ -100,7 +100,7 @@ pub(super) fn remove_all(
 
 /// The path to remove: `raw` below `root`, the last name not followed when it
 /// is a link. Anything that is the folder itself or leaves it is refused.
-fn locate(root: &Path, raw: &str) -> Result<PathBuf, &'static str> {
+pub(super) fn locate(root: &Path, raw: &str) -> Result<PathBuf, &'static str> {
     let mut rel = PathBuf::new();
     for c in Path::new(raw).components() {
         match c {
@@ -141,7 +141,7 @@ fn remove_one(root: &Path, raw: &str, private: &dyn Fn(&Path) -> bool) -> Outcom
 }
 
 /// Whether anything inside the folder `dir` is private (links not followed).
-fn holds_private(dir: &Path, private: &dyn Fn(&Path) -> bool) -> bool {
+pub(super) fn holds_private(dir: &Path, private: &dyn Fn(&Path) -> bool) -> bool {
     let Ok(read) = std::fs::read_dir(dir) else {
         return false;
     };

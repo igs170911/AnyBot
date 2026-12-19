@@ -468,4 +468,13 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_bad_reason",
         "That is not a reason to keep a version",
     ),
+    ("err.workdir_exists", "That name already exists"),
+    (
+        "err.workdir_bad_name",
+        "Name cannot be empty or contain slashes or control characters",
+    ),
+    (
+        "err.workdir_op_failed",
+        "Could not complete the file operation",
+    ),
 ];

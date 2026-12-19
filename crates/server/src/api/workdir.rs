@@ -1,6 +1,7 @@
 //! `/api/workdir`: browse a Bot's work folder, and open what is in it.
 
 mod delete;
+mod ops;
 #[cfg(test)]
 mod tests;
 
@@ -25,11 +26,11 @@ const MAX_BYTES: u64 = 200 * 1024 * 1024;
 const MAX_ENTRIES: usize = 5000;
 
 pub fn routes() -> Router<AppState> {
-    delete::add(
+    ops::add(delete::add(
         Router::new()
             .route("/workdir", get(list))
             .route("/workdir/file", get(file)),
-    )
+    ))
 }
 
 #[derive(Deserialize)]
