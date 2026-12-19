@@ -1,7 +1,10 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { DayUse, TaskStep } from "./activityApi";
 import {
   badgeCount,
+  cacheHitRate,
+  cacheHitText,
   dayLabel,
   groupDays,
   groupSteps,
@@ -9,6 +12,7 @@ import {
   rangeOf,
   statusPill,
   tokensText,
+  totalInput,
   usd,
   whenText,
 } from "./activityState";
@@ -55,6 +59,39 @@ describe("activity numbers", () => {
     expect(statusPill("done")).toBe("ok");
     expect(statusPill("interrupted")).toBe("error");
     expect(statusPill("stopped")).toBe("untested");
+  });
+
+  it("computes_prompt_cache_hit_rate_and_labels", () => {
+    expect(
+      cacheHitRate({ input: 0, cache_read: 0, cache_write: 0 }),
+    ).toBeNull();
+    expect(cacheHitText({ input: 0 })).toBe("—");
+    expect(
+      cacheHitRate({ input: 200, cache_read: 600, cache_write: 200 }),
+    ).toBe(60);
+    expect(
+      cacheHitText({ input: 2000, cache_read: 6000, cache_write: 0 }),
+    ).toBe("75% (6.0k)");
+    expect(cacheHitText({ input: 500, cache_read: 0 })).toBe("0%");
+    expect(totalInput({ input: 200, cache_read: 600, cache_write: 100 })).toBe(
+      900,
+    );
+    fc.assert(
+      fc.property(
+        fc.nat({ max: 1_000_000 }),
+        fc.nat({ max: 1_000_000 }),
+        fc.nat({ max: 1_000_000 }),
+        (input, cache_read, cache_write) => {
+          const r = cacheHitRate({ input, cache_read, cache_write });
+          if (input + cache_read + cache_write === 0) {
+            expect(r).toBeNull();
+          } else {
+            expect(r).toBeGreaterThanOrEqual(0);
+            expect(r).toBeLessThanOrEqual(100);
+          }
+        },
+      ),
+    );
   });
 });
 

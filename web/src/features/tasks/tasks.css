@@ -133,7 +133,7 @@
 
 .us-totals {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--s1);
 }
 
@@ -147,6 +147,14 @@
   font-size: var(--fs-page);
 }
 
+.us-cache-sub {
+  font-size: var(--fs-caption);
+}
+
+.us-table-wrap {
+  overflow-x: auto;
+}
+
 .us-table {
   width: 100%;
   border-collapse: collapse;
@@ -157,6 +165,7 @@
 .us-table td {
   padding: calc(var(--s1) / 2) var(--s1);
   text-align: right;
+  white-space: nowrap;
 }
 
 .us-table th:first-child,
@@ -203,6 +212,6 @@
   }
 
   .us-totals {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
 }

@@ -3,11 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type Usage } from "../../lib/activityApi";
 import {
+  cacheHitRate,
+  cacheHitText,
   dayLabel,
   groupDays,
   rangeOf,
   tokensText,
   toolsOf,
+  totalInput,
   tzMinutes,
   usd,
 } from "../../lib/activityState";
@@ -55,6 +58,12 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
   const days = groupDays(usage?.days ?? []);
   const sum = (f: (d: (typeof days)[number]) => number) =>
     days.reduce((n, d) => n + f(d), 0);
+  const totals = {
+    input: sum((d) => d.input),
+    cache_read: sum((d) => d.cache_read),
+    cache_write: sum((d) => d.cache_write),
+  };
+  const totalRate = cacheHitRate(totals);
   const unpriced = days.some((d) => d.unpriced);
   const botIds = [...new Set((usage?.tools ?? []).map((x) => x.bot_id))];
   return (
@@ -73,7 +82,18 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
       <section className="us-totals" aria-label={t("tasks.usage.total")}>
         <div className="pg-box">
           <span className="sub">{t("tasks.usage.input")}</span>
-          <b data-testid="us-input">{tokensText(sum((d) => d.input))}</b>
+          <b data-testid="us-input">{tokensText(totalInput(totals))}</b>
+        </div>
+        <div className="pg-box">
+          <span className="sub">{t("tasks.usage.cacheHit")}</span>
+          <b data-testid="us-cache">
+            {totalRate === null ? t("tasks.usage.cacheNone") : `${totalRate}%`}
+          </b>
+          {totals.cache_read > 0 ? (
+            <span className="sub us-cache-sub" data-testid="us-cache-read">
+              {t("tasks.usage.cacheRead", { n: tokensText(totals.cache_read) })}
+            </span>
+          ) : null}
         </div>
         <div className="pg-box">
           <span className="sub">{t("tasks.usage.output")}</span>
@@ -93,40 +113,51 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
       {usage && days.length === 0 ? (
         <EmptyState icon={BarChart3} text={t("tasks.usage.empty")} />
       ) : null}
-      {days.map((d) => (
-        <Section
-          key={d.day}
-          title={dayLabel(d.day)}
-          hint={`${t("tasks.usage.tokens", { n: tokensText(d.input + d.output) })} · ${usd(d.cost)}`}
-        >
-          <table className="us-table">
-            <thead>
-              <tr>
-                <th>{t("tasks.usage.bot")}</th>
-                <th>{t("tasks.usage.calls")}</th>
-                <th>{t("tasks.usage.input")}</th>
-                <th>{t("tasks.usage.output")}</th>
-                <th>{t("tasks.usage.cost")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.rows.map((r) => (
-                <tr key={r.bot_id}>
-                  <td>{name(r.bot_id)}</td>
-                  <td>{r.calls}</td>
-                  <td>{tokensText(r.input)}</td>
-                  <td>{tokensText(r.output)}</td>
-                  <td>
-                    {r.unpriced && r.cost === 0
-                      ? t("tasks.usage.noPrice")
-                      : usd(r.cost)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
-      ))}
+      {days.map((d) => {
+        const dayRate = cacheHitRate(d);
+        const cacheHint =
+          d.cache_read > 0 && dayRate !== null
+            ? ` · ${t("tasks.usage.cacheHit")} ${dayRate}%`
+            : "";
+        return (
+          <Section
+            key={d.day}
+            title={dayLabel(d.day)}
+            hint={`${t("tasks.usage.tokens", { n: tokensText(totalInput(d) + d.output) })}${cacheHint} · ${usd(d.cost)}`}
+          >
+            <div className="us-table-wrap">
+              <table className="us-table">
+                <thead>
+                  <tr>
+                    <th>{t("tasks.usage.bot")}</th>
+                    <th>{t("tasks.usage.calls")}</th>
+                    <th>{t("tasks.usage.input")}</th>
+                    <th>{t("tasks.usage.cacheHit")}</th>
+                    <th>{t("tasks.usage.output")}</th>
+                    <th>{t("tasks.usage.cost")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.rows.map((r) => (
+                    <tr key={r.bot_id}>
+                      <td>{name(r.bot_id)}</td>
+                      <td>{r.calls}</td>
+                      <td>{tokensText(totalInput(r))}</td>
+                      <td>{cacheHitText(r)}</td>
+                      <td>{tokensText(r.output)}</td>
+                      <td>
+                        {r.unpriced && r.cost === 0
+                          ? t("tasks.usage.noPrice")
+                          : usd(r.cost)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        );
+      })}
       {botIds.length > 0 ? (
         <Section title={t("tasks.usage.tools")}>
           <ul className="us-tools">

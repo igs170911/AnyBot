@@ -164,8 +164,9 @@ pub struct Request {
     pub thinking: Thinking,
     /// Upper bound for the answer length.
     pub max_tokens: Option<u32>,
-    /// Which conversation this belongs to. Only external agents look at it:
-    /// they keep one running program per conversation.
+    /// Which conversation this belongs to. External agents keep one running
+    /// program per conversation, and OpenAI-compatible services derive
+    /// `prompt_cache_key` from it so repeated prefixes route to the same cache.
     pub session: Option<String>,
     /// Where an external agent hands back what it asks of AnyBot (tool
     /// calls, permission questions); `None` for chat only.

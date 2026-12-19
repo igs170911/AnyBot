@@ -4,6 +4,8 @@
 mod args_once_tests;
 #[cfg(test)]
 mod args_props_tests;
+#[cfg(test)]
+mod cache_key_tests;
 pub(crate) mod cap;
 mod credit;
 mod sse;
@@ -48,20 +50,45 @@ fn role(r: Role) -> &'static str {
 /// Models (`base|model`) that answered 400 to `reasoning_effort`. Kept for
 /// as long as the program runs; one refusal is enough to stop sending it.
 static NO_REASONING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// Models (`base|model`) that answered 400 to `prompt_cache_key`.
+static NO_CACHE_KEY: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 fn refusal_key(base: &str, model: &str) -> String {
     format!("{}|{model}", base.trim_end_matches('/'))
 }
 
-fn refuses_reasoning(base: &str, model: &str) -> bool {
+fn refused_in(store: &std::sync::Mutex<Vec<String>>, base: &str, model: &str) -> bool {
     let key = refusal_key(base, model);
-    NO_REASONING.lock().is_ok_and(|all| all.contains(&key))
+    store.lock().is_ok_and(|all| all.contains(&key))
 }
 
-fn remember_refusal(base: &str, model: &str) {
-    if let Ok(mut all) = NO_REASONING.lock() {
-        all.push(refusal_key(base, model));
+fn remember_in(store: &std::sync::Mutex<Vec<String>>, base: &str, model: &str) {
+    if let Ok(mut all) = store.lock() {
+        let key = refusal_key(base, model);
+        if !all.contains(&key) {
+            all.push(key);
+        }
     }
+}
+
+/// Stable ASCII routing key for OpenAI prompt caching (≤ 64 chars).
+fn cache_key(session: &str) -> Option<String> {
+    let s = session.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let clean = s
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'));
+    if clean && s.len() <= 55 {
+        return Some(format!("anybot-s-{s}"));
+    }
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in s.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    Some(format!("anybot-s-{hash:016x}"))
 }
 
 fn effort(t: Thinking) -> Option<&'static str> {
@@ -180,6 +207,9 @@ fn chat_body(req: &Request) -> Value {
         if let Some(e) = effort(req.thinking) {
             map.insert("reasoning_effort".into(), json!(e));
         }
+        if let Some(key) = req.session.as_deref().and_then(cache_key) {
+            map.insert("prompt_cache_key".into(), json!(key));
+        }
     }
     body
 }
@@ -224,10 +254,13 @@ impl OpenAi {
         let (tx, rx) = mpsc::channel(64);
         let this = self.clone();
         let mut body = chat_body(req);
-        if refuses_reasoning(&self.base, &req.model)
-            && let Some(map) = body.as_object_mut()
-        {
-            map.remove("reasoning_effort");
+        if let Some(map) = body.as_object_mut() {
+            if refused_in(&NO_REASONING, &self.base, &req.model) {
+                map.remove("reasoning_effort");
+            }
+            if refused_in(&NO_CACHE_KEY, &self.base, &req.model) {
+                map.remove("prompt_cache_key");
+            }
         }
         // Every call is capped (#686); what this service takes is remembered.
         let n = req.max_tokens.unwrap_or_else(|| output_cap(&req.model));
@@ -238,6 +271,34 @@ impl OpenAi {
         rx
     }
 
+    /// Drop an optional parameter the service refused before any output arrived.
+    fn adapt_refusal(&self, body: &mut Value, model: &str, f: &Failure) -> bool {
+        if f.names_reasoning
+            && let Some(map) = body.as_object_mut()
+            && map.remove("reasoning_effort").is_some()
+        {
+            remember_in(&NO_REASONING, &self.base, model);
+            return true;
+        }
+        if f.names_cache_key
+            && let Some(map) = body.as_object_mut()
+            && map.remove("prompt_cache_key").is_some()
+        {
+            remember_in(&NO_CACHE_KEY, &self.base, model);
+            return true;
+        }
+        if f.names_cap {
+            let was = cap::current(body);
+            if was != Cap::Off {
+                let now = cap::next(was, &f.said);
+                cap::apply(body, now);
+                cap::remember(&self.base, model, now);
+                return true;
+            }
+        }
+        false
+    }
+
     async fn run(&self, mut body: Value, model: String, tx: mpsc::Sender<Event>) {
         let mut sent = false;
         let mut retry = 0;
@@ -245,25 +306,8 @@ impl OpenAi {
             let Err(f) = self.attempt(&body, &tx, &mut sent).await else {
                 return;
             };
-            // The model does not take a thinking level: remember that, and
-            // ask again at once without it (this does not use up a retry).
-            if f.names_reasoning
-                && !sent
-                && let Some(map) = body.as_object_mut()
-                && map.remove("reasoning_effort").is_some()
-            {
-                remember_refusal(&self.base, &model);
+            if !sent && self.adapt_refusal(&mut body, &model, &f) {
                 continue;
-            }
-            // The service refuses the cap: try the other name, then none (no retry used).
-            if f.names_cap && !sent {
-                let was = cap::current(&body);
-                if was != Cap::Off {
-                    let now = cap::next(was, &f.said);
-                    cap::apply(&mut body, now);
-                    cap::remember(&self.base, &model, now);
-                    continue;
-                }
             }
             let again = f.err.kind.retried_in_chat() && !sent && retry < MAX_RETRIES;
             if !again || tx.is_closed() {

@@ -80,9 +80,44 @@ export type DayGroup = {
   rows: DayUse[];
   input: number;
   output: number;
+  cache_read: number;
+  cache_write: number;
   cost: number;
   unpriced: boolean;
 };
+
+/** Total input tokens processed, including prompt-cache reads and writes. */
+export function totalInput(u: {
+  input: number;
+  cache_read?: number;
+  cache_write?: number;
+}): number {
+  return u.input + (u.cache_read ?? 0) + (u.cache_write ?? 0);
+}
+
+/** Share of total input tokens served from prompt cache (0–100), or null when no input. */
+export function cacheHitRate(u: {
+  input: number;
+  cache_read?: number;
+  cache_write?: number;
+}): number | null {
+  const total = totalInput(u);
+  if (total <= 0) return null;
+  const read = Math.max(0, u.cache_read ?? 0);
+  return Math.min(100, Math.round((read / total) * 100));
+}
+
+/** Short label for one row's prompt-cache hit rate, e.g. `75% (6.0k)` or `—`. */
+export function cacheHitText(u: {
+  input: number;
+  cache_read?: number;
+  cache_write?: number;
+}): string {
+  const rate = cacheHitRate(u);
+  if (rate === null) return t("tasks.usage.cacheNone");
+  const read = u.cache_read ?? 0;
+  return read > 0 ? `${rate}% (${tokensText(read)})` : `${rate}%`;
+}
 
 /** The usage rows by day, newest first, with each day's sum. */
 export function groupDays(rows: DayUse[]): DayGroup[] {
@@ -93,12 +128,16 @@ export function groupDays(rows: DayUse[]): DayGroup[] {
       rows: [],
       input: 0,
       output: 0,
+      cache_read: 0,
+      cache_write: 0,
       cost: 0,
       unpriced: false,
     };
     g.rows.push(r);
     g.input += r.input;
     g.output += r.output;
+    g.cache_read += r.cache_read ?? 0;
+    g.cache_write += r.cache_write ?? 0;
     g.cost += r.cost;
     g.unpriced ||= r.unpriced;
     by.set(r.day, g);

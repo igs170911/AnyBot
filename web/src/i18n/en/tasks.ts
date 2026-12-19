@@ -54,6 +54,9 @@ export const tasks: Messages["tasks"] = {
     month: "Last 30 days",
     total: "Total",
     input: "Input tokens",
+    cacheHit: "Cache hit",
+    cacheRead: "{n} cached",
+    cacheNone: "—",
     output: "Output tokens",
     cost: "Cost",
     unpriced:

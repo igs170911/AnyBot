@@ -59,6 +59,8 @@ export type DayUse = {
   calls: number;
   input: number;
   output: number;
+  cache_read?: number;
+  cache_write?: number;
   cost: number;
   unpriced: boolean;
 };

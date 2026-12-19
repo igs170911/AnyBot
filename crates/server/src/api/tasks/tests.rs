@@ -87,10 +87,15 @@ async fn usage_by_day_with_prices_set_in_manage() {
         .await;
     let pid = p.json["id"].as_i64().unwrap();
     ev(&c, 1, 10, "chat.user", json!({ "text": "x" })).await;
-    let call = json!({ "provider_id": pid, "model": "m", "input": 2000, "output": 1000 });
+    let call = json!({
+        "provider_id": pid, "model": "m",
+        "input": 2000, "output": 1000, "cache_read": 6000, "cache_write": 500
+    });
     ev(&c, 1, 10, "model.call", call).await;
     let r = c.get("/api/usage").await;
     assert_eq!(r.json["days"][0]["input"], 2000);
+    assert_eq!(r.json["days"][0]["cache_read"], 6000);
+    assert_eq!(r.json["days"][0]["cache_write"], 500);
     assert_eq!(r.json["days"][0]["unpriced"], true);
     let bad = c
         .send(

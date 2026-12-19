@@ -150,3 +150,91 @@ async fn tools_are_summed_per_bot_most_used_first_then_by_name() {
         ]
     );
 }
+
+#[tokio::test]
+async fn cache_read_and_write_are_tracked_and_rebuilt_from_model_calls() {
+    let db = Db::open(&temp_dir("usage-cache")).unwrap();
+    let mut user = crate::NewEvent::new("chat.user", "user", r#"{"text":"hi"}"#);
+    user.bot_id = Some(1);
+    user.thread_id = Some(10);
+    db.append(user).await.unwrap();
+    for (input, output, cr, cw) in [(200, 50, 800, 100), (100, 30, 900, 0)] {
+        let mut call = crate::NewEvent::new(
+            "model.call",
+            "bot",
+            serde_json::json!({
+                "provider_id": 1,
+                "model": "gpt-5",
+                "input": input,
+                "output": output,
+                "cache_read": cr,
+                "cache_write": cw,
+            })
+            .to_string(),
+        );
+        call.bot_id = Some(1);
+        call.thread_id = Some(10);
+        call.turn_id = Some(1);
+        db.append(call).await.unwrap();
+    }
+    let before = db.usage_report(0, i64::MAX / 2, 0).await.unwrap();
+    assert_eq!(before.days.len(), 1);
+    assert_eq!(
+        (
+            before.days[0].input,
+            before.days[0].output,
+            before.days[0].cache_read,
+            before.days[0].cache_write,
+        ),
+        (300, 80, 1700, 100)
+    );
+    db.rebuild_derived().await.unwrap();
+    let after = db.usage_report(0, i64::MAX / 2, 0).await.unwrap();
+    assert_eq!(after.days, before.days);
+}
+
+#[tokio::test]
+async fn migration_0083_backfills_cache_columns_from_historical_model_calls() {
+    let dir = temp_dir("usage-cache-mig");
+    let prev = &crate::MIGRATIONS[..crate::MIGRATIONS.len() - 1];
+    let old = Db::open_with(&dir, prev).unwrap();
+    let db_path = old.path().to_path_buf();
+    drop(old);
+    {
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let at_ms = 5 * HOUR_MS + 1000;
+        let body = serde_json::json!({
+            "provider_id": 2,
+            "model": "gpt-5",
+            "input": 250,
+            "output": 40,
+            "cache_read": 750,
+            "cache_write": 50,
+        })
+        .to_string();
+        conn.execute(
+            "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v)
+             VALUES (?1, 1, 10, 1, 1, 'model.call', 'bot', ?2, 1)",
+            rusqlite::params![at_ms, body],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO usage_hourly (hour, bot_id, provider_id, model, calls, input, output)
+             VALUES (5, 1, 2, 'gpt-5', 1, 250, 40)",
+            [],
+        )
+        .unwrap();
+    }
+    let db = Db::open(&dir).unwrap();
+    let r = db.usage_report(0, 100 * HOUR_MS, 0).await.unwrap();
+    assert_eq!(r.days.len(), 1);
+    assert_eq!(
+        (
+            r.days[0].input,
+            r.days[0].output,
+            r.days[0].cache_read,
+            r.days[0].cache_write
+        ),
+        (250, 40, 750, 50)
+    );
+}

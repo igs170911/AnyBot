@@ -182,7 +182,8 @@ async fn usage(
         .map(|d| {
             json!({
                 "day": d.day, "bot_id": d.bot_id, "calls": d.calls, "input": d.input,
-                "output": d.output, "cost": d.cost, "unpriced": d.unpriced,
+                "output": d.output, "cache_read": d.cache_read, "cache_write": d.cache_write,
+                "cost": d.cost, "unpriced": d.unpriced,
             })
         })
         .collect();
