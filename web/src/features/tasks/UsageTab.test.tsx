@@ -34,6 +34,8 @@ const USAGE = {
       calls: 3,
       input: 1200,
       output: 800,
+      cache_read: 3600,
+      cache_write: 200,
       cost: 0.5,
       unpriced: false,
     },
@@ -43,6 +45,8 @@ const USAGE = {
       calls: 1,
       input: 100,
       output: 50,
+      cache_read: 0,
+      cache_write: 0,
       cost: 0,
       unpriced: true,
     },
@@ -58,9 +62,14 @@ describe("UsageTab", () => {
     fakeApi({ "GET /usage": USAGE });
     render(<UsageTab bots={BOTS} />);
     await screen.findByText("#9");
-    expect(screen.getByTestId("us-input").textContent).toBe("1.3k");
+    expect(screen.getByTestId("us-input").textContent).toBe("5.1k");
+    expect(screen.getByTestId("us-cache").textContent).toBe("71%");
+    expect(screen.getByTestId("us-cache-read").textContent).toBe(
+      t("tasks.usage.cacheRead", { n: "3.6k" }),
+    );
     expect(screen.getByTestId("us-output").textContent).toBe("850");
     expect(screen.getByTestId("us-cost").textContent).toBe("$0.50");
+    expect(screen.getByText("72% (3.6k)")).toBeTruthy();
     expect(screen.getAllByText("Alpha").length).toBeGreaterThan(0);
     expect(screen.getByText(t("tasks.usage.noPrice"))).toBeTruthy();
     expect(

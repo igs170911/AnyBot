@@ -22,15 +22,26 @@ export type Seen = {
   aside: boolean;
   /** The request asks the model to think about being stuck. */
   stuck: boolean;
+  /** The prompt_cache_key sent by the OpenAI adapter, if any. */
+  cacheKey?: string;
 };
 
 /** What the fake model does with a request. */
 export type Move =
-  | { say: string; delay?: number }
+  | {
+      say: string;
+      delay?: number;
+      usage?: {
+        prompt_tokens: number;
+        completion_tokens: number;
+        cached_tokens?: number;
+      };
+    }
   | { call: { name: string; args: unknown }[]; say?: string };
 
 type Body = {
   max_tokens?: number;
+  prompt_cache_key?: string;
   tools?: { function: { name: string } }[];
   messages: { role: string; content: unknown; tool_calls?: unknown }[];
 };
@@ -54,6 +65,7 @@ function look(b: Body): Seen {
     tools: (b.tools ?? []).map((t) => t.function.name),
     aside: isAside(b.max_tokens),
     stuck: last.includes("你卡住了"),
+    cacheKey: b.prompt_cache_key,
   };
 }
 
@@ -120,9 +132,15 @@ export async function loopService(
           res.write(piece({}, "tool_calls"));
         } else {
           res.write(piece({ content: move.say }));
-          res.write(
-            `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 8 } })}\n\n`,
-          );
+          const u = move.usage ?? { prompt_tokens: 50, completion_tokens: 8 };
+          const usage = {
+            prompt_tokens: u.prompt_tokens,
+            completion_tokens: u.completion_tokens,
+            ...(u.cached_tokens !== undefined
+              ? { prompt_tokens_details: { cached_tokens: u.cached_tokens } }
+              : {}),
+          };
+          res.write(`data: ${JSON.stringify({ choices: [], usage })}\n\n`);
         }
         res.end("data: [DONE]\n\n");
       };

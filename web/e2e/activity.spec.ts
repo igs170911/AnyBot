@@ -69,3 +69,48 @@ test("the task page filters and export fit a phone", async ({
   await page.screenshot({ path: `${SCREENS}/activity-phone.png` });
   await svc.stop();
 });
+
+test("usage tab reports prompt cache hit rate and sends stable prompt_cache_key", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const svc = await loopService((s) =>
+    s.results === 0
+      ? { call: [{ name: "now", args: {} }], say: "查一下。" }
+      : {
+          say: "查完了。",
+          usage: {
+            prompt_tokens: 4000,
+            completion_tokens: 120,
+            cached_tokens: 3000,
+          },
+        },
+  );
+  await login(context);
+  const bot = await loopBot(context, "快取測試Bot", svc);
+  await page.goto(`/#/chat/${bot}`);
+  await page.getByLabel("訊息").fill("現在幾點");
+  await page.getByLabel("訊息").press("Enter");
+  await expect(page.locator(".reply .text").last()).toContainText("查完了");
+
+  expect(svc.seen.length).toBeGreaterThanOrEqual(2);
+  expect(svc.seen[0]?.cacheKey).toMatch(/^anybot-s-\d+/);
+  expect(svc.seen[1]?.cacheKey).toBe(svc.seen[0]?.cacheKey);
+
+  await page.goto("/#/activity");
+  await page.getByRole("radio", { name: "用量" }).click();
+  await expect(page.getByTestId("us-cache")).not.toHaveText("—");
+  const row = page.locator(".us-table tbody tr", { hasText: "快取測試Bot" });
+  await expect(row).toContainText("75% (3.0k)");
+  await page.screenshot({ path: `${SCREENS}/usage-cache-desktop.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("us-cache")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+  await page.screenshot({ path: `${SCREENS}/usage-cache-phone.png` });
+  await svc.stop();
+});
