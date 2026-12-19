@@ -1,10 +1,17 @@
 import { ArrowUpRight, Check, SlidersHorizontal, Wand2, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot, type BotDetail } from "../../lib/api";
 import { ToolToggles } from "../../ui/AbilityCards";
 import { useBotSettings } from "../../ui/botSettings";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { ModeLine } from "../../ui/ModeLine";
 import { ModelCard } from "../../ui/ModelCard";
 import { saving } from "../../ui/toastStore";
@@ -13,6 +20,7 @@ import { closeBotDrawer, openBotDrawer, useBotDrawerOpen } from "./drawerStore";
 import "./botdrawer.css";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
+import { Skeleton } from "../../ui/Skeleton";
 import { Splitter, useSideSplit } from "../../ui/Splitter";
 import { TextArea } from "../../ui/TextArea";
 
@@ -54,14 +62,14 @@ function Instructions({ bot }: { bot: BotDetail }) {
 }
 
 function Abilities({ id }: { id: number }) {
-  const { settings, error, set } = useBotSettings(String(id));
+  const { settings, error, set, reload } = useBotSettings(String(id));
   return (
     <>
       {settings && <ToolToggles settings={settings} set={set} />}
       {settings && (
         <ModeLine id={id} settings={settings} onLeave={closeBotDrawer} />
       )}
-      {error && <p className="msg bad">{error}</p>}
+      {error ? <ErrorNote text={error} retry={reload} /> : null}
     </>
   );
 }
@@ -86,16 +94,22 @@ function Panel({
   const split = useSideSplit("drawer");
   const box = useRef<HTMLDivElement>(null);
   const [detail, setDetail] = useState<BotDetail | null>(null);
+  const [failed, setFailed] = useState(false);
   const [face, setFace] = useState(false);
   useFocusTrap(box, !face);
   // another Bot's chat (a new Panel) starts with the panel shut
   useEffect(() => closeBotDrawer, []);
-  useEffect(() => {
+  const loadDetail = useCallback(() => {
+    setFailed(false);
     api
       .bot(bot.id)
-      .then(setDetail)
-      .catch(() => {});
+      .then((d) => {
+        setDetail(d);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
   }, [bot.id]);
+  useEffect(loadDetail, [loadDetail]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -142,6 +156,8 @@ function Panel({
         <div className="drawer-body">
           {group ? (
             <p className="sub">{t("bots.drawer.groupNote")}</p>
+          ) : failed && !detail ? (
+            <ErrorNote text={t("bots.loadFailed")} retry={loadDetail} />
           ) : detail ? (
             <>
               <Section title={t("bots.instructions")}>
@@ -154,7 +170,9 @@ function Panel({
                 <Abilities id={bot.id} />
               </Section>
             </>
-          ) : null}
+          ) : (
+            <Skeleton rows={3} />
+          )}
         </div>
         <footer className="drawer-foot">
           <span className="sub">

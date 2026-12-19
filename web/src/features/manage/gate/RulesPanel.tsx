@@ -6,8 +6,10 @@ import { type GateRule, gateApi } from "../../../lib/gateApi";
 import { gateError, MOMENTS, momentText } from "../../../lib/gateText";
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { Section } from "../../../ui/Section";
 import { Select } from "../../../ui/Select";
+import { Skeleton } from "../../../ui/Skeleton";
 import { RuleDialog } from "./RuleDialog";
 import { RuleRow } from "./RuleRow";
 import { TryBox } from "./TryBox";
@@ -75,8 +77,9 @@ export function RulesPanel(props: { bot: number; mode?: string }) {
         <p className="gate-banner">{t("gate.rules.modeAskAll")}</p>
       ) : null}
       {error ? (
-        <p className="msg bad">{error || t("gate.rules.loadFailed")}</p>
+        <ErrorNote text={error || t("gate.rules.loadFailed")} retry={load} />
       ) : null}
+      {rules === null && !error ? <Skeleton rows={3} /> : null}
       <div className="gate-filter">
         <Select
           label={t("gate.text.moment_label")}

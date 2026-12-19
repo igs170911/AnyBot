@@ -5,8 +5,45 @@ use std::sync::atomic::Ordering;
 use anybot_store::ViewCtx;
 
 use super::{Browser, Owner};
+use crate::error::Error;
+use crate::launch::{Display, StartBlocked};
 
 impl Browser {
+    /// Where the browser's windows are: as the last one started, else as the next one will be (its own windows).
+    pub fn display(&self) -> Display {
+        self.inner
+            .display
+            .lock()
+            .ok()
+            .and_then(|d| *d)
+            .unwrap_or(Display::Own)
+    }
+
+    /// Why the browser last refused to start, if anything blocked it.
+    pub fn blocked(&self) -> Option<StartBlocked> {
+        self.inner.blocked.lock().ok().and_then(|b| *b)
+    }
+
+    /// Record a startup block reason (tests and server diagnostics).
+    pub fn set_blocked(&self, why: Option<StartBlocked>) {
+        if let Ok(mut b) = self.inner.blocked.lock() {
+            *b = why;
+        }
+    }
+
+    pub(super) fn note_started(&self, display: Display) {
+        if let Ok(mut d) = self.inner.display.lock() {
+            *d = Some(display);
+        }
+        self.set_blocked(None);
+    }
+
+    pub(super) fn note_start_error(&self, err: &Error) {
+        if matches!(err, Error::UsernsBlocked) {
+            self.set_blocked(Some(StartBlocked::Userns));
+        }
+    }
+
     /// Watch the event table for the end of turns, once; each end closes that
     /// turn's tabs and, if nobody else uses the browser and the setting says
     /// so, the browser itself.
@@ -133,5 +170,19 @@ mod tests {
         assert!(b.profile_dir(kept.id).is_dir());
         assert!(!b.profile_dir(gone.id).exists());
         assert_eq!(s.db.browser_profile_bots().await.unwrap(), vec![1]);
+    }
+
+    #[tokio::test]
+    async fn sandbox_block_is_recorded_until_a_browser_starts() {
+        let s = setup("start-blocked", 0).await;
+        let b = Browser::new(s.db, Arc::new(AllowAll));
+        assert_eq!(b.blocked(), None);
+        b.note_start_error(&crate::error::Error::Closed);
+        assert_eq!(b.blocked(), None);
+        b.note_start_error(&crate::error::Error::UsernsBlocked);
+        assert_eq!(b.blocked(), Some(crate::launch::StartBlocked::Userns));
+        assert_eq!(b.blocked().map(|w| w.code()), Some("userns_blocked"));
+        b.note_started(crate::launch::Display::Own);
+        assert_eq!(b.blocked(), None);
     }
 }

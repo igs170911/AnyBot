@@ -47,13 +47,6 @@
   word-break: break-word;
 }
 
-.pages-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin-bottom: var(--s3);
-}
-
 .pages-list {
   display: flex;
   flex-direction: column;

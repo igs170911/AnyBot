@@ -70,11 +70,16 @@ describe("BotsPage grid", () => {
   });
 
   it("a_failed_load_and_a_failed_restore_show_a_message", async () => {
-    fakeApi({ "GET /bots": () => reply(500, {}) });
+    let fail = true;
+    fakeApi({
+      "GET /bots": () => (fail ? reply(500, {}) : { bots: [ANN] }),
+    });
     render(<BotsPage />);
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByText("Ann")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a_failed_restore_shows_a_message", async () => {
@@ -88,9 +93,7 @@ describe("BotsPage grid", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: t("bots.restore") }),
     );
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 });
 

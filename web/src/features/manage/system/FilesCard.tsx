@@ -4,9 +4,11 @@ import { activityApi, type FilesUsage } from "../../../lib/activityApi";
 import { humanBytes } from "../../../lib/activityState";
 import { api } from "../../../lib/api";
 import { useSettingSync } from "../../../lib/settingSync";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { FieldRow } from "../../../ui/FieldRow";
 import { ListRow } from "../../../ui/ListRow";
 import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
 import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
 
@@ -32,22 +34,30 @@ export function FilesCard() {
       .then((r) => setTempKeep(String(r.value)))
       .catch(() => undefined);
   }, []);
-  useEffect(() => {
+  const loadUsage = useCallback(() => {
+    setFailed(false);
     activityApi
       .filesUsage()
-      .then(setUsage)
+      .then((u) => {
+        setUsage(u);
+        setFailed(false);
+      })
       .catch(() => setFailed(true));
+  }, []);
+  useEffect(() => {
+    loadUsage();
     loadMax();
     loadTempKeep();
-  }, [loadMax, loadTempKeep]);
+  }, [loadUsage, loadMax, loadTempKeep]);
   useSettingSync((c) => c.key === KEY, loadMax);
   useSettingSync((c) => c.key === TEMP_KEEP_KEY, loadTempKeep);
   return (
     <div data-testid="files-card">
       <Section title={t("system.files.title")} hint={t("system.files.maxHelp")}>
         {failed ? (
-          <p className="msg bad">{t("system.files.loadFailed")}</p>
+          <ErrorNote text={t("system.files.loadFailed")} retry={loadUsage} />
         ) : null}
+        {!usage && !failed ? <Skeleton rows={2} /> : null}
         {usage ? (
           <p data-testid="files-used">
             {t("system.files.used", {

@@ -36,6 +36,22 @@ impl HeadlessWhy {
     }
 }
 
+/// Why the browser refused to start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartBlocked {
+    /// The OS blocks user-namespace sandboxes for a downloaded browser (Ubuntu 23.10+).
+    Userns,
+}
+
+impl StartBlocked {
+    /// The reason's code, for the manage page.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Userns => "userns_blocked",
+        }
+    }
+}
+
 /// Where the browser's windows are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Display {

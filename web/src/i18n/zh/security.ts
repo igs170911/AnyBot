@@ -184,6 +184,8 @@ export const security = {
     create: "新增",
     headlessNoScreen: "Bot 的瀏覽器在這台用無頭模式：它自己的虛擬螢幕開不起來",
     noBrowser: "這台沒有可用的瀏覽器（要裝 Chrome、Chromium 或 Edge）",
+    usernsBlocked:
+      "系統擋下了下載版瀏覽器的沙盒，無法啟動。請安裝系統的 Google Chrome 或 Chromium，裝好後 AnyBot 會自動改用它。",
     loadFailed: "讀不到瀏覽器的設定",
     usedBy: "Bot：{names}",
     unused: "沒有 Bot 在用",

@@ -46,9 +46,11 @@ async fn overview(State(state): State<AppState>) -> Result<Json<Value>, ApiError
         Display::Own => Value::Null,
         Display::Headless(why) => json!(why.code()),
     };
+    let blocked = state.browser().blocked().map(|why| why.code());
     Ok(Json(json!({
         "available": state.browser().executable().is_some(),
         "headless": headless,
+        "blocked": blocked,
         "profiles": profiles,
     })))
 }

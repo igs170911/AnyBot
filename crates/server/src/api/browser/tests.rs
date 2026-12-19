@@ -3,7 +3,8 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::test_support::Client;
+use crate::AppState;
+use crate::test_support::{Client, temp_db, vault_of};
 
 async fn login(name: &str) -> Client {
     let mut c = Client::fresh(name);
@@ -29,6 +30,7 @@ async fn a_profile_is_added_and_given_to_bots_and_the_list_says_so() {
     assert!(first.json["available"].is_boolean());
     // #532: the browser has windows of its own (a Mac too); headless would come with its reason
     assert_eq!(first.json["headless"], json!(null));
+    assert_eq!(first.json["blocked"], json!(null));
     assert_eq!(first.json["profiles"], json!([]));
     let bad = c.post("/api/browser/profiles", json!({"name": "  "})).await;
     assert_eq!(bad.status, StatusCode::BAD_REQUEST);
@@ -203,4 +205,23 @@ async fn deleting_a_bot_deletes_its_own_browser_profile_and_folder() {
     assert_eq!(left.as_array().map(Vec::len), Some(1));
     assert_eq!(left[0]["id"], shared.id);
     assert_eq!(left[0]["bots"], json!([bob]));
+}
+
+#[tokio::test]
+async fn the_browser_page_reports_when_sandbox_blocks_startup() {
+    let db = temp_db("browser_blocked");
+    let state = AppState::new(db.clone(), vault_of(&db));
+    state
+        .browser()
+        .set_blocked(Some(anybot_browser::StartBlocked::Userns));
+    let mut c = Client::with_state(db, state);
+    assert_eq!(
+        c.post("/api/auth/setup", json!({"password": "longenough"}))
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let r = c.get("/api/browser").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["blocked"], json!("userns_blocked"));
 }

@@ -57,9 +57,13 @@ export function useBotSettings(who: string) {
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
+    setError("");
     api
       .botSettings(who)
-      .then(setSettings)
+      .then((s) => {
+        setSettings(s);
+        setError("");
+      })
       .catch(() => setError(t("ui.advanced.loadFailed")));
   }, [who]);
   useEffect(load, [load]);
@@ -80,5 +84,5 @@ export function useBotSettings(who: string) {
     (key: string) => apply(key, () => api.resetBotSetting(who, key)),
     [apply, who],
   );
-  return { settings, error, set, reset };
+  return { settings, error, set, reset, reload: load };
 }

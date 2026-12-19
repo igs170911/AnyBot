@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -26,6 +27,17 @@ const SAMPLE_LIST = {
       pinned: true,
       created_ms: 1700000000000,
       updated_ms: 1700000100000,
+    },
+    {
+      id: "p_def456",
+      title: "Weekly Notes",
+      summary: "Team summary",
+      bot_id: 2,
+      thread_id: 11,
+      version: 1,
+      pinned: false,
+      created_ms: 1700000000000,
+      updated_ms: 1700000050000,
     },
   ],
 };
@@ -53,6 +65,19 @@ const BOTS: Bot[] = [
     kind: "bot",
     members: [],
   },
+  {
+    id: 2,
+    name: "Writer",
+    description: "",
+    instructions: "",
+    face: { shape: "circle", accessory: null, color: "#4488aa" },
+    pinned: false,
+    sort: 2,
+    group_id: null,
+    deleted: false,
+    kind: "bot",
+    members: [],
+  },
 ];
 
 beforeEach(() => {
@@ -69,7 +94,7 @@ afterEach(() => {
 });
 
 describe("PagesPage", () => {
-  it("lists pages, handles search/delete/events, and opens detail view with pin/restore/delete", async () => {
+  it("lists pages, confirms before deleting, filters by bot and pinned, and opens detail view", async () => {
     let emit: ((e: ServerEvent) => void) | undefined;
     vi.spyOn(eventStream, "onServerEvent").mockImplementation((fn) => {
       emit = fn;
@@ -95,6 +120,26 @@ describe("PagesPage", () => {
 
     const { rerender } = render(<PagesPage bots={BOTS} />);
     expect(await screen.findByText("Q4 KPI Dashboard")).toBeTruthy();
+    expect(screen.getByText("Weekly Notes")).toBeTruthy();
+
+    // Filter to pinned only
+    fireEvent.click(screen.getByLabelText(t("pages.filterScope")));
+    fireEvent.click(
+      screen.getByRole("option", { name: t("pages.scopePinned") }),
+    );
+    expect(screen.getByText("Q4 KPI Dashboard")).toBeTruthy();
+    expect(screen.queryByText("Weekly Notes")).toBeNull();
+
+    // Filter by bot passes bot query parameter
+    fireEvent.click(screen.getByLabelText(t("pages.filterBot")));
+    fireEvent.click(screen.getByRole("option", { name: "Analyst" }));
+    await waitFor(() => {
+      expect(
+        net
+          .called("GET /pages")
+          .some((c) => c.url.searchParams.get("bot") === "1"),
+      ).toBe(true);
+    });
 
     // Server event refreshes the list
     act(() => {
@@ -111,8 +156,20 @@ describe("PagesPage", () => {
       });
     });
 
-    // Delete from list row
-    fireEvent.click(screen.getByLabelText(t("pages.delete")));
+    // Delete from list row opens confirmation dialog; cancel does not delete
+    fireEvent.click(screen.getByLabelText(t("common.more")));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("pages.delete") }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(net.called("DELETE /pages/:id")).toHaveLength(0);
+
+    // Confirming delete removes the page
+    fireEvent.click(screen.getByLabelText(t("common.more")));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("pages.delete") }));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("pages.deleteConfirm") }),
+    );
     await waitFor(() => {
       expect(net.called("DELETE /pages/:id")).toHaveLength(1);
     });
@@ -161,23 +218,57 @@ describe("PagesPage", () => {
       expect(net.called("POST /pages/:id/versions/:v/restore")).toHaveLength(1);
     });
 
-    // Delete returns to the same conversation
+    // Delete in detail view also asks for confirmation before navigating back
     fireEvent.click(screen.getByLabelText(t("pages.delete")));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("pages.deleteConfirm") }),
+    );
     await waitFor(() => {
       expect(goSpy).toHaveBeenCalledWith("#/chat/1/7");
     });
   });
 
-  it("shows empty state for empty library and not-found state for missing page", async () => {
+  it("shows empty state, filtered empty state, not-found state, and retryable load errors", async () => {
+    let failList = true;
+    let failDetail = true;
     fakeApi({
-      "GET /pages": { pages: [] },
-      "GET /pages/:id": () => reply(404, { error: "not found" }),
+      "GET /pages": () =>
+        failList ? reply(500, { error: "boom" }) : { pages: [] },
+      "GET /pages/:id": (_body: unknown, p: Record<string, string>) => {
+        if (p.id === "p_missing") return reply(404, { error: "not found" });
+        return failDetail ? reply(500, { error: "boom" }) : SAMPLE_DETAIL;
+      },
     });
 
-    const { rerender } = render(<PagesPage bots={[]} />);
+    const { rerender } = render(<PagesPage bots={BOTS} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(t("pages.empty"))).toBeNull();
+
+    // Retry loads empty library
+    failList = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
     expect(await screen.findByText(t("pages.empty"))).toBeTruthy();
 
+    // Filtered empty shows filtered empty copy
+    fireEvent.click(screen.getByLabelText(t("pages.filterScope")));
+    fireEvent.click(
+      screen.getByRole("option", { name: t("pages.scopePinned") }),
+    );
+    expect(await screen.findByText(t("pages.emptyFiltered"))).toBeTruthy();
+
+    // 404 shows not-found
     rerender(<PagesPage pageId="p_missing" bots={[]} />);
     expect(await screen.findByText(t("pages.notFound"))).toBeTruthy();
+
+    // 500 on detail shows retryable ErrorNote instead of not-found
+    rerender(<PagesPage pageId="p_abc123" bots={[]} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(t("pages.notFound"))).toBeNull();
+    failDetail = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    await waitFor(() => {
+      expect(screen.getByTitle("Q4 KPI Dashboard")).toBeTruthy();
+    });
   });
 });

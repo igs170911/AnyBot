@@ -298,9 +298,10 @@ describe("BotPage body", () => {
   it("a_failed_settings_load_shows_a_message", async () => {
     setup({ "GET /settings": () => reply(500, {}) });
     render(<BotsPage sub="1" />);
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") }),
+    ).toBeTruthy();
   });
 });
 

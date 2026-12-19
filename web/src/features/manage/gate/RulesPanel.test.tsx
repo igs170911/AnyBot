@@ -78,9 +78,10 @@ describe("RulesPanel", () => {
   it("a_failed_load_shows_an_error_line", async () => {
     fakeApi({ "GET /gate/rules": () => reply(500, {}) });
     render(<RulesPanel bot={1} />);
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") }),
+    ).toBeTruthy();
   });
 
   it("the_switch_puts_the_rule_back_with_enabled_flipped", async () => {

@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { mkBot, stubBrowser } from "../../lib/chatKit.testutil";
-import { fakeApi } from "../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { BotDrawer, BotDrawerButton } from "./BotDrawer";
 import { closeBotDrawer, openBotDrawer } from "./drawerStore";
 
@@ -218,5 +218,20 @@ describe("BotDrawer", () => {
     expect(localStorage.getItem("anybot.width.drawer")).toBe("456");
     fireEvent.doubleClick(line);
     expect(localStorage.getItem("anybot.width.drawer")).toBeNull();
+  });
+
+  it("shows_a_retryable_error_when_loading_bot_detail_fails", async () => {
+    let fail = true;
+    const base = routes();
+    fakeApi({
+      ...base,
+      "GET /bots/:id": () => (fail ? reply(500, {}) : base["GET /bots/:id"]),
+    });
+    render(<BotDrawer bot={mkBot()} faceEditor={faceEditor} />);
+    open();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByLabelText(t("bots.instructions"))).toBeTruthy();
   });
 });

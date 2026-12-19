@@ -29,9 +29,13 @@ const BOTS = {
 };
 const profile = { id: 1, name: "Work", created_ms: 0, bots: [7] };
 
-function routes(available: boolean, headless: string | null = null) {
+function routes(
+  available: boolean,
+  headless: string | null = null,
+  blocked: string | null = null,
+) {
   return {
-    "GET /browser": { available, headless, profiles: [profile] },
+    "GET /browser": { available, headless, blocked, profiles: [profile] },
     "GET /bots": BOTS,
     "GET /settings/:key": { value: 12, source: "default" },
   };
@@ -44,6 +48,14 @@ describe("BrowserCard", () => {
     render(<BrowserCard />);
     expect(
       await screen.findByText(t("security.browser.noBrowser")),
+    ).toBeTruthy();
+  });
+
+  it("explains_when_system_sandbox_blocks_downloaded_browser", async () => {
+    fakeApi(routes(true, null, "userns_blocked"));
+    render(<BrowserCard />);
+    expect(
+      await screen.findByText(t("security.browser.usernsBlocked")),
     ).toBeTruthy();
   });
 

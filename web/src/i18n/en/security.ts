@@ -193,6 +193,8 @@ export const security: Messages["security"] = {
       "The Bot's browser runs headless here: its own virtual screen did not start",
     noBrowser:
       "No browser is available on this machine (install Chrome, Chromium or Edge)",
+    usernsBlocked:
+      "The system blocked the downloaded browser's sandbox so it could not start. Install system Google Chrome or Chromium and AnyBot will use it automatically.",
     loadFailed: "Could not read the browser settings",
     usedBy: "Bots: {names}",
     unused: "No Bot uses it",

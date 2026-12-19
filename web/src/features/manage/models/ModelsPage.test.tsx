@@ -40,12 +40,17 @@ describe("ModelsPage list", () => {
   });
 
   it("a_failed_load_shows_the_server_message", async () => {
-    fakeApi({ "GET /providers": () => reply(500, {}) });
+    let fail = true;
+    fakeApi({
+      "GET /providers": () => (fail ? reply(500, {}) : list()),
+    });
     render(<ModelsPage />);
-    expect(document.querySelector(".msg.bad")).toBeNull();
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByText(t("models.empty"))).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("rows_show_status_and_detail_and_open_on_click", async () => {
