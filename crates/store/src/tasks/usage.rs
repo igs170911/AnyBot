@@ -16,10 +16,14 @@ pub struct DayUse {
     pub bot_id: i64,
     /// Model calls.
     pub calls: i64,
-    /// Input tokens.
+    /// Uncached input tokens.
     pub input: i64,
     /// Output tokens.
     pub output: i64,
+    /// Input tokens served from prompt cache.
+    pub cache_read: i64,
+    /// Input tokens written into prompt cache.
+    pub cache_write: i64,
     /// What it cost by the services' prices.
     pub cost: f64,
     /// Some of the tokens belong to a service with no price.
@@ -54,9 +58,10 @@ impl Db {
             let (h0, h1) = (from_ms.div_euclid(HOUR_MS), to_ms.div_euclid(HOUR_MS));
             let mut stmt = conn.prepare_cached(
                 "SELECT (u.hour * 3600000 + ?3 * 60000) / 86400000, u.bot_id, SUM(u.calls),
-                        SUM(u.input), SUM(u.output),
+                        SUM(u.input), SUM(u.output), SUM(u.cache_read), SUM(u.cache_write),
                         SUM((u.input * COALESCE(p.price_in, 0) + u.output * COALESCE(p.price_out, 0)) / 1000000.0),
-                        MAX((p.price_in IS NULL OR p.price_out IS NULL) AND u.input + u.output > 0)
+                        MAX((p.price_in IS NULL OR p.price_out IS NULL)
+                            AND u.input + u.output + u.cache_read + u.cache_write > 0)
                  FROM usage_hourly u LEFT JOIN provider_prices p ON p.provider_id = u.provider_id
                  WHERE u.hour >= ?1 AND u.hour < ?2
                  GROUP BY 1, 2 ORDER BY 1 DESC, 2",
@@ -69,8 +74,10 @@ impl Db {
                         calls: r.get(2)?,
                         input: r.get(3)?,
                         output: r.get(4)?,
-                        cost: r.get(5)?,
-                        unpriced: r.get(6)?,
+                        cache_read: r.get(5)?,
+                        cache_write: r.get(6)?,
+                        cost: r.get(7)?,
+                        unpriced: r.get(8)?,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;

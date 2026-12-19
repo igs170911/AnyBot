@@ -316,6 +316,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0082_search_lean",
         sql: include_str!("../../migrations/0082_search_lean.sql"),
     },
+    Migration {
+        name: "0083_usage_cache",
+        sql: include_str!("../../migrations/0083_usage_cache.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

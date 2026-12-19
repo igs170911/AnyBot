@@ -145,23 +145,28 @@ fn tool_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) -
 
 fn model_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) -> Result<()> {
     let (input, output) = (num(b, "input"), num(b, "output"));
+    let (cache_read, cache_write) = (num(b, "cache_read"), num(b, "cache_write"));
     tx.execute(
         "UPDATE tasks SET input = input + ?2, output = output + ?3, last_ms = ?4 WHERE id = ?1",
         params![task, input, output, at_ms],
     )?;
     let model = b.get("model").and_then(Value::as_str).unwrap_or_default();
     tx.execute(
-        "INSERT INTO usage_hourly (hour, bot_id, provider_id, model, calls, input, output)
-         VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)
+        "INSERT INTO usage_hourly
+           (hour, bot_id, provider_id, model, calls, input, output, cache_read, cache_write)
+         VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8)
          ON CONFLICT (hour, bot_id, provider_id, model) DO UPDATE SET
-           calls = calls + 1, input = input + ?5, output = output + ?6",
+           calls = calls + 1, input = input + ?5, output = output + ?6,
+           cache_read = cache_read + ?7, cache_write = cache_write + ?8",
         params![
             at_ms / HOUR_MS,
             bot,
             num(b, "provider_id"),
             model,
             input,
-            output
+            output,
+            cache_read,
+            cache_write
         ],
     )?;
     Ok(())
