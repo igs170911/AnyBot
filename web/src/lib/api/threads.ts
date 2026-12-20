@@ -47,14 +47,23 @@ export const threadsApi = {
     attachments: string[] = [],
     /** The workflow open on the canvas beside the chat (FR-wf-22). */
     canvas: number | null = null,
-  ) =>
-    request<{ seq: number; queued: boolean; duplicate: boolean }>(
+    /** Live voice chat turn: keep memory, omit tools and heavy visual markup. */
+    voice = false,
+  ) => {
+    const body: Record<string, unknown> = {
+      client_id: clientId,
+      text,
+      mode,
+      attachments,
+    };
+    if (canvas !== null) body.canvas = canvas;
+    if (voice) body.voice = true;
+    return request<{ seq: number; queued: boolean; duplicate: boolean }>(
       "POST",
       `/threads/${threadId}/messages`,
-      canvas === null
-        ? { client_id: clientId, text, mode, attachments }
-        : { client_id: clientId, text, mode, attachments, canvas },
-    ),
+      body,
+    );
+  },
   /** Keep a file on the server; it is sent with the next message by its id. */
   uploadAttachment: async (
     file: File,

@@ -1,7 +1,9 @@
+import { Mic } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
 import { composing } from "../../lib/ime";
+import { IconButton } from "../../ui/IconButton";
 import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachmentState";
@@ -45,6 +47,9 @@ export function Composer(props: {
     files: AttachmentInfo[],
   ) => void;
   onStop: () => void;
+  /** Live voice chat toggle button beside send (1:1 chats). */
+  voiceActive?: boolean;
+  onToggleVoice?: () => void;
 }) {
   useT();
   const { text, setText } = props;
@@ -244,6 +249,16 @@ export function Composer(props: {
             submit(sendMode(act, props.running));
           }}
         />
+        {props.onToggleVoice ? (
+          <IconButton
+            icon={Mic}
+            label={t(
+              props.voiceActive ? "chat.voice.close" : "chat.voice.open",
+            )}
+            aria-pressed={Boolean(props.voiceActive)}
+            onClick={props.onToggleVoice}
+          />
+        ) : null}
         <SendButtons
           running={props.running}
           has={has && !att.busy}

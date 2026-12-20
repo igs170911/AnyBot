@@ -28,6 +28,8 @@ import { useLiveLine } from "./useLiveLine";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
+import { useVoiceChat } from "./useVoiceChat";
+import { VoiceBar } from "./VoiceBar";
 import "./chat.css";
 import "./messages.css";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
@@ -62,6 +64,18 @@ export function ChatView({
   const draft = useDraft(chat.threadId);
   const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
+  const stopTurn = () =>
+    chat.stop().then((back) => {
+      // What the turn never read goes back into the box, before what is there.
+      if (back.length > 0)
+        draft.set((prev) => [...back, prev].filter(Boolean).join("\n"));
+    });
+  const voice = useVoiceChat({
+    threadId: chat.threadId,
+    running: chat.state.running || chat.state.queued,
+    onSend: (text, mode) => void chat.send(text, mode, [], true),
+    onStop: () => void stopTurn(),
+  });
   const everyone = useMentionBots();
   const askable = everyone.filter((b) => !b.gone && b.id !== bot.id);
   const { state } = chat;
@@ -383,6 +397,7 @@ export function ChatView({
               }
             />
           ) : null}
+          {!isGroup ? <VoiceBar voice={voice} /> : null}
           <Composer
             botName={bot.name}
             botId={bot.id}
@@ -394,16 +409,10 @@ export function ChatView({
             setText={draft.set}
             clearDraft={draft.clear}
             lastText={lastUserText(state.items, state.inherited)}
-            onSend={(t, m, f) => chat.send(t, m, f)}
-            onStop={() =>
-              chat.stop().then((back) => {
-                // What the turn never read goes back into the box, before what is there.
-                if (back.length > 0)
-                  draft.set((prev) =>
-                    [...back, prev].filter(Boolean).join("\n"),
-                  );
-              })
-            }
+            voiceActive={voice.active}
+            onToggleVoice={isGroup ? undefined : voice.toggle}
+            onSend={(t, m, f) => chat.send(t, m, f, voice.active)}
+            onStop={stopTurn}
           />
         </div>
       </div>
