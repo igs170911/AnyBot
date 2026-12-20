@@ -35,6 +35,7 @@ const CHAT: [EventDef; 7] = [
             opt("interjected", Bool),
             opt("asked_by", ASKED_BY),
             opt("canvas", CANVAS),
+            opt("voice", Bool),
         ],
     ),
     ev(
@@ -65,6 +66,7 @@ const CHAT: [EventDef; 7] = [
             f("now", Bool),
             opt("attachments", ATTACHMENTS),
             opt("canvas", CANVAS),
+            opt("voice", Bool),
         ],
     ),
     ev(

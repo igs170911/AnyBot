@@ -207,6 +207,12 @@ fn system_text(instructions: &str, replay: &Replay<'_>) -> String {
     if !instructions.trim().is_empty() {
         parts.push(instructions);
     }
+    if replay.voice {
+        parts.push(crate::words::VOICE_NOTE);
+        let memory = replay.memory.map(crate::words::memory_section);
+        parts.extend(memory.as_deref());
+        return parts.join("\n\n");
+    }
     parts.push(crate::words::WORK_RULES);
     parts.push(RENDER_NOTE);
     let skills = replay.skills.map(crate::words::skills_section);

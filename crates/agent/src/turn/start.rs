@@ -23,13 +23,15 @@ pub(crate) async fn run(
     let db = agent.db();
     let id = db.next_turn_id(thread.id).await?;
     let who = voice.map_or(thread.bot_id, |v| v.member.id);
-    let base = base_of(agent, thread, voice).await?;
-    let (skills, memory) = super::carry::sections(agent, thread, who, voice.is_some()).await?;
+    let voice_chat = voice.is_none() && super::carry::latest_is_voice(agent, thread).await?;
+    let base = base_of(agent, thread, voice, voice_chat).await?;
+    let (skills, memory) =
+        super::carry::sections(agent, thread, who, voice.is_some(), voice_chat).await?;
     let models = candidates(agent, db.get_bot_models(who).await?);
     let set = LoopSettings::load(db, agent.tuning(), who)
         .await
         .for_model(models.first().map(|m| m.model.as_str()));
-    let (tools, bots) = offered(agent, who, voice.is_some()).await?;
+    let (tools, bots) = offered(agent, who, voice.is_some() || voice_chat).await?;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let zone = anybot_tools::zone(db).await;
     let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
@@ -82,7 +84,7 @@ pub(crate) async fn run(
         goal,
         forced: Vec::new(),
         early: Default::default(),
-        mode: crate::goal::mode::mode_of(&replies.user, voice.is_some()),
+        mode: crate::goal::mode::mode_of(&replies.user, voice.is_some() || voice_chat),
         replies,
     };
     turn.reload().await?;
@@ -94,7 +96,12 @@ pub(crate) async fn run(
 }
 
 /// Whose instructions the turn starts from: the group member's or the Bot's.
-async fn base_of(agent: &Agent, thread: &Thread, voice: Option<&Voice>) -> Result<Base> {
+async fn base_of(
+    agent: &Agent,
+    thread: &Thread,
+    voice: Option<&Voice>,
+    voice_chat: bool,
+) -> Result<Base> {
     Ok(match voice {
         Some(v) => Base::Group {
             instructions: v.instructions(),
@@ -103,9 +110,7 @@ async fn base_of(agent: &Agent, thread: &Thread, voice: Option<&Voice>) -> Resul
         },
         None => {
             let bot = agent.db().get_bot(thread.bot_id).await?;
-            Base::Bot {
-                instructions: bot.map(|b| b.instructions).unwrap_or_default(),
-            }
+            Base::Bot(bot.map(|b| b.instructions).unwrap_or_default(), voice_chat)
         }
     })
 }

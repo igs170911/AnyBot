@@ -267,3 +267,19 @@ async fn a_message_beside_the_canvas_carries_the_workflow() {
     // a workflow that is gone is left out
     assert!(canvas.iter().skip(1).all(Value::is_null), "{canvas:?}");
 }
+
+#[tokio::test]
+async fn a_voice_message_stores_the_voice_flag_on_the_user_event() {
+    let mut c = login("chat_voice").await;
+    let b = bot(&mut c).await;
+    let t = opened(&mut c, b).await;
+    let url = format!("/api/threads/{t}/messages");
+    let body = json!({"client_id": "v1", "text": "哈囉", "voice": true});
+    assert_eq!(c.post(&url, body).await.status, StatusCode::OK);
+    let users =
+        c.db.thread_events_of_kind(t, "chat.user", 0, u64::MAX)
+            .await
+            .unwrap();
+    let v: Value = serde_json::from_str(&users[0].data.body).unwrap();
+    assert_eq!(v["voice"], json!(true));
+}

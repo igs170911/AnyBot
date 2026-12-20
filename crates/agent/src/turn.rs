@@ -122,9 +122,7 @@ pub(crate) struct Outcome {
 
 /// What the messages are built from again whenever the conversation changes.
 enum Base {
-    Bot {
-        instructions: String,
-    },
+    Bot(String, bool),
     Group {
         instructions: String,
         me: i64,

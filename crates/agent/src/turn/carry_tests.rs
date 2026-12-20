@@ -149,3 +149,71 @@ async fn a_message_sent_while_the_bot_works_brings_memory_and_shows_it() {
             .text_joined();
     assert!(last.contains("〔舊事2〕"), "{last}");
 }
+
+#[tokio::test]
+async fn voice_chat_keeps_memory_but_omits_tools_skills_and_render_note() {
+    struct FakeWithSkills;
+    impl PromptContext for FakeWithSkills {
+        fn skills_index(&self, _bot: i64) -> BoxFuture<'_, String> {
+            Box::pin(async { "- deploy: deploy service".to_owned() })
+        }
+        fn memory_pinned(&self, _bot: i64) -> BoxFuture<'_, String> {
+            Box::pin(async { "〔關於你〕名字叫小明".to_owned() })
+        }
+        fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Carried> {
+            Box::pin(async {
+                Carried {
+                    text: "〔偏好〕喜歡簡短回答".to_owned(),
+                    items: vec![json!({ "note_id": 9, "title": "偏好", "place": 1 })],
+                }
+            })
+        }
+    }
+
+    let gw = Scripted::new(|_| Reply::text("你好，小明！"));
+    let mut tb = Toolbox::empty().with_gate(Arc::new(anybot_tools::test_support::AllowAll));
+    tb.register(Probe::new("look", |_| anybot_tools::ToolOutput::ok("ok")));
+    let (db, agent, bot, thread) =
+        build_with("carry-voice", 1, gw.clone(), tb, Arc::new(FakeWithSkills)).await;
+    let l = L {
+        db,
+        agent,
+        bot,
+        thread,
+        gw,
+    };
+    l.agent
+        .send_chat(
+            l.thread,
+            "v1".into(),
+            "嗨，你記得我嗎".into(),
+            crate::SendMode::Queue,
+            crate::SendOpts {
+                voice: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    l.wait("turn.ended", 1).await;
+
+    let steps = l.gw.steps();
+    assert_eq!(steps.len(), 1);
+    assert!(
+        steps[0].tools.is_empty(),
+        "voice turn must not offer tools: {:?}",
+        steps[0].tools
+    );
+    let sys = steps[0]
+        .messages
+        .iter()
+        .find(|m| m.role == Role::System)
+        .map(|m| m.text_joined())
+        .unwrap_or_default();
+    assert!(sys.contains("〔關於你〕名字叫小明"), "{sys}");
+    assert!(sys.contains(crate::words::VOICE_NOTE), "{sys}");
+    assert!(!sys.contains("deploy service"), "{sys}");
+    assert!(!sys.contains(crate::prompt::RENDER_NOTE), "{sys}");
+    let user_msg = all_text(&steps[0], Role::User);
+    assert!(user_msg.contains("〔偏好〕喜歡簡短回答"), "{user_msg}");
+}

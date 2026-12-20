@@ -3,6 +3,8 @@
 //! is not translated through the catalog (`scripts/check-i18n.mjs` skips it).
 
 pub const STOPPED: &str = "已停止";
+/// Compact spoken-reply guidance used only for live voice chat turns (keeps memory, omits tools).
+pub const VOICE_NOTE: &str = "【即時語音聊天】使用者正與你語音對話。請用自然口語、簡短清晰的句子直接回答，方便語音即時朗讀；避免 Markdown 表格、程式碼區塊、條列符號、網址或互動元件。";
 pub const BAD_JSON: &str = "參數不是合法的 JSON，請重新呼叫";
 pub const NOT_REPORTED: &str = "代理沒有回報這個動作的結果，不知道它是否完成";
 pub fn no_such_tool(name: &str) -> String {
