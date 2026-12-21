@@ -8,6 +8,9 @@ use crate::Caps;
 /// The `kind` of a [`Msg::Stream`] that carries the output so far of a command.
 pub const PROGRESS: &str = "progress";
 
+/// The `kind` of a [`Msg::Stream`] that forwards a background job event (`job.started` or `job.ended`) from a hand to the host.
+pub const JOB_EVENT: &str = "job";
+
 /// The `id` of the [`Msg::Stream`] frames of a tab being watched (followed by a colon and the conversation).
 pub const LIVE_STREAM: &str = "live";
 /// The first byte of a binary frame that carries one H.264 access unit of the screen's video.

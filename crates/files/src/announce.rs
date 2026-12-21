@@ -35,14 +35,10 @@ async fn mask(vault: Option<&Vault>, db: &Db, text: &str) -> String {
     }
 }
 
-/// Write `job.started` now and `job.ended` once the command ends.
+/// Write `job.started` before returning, then spawn a watcher to write `job.ended` once the command ends.
 /// Takes only `vault` (not `Files`) so the detached watcher never keeps `Jobs` alive past drop.
-pub(crate) fn background(vault: Option<Vault>, job: &Arc<Job>, ctx: &ToolContext) {
+pub(crate) async fn background(vault: Option<Vault>, job: &Arc<Job>, ctx: &ToolContext) {
     let (db, bot, thread, job) = (ctx.db.clone(), ctx.bot_id, ctx.thread_id, job.clone());
-    tokio::spawn(async move { watch(vault, db, bot, thread, job).await });
-}
-
-async fn watch(vault: Option<Vault>, db: Db, bot: i64, thread: i64, job: Arc<Job>) {
     let interactive = matches!(job.screen, Screen::Pty(_));
     let started = json!({
         "id": job.id,
@@ -53,6 +49,17 @@ async fn watch(vault: Option<Vault>, db: Db, bot: i64, thread: i64, job: Arc<Job
         .append(event(bot, thread, "job.started", &started))
         .await
         .ok();
+    tokio::spawn(async move { watch_end(vault, db, bot, thread, job, seq).await });
+}
+
+async fn watch_end(
+    vault: Option<Vault>,
+    db: Db,
+    bot: i64,
+    thread: i64,
+    job: Arc<Job>,
+    seq: Option<u64>,
+) {
     let mut exit = job.exit.clone();
     let code = match exit.wait_for(Option::is_some).await {
         Ok(c) => c.unwrap_or(-1),
@@ -73,4 +80,17 @@ async fn watch(vault: Option<Vault>, db: Db, bot: i64, thread: i64, job: Arc<Job
         body["tail"] = json!(trimmed);
     }
     let _ = db.append(event(bot, thread, "job.ended", &body)).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tail_chars;
+
+    #[test]
+    fn tail_chars_keeps_the_last_n_unicode_characters() {
+        assert_eq!(tail_chars("abc", 10), "abc");
+        assert_eq!(tail_chars("abcdef", 3), "def");
+        assert_eq!(tail_chars("音檔產生完成！", 3), "完成！");
+        assert_eq!(tail_chars("", 5), "");
+    }
 }

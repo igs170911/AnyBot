@@ -201,3 +201,78 @@ async fn a_hand_comes_back_after_the_host_restarts_with_growing_waits() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }
+
+// INV-job-1
+#[tokio::test]
+async fn remote_background_job_events_are_forwarded_to_host_with_remapped_started_seq() {
+    let bg = Fake::tool("bg_job", |_args, ctx| {
+        Box::pin(async move {
+            let mut started = anybot_store::NewEvent::new(
+                "job.started",
+                "bot",
+                json!({"id": 42, "command": "tts.py", "interactive": false}).to_string(),
+            );
+            started.bot_id = Some(ctx.bot_id);
+            started.thread_id = Some(ctx.thread_id);
+            let hand_seq = ctx.db.append(started).await.unwrap();
+            let (db, bot, thread) = (ctx.db.clone(), ctx.bot_id, ctx.thread_id);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(80)).await;
+                let mut ended = anybot_store::NewEvent::new(
+                    "job.ended",
+                    "bot",
+                    json!({
+                        "id": 42,
+                        "command": "tts.py",
+                        "exit": 0,
+                        "secs": 12,
+                        "by": null,
+                        "started_seq": hand_seq,
+                        "tail": "rendered voice.wav"
+                    })
+                    .to_string(),
+                );
+                ended.bot_id = Some(bot);
+                ended.thread_id = Some(thread);
+                let _ = db.append(ended).await;
+            });
+            ToolOutput::ok("moved to background")
+        })
+    });
+    let c = connected("call-remote-jobs", Timing::default(), || vec![bg]).await;
+    let out = call(&c, "bg_job", json!({}), "c1").await;
+    assert!(!out.is_error, "{}", out.text);
+
+    // By the time call() returns, job.started must already be in the host DB.
+    let started = c
+        .rig
+        .db
+        .thread_events_of_kind(c.thread, "job.started", 0, u64::MAX)
+        .await
+        .unwrap();
+    assert_eq!(started.len(), 1, "expected host job.started immediately");
+    let host_started_seq = started[0].seq;
+
+    // Wait for job.ended to arrive from the hand.
+    let mut ended = Vec::new();
+    for _ in 0..40 {
+        ended = c
+            .rig
+            .db
+            .thread_events_of_kind(c.thread, "job.ended", 0, u64::MAX)
+            .await
+            .unwrap();
+        if !ended.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(ended.len(), 1, "host never received remote job.ended");
+    let body: serde_json::Value = serde_json::from_str(&ended[0].data.body).unwrap();
+    assert_eq!(
+        body["started_seq"].as_u64(),
+        Some(host_started_seq),
+        "started_seq must be remapped to the host's job.started seq"
+    );
+    assert_eq!(body["tail"].as_str(), Some("rendered voice.wav"));
+}

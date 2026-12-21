@@ -235,7 +235,7 @@ impl Agent {
     }
 
     /// Start, once, the task that watches for background commands ending.
-    pub(crate) fn watch_jobs(&self) {
+    pub fn watch_jobs(&self) {
         let Ok(handle) = tokio::runtime::Handle::try_current() else {
             return;
         };
