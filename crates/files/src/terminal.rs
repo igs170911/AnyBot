@@ -49,10 +49,11 @@ async fn terminal(files: Files, args: Value, mut ctx: ToolContext) -> ToolOutput
     let Some(job) = files.jobs.get(ctx.bot_id, id) else {
         return ToolOutput::error(words::no_job(id));
     };
-    let wait = args
+    let explicit_wait = args
         .get("wait")
         .and_then(Value::as_u64)
-        .map_or(DEFAULT_WAIT_S, |s| s.clamp(1, MAX_WAIT_S));
+        .map(|s| s.clamp(1, MAX_WAIT_S));
+    let wait = explicit_wait.unwrap_or(DEFAULT_WAIT_S);
     let typed = match action {
         "type" => type_text(&job, arg_str(&args, "text").unwrap_or_default()),
         "key" => press(&job, arg_str(&args, "key").unwrap_or_default()),
@@ -62,7 +63,15 @@ async fn terminal(files: Files, args: Value, mut ctx: ToolContext) -> ToolOutput
     if let Err(e) = typed {
         return ToolOutput::error(e);
     }
-    if action != "screen" && settle(&job, &mut ctx, Duration::from_secs(wait)).await {
+    let stopped = if action == "screen" {
+        match explicit_wait {
+            Some(secs) => wait_for_change_or_end(&job, &mut ctx, Duration::from_secs(secs)).await,
+            None => false,
+        }
+    } else {
+        settle(&job, &mut ctx, Duration::from_secs(wait)).await
+    };
+    if stopped {
         return ToolOutput::error(words::STOPPED);
     }
     let text = files.mask(&ctx.db, &job.text()).await;
@@ -176,6 +185,30 @@ pub async fn settle(job: &Job, ctx: &mut ToolContext, max: Duration) -> bool {
             since = tokio::time::Instant::now();
         } else if since.elapsed() >= QUIET {
             return false;
+        }
+    }
+}
+
+/// Wait for a background command to either finish or produce new output (and let
+/// that burst settle), up to `max`. `true` when the user pressed stop meanwhile.
+pub async fn wait_for_change_or_end(job: &Job, ctx: &mut ToolContext, max: Duration) -> bool {
+    let end = tokio::time::Instant::now() + max;
+    let start = job.text();
+    let mut exit = job.exit.clone();
+    loop {
+        if job.exit_code().is_some() || tokio::time::Instant::now() >= end {
+            return false;
+        }
+        if job.text() != start {
+            let left = end.saturating_duration_since(tokio::time::Instant::now());
+            return settle(job, ctx, left).await;
+        }
+        let step = Duration::from_millis(50)
+            .min(end.saturating_duration_since(tokio::time::Instant::now()));
+        tokio::select! {
+            _ = exit.wait_for(Option::is_some) => return false,
+            () = tokio::time::sleep(step) => {}
+            () = ctx.cancelled() => return true,
         }
     }
 }

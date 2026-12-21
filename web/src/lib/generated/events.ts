@@ -59,9 +59,9 @@ export type ToolProgressBody = { id: string; text: string; detail?: unknown | nu
 /** `tool.finished` (v1): a tool's result, as the model got it */
 export type ToolFinishedBody = { id: string; name: string; outcome: "done" | "failed" | "denied" | "stopped" | "unknown"; text: string; duration_ms: number; detail?: unknown | null; cancelled?: boolean | null; truncated?: boolean | null; progress?: unknown | null; error_kind?: string | null };
 /** `job.started` (v1): a command went on in the background */
-export type JobStartedBody = { id: number; command: string };
+export type JobStartedBody = { id: number; command: string; interactive?: boolean | null };
 /** `job.ended` (v1): a background command ended */
-export type JobEndedBody = { id: number; command: string; exit: number; secs: number; by: string | null; started_seq: number | null };
+export type JobEndedBody = { id: number; command: string; exit: number; secs: number; by: string | null; started_seq: number | null; tail?: string | null };
 /** `loop.paused` (v1): the turn waits at a card: step limit, stuck, or a question to the person */
 export type LoopPausedBody = { kind: "limit" | "stuck" | "ask"; steps?: number | null; limit?: number | null; reason?: string | null; summary?: string | null; tried?: string | null; why?: string | null; methods?: string[] | null; need?: string | null; id?: string | null; question?: string | null; choices?: string[] | null; deadline_ms?: number | null; show?: string | null };
 /** `loop.resolved` (v1): the card was answered */

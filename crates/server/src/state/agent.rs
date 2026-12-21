@@ -147,6 +147,7 @@ pub(super) fn make_agent(
             Arc::new(hold.clone()),
             Arc::new(learner),
         ])));
+    agent.watch_jobs();
     // a workflow's cards are turns of this same agent (FR-wf-5)
     let hands = crate::flow_hands::AgentHands {
         db: db.clone(),

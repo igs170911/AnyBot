@@ -169,7 +169,9 @@ pub const AUTOMATION_DENIED: &str = "macOS blocked this: the user has not allowe
 /// A command tried to open a window inside the sandbox: point the model at the computer tool.
 pub const NO_WINDOW: &str = "A desktop program cannot open a window from the shell (it runs in a sandbox with no display). To show an app or a file to the user, use the computer tool's open_app (pass the file path as `file` to open a file); use the shell only for commands without a window.";
 pub fn moved_to_background(id: u32, secs: u64) -> String {
-    format!("已移到背景 #{id}（{secs} 秒還沒結束）。用 terminal 加編號 {id} 查進度。目前的輸出：")
+    format!(
+        "已移到背景 #{id}（{secs} 秒還沒結束）。指令結束時系統會自動喚醒你繼續處理並回報；也可用 terminal 加編號 {id}（可帶 wait 等輸出或結束）查進度。目前的輸出："
+    )
 }
 pub fn background_full(max: usize) -> String {
     format!("背景指令已滿（{max} 個），先停掉用不到的")
@@ -181,7 +183,9 @@ pub fn no_job(id: u32) -> String {
     format!("沒有背景指令 #{id}")
 }
 pub fn terminal_opened(id: u32) -> String {
-    format!("終端機 #{id} 開著。用 terminal 加編號 {id} 看畫面、打字或按鍵。目前的畫面：")
+    format!(
+        "終端機 #{id} 開著。用 terminal 加編號 {id} 看畫面、打字或按鍵（注意：互動終端機本身不會自己結束，長時任務若不需互動請改用一般 shell 執行，結束才會自動喚醒你；若留在互動終端機跑，請等到完成再結束回覆）。目前的畫面："
+    )
 }
 pub fn still_running(id: u32) -> String {
     format!("（#{id} 還在跑）")

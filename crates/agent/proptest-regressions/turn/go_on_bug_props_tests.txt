@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 95b808bb2b8450bf821818fcb93a4916106e711483cd26ed2d23ef914582a507 # shrinks to pre = "", word = "接著", post = ""
+cc c97a34ffdd0deb92177b984e9f9eba750dee2f19f51a375031b0157a2fcdaeda # shrinks to pre = "", cue = "產完", mid = "我", notify = "再通知你"
