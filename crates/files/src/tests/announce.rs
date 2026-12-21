@@ -29,16 +29,62 @@ async fn ended(r: &Rig, n: usize) -> Vec<Value> {
 #[tokio::test]
 async fn a_background_command_writes_when_it_starts_and_ends() {
     let r = rig("announce-end").await;
-    let cmd = "sleep 1.5; exit 3";
+    let cmd = "sleep 1.5; echo audio_ready=/tmp/out.wav; exit 3";
     r.call("shell", json!({ "command": cmd, "timeout": 1 }))
         .await;
     let ended = ended(&r, 1).await;
     let started = bodies(&r, "job.started").await;
     assert_eq!(started[0]["id"], 1);
     assert_eq!(started[0]["command"], cmd);
+    assert_eq!(started[0]["interactive"], false);
     assert_eq!(ended[0]["exit"], 3);
     assert!(ended[0]["by"].is_null());
     assert!(ended[0]["started_seq"].is_u64());
+    assert!(
+        ended[0]["tail"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("audio_ready=/tmp/out.wav"),
+        "{:?}",
+        ended[0]
+    );
+}
+
+#[tokio::test]
+async fn an_interactive_terminal_marks_interactive_and_job_ended_masks_secrets() {
+    let r = rig("announce-pty-mask").await;
+    let secret = "super-secret-audio-token-98765";
+    r.vault
+        .add_secret(
+            &r.db,
+            anybot_store::NewSecret {
+                kind: anybot_store::Kind::CommandKey,
+                name: "audio_key".into(),
+                env_name: Some("AUDIO_KEY".into()),
+                hint: String::new(),
+                bots: vec![r.bot],
+                value: secret.into(),
+            },
+        )
+        .await
+        .unwrap();
+    r.call(
+        "shell",
+        json!({
+            "command": "echo ready; sleep 1.2; echo done-{{secret:audio_key}}",
+            "interactive": true,
+        }),
+    )
+    .await;
+    let ended = ended(&r, 1).await;
+    let started = bodies(&r, "job.started").await;
+    assert_eq!(started[0]["interactive"], true);
+    let tail = ended[0]["tail"].as_str().unwrap_or_default();
+    assert!(tail.contains("done-"), "{tail}");
+    assert!(
+        !tail.contains(secret) && tail.contains("●●●"),
+        "secret leaked in job.ended tail: {tail}"
+    );
 }
 
 #[tokio::test]

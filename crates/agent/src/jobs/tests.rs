@@ -5,7 +5,7 @@ use std::time::Duration;
 use anybot_store::Event;
 use serde_json::{Value, json};
 
-use super::{notice, unended};
+use super::{has_auto_wake_job, notice, unended};
 use crate::test_support::ev;
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
@@ -79,26 +79,85 @@ fn commands_of_an_earlier_run_of_anybot_are_not_running() {
     assert_eq!(unended(&events, 50, false).len(), 2);
 }
 
+// INV-job-1
+#[test]
+fn interactive_terminals_do_not_count_as_auto_wake_jobs() {
+    let pty = at(
+        1,
+        100,
+        "job.started",
+        &json!({ "id": 1, "command": "ssh gpu", "interactive": true }),
+    );
+    let pipe = at(
+        2,
+        100,
+        "job.started",
+        &json!({ "id": 2, "command": "ssh gpu 'python gen.py'", "interactive": false }),
+    );
+    assert!(!has_auto_wake_job(std::slice::from_ref(&pty), 0));
+    assert!(has_auto_wake_job(&[pty, pipe], 0));
+}
+
+#[test]
+fn a_job_ended_tail_is_carried_into_the_notice() {
+    let events = vec![
+        started(1, 1, "ssh gpu 'python gen.py'"),
+        at(
+            2,
+            200,
+            "job.ended",
+            &json!({
+                "id": 1,
+                "command": "ssh gpu 'python gen.py'",
+                "exit": 0,
+                "secs": 95,
+                "by": null,
+                "started_seq": 1,
+                "tail": "saved /tmp/voice.wav",
+            }),
+        ),
+    ];
+    let n = notice(&events, 0).unwrap();
+    assert!(
+        n.text.contains("最後輸出：\nsaved /tmp/voice.wav"),
+        "{}",
+        n.text
+    );
+}
+
 /// Write what the files tools write for background command `id`.
 async fn job_ends(l: &L, id: u64) {
     let mut s = ev(
         l.thread,
         None,
         "job.started",
-        &json!({ "id": id, "command": "make" }),
+        &json!({ "id": id, "command": "make", "interactive": false }),
     );
     s.bot_id = Some(l.bot);
     let seq = l.db.append(s).await.unwrap();
-    let b = json!({ "id": id, "command": "make", "exit": 0, "secs": 3, "by": null, "started_seq": seq });
+    let b = json!({
+        "id": id,
+        "command": "make",
+        "exit": 0,
+        "secs": 3,
+        "by": null,
+        "started_seq": seq,
+        "tail": "built target/out.wav",
+    });
     let mut e = ev(l.thread, None, "job.ended", &b);
     e.bot_id = Some(l.bot);
     l.db.append(e).await.unwrap();
 }
 
+// INV-job-1
 #[tokio::test]
 async fn an_idle_bot_is_woken_when_its_background_command_ends() {
     let rule = |r: &Request| {
-        if all_text(r, Role::User).contains("背景指令 #1 結束") {
+        let user = all_text(r, Role::User);
+        if user.contains("背景指令 #1 結束")
+            && user.contains("built target/out.wav")
+            && user.contains("背景指令已經結束")
+        {
             Reply::text("make 做完了")
         } else {
             Reply::text("好")

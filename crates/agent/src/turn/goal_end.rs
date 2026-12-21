@@ -79,10 +79,11 @@ impl Turn<'_> {
         if self.mode == Mode::Check {
             return self.judge(Target::Check(text)).await;
         }
-        if self.go_on < MAX_GO_ON
-            && let Some(said) = unfinished(notes.as_deref(), &self.step_text)
-        {
-            return self.say_go_on(said).await;
+        if self.go_on < MAX_GO_ON {
+            let has_auto_job = self.agent.has_auto_wake_job(self.thread.id).await?;
+            if let Some(said) = unfinished(notes.as_deref(), &self.step_text, has_auto_job) {
+                return self.say_go_on(said).await;
+            }
         }
         if self.go_on < MAX_GO_ON
             && self.goal.bail_pivots < MAX_BAIL_PIVOT

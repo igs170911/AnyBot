@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 
 use anybot_core::SandboxRules;
@@ -47,6 +48,7 @@ pub struct Hand {
     check: SessionCheck,
     asker: Asker,
     rules: Arc<HandRules>,
+    job_cursor: Arc<AtomicU64>,
     timing: Timing,
     dir: std::path::PathBuf,
 }
@@ -97,6 +99,7 @@ impl Hand {
             check,
             asker,
             rules,
+            job_cursor: Arc::new(AtomicU64::new(crate::progress::UNSET_CURSOR)),
             timing,
             dir,
         }
@@ -258,11 +261,12 @@ impl Hand {
         let mut watching = crate::live::Watching::default();
         let media = link.media_tx.clone();
         let from = self.db.tail_seq().await.unwrap_or(0);
-        running.spawn(crate::progress::forward(
+        running.spawn(crate::progress::forward_from(
             self.db.clone(),
             self.asker.clone(),
             out_tx.clone(),
             from,
+            self.job_cursor.clone(),
         ));
         let mut cancels: HashMap<String, watch::Sender<bool>> = HashMap::new();
         let mut tick = tokio::time::interval(self.timing.beat);

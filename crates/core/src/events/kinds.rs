@@ -302,7 +302,7 @@ const TOOL: [EventDef; 7] = [
     ev(
         "job.started",
         "a command went on in the background",
-        &[f("id", Int), f("command", Str)],
+        &[f("id", Int), f("command", Str), opt("interactive", Bool)],
     ),
     ev(
         "job.ended",
@@ -314,6 +314,7 @@ const TOOL: [EventDef; 7] = [
             f("secs", Int),
             null("by", Str),
             null("started_seq", Int),
+            opt("tail", Str),
         ],
     ),
 ];

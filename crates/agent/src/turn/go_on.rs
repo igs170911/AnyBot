@@ -6,6 +6,27 @@
 pub(super) const MAX_GO_ON: u32 = anybot_core::limits::TURN_MAX_GO_ON;
 /// Answers longer than this are a report, not a sentence about the next step.
 const SHORT: usize = 240;
+/// Answers longer than this are a full report, not a short "I'll tell you when it's done" hand-off.
+const DEFERRED_SHORT: usize = 400;
+
+/// English deferred report-back phrases (case-insensitive).
+const DEFERRED_EN: &[&str] = &[
+    "let you know when",
+    "let you know once",
+    "notify you when",
+    "notify you once",
+    "tell you when it",
+    "tell you once",
+    "report back when",
+    "report back once",
+    "update you when",
+    "update you once",
+    "ping you when",
+    "get back to you when",
+    "get back to you once",
+    "send it to you once",
+    "send it over once",
+];
 
 /// The open items of the notes (`- [ ] …`), at most `n`.
 fn open_items(notes: &str, n: usize) -> Vec<&str> {
@@ -29,14 +50,71 @@ pub(super) fn open_goal(notes: Option<&str>) -> Option<String> {
         .map(|g| g.text)
 }
 
+/// Whether one sentence says "once it finishes, I'll tell/notify/send you" (not past-tense "already done").
+fn sentence_promises_later(sentence: &str) -> bool {
+    use crate::goal_words::{
+        DEFERRED_ALREADY, DEFERRED_ALREADY_SHORT, DEFERRED_COMPLETE, DEFERRED_NOTIFY,
+    };
+    for cue in DEFERRED_COMPLETE {
+        let Some(pos) = sentence.find(cue) else {
+            continue;
+        };
+        let clause_before = sentence[..pos]
+            .rsplit(['\u{ff0c}', ',', '\u{3001}'])
+            .next()
+            .unwrap_or_default()
+            .trim();
+        if clause_before.contains(DEFERRED_ALREADY)
+            || clause_before.ends_with(DEFERRED_ALREADY_SHORT)
+        {
+            continue;
+        }
+        let after = &sentence[pos + cue.len()..];
+        let matched = DEFERRED_NOTIFY.iter().any(|n| {
+            after.find(n).is_some_and(|j| {
+                let between = &after[..j];
+                between.chars().count() <= 12 && !between.contains(DEFERRED_ALREADY)
+            })
+        });
+        if matched {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `said` promises to report back later when a running task finishes.
+pub(super) fn deferred_promise(said: &str) -> bool {
+    let said = said.trim();
+    if said.is_empty()
+        || said.ends_with('\u{ff1f}')
+        || said.ends_with('?')
+        || said.chars().count() > DEFERRED_SHORT
+    {
+        return false;
+    }
+    let lower = said.to_lowercase();
+    if DEFERRED_EN.iter().any(|p| lower.contains(p)) {
+        return true;
+    }
+    said.split([
+        '\u{3002}', '\u{ff01}', '!', '\u{ff1f}', '?', '\n', '\u{ff1b}', ';',
+    ])
+    .any(sentence_promises_later)
+}
+
 /// The hint that sends the model on, when its answer `said` is not the end of the work.
-pub(super) fn unfinished(notes: Option<&str>, said: &str) -> Option<String> {
+/// `has_auto_job` is true when a non-interactive background command is still running and will auto-wake the Bot on exit.
+pub(super) fn unfinished(notes: Option<&str>, said: &str, has_auto_job: bool) -> Option<String> {
     let open = notes.map(|n| open_items(n, 5)).unwrap_or_default();
     if !open.is_empty() {
         return Some(crate::words::go_on_open(&open));
     }
+    if deferred_promise(said) {
+        return (!has_auto_job).then(|| crate::goal_words::GO_ON_DEFERRED_NO_JOB.to_owned());
+    }
     let said = said.trim();
-    let asks = said.ends_with('？') || said.ends_with('?');
+    let asks = said.ends_with('\u{ff1f}') || said.ends_with('?');
     let next =
         said.chars().count() <= SHORT && crate::words::NEXT_STEP.iter().any(|w| said.contains(w));
     (next && !asks).then(|| crate::words::GO_ON_NEXT.to_owned())
