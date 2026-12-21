@@ -9,7 +9,7 @@ mod result;
 #[cfg(test)]
 mod tests;
 
-use anybot_agent::{SendMode, SendOutcome, ThreadState};
+use anybot_agent::{SendMode, SendOpts, SendOutcome, ThreadState};
 use anybot_store::{Device, Thread};
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
@@ -140,6 +140,9 @@ struct SendBody {
     /// The workflow open on the canvas beside the chat (FR-wf-22).
     #[serde(default)]
     canvas: Option<i64>,
+    /// Sent from live voice chat (keeps memory, omits tools and heavy visual markup).
+    #[serde(default)]
+    voice: bool,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -199,7 +202,17 @@ async fn send(
     };
     let out = state
         .agent()
-        .send_beside(id, body.client_id, body.text, mode, files, canvas)
+        .send_chat(
+            id,
+            body.client_id,
+            body.text,
+            mode,
+            SendOpts {
+                files,
+                canvas,
+                voice: body.voice,
+            },
+        )
         .await
         .map_err(map)?;
     Ok(Json(outcome_view(out)))

@@ -1,7 +1,7 @@
 // Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
 
 /** `chat.user` (v1): a message of the person; starts a task */
-export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null; canvas?: { id: number; name: string } | null };
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null; canvas?: { id: number; name: string } | null; voice?: boolean | null };
 /** `chat.imported` (v1): a message brought from the old version (wiki 22): who wrote it, its words, its own time and the tools a reply used, one line each */
 export type ChatImportedBody = { role: "user" | "bot"; text: string; at: number; tools?: string[] | null };
 /** `chat.notice` (v1): a line of the chat itself */
@@ -9,7 +9,7 @@ export type ChatNoticeBody = { text: string };
 /** `chat.reaction` (v1): an emoji put on or taken off an answer (the person's) or a message of the person (the Bot's, actor bot) */
 export type ChatReactionBody = { target_seq: number; emoji: string; on: boolean };
 /** `interject.queued` (v1): a message waiting for the running turn */
-export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; canvas?: { id: number; name: string } | null };
+export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; canvas?: { id: number; name: string } | null; voice?: boolean | null };
 /** `interject.cancelled` (v1): a waiting message was taken back */
 export type InterjectCancelledBody = { queue_seq: number; returned?: boolean | null };
 /** `interject.promoted` (v1): a waiting message goes in now */

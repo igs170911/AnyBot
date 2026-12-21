@@ -6,23 +6,41 @@ use serde_json::{Value, json};
 use crate::agent::Agent;
 use crate::error::Result;
 
+/// Whether the latest user message in `thread` came from live voice chat.
+pub(super) async fn latest_is_voice(agent: &Agent, thread: &Thread) -> Result<bool> {
+    let said = agent
+        .db()
+        .thread_events_of_kind(thread.id, "chat.user", 0, u64::MAX)
+        .await?;
+    Ok(said.last().is_some_and(|e| {
+        serde_json::from_str::<Value>(&e.data.body)
+            .ok()
+            .and_then(|v| v.get("voice")?.as_bool())
+            == Some(true)
+    }))
+}
+
 /// The skill list (③) and the always-there memory (④) of the prompt; a group member has neither yet.
+/// A voice chat turn keeps memory while omitting skills for low-latency spoken replies.
 /// Memory is looked up for the message that starts the turn first.
 pub(super) async fn sections(
     agent: &Agent,
     thread: &Thread,
     who: i64,
     group: bool,
+    voice_chat: bool,
 ) -> Result<(String, String)> {
     if group {
         return Ok((String::new(), String::new()));
     }
     carry(agent, thread, who).await?;
     let context = agent.context();
-    Ok((
-        context.skills_index(who).await,
-        context.memory_pinned(who).await,
-    ))
+    let skills = if voice_chat {
+        String::new()
+    } else {
+        context.skills_index(who).await
+    };
+    Ok((skills, context.memory_pinned(who).await))
 }
 
 /// Look in memory for the latest message of the thread, unless that was done

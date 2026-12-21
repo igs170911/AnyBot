@@ -33,6 +33,7 @@ impl Turn<'_> {
         files: &Files,
     ) -> Vec<Message> {
         let model = self.model().map(|m| m.model.clone());
+        let voice = matches!(self.base, Base::Bot(_, true));
         let replay = Replay {
             model: model.as_deref(),
             dated: Some(self.zone),
@@ -40,6 +41,7 @@ impl Turn<'_> {
             skills: Some(&self.skills),
             memory: Some(&self.memory),
             bots: Some(&self.bots),
+            voice,
         };
         match &self.base {
             Base::Group {
@@ -50,7 +52,7 @@ impl Turn<'_> {
                 let view = GroupView { me: *me, names };
                 build_group_messages(instructions, history, &view, files, replay)
             }
-            Base::Bot { instructions } => build_messages_with(instructions, history, files, replay),
+            Base::Bot(instructions, _) => build_messages_with(instructions, history, files, replay),
         }
     }
 }

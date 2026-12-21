@@ -113,6 +113,7 @@ export function useChat(botId: number, threadId?: number) {
         m.mode,
         (m.files ?? []).map((f) => f.id),
         canvasBeside(),
+        Boolean(m.voice),
       );
       setState((s) => markSent(s, m.clientId));
     } catch {
@@ -123,8 +124,16 @@ export function useChat(botId: number, threadId?: number) {
     text: string,
     mode: "queue" | "now",
     files: AttachmentInfo[] = [],
+    voice = false,
   ) => {
-    const m = { clientId: freshId(), text, mode, failed: false, files };
+    const m: PendingMessage = {
+      clientId: freshId(),
+      text,
+      mode,
+      failed: false,
+      files,
+      voice,
+    };
     setState((s) => addPending(s, m));
     // Sent while the thread is still loading: it goes out as soon as it is ready.
     if (!thread) {

@@ -17,6 +17,8 @@ export type PendingMessage = {
   sent?: boolean;
   /** Files sent with it. */
   files?: AttachmentInfo[];
+  /** Live voice chat message (keeps memory, skips tools). */
+  voice?: boolean;
 };
 
 /** The small line under a message that is not in the chat yet. */

@@ -409,6 +409,9 @@ impl Turn<'_> {
             if let Some(c) = &q.canvas {
                 body["canvas"] = c.clone();
             }
+            if q.voice {
+                body["voice"] = json!(true);
+            }
             let e: NewEvent = thread_event(self.thread, "chat.user", &body);
             let seq = db.append(e).await?;
             said.push(crate::words::interjected(&q.text));

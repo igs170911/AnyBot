@@ -40,7 +40,7 @@ pub use ask::GatewayAsk;
 pub use control::{ContextInfo, RESUME_WITHIN_MS};
 pub use error::{Error, Result};
 pub use gateway::Gateway;
-pub use interject::{SendMode, SendOutcome};
+pub use interject::{SendMode, SendOpts, SendOutcome};
 pub use manage::{ForkInfo, ThreadSummary};
 pub use projection::{
     AskedBy, Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError, project,

@@ -264,4 +264,31 @@ export const chat: Messages["chat"] = {
     skipHeading: "Out of scope",
     stepsHeading: "Steps",
   },
+  voice: {
+    open: "Voice chat",
+    close: "End voice",
+    title: "Live voice chat",
+    listening: "Listening",
+    thinking: "Thinking",
+    speaking: "Speaking",
+    paused: "Paused",
+    hintListen: "Speak naturally; pause to send",
+    hintSpeak: "Speaking — press Space or Interrupt to cut in",
+    hintTextOnly: "Type to chat while replies speak aloud",
+    interrupt: "Interrupt",
+    sendNow: "Send now",
+    pauseMic: "Pause mic",
+    resumeMic: "Resume mic",
+    mute: "Mute voice",
+    unmute: "Unmute voice",
+    bargeIn: "Hands-free interrupt",
+    needHttps:
+      "Microphone requires HTTPS on LAN. Enable HTTPS in System settings; you can still type and hear replies.",
+    openHttps: "Connection settings",
+    unsupported:
+      "This browser lacks native speech recognition; you can still type and hear replies.",
+    micDenied:
+      "Microphone permission denied. Allow access in your browser and try again.",
+    noTts: "Speech output is not supported in this browser",
+  },
 };

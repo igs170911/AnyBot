@@ -26,6 +26,8 @@ pub struct Replay<'a> {
     pub memory: Option<&'a str>,
     /// The Bots this one may ask for help (`name: description`, one per line); `None` or empty adds nothing.
     pub bots: Option<&'a str>,
+    /// Live voice chat turn: keep memory, omit tools/skills and heavy visual formatting.
+    pub voice: bool,
 }
 
 /// Results longer than this are collapsed once they are old.

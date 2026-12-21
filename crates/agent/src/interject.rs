@@ -21,6 +21,17 @@ pub enum SendMode {
     Now,
 }
 
+/// Extra context attached to a sent user message.
+#[derive(Debug, Default, Clone)]
+pub struct SendOpts {
+    /// Files (`{id, name, bytes, image, mime}` each, already stored) sent with the message.
+    pub files: Vec<Value>,
+    /// Workflow open on the canvas beside the chat (FR-wf-22).
+    pub canvas: Option<Value>,
+    /// Sent from live voice chat (keeps memory, omits tools and heavy visual markup).
+    pub voice: bool,
+}
+
 /// What `send` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SendOutcome {
@@ -82,6 +93,34 @@ impl Agent {
         files: Vec<Value>,
         canvas: Option<Value>,
     ) -> Result<SendOutcome> {
+        self.send_chat(
+            thread_id,
+            client_id,
+            text,
+            mode,
+            SendOpts {
+                files,
+                canvas,
+                voice: false,
+            },
+        )
+        .await
+    }
+
+    /// Send a user message with optional attachments, canvas reference, and voice flag.
+    pub async fn send_chat(
+        &self,
+        thread_id: i64,
+        client_id: String,
+        text: String,
+        mode: SendMode,
+        opts: SendOpts,
+    ) -> Result<SendOutcome> {
+        let SendOpts {
+            files,
+            canvas,
+            voice,
+        } = opts;
         self.ensure_writable()?;
         let thread = self.thread(thread_id).await?;
         // any message, an interjection too, lifts this thread's refusals (FR-gate-16)
@@ -95,6 +134,9 @@ impl Agent {
             }
             if let Some(c) = &canvas {
                 body["canvas"] = c.clone();
+            }
+            if voice {
+                body["voice"] = json!(true);
             }
             let mut e = thread_event(&thread, "interject.queued", &body);
             e.client_id = Some(client_id);
@@ -131,6 +173,9 @@ impl Agent {
         }
         if let Some(c) = canvas {
             body["canvas"] = c;
+        }
+        if voice {
+            body["voice"] = json!(true);
         }
         let mut e = thread_event(&thread, "chat.user", &body);
         e.client_id = Some(client_id);
@@ -262,6 +307,9 @@ impl Agent {
             }
             if let Some(c) = &q.canvas {
                 body["canvas"] = c.clone();
+            }
+            if q.voice {
+                body["voice"] = json!(true);
             }
             let user = thread_event(thread, "chat.user", &body);
             self.db().append(user).await?;

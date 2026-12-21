@@ -238,6 +238,10 @@ pub struct QueuedItem {
     #[serde(skip)]
     #[ts(skip)]
     pub canvas: Option<Value>,
+    /// Sent from live voice chat (memory kept, tools omitted).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub voice: bool,
 }
 
 pub(crate) fn body(e: &Event) -> Value {
@@ -403,6 +407,7 @@ pub fn queue_of(events: &[Event]) -> Vec<QueuedItem> {
                 now: body(e).get("now").and_then(Value::as_bool) == Some(true),
                 attachments: attachments_of(&body(e)),
                 canvas: body(e).get("canvas").filter(|c| c.is_object()).cloned(),
+                voice: body(e).get("voice").and_then(Value::as_bool) == Some(true),
             }),
             "interject.cancelled" | "interject.promoted" => {
                 let gone = body(e).get("queue_seq").and_then(Value::as_u64);
