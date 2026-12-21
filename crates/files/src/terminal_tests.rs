@@ -207,6 +207,25 @@ async fn the_screen_action_only_looks() {
     r.files.jobs.stop_all(r.bot);
 }
 
+#[tokio::test]
+async fn screen_with_explicit_wait_waits_for_completion_or_new_output() {
+    let r = rig("term-screen-wait").await;
+    let first = r
+        .call(
+            "shell",
+            json!({"command": "echo start; sleep 1.6; echo finished-audio", "timeout": 1}),
+        )
+        .await;
+    assert!(first.text.starts_with(&words::moved_to_background(1, 1)));
+    let o = term(&r, json!({"id": 1, "action": "screen", "wait": 5})).await;
+    assert!(!o.is_error, "{}", o.text);
+    assert!(
+        o.text.contains("finished-audio") && o.text.ends_with(&words::finished_with(1, 0)),
+        "{}",
+        o.text
+    );
+}
+
 // FR-files-16
 #[tokio::test]
 async fn settling_returns_early_once_the_screen_is_quiet_and_at_once_when_the_command_ended() {

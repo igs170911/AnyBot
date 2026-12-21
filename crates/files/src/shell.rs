@@ -275,7 +275,7 @@ async fn timed_out(
     }
     let _ = work;
     files.jobs.move_to_background(job);
-    super::announce::background(job, ctx);
+    super::announce::background(files.vault.clone(), job, ctx);
     let text = format!("{}\n{so_far}", words::moved_to_background(job.id, secs));
     Done::Background(ToolOutput::ok(output::for_model(&ctx.db, &text)))
 }
@@ -303,7 +303,7 @@ async fn interactive_result(
         return Done::Result(ToolOutput::error(words::background_full(MAX_BACKGROUND)));
     }
     files.jobs.move_to_background(job);
-    super::announce::background(job, ctx);
+    super::announce::background(files.vault.clone(), job, ctx);
     let screen = files.mask(&ctx.db, &job.text()).await;
     let text = format!("{}\n{screen}", words::terminal_opened(job.id));
     Done::Background(ToolOutput::ok(text))
