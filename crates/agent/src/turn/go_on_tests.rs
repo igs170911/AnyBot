@@ -6,18 +6,58 @@ mod unit {
     #[test]
     fn open_notes_or_a_word_about_the_next_step_send_it_on() {
         let notes = "## 待办\n- [x] 讀演講\n- [ ] 找部落格\n- [ ] 寫成報告";
-        let hint = unfinished(Some(notes), "一手內容很齊。").unwrap();
+        let hint = unfinished(Some(notes), "一手內容很齊。", false).unwrap();
         assert!(
             hint.contains("找部落格") && hint.contains("寫成報告"),
             "{hint}"
         );
         // the run in the user's log: notes with open items and «接著補…»
-        assert!(unfinished(None, "一手內容很齊，接著補 X 上的爆紅貼文與其他演講。").is_some());
+        assert!(
+            unfinished(
+                None,
+                "一手內容很齊，接著補 X 上的爆紅貼文與其他演講。",
+                false
+            )
+            .is_some()
+        );
         // a finished report, a question to the person, all items done: the end
-        assert!(unfinished(Some("- [x] 全部"), "做完了，以下是報告。").is_none());
-        assert!(unfinished(None, "接下來你想做什麼？").is_none());
+        assert!(unfinished(Some("- [x] 全部"), "做完了，以下是報告。", false).is_none());
+        assert!(unfinished(None, "接下來你想做什麼？", false).is_none());
         let long = format!("報告：{}接著可以再看看別的。", "內容".repeat(200));
-        assert!(unfinished(None, &long).is_none());
+        assert!(unfinished(None, &long, false).is_none());
+    }
+
+    #[test]
+    fn deferred_report_promise_is_blocked_without_an_auto_wake_job_and_allowed_with_one() {
+        for promise in [
+            "我已經連上遠端機器開始產聲音檔了，產完跟你說。",
+            "背景正在生成音檔，完成後我會通知你。",
+            "等它跑完，我再回報結果並傳給你。",
+            "正在轉檔中，好了再傳給你。",
+            "Started generating the audio on the remote server; I'll let you know when it finishes.",
+        ] {
+            let blocked = unfinished(None, promise, false);
+            assert_eq!(
+                blocked.as_deref(),
+                Some(crate::goal_words::GO_ON_DEFERRED_NO_JOB),
+                "should block without auto-wake job: {promise}"
+            );
+            assert!(
+                unfinished(None, promise, true).is_none(),
+                "should allow when an auto-wake job is running: {promise}"
+            );
+        }
+        for done_or_question in [
+            "聲音檔已經做好，也已經傳給你了。",
+            "聲音檔已經產完了，告訴你路徑在 /tmp/out.wav。",
+            "全部都做完了，以下是回報內容。",
+            "產完要我通知你嗎？",
+        ] {
+            assert!(
+                unfinished(None, done_or_question, false).is_none(),
+                "should not false-positive: {done_or_question}"
+            );
+        }
     }
 }
 
@@ -50,6 +90,39 @@ mod in_a_loop {
                 .as_str()
                 .unwrap()
                 .contains("【繼續】")
+        );
+    }
+
+    // a model that promises "I'll tell you when it finishes" without an auto-wake job is nudged to keep working
+    #[tokio::test]
+    async fn a_deferred_promise_without_auto_wake_job_is_sent_on_in_the_loop() {
+        let rule = |r: &Request| {
+            if all_text(r, Role::User).contains("沒有會在任務結束時自動喚醒你的背景指令")
+            {
+                return Reply::text("已經等它跑完並把音檔整理好了。");
+            }
+            match results_in(r) {
+                0 => Reply::calls(&[("c1", "act", json!({}))]),
+                _ => Reply::text("已經在遠端機器開始產聲音檔了，產完跟你說。"),
+            }
+        };
+        let l = lp("go-on-deferred", vec![Probe::ok("act")], None, rule).await;
+        l.say("c1", "去遠端產個聲音檔").await;
+        l.wait("turn.ended", 1).await;
+        assert_eq!(l.ended().await["reason"], "done");
+        assert_eq!(l.gw.steps().len(), 3);
+        let done = l.bodies("text.done").await;
+        assert!(
+            done[0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("已經等它跑完並把音檔整理好了。")
+        );
+        assert!(
+            l.bodies("loop.hint").await[0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("沒有會在任務結束時自動喚醒你的背景指令")
         );
     }
 

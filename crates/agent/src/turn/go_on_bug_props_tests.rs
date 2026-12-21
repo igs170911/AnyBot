@@ -14,7 +14,7 @@ proptest! {
     ) {
         let mut notes: Vec<String> = done.iter().map(|d| format!("{bullet} [x] {d}")).collect();
         notes.extend(open.iter().map(|o| format!("{bullet} [ ] {o}")));
-        let got = unfinished(Some(&notes.join("\n")), &said);
+        let got = unfinished(Some(&notes.join("\n")), &said, false);
         if !open.is_empty() {
             let hint = got.expect("an open item sends it on");
             prop_assert!(hint.contains(open[0].as_str()), "{hint}");
@@ -31,9 +31,9 @@ proptest! {
         mark in prop_oneof![Just("?"), Just("？")], long in 0usize..2,
     ) {
         let question = format!("{pre}{word}做什麼{mark}");
-        prop_assert!(unfinished(None, &question).is_none());
+        prop_assert!(unfinished(None, &question, false).is_none());
         let report = format!("{}{word}", "內容".repeat(130 + long));
-        prop_assert!(unfinished(None, &report).is_none());
+        prop_assert!(unfinished(None, &report, false).is_none());
     }
 
     // bug: eab2d6ce
@@ -43,6 +43,20 @@ proptest! {
         post in "[a-z ]{0,20}",
     ) {
         let said = format!("{pre}{word}{post}。");
-        prop_assert!(unfinished(None, &said).is_some());
+        prop_assert!(unfinished(None, &said, false).is_some());
+    }
+
+    // INV-job-1
+    #[test]
+    fn a_deferred_report_promise_is_always_nudged_without_an_auto_wake_job_and_allowed_with_one(
+        pre in "[a-z0-9 ]{0,24}",
+        cue in prop_oneof![Just("產完"), Just("跑完"), Just("做完"), Just("完成後"), Just("好了")],
+        mid in prop_oneof![Just(""), Just("我"), Just("，我"), Just("就")],
+        notify in prop_oneof![Just("跟你說"), Just("再跟你說"), Just("通知你"), Just("再通知你"), Just("再回報"), Just("再傳給你")],
+    ) {
+        let said = format!("{pre}，{cue}{mid}{notify}。");
+        let got = unfinished(None, &said, false);
+        prop_assert_eq!(got.as_deref(), Some(crate::goal_words::GO_ON_DEFERRED_NO_JOB));
+        prop_assert!(unfinished(None, &said, true).is_none());
     }
 }

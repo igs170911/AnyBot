@@ -124,7 +124,7 @@ impl Agent {
     /// Like `Agent::new`, with the tools and the gate in front of them
     /// chosen by the caller.
     pub fn with_toolbox(db: Db, gateway: Arc<dyn Gateway>, tools: Toolbox) -> Self {
-        Self {
+        let agent = Self {
             inner: Arc::new(Inner {
                 db,
                 gateway,
@@ -145,7 +145,9 @@ impl Agent {
                 views: crate::projection::Views::default(),
                 prompts: Mutex::new(HashMap::new()),
             }),
-        }
+        };
+        agent.watch_jobs();
+        agent
     }
 
     /// Fill the skill list (and later the memory) of the prompt from `context`.

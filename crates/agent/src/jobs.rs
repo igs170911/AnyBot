@@ -41,6 +41,14 @@ pub(crate) fn unended(events: &[Event], born_ms: i64, before: bool) -> Vec<(u64,
         .collect()
 }
 
+/// Whether `events` has at least one running non-interactive background command
+/// from this run of AnyBot (one that will exit on its own and emit `job.ended`).
+pub(crate) fn has_auto_wake_job(events: &[Event], born_ms: i64) -> bool {
+    unended_starts(events, born_ms, false)
+        .into_iter()
+        .any(|e| body(e).get("interactive").and_then(Value::as_bool) != Some(true))
+}
+
 /// The `job.started` events of [`unended`].
 fn unended_starts(events: &[Event], born_ms: i64, before: bool) -> Vec<&Event> {
     let ended: HashSet<u64> = events
@@ -77,11 +85,12 @@ pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
         let (id, cmd) = command(&b);
         let code = b.get("exit").and_then(Value::as_i64).unwrap_or(-1);
         let secs = b.get("secs").and_then(Value::as_u64).unwrap_or(0);
+        let tail = b.get("tail").and_then(Value::as_str).unwrap_or("");
         lines.push(match by {
             Some(_) => crate::words::job_stopped_by_user(id, &cmd),
             None => {
                 ended.push((id, code));
-                crate::words::job_ended(id, code, secs, &cmd)
+                crate::words::job_ended(id, code, secs, &cmd, tail)
             }
         });
         seqs.push(e.seq);
@@ -121,6 +130,12 @@ impl Agent {
         Ok(notice(&events, self.inner.born_ms))
     }
 
+    /// Whether `thread_id` has a running non-interactive background command that will auto-wake on exit.
+    pub(crate) async fn has_auto_wake_job(&self, thread_id: i64) -> Result<bool> {
+        let events = self.job_events(thread_id).await?;
+        Ok(has_auto_wake_job(&events, self.inner.born_ms))
+    }
+
     /// What is going on now, to put back after a summary (#293): the Bot's
     /// work notes word for word (#283, FR-loop-11), then the background
     /// commands still running.
@@ -157,7 +172,8 @@ impl Agent {
         if n.ended.is_empty() {
             return Ok(false);
         }
-        let hint = json!({ "text": n.text, "jobs": n.seqs });
+        let text = format!("{}\n{}", n.text, crate::words::JOB_WAKE_FOLLOWUP);
+        let hint = json!({ "text": text, "jobs": n.seqs });
         self.append_for(thread, "loop.hint", &hint).await?;
         for (id, code) in n.ended {
             let text = anybot_core::coded(
@@ -220,13 +236,16 @@ impl Agent {
 
     /// Start, once, the task that watches for background commands ending.
     pub(crate) fn watch_jobs(&self) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
         if self.inner.watching.swap(true, Ordering::Relaxed) {
             return;
         }
         let db = self.db().clone();
         let weak = Arc::downgrade(&self.inner);
         let mut rx = db.subscribe();
-        tokio::spawn(async move {
+        handle.spawn(async move {
             let mut last = db.tail_seq().await.unwrap_or(0);
             loop {
                 if let Err(tokio::sync::broadcast::error::RecvError::Closed) = rx.recv().await {
@@ -234,16 +253,18 @@ impl Agent {
                 }
                 let Some(inner) = weak.upgrade() else { return };
                 let agent = Agent { inner };
-                let Ok(events) = db.read_since(last, 1000).await else {
-                    continue;
-                };
-                for e in events {
-                    last = e.seq;
-                    if let (true, Some(t)) = (e.data.kind == "job.ended", e.data.thread_id)
-                        && let Err(err) = agent.wake_for_jobs(t).await
-                    {
-                        eprintln!("background notice failed: {err}");
+                while let Ok(events) = db.read_since(last, 1000).await {
+                    let Some(newest) = events.last().map(|e| e.seq) else {
+                        break;
+                    };
+                    for e in events {
+                        if let (true, Some(t)) = (e.data.kind == "job.ended", e.data.thread_id)
+                            && let Err(err) = agent.wake_for_jobs(t).await
+                        {
+                            eprintln!("background notice failed: {err}");
+                        }
                     }
+                    last = newest;
                 }
             }
         });

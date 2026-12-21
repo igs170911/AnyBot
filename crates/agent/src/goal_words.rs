@@ -106,6 +106,80 @@ pub const BAIL_WAIT: [&str; 2] = ["等你", "等您"];
 /// The 「再」 of 「等你…再…」.
 pub const BAIL_THEN: char = '再';
 
+/// The turn promised to report back when a long task finishes, but no auto-waking background job is running.
+pub const GO_ON_DEFERRED_NO_JOB: &str = "【繼續】你說完成後再回報使用者，但目前沒有會在任務結束時自動喚醒你的背景指令（互動終端機或遠端背景 & 都不會自動喚醒，現在結束就會斷掉）。請改用會隨任務結束的一般 shell 指令（例如 ssh 主機 '指令'，逾時轉背景後結束會自動喚醒），或現在用 terminal（帶 wait）／wait 持續確認直到完成再交付結果。";
+
+/// Completion / waiting cues that commonly precede a deferred report-back promise.
+pub const DEFERRED_COMPLETE: &[&str] = &[
+    "產完",
+    "做完",
+    "跑完",
+    "生完",
+    "轉完",
+    "建完",
+    "編完",
+    "寫完",
+    "載完",
+    "下載完",
+    "執行完",
+    "處理完",
+    "渲染完",
+    "訓練完",
+    "壓縮完",
+    "打包完",
+    "完成後",
+    "完成時",
+    "結束後",
+    "結束時",
+    "產好",
+    "做好",
+    "跑好",
+    "好了",
+    "出來後",
+    "有結果",
+    "稍後",
+    "晚點",
+];
+
+/// Report-back phrases that promise a future follow-up message.
+pub const DEFERRED_NOTIFY: &[&str] = &[
+    "再跟你說",
+    "再跟您說",
+    "會跟你說",
+    "會跟您說",
+    "就跟你說",
+    "跟你說",
+    "跟您說",
+    "再告訴你",
+    "再告訴您",
+    "會告訴你",
+    "會告訴您",
+    "就告訴你",
+    "告訴你",
+    "告訴您",
+    "再通知你",
+    "再通知您",
+    "會通知你",
+    "會通知您",
+    "就通知你",
+    "通知你",
+    "通知您",
+    "再回報",
+    "會回報",
+    "再傳給你",
+    "再傳給您",
+    "會傳給你",
+    "會傳給您",
+    "再發給你",
+    "再發給您",
+    "會發給你",
+    "會發給您",
+];
+
+/// Markers indicating the clause refers to work already finished rather than a future promise.
+pub const DEFERRED_ALREADY: &str = "已經";
+pub const DEFERRED_ALREADY_SHORT: char = '已';
+
 #[cfg(test)]
 mod tests {
     use super::*;

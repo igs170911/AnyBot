@@ -252,6 +252,9 @@ pub fn go_on_open(items: &[&str]) -> String {
 /// The turn stopped after only saying what it will do next (#561).
 pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但沒有去做就停了。現在直接呼叫工具去做；做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、他沒叫你做又收不回）才交給他。";
 
+/// Added when an idle Bot is woken up by a finished background job.
+pub const JOB_WAKE_FOLLOWUP: &str = "背景指令已經結束，請檢查結果（需要的話讀檔、把檔案傳給使用者或處理失敗原因）並直接回報使用者。";
+
 pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";
 
 pub(crate) fn took(secs: u64) -> String {
@@ -261,11 +264,17 @@ pub(crate) fn took(secs: u64) -> String {
         format!("{} 分鐘", secs.div_ceil(60))
     }
 }
-pub fn job_ended(id: u64, code: i64, secs: u64, command: &str) -> String {
-    format!(
+pub fn job_ended(id: u64, code: i64, secs: u64, command: &str, tail: &str) -> String {
+    let head = format!(
         "背景指令 #{id} 結束（exit {code}，花了 {}）：{command}",
         took(secs)
-    )
+    );
+    let tail = tail.trim();
+    if tail.is_empty() {
+        head
+    } else {
+        format!("{head}\n最後輸出：\n{tail}")
+    }
 }
 pub fn job_stopped_by_user(id: u64, command: &str) -> String {
     format!("背景指令 #{id} 是使用者停掉的，不要再開：{command}")
@@ -456,8 +465,10 @@ mod tests {
 
     #[test]
     fn durations_read_in_seconds_then_whole_minutes() {
-        assert!(job_ended(3, 0, 59, "x").contains("花了 59 秒"));
-        assert!(job_ended(3, 0, 61, "x").contains("花了 2 分鐘"));
+        assert!(job_ended(3, 0, 59, "x", "").contains("花了 59 秒"));
+        assert!(job_ended(3, 0, 61, "x", "").contains("花了 2 分鐘"));
+        let with_tail = job_ended(3, 0, 12, "x", "saved /tmp/a.wav");
+        assert!(with_tail.contains("最後輸出：\nsaved /tmp/a.wav"));
     }
 
     #[test]
