@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { isEnter } from "../../lib/ime";
-import { openLive } from "../../lib/liveStore";
+import { openPageDrawer } from "../../lib/pageDrawerStore";
 import { go } from "../../lib/router";
 import { openThreadFiles } from "../../lib/threadFilesStore";
 import { Dialog } from "../../ui/Dialog";
@@ -118,7 +118,7 @@ function MenuOf({ threadId }: { threadId: number }) {
           actions={actions}
           edit={actions.rename}
           files={openThreadFiles}
-          live={openLive}
+          pages={() => openPageDrawer(th.bot_id)}
           close={() => setOpen(false)}
         />
       ) : null}

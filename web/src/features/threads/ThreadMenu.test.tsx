@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { thread } from "../../lib/fixtures.testutil";
-import { closeLive, useLive } from "../../lib/liveStore";
+import { closePageDrawer, usePageDrawer } from "../../lib/pageDrawerStore";
 import {
   closeThreadFiles,
   useThreadFilesOpen,
@@ -49,11 +49,13 @@ const opts = () =>
 const item = (k: Parameters<typeof t>[0]) =>
   fireEvent.click(screen.getByRole("menuitem", { name: t(k) }));
 
-const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
+const Probe = () => (
+  <i data-testid="pages">{JSON.stringify(usePageDrawer())}</i>
+);
 
 describe("ThreadMenu", () => {
   // FR-scr-14
-  it("has_the_bots_picture_in_the_menu_and_it_opens_the_drawer", async () => {
+  it("has_the_bots_pages_in_the_menu_and_it_opens_their_drawer", async () => {
     fakeApi({ "GET /threads/:id": thread(5, 1, { title: "T" }) });
     render(
       <>
@@ -62,9 +64,9 @@ describe("ThreadMenu", () => {
       </>,
     );
     fireEvent.click(await opts());
-    item("threads.live.open");
-    expect(screen.getByTestId("live").textContent).toContain('"open":true');
-    closeLive();
+    item("pages.openDrawer");
+    expect(screen.getByTestId("pages").textContent).toContain("1");
+    act(closePageDrawer);
   });
 
   it("after going to another conversation it never acts on the one before", async () => {

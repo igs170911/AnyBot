@@ -21,6 +21,9 @@ test("first_use_tips_show_once", async ({ page, context }) => {
     await expect(tip).toContainText("滑過回答就有這些");
     await expect(tip).toContainText("1／2");
     const b = await tip.boundingBox();
+    // it stands in the empty space beside the answer, on no text
+    const row = await reply.boundingBox();
+    expect(b?.x ?? 0).toBeGreaterThanOrEqual((row?.x ?? 0) + (row?.width ?? 0));
     expect((b?.x ?? 0) + (b?.width ?? 0)).toBeLessThanOrEqual(1440 - 12);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SCREENS}/tip-1.png` });

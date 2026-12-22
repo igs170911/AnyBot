@@ -10,6 +10,7 @@ export const chat = {
     fork: "從這裡開新對話",
   },
   context: {
+    short: "長度",
     label: "對話長度",
     used: "用了 {pct}%",
     detail: "約 {tokens}／{window} token",

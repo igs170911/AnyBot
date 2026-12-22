@@ -212,6 +212,12 @@
   color: var(--ink);
 }
 
+@media (max-width: 720px) {
+  .ctx-word {
+    display: none;
+  }
+}
+
 .ctx-ring-bg {
   fill: none;
   stroke: var(--line);

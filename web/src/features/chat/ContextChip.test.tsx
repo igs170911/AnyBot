@@ -95,7 +95,9 @@ describe("ContextChip", () => {
       screen.getByRole("button", { name: t("chat.context.summarize") }),
     );
     await waitFor(() =>
-      expect(slot.querySelector(".ctx-pct")?.textContent).toBe("15%"),
+      expect(slot.querySelector(".ctx-pct")?.textContent).toBe(
+        `${t("chat.context.short")} 15%`,
+      ),
     );
     expect(api.called("POST /threads/:id/summarize")[0].path).toBe(
       "/threads/4/summarize",

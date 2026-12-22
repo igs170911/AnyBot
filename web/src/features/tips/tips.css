@@ -1,7 +1,7 @@
 .tip {
   position: fixed;
   z-index: 50;
-  width: 240px;
+  width: 208px;
   padding: var(--s1) var(--s2) var(--s1);
   border-radius: var(--r1);
   background: var(--ink);
@@ -35,6 +35,11 @@
 .tip.above::before {
   top: auto;
   bottom: -5px;
+}
+
+.tip.right::before {
+  left: -5px;
+  top: calc(var(--arrow) - 6px);
 }
 
 .tip-foot {
