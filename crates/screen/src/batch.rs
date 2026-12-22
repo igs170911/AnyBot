@@ -252,6 +252,22 @@ mod tests {
 
     // FR-scr-7
     #[test]
+    fn a_step_says_what_to_expect_and_offers_nothing_a_batch_refuses() {
+        let all = crate::schema();
+        let step = &all["properties"]["steps"]["items"]["properties"];
+        assert!(step["expect"]["description"].is_string());
+        assert!(all["properties"]["expect"].is_null(), "only steps use it");
+        assert!(step["show"].is_null(), "only a screenshot shows");
+        for a in step["action"]["enum"].as_array().unwrap() {
+            assert_eq!(banned(&serde_json::json!({ "action": a })), None, "{a}");
+        }
+        for f in step.as_object().unwrap().keys().filter(|f| *f != "expect") {
+            assert!(all["properties"][f].is_object(), "{f} has its help above");
+        }
+    }
+
+    // FR-scr-7
+    #[test]
     fn keys_that_switch_programs_are_found() {
         for k in [
             "alt+tab",

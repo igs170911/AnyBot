@@ -37,12 +37,12 @@ fn properties() -> Map<String, Value> {
     let fields = json!({
         "id": { "type": "integer", "description": "element number [n] from the last look" },
         "name": { "type": "string", "description": "the element's text, when there is no id" },
-        "x": { "type": "integer", "description": "screenshot pixels, the last resort; zoom: the region's left" },
+        "x": { "type": "integer", "description": "screenshot pixels; zoom: the region's left" },
         "y": { "type": "integer", "description": "as x; zoom: the region's top" },
         "button": { "type": "string", "enum": ["left", "right"] },
         "double": { "type": "boolean" },
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
-        "text": { "type": "string", "description": "type: replaces the field's text (with id or name); wait: text to wait for" },
+        "text": { "type": "string", "description": "type: the text; wait: text to wait for" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
         "ms": { "type": "integer", "description": "long_press: how long the button is held, 200-5000 ms (default 600)" },
         "direction": { "type": "string", "enum": ["down", "up", "left", "right"] },
@@ -56,7 +56,6 @@ fn properties() -> Map<String, Value> {
         "w": { "type": "integer" },
         "h": { "type": "integer" },
         "scale": { "type": "number", "description": "zoom: times larger, at most 4 (default 2)" },
-        "expect": { "type": "string", "description": "batch step: text on the screen after it" },
         "show": { "type": "boolean", "description": "screenshot: also put this picture into the chat for the user. Use it as proof when you report a screen change done, or when the user asks to see the screen" },
         "append": { "type": "boolean", "description": "type: add instead of replacing" },
         "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) typed into the field id/name points at instead of text, unseen by you; never write {{secret:…}} in text" },
@@ -74,12 +73,12 @@ fn properties() -> Map<String, Value> {
 }
 
 /// What a `batch` step may do: the actions and fields of a call of its own,
-/// less those a batch refuses, with no help (it is said once, above them).
+/// less those a batch refuses, with no help (it is said once, above them), and what must show after it.
 fn batch_step(props: &Map<String, Value>) -> Value {
     const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "menu", "batch"];
     const FIELDS_NOT: &[&str] = &[
         "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
-        "to_x", "to_y", "secret", "field", "path",
+        "to_x", "to_y", "secret", "field", "path", "show",
     ];
     let mut step: Map<String, Value> = props
         .iter()
@@ -101,6 +100,10 @@ fn batch_step(props: &Map<String, Value>) -> Value {
         "action".to_owned(),
         json!({ "type": "string", "enum": actions }),
     );
+    step.insert(
+        "expect".to_owned(),
+        json!({ "type": "string", "description": "text on the screen after it" }),
+    );
     json!({ "type": "object", "properties": Value::Object(step), "required": ["action"] })
 }
 
@@ -115,7 +118,7 @@ pub fn schema() -> Value {
     let step = batch_step(&props);
     props.insert(
         "steps".to_owned(),
-        json!({ "type": "array", "items": step, "description": "batch: 2 to 16 steps, each like a call of its own" }),
+        json!({ "type": "array", "items": step, "description": "batch: each like a call of its own" }),
     );
     props.insert(
         "machine".to_owned(),
