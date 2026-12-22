@@ -16,6 +16,8 @@ vi.mock(
   async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
+import { ToastHost } from "../../ui/Toast";
+import { toast } from "../../ui/toastStore";
 import { ThreadSwitcher } from "./ThreadSwitcher";
 
 const B = bot(1, { name: "Alpha" });
@@ -80,6 +82,22 @@ describe("ThreadSwitcher", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("復原 in the line at the bottom leaves it open, so the row is seen to come back", async () => {
+    routes();
+    render(
+      <>
+        <ThreadSwitcher bot={B} threadId={10} title="Plan" />
+        <ToastHost />
+      </>,
+    );
+    act(() => toast.undoable("gone", () => {}));
+    fireEvent.click(btn());
+    fireEvent.mouseDown(
+      screen.getByRole("button", { name: t("ui.toast.undo") }),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("on a phone it is a bottom sheet with a scrim that closes it", () => {
