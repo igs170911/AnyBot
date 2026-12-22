@@ -341,3 +341,53 @@ test("a_pinned_screen_stays_opens_in_its_own_window_and_takes_a_drag", async ({
     await server.stop();
   }
 });
+
+// INV-live-5: only the page's own port gets through (a reverse proxy, an SSH tunnel, a firewall): the picture
+// comes anyway, by the page's own connection, and can be driven
+test("the_screen_shows_when_only_the_page_itself_can_be_reached", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const dir = freshDir("e2e-live-one-port");
+  writeFileSync(`${dir}/fake-screen`, "");
+  const server = await startServer(dir);
+  const ctx = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await login(ctx);
+    // the browser is never told an address it could send UDP to
+    await ctx.addInitScript({
+      content: `{
+        const real = RTCPeerConnection.prototype.setRemoteDescription;
+        RTCPeerConnection.prototype.setRemoteDescription = function (d) {
+          return real.call(this, { type: d.type, sdp: d.sdp.replace(/^a=candidate:.*\\r?\\n/gm, "") });
+        };
+      }`,
+    });
+    const page = await ctx.newPage();
+    const lines: string[] = [];
+    page.on("websocket", (w) => lines.push(new URL(w.url()).pathname));
+    await page.goto("/#/live/1/screen:1");
+    const video = page.getByLabel(/的螢幕現在的畫面/);
+    await expect(video).toBeVisible({ timeout: 10_000 });
+    expect(lines).toContain("/api/machines/1/screen/video");
+    // the encoder of the test build plays one recorded 320×180 picture
+    expect(
+      await video.evaluate((v: HTMLVideoElement) => [
+        v.videoWidth,
+        v.videoHeight,
+      ]),
+    ).toEqual([320, 180]);
+    await video.click({ position: { x: 5, y: 5 } });
+    await expect(page.getByText("你在操作")).toBeVisible();
+    // it is still today's picture after longer than a dead line is waited for
+    await page.waitForTimeout(6000);
+    await expect(page.getByText("重新連線中")).toHaveCount(0);
+    await shot(page, "live-one-port-1440");
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});

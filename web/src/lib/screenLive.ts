@@ -24,6 +24,14 @@ export type ScreenState = {
 export const screenViewer = (thread?: number) =>
   thread ? `?thread=${thread}` : "";
 
+/** The same for its video; `again`: a line that broke is made again (that does not wake a screen that sleeps). */
+export const videoViewer = (thread?: number, again?: boolean) => {
+  const q = new URLSearchParams();
+  if (thread) q.set("thread", String(thread));
+  if (again) q.set("again", "true");
+  return q.size ? `?${q}` : "";
+};
+
 /** The live view's socket of a machine's screen (the server looks at the screen only while it is open). */
 export const screenLivePath = (machine: number, thread?: number) =>
   `/api/machines/${machine}/screen/live${screenViewer(thread)}`;

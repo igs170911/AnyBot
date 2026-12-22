@@ -29,6 +29,7 @@ export const machines = {
   screenWhy: {
     no_driver: "這個版本還沒有可用的底層",
     no_picture: "螢幕一直沒有給出畫面",
+    screen_asleep: "這台的螢幕關掉了，按一下畫面叫醒它",
     no_adapter: "底層已經準備好，但這個版本還沒接上它",
     no_desktop: "找不到桌面",
     download_failed: "底層下載失敗（{why}）",

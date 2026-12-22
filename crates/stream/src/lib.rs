@@ -5,6 +5,7 @@
 mod encoder;
 mod error;
 mod feed;
+mod pace;
 mod provision;
 mod session;
 mod streams;
@@ -15,6 +16,7 @@ pub use encoder::Fixed;
 pub use encoder::{CiscoMaker, Encoder, H264, Make};
 pub use error::Error;
 pub use feed::{Au, Grab, MAX_WIDTH, Out, Raster, run};
+pub use pace::{Pace, Turn};
 pub use provision::{Entry, Provision, VERSION, check_and_unpack, pinned};
 pub use session::{PORTS, answer};
 pub use streams::{Producer, Streams, Viewer};

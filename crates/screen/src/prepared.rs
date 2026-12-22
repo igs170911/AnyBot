@@ -40,7 +40,8 @@ pub type Opener =
 pub struct Prepared {
     provision: Provision,
     opener: Option<Opener>,
-    desktop: bool,
+    /// Whether this machine shows a desktop now (one may start after this program did).
+    desktop: Box<dyn Fn() -> bool + Send + Sync>,
     retry_cooldown: Duration,
     state: Mutex<Option<Slot>>,
     peek_age: Duration,
@@ -48,12 +49,16 @@ pub struct Prepared {
 }
 
 impl Prepared {
-    /// `desktop` says whether this machine shows one; `opener` is how the driver is spoken to, `None` while no adapter exists.
-    pub fn new(provision: Provision, opener: Option<Opener>, desktop: bool) -> Self {
+    /// `desktop` says whether this machine shows one now; `opener` is how the driver is spoken to, `None` while no adapter exists.
+    pub fn new(
+        provision: Provision,
+        opener: Option<Opener>,
+        desktop: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Self {
         Self {
             provision,
             opener,
-            desktop,
+            desktop: Box::new(desktop),
             retry_cooldown: RETRY_COOLDOWN,
             state: Mutex::new(None),
             peek_age: PEEK_AGE,
@@ -80,7 +85,7 @@ impl Prepared {
     }
 
     async fn make(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
-        if !self.desktop {
+        if !(self.desktop)() {
             return Err(NotReady::new("no_desktop"));
         }
         let path = self.provision.ensure().await?;
@@ -122,6 +127,24 @@ impl Prepared {
         status
     }
 
+    /// Pass on what `b` answered. When its desktop is gone it is let go of, so the next one to ask opens the desktop
+    /// that is there now (INV-live-4).
+    async fn kept<T>(&self, b: &Arc<dyn Backend>, got: Result<T>) -> Result<T> {
+        if let Err(Error::Gone(why)) = &got {
+            let mut state = self.state.lock().await;
+            if matches!(state.as_ref(), Some(Slot::Ready(now)) if Arc::ptr_eq(now, b)) {
+                eprintln!("the screen's desktop is gone, opening it again: {why}");
+                *state = None;
+                *self.seen.last.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+        }
+        got
+    }
+
+    async fn ready(&self) -> Result<Arc<dyn Backend>> {
+        self.get().await.map_err(Error::NotReady)
+    }
+
     async fn get(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
         let mut state = self.state.lock().await;
         let retry = match state.as_ref() {
@@ -141,6 +164,12 @@ impl Prepared {
             None => Err(NotReady::new("no_driver")),
         }
     }
+}
+
+/// Whether getting past this reason shows the person a window of the desktop to answer: they said no, or have not
+/// answered, and are not asked over and over.
+fn asks_the_person(code: &str) -> bool {
+    code.starts_with("portal_") || code == "mac_permission"
 }
 
 fn remember(seen: &Seen, status: &Status) {
@@ -163,15 +192,24 @@ impl Backend for Prepared {
     }
 
     fn shot(&self) -> BoxFuture<'_, Result<Shot>> {
-        Box::pin(async move { self.get().await.map_err(Error::NotReady)?.shot().await })
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.shot().await).await
+        })
     }
 
     fn front(&self) -> BoxFuture<'_, Result<App>> {
-        Box::pin(async move { self.get().await.map_err(Error::NotReady)?.front().await })
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.front().await).await
+        })
     }
 
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move { self.get().await.map_err(Error::NotReady)?.act(act).await })
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.act(act).await).await
+        })
     }
 
     fn cursor(&self) -> Option<(i32, i32)> {
@@ -183,13 +221,18 @@ impl Backend for Prepared {
         }
     }
 
+    fn wake(&self) {
+        if let Ok(state) = self.state.try_lock()
+            && let Some(Slot::Ready(b)) = state.as_ref()
+        {
+            b.wake();
+        }
+    }
+
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            self.get()
-                .await
-                .map_err(Error::NotReady)?
-                .act_by_person(act)
-                .await
+            let b = self.ready().await?;
+            self.kept(&b, b.act_by_person(act).await).await
         })
     }
 
@@ -204,7 +247,10 @@ impl Backend for Prepared {
     }
 
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
-        Box::pin(async move { self.get().await.map_err(Error::NotReady)?.live().await })
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.live().await).await
+        })
     }
 
     fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
@@ -218,13 +264,23 @@ impl Backend for Prepared {
                 match state.as_ref() {
                     Some(Slot::Ready(b)) => Ok(b.clone()),
                     Some(Slot::Failed(n, _)) => Err(Status::NotReady(n.clone())),
-                    None if !self.desktop => Err(Status::NotReady(NotReady::new("no_desktop"))),
+                    None if !(self.desktop)() => Err(Status::NotReady(NotReady::new("no_desktop"))),
                     None => Err(Status::NotReady(NotReady::new("not_checked"))),
                 }
             };
             match ready {
                 Ok(b) => self.peek_ready(b).await,
                 Err(s) => s,
+            }
+        })
+    }
+
+    fn revive(&self) -> BoxFuture<'_, Status> {
+        Box::pin(async move {
+            let known = self.peek().await;
+            match &known {
+                Status::NotReady(n) if !asks_the_person(&n.code) => self.status().await,
+                _ => known,
             }
         })
     }

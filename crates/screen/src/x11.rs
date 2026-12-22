@@ -6,18 +6,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use x11rb::connection::Connection;
+use x11rb::errors::ReplyError;
 use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::{
-    AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, ImageFormat, Keycode, Window,
+    AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, Keycode, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
 use crate::backend::{App, Error, Result};
-use crate::frame::Frame;
 use crate::input::{Button, Input};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER};
-use crate::shoot::{Shoot, rgba_of};
 use crate::user::Activity;
 
 const KEY_PRESS: u8 = 2;
@@ -34,8 +33,6 @@ const DRAG_REST: Duration = Duration::from_millis(120);
 pub struct X11 {
     conn: RustConnection,
     root: Window,
-    /// The size of the root window, in pixels.
-    size: (u16, u16),
     lock: Mutex<()>,
     /// When the person's mouse and keyboard are watched (the real desktop, not the Bot's own): when they last were used.
     user: Option<Arc<Activity>>,
@@ -43,6 +40,19 @@ pub struct X11 {
 
 fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("x11: {why}"))
+}
+
+/// The X server ended (or dropped us): this connection never works again.
+fn gone(why: impl std::fmt::Display) -> Error {
+    Error::Gone(format!("x11: {why}"))
+}
+
+/// Why a reply did not come: the server said no, or it is not there any more.
+fn no_reply(e: ReplyError) -> Error {
+    match e {
+        ReplyError::ConnectionError(e) => gone(e),
+        ReplyError::X11Error(_) => failed(e),
+    }
 }
 
 /// The keys of the modifiers in `mods` on the keyboard map `map` (its first key `first`).
@@ -88,15 +98,11 @@ pub fn probe_display(name: Option<&str>) -> Option<X11> {
 /// The same on a connection already made (to screen `num`).
 pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
     let screen = conn.setup().roots.get(num)?;
-    let (root, size) = (
-        screen.root,
-        (screen.width_in_pixels, screen.height_in_pixels),
-    );
+    let root = screen.root;
     conn.xtest_get_version(2, 2).ok()?.reply().ok()?;
     Some(X11 {
         conn,
         root,
-        size,
         lock: Mutex::new(()),
         user: None,
     })
@@ -179,17 +185,17 @@ impl X11 {
     fn fake(&self, kind: u8, detail: u8, x: i16, y: i16) -> Result<()> {
         self.conn
             .xtest_fake_input(kind, detail, 0, self.root, x, y, 0)
-            .map_err(failed)?;
+            .map_err(gone)?;
         Ok(())
     }
 
     fn sync(&self) -> Result<()> {
-        self.conn.flush().map_err(failed)?;
+        self.conn.flush().map_err(gone)?;
         self.conn
             .get_input_focus()
-            .map_err(failed)?
+            .map_err(gone)?
             .reply()
-            .map_err(failed)?;
+            .map_err(no_reply)?;
         Ok(())
     }
 
@@ -309,31 +315,6 @@ fn guard(m: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl Shoot for X11 {
-    fn name(&self) -> &'static str {
-        "x11-getimage"
-    }
-
-    fn shoot(&self) -> Result<Frame> {
-        let (w, h) = self.size;
-        let image = self
-            .conn
-            .get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, w, h, !0)
-            .map_err(failed)?
-            .reply()
-            .map_err(failed)?;
-        // a 24-bit screen is sent as four bytes a pixel, blue first
-        let stride = usize::from(w) * 4;
-        let rgba = rgba_of(&image.data, (usize::from(w), usize::from(h)), stride, true)
-            .ok_or_else(|| failed("a short picture"))?;
-        Ok(Frame {
-            w: u32::from(w),
-            h: u32::from(h),
-            rgba,
-        })
-    }
-}
-
 impl Input for X11 {
     fn name(&self) -> &'static str {
         "x11"
@@ -447,6 +428,7 @@ fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
     (left > 0 || top > 0).then_some((left, top))
 }
 
+mod shot;
 mod typing;
 #[cfg(test)]
 mod typing_tests;

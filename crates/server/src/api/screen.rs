@@ -3,6 +3,7 @@
 
 pub(crate) mod live;
 mod stream;
+mod video;
 
 use std::sync::Arc;
 
@@ -22,6 +23,7 @@ pub fn routes() -> Router<AppState> {
         .route("/machines/{id}/screen/taken", put(take))
         .merge(live::routes())
         .merge(stream::routes())
+        .merge(video::routes())
 }
 
 /// The machine `id`, or the error for a machine that is not there.
@@ -37,6 +39,9 @@ async fn machine(state: &AppState, id: i64) -> Result<Machine, ApiError> {
 #[derive(Deserialize, Default)]
 pub(crate) struct Viewer {
     pub thread: Option<i64>,
+    /// The page makes a line that broke again: nobody started to look just now.
+    #[serde(default)]
+    pub again: bool,
 }
 
 /// The desktop of its own the conversation `thread` used last on the host `m`: its video key and what to grab.

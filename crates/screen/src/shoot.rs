@@ -10,6 +10,8 @@ pub trait Shoot: Send + Sync {
     fn name(&self) -> &'static str;
     /// The screen now.
     fn shoot(&self) -> Result<Frame>;
+    /// Switch the screen on when it sleeps (the person pressed something on it).
+    fn wake(&self) {}
 }
 
 /// The bytes of a picture in one of the 32-bit formats a screen copy comes in, as red, green, blue, alpha.

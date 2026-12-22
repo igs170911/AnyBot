@@ -144,3 +144,10 @@
 - **INV-job-3**：跟著 AnyBot 重新啟動一起停掉的背景指令（這台跑的；手腳上的看 INV-job-2），重啟後一律在紀錄裡記成結束，並告訴等它的 Bot 一次「沒有做完」：一天內開始、本來會自己結束的會叫醒 Bot（跟這個討論串同時等著的其他事合成一輪，見 INV-turn-7），互動終端機和更早開始的只寫進提醒、不叫醒；指令本身絕不自動重跑。在哪裡成立：`crates/agent/src/control/auto_resume.rs` 的 `go_on_after_restart`、`crates/agent/src/jobs.rs` 的 `end_lost_jobs`、`tell_ended_jobs`（測試在 `control/auto_resume/left_tests.rs`）。
 - **INV-chat-1**：人送出的訊息，在伺服器收下之前一直留在這個瀏覽器：送失敗、切到別的對話、重新載入頁面都還在（顯示「沒送出去」，可以重送或刪除），收下了就不再出現；重送用同一個 `client_id`，伺服器只存一次。在哪裡成立：`web/src/features/chat/outbox.ts`（測試 `outbox.test.tsx`、`useChatUnsent.test.tsx`）。
 - **INV-undo-1**：不先問就刪的東西一定拿得回來：`undoDelete` 刪成功才離開頁面並給「復原」，刪失敗或復原失敗都說原因、可以再試；接著出現的其他訊息不會把還沒過時的「復原」擠掉（最多同時三個）。在哪裡成立：`web/src/ui/undoDelete.ts`、`web/src/ui/toastStore.ts` 的 `show`（測試 `undoDelete.test.ts`、`toastStore.test.ts`）。
+- **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
+- **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。
+- **INV-live-3**：走 WebSocket 的影片，網路慢就少送幾張，不會越排越多；少送之後一定從 key 重新開始，不會送一張接不上的。在哪裡成立：`crates/stream/src/pace.rs`、`crates/server/src/api/screen/video.rs`（屬性測試在 `pace.rs`）。
+- **INV-live-4**：有人在看的時候，桌面重開（或 AnyBot 比桌面早啟動）會自己重新接上，不用按重試；但不會因此一直跳出桌面的允許視窗。在哪裡成立：`crates/screen/src/prepared.rs` 的 `kept`、`revive`（測試 `crates/screen/tests/screen/revive.rs`）。
+- **INV-live-5**：只要網頁打得開，螢幕畫面就看得到：WebRTC 1.5 秒連不上就改走網頁同一個埠，5 分鐘內不再試 WebRTC。瀏覽器沒有 Media Source 的除外。在哪裡成立：`web/src/lib/screenVideo/screenVideo.ts`（測試 `screenVideo.test.ts`）。
+- **INV-live-6**：不是現在的畫面一定標「重新連線中」：4 秒沒有新的一張就算斷，留著最後一張並重新連線。在哪裡成立：`web/src/lib/screenVideo/screenVideo.ts`、`web/src/features/live/ScreenPane.tsx`（測試 `screenVideo.test.ts`、`LiveDrawer.test.tsx`）。
+- **INV-live-7**：打開即時畫面、或在上面按一下，會叫醒關掉的螢幕（能控制的桌面：wlroots）；頁面開著不動、自己重新連線不會，所以螢幕照樣會休眠。在哪裡成立：`crates/server/src/api/screen/stream.rs` 的 `join`、`crates/screen/src/wlr_shot.rs` 的 `capture`（測試 `api/screen/live/socket_tests.rs`、`wlr_shot.rs`）。

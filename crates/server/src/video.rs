@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anybot_machine::{Hub, parse_video, parse_video_error, video_error_frame, video_frame};
-use anybot_screen::{Backend, Status};
+use anybot_screen::{Backend, Error, Status};
 use anybot_stream::{Au, Grab, Make, Out, Producer, Provision, Raster, Streams};
 use anybot_tools::BoxFuture;
 use tokio::sync::{Mutex, broadcast::error::RecvError, mpsc};
@@ -90,7 +90,8 @@ pub struct BackendGrab(pub Arc<dyn Backend>);
 impl Grab for BackendGrab {
     fn grab(&mut self) -> BoxFuture<'_, Option<Raster>> {
         Box::pin(async move {
-            if !matches!(self.0.peek().await, Status::Ready) {
+            // somebody is looking: a desktop that was started again is opened again (INV-live-4)
+            if !matches!(self.0.revive().await, Status::Ready) {
                 return None;
             }
             let f = self.0.live().await.ok()?;
@@ -128,9 +129,12 @@ async fn stall_reason(out: &Out, backend: &dyn Backend) -> String {
     if let Some(why) = out.error() {
         return why;
     }
-    match backend.peek().await {
-        Status::NotReady(n) => n.code,
-        Status::Ready => "no_picture".to_owned(),
+    if let Status::NotReady(n) = backend.peek().await {
+        return n.code;
+    }
+    match backend.live().await {
+        Err(Error::NotReady(n)) => n.code,
+        _ => "no_picture".to_owned(),
     }
 }
 
@@ -234,7 +238,7 @@ pub struct HandVideo {
 }
 
 /// How long a hand's screen may give no picture before the host is told why there is none.
-const QUIET: std::time::Duration = std::time::Duration::from_secs(5);
+const QUIET: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl HandVideo {
     pub fn new(backend: Arc<dyn Backend>, encoders: Arc<Encoders>) -> Self {

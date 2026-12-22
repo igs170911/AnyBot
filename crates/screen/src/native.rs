@@ -27,6 +27,8 @@ pub struct Native {
     scratch: PathBuf,
     /// A quick way to look at the whole screen (for the live view); without it the driver's screenshot is used.
     shooter: Option<Arc<dyn Shoot>>,
+    /// How big the last quick look was: the person may change the resolution.
+    looked: Mutex<Option<(u32, u32)>>,
     /// Whether to ask the driver which system permissions the app has (macOS).
     permissions: bool,
     /// Milliseconds each action spent waiting to see the user is not moving the mouse, and pressing, since the log was last taken
@@ -147,6 +149,7 @@ impl Native {
             screen: Mutex::new((0, 0)),
             scratch,
             shooter: None,
+            looked: Mutex::new(None),
             permissions: false,
             pressed: Mutex::new(Vec::new()),
             left_at: Mutex::new(None),
@@ -204,10 +207,20 @@ impl Native {
         let Some(shooter) = self.shooter.clone().filter(|_| known.0 > 0 && known.1 > 0) else {
             return self.desktop().await;
         };
-        let shot = tokio::task::spawn_blocking(move || shooter.shoot()).await;
-        let Ok(Ok(frame)) = shot else {
-            return self.desktop().await;
+        let frame = match tokio::task::spawn_blocking(move || shooter.shoot()).await {
+            Ok(Ok(frame)) => frame,
+            // the driver cannot see a desktop that ended, or a screen that is off, either
+            Ok(Err(e @ (Error::Gone(_) | Error::NotReady(_)))) => return Err(e),
+            Ok(Err(Error::Failed(_))) | Err(_) => return self.desktop().await,
         };
+        let now = (frame.w, frame.h);
+        if lock(&self.looked)
+            .replace(now)
+            .is_some_and(|was| was != now)
+        {
+            // the resolution changed: the driver says how big the screen is now, for where presses land
+            self.desktop().await?;
+        }
         let (w, h) = (
             u32::try_from(known.0).unwrap_or(1),
             u32::try_from(known.1).unwrap_or(1),
@@ -360,7 +373,7 @@ impl Backend for Native {
             match self.cua.call("list_windows", json!({})).await {
                 Ok(_) => Status::Ready,
                 Err(Error::NotReady(n)) => Status::NotReady(n),
-                Err(Error::Failed(why)) => {
+                Err(Error::Failed(why) | Error::Gone(why)) => {
                     Status::NotReady(NotReady::with("driver_failed", json!({"why": why})))
                 }
             }
@@ -401,7 +414,16 @@ impl Backend for Native {
         Box::pin(self.do_act(act))
     }
 
+    fn wake(&self) {
+        if let Some(s) = &self.shooter {
+            s.wake();
+        }
+    }
+
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
+        if !matches!(act, Act::Move { .. }) {
+            self.wake();
+        }
         Box::pin(self.do_act_now(act))
     }
 

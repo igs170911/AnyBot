@@ -295,6 +295,32 @@ describe("LiveDrawer on a screen", () => {
     expect(screen.queryByText(t("threads.live.waiting"))).toBeNull();
   });
 
+  // INV-live-6
+  it("keeps_the_last_picture_marked_while_the_desktop_is_away_and_says_why_when_it_stays_away", async () => {
+    await opened("screen");
+    const here = { id: 1, machine: "studio", screen: true, ready: true };
+    act(() => tell(here));
+    showVideo(1280, 720);
+    expect(screen.queryByText(t("threads.live.reconnecting"))).toBeNull();
+    vi.useFakeTimers();
+    try {
+      act(() => tell({ id: 1, machine: "studio", screen: false }));
+      expect(screen.getByText(t("threads.live.reconnecting"))).toBeTruthy();
+      expect(document.querySelector("video")).not.toBeNull();
+      // it is back soon: nothing was lost
+      act(() => tell(here));
+      expect(screen.queryByText(t("threads.live.reconnecting"))).toBeNull();
+      act(() => tell({ id: 1, machine: "studio", screen: false }));
+      act(() => {
+        vi.advanceTimersByTime(8100);
+      });
+      expect(screen.getByText(t("threads.live.screenNone"))).toBeTruthy();
+      expect(document.querySelector("video")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // FR-scr-14, FR-scr-24
   it("says_when_the_machine_has_no_screen_or_its_screen_tool_is_not_ready", async () => {
     await opened("screen");
