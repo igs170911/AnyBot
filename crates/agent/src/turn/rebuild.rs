@@ -1,6 +1,8 @@
 //! Building a turn's messages again from the event log.
 
 use anybot_provider::Message;
+use anybot_store::{Event, NewEvent};
+use serde_json::json;
 
 use super::{Base, Turn};
 use crate::error::Result;
@@ -12,12 +14,11 @@ impl Turn<'_> {
     pub(super) async fn reload(&mut self) -> Result<()> {
         let agent = self.agent;
         let mut history = agent.prompt_recent(self.thread).await?;
-        // The answer being replaced is not part of the conversation any more.
-        let (old, thread_id) = (self.regenerates, self.thread.id);
-        history.retain(|e| {
-            let mine = e.data.turn_id == old && e.data.thread_id == Some(thread_id);
-            !(mine && e.data.kind == "text.done")
-        });
+        // The answer being replaced is not part of the conversation any more, its steps and tools neither: the first
+        // time this turn's own start, which says so, is not in the log yet.
+        if let Some(old) = self.regenerates {
+            history.push(self.replacing(old, history.last().map_or(0, |e| e.seq) + 1));
+        }
         let files = agent.load_files(&history).await?;
         self.messages = self.build_from(&history, &files);
         crate::prompt::add_viewed_note(&mut self.messages, &history);
@@ -26,12 +27,21 @@ impl Turn<'_> {
         Ok(())
     }
 
+    /// The start of this turn as the log will have it, for the turn it writes again.
+    fn replacing(&self, old: i64, seq: u64) -> Event {
+        let body = json!({ "regenerates": old }).to_string();
+        let mut data = NewEvent::new("turn.started", "bot", body);
+        data.thread_id = Some(self.thread.id);
+        data.turn_id = Some(self.id);
+        Event {
+            seq,
+            at_ms: 0,
+            data,
+        }
+    }
+
     /// The messages of `history` as the model in use reads them.
-    pub(super) fn build_from(
-        &self,
-        history: &[anybot_store::Event],
-        files: &Files,
-    ) -> Vec<Message> {
+    pub(super) fn build_from(&self, history: &[Event], files: &Files) -> Vec<Message> {
         let model = self.model().map(|m| m.model.clone());
         let voice = matches!(self.base, Base::Bot(_, true));
         let replay = Replay {
