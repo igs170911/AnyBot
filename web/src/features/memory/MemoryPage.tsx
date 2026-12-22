@@ -38,6 +38,7 @@ import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
+import { StatusPill } from "../../ui/StatusPill";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
@@ -118,7 +119,13 @@ function NoteRow({
             ? t("memory.list.used", { n: note.uses })
             : t("memory.list.neverUsed"),
         ]}
-        status={note.pinned ? <Tag>{t("memory.list.pinned")}</Tag> : undefined}
+        status={
+          note.left_out ? (
+            <StatusPill status="wait">{t("memory.list.leftOut")}</StatusPill>
+          ) : note.pinned ? (
+            <Tag>{t("memory.list.pinned")}</Tag>
+          ) : undefined
+        }
         time={whenText(note.deleted_ms ?? note.updated_ms, now)}
         actions={
           <RowActions
@@ -286,7 +293,7 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
             tokens: s.pinned_tokens,
             budget: s.pinned_budget,
           })}
-          {s.pinned_tokens > s.pinned_budget
+          {s.pinned_tokens > s.pinned_budget || notes.some((n) => n.left_out)
             ? ` ${t("memory.list.overBudget", { budget: s.pinned_budget })}`
             : ""}
           {s.meaning

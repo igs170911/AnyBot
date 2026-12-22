@@ -37,9 +37,9 @@ export const memory: Messages["memory"] = {
   by: { user: "You", bot: "Bot" },
   list: {
     stats:
-      "{notes} notes, {chunks} pieces, pinned about {tokens}/{budget} tokens per turn",
+      "{notes} notes, {chunks} pieces, about {tokens}/{budget} tokens in every turn",
     overBudget:
-      "Too much is pinned: every turn brings more than {budget} tokens",
+      "Over {budget} tokens: notes marked No room are left out of the turn and found when they come up",
     addLabel: "Add something to remember",
     addPlaceholder: "Add something to remember",
     add: "Remember",
@@ -52,6 +52,7 @@ export const memory: Messages["memory"] = {
     search: "Search memory",
     empty: "No memory yet",
     emptyFiltered: "No note matches",
+    leftOut: "No room",
     neverUsed: "Never brought in",
     used: "Brought in {n} times",
     pinned: "Pinned",

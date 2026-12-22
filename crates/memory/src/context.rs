@@ -7,6 +7,7 @@ use anybot_store::Db;
 use anybot_tools::{BoxFuture, Carried, Piece, PromptContext};
 use serde_json::json;
 
+use crate::always::Always;
 use crate::relevant::about;
 use crate::search::{Ask, MIN_SCORE, search_all};
 use crate::semantic::Semantic;
@@ -42,18 +43,6 @@ impl MemoryContext {
     }
 }
 
-/// The notes that are in the prompt every turn, as the model reads them. The
-/// text has no ages in it: it must be the same from turn to turn so the prompt
-/// can be cached, and it changes only when a note does.
-pub async fn pinned_text(db: &Db, bot: i64) -> String {
-    let notes = db.memory_always(bot).await.unwrap_or_default();
-    notes
-        .iter()
-        .map(|n| format!("〔{}〕\n{}", n.title, n.body.trim()))
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
 /// Longest piece of a chunk kept in the record the chat shows, in characters.
 const SHOWN: usize = 160;
 
@@ -65,13 +54,8 @@ pub async fn found_text(
     text: &str,
     now_ms: i64,
 ) -> Carried {
-    let always: HashSet<i64> = db
-        .memory_always(bot)
-        .await
-        .unwrap_or_default()
-        .iter()
-        .map(|n| n.id)
-        .collect();
+    let always = Always::of(db, bot).await;
+    let always: HashSet<i64> = always.told.iter().map(|n| n.id).collect();
     let ask = Ask {
         bot: Some(bot),
         limit: PER_MESSAGE,
@@ -130,7 +114,7 @@ impl PromptContext for MemoryContext {
     }
 
     fn memory_pinned(&self, bot: i64) -> BoxFuture<'_, String> {
-        Box::pin(async move { pinned_text(&self.db, bot).await })
+        Box::pin(async move { Always::of(&self.db, bot).await.text() })
     }
 
     fn memory_for_message(&self, bot: i64, text: &str) -> BoxFuture<'_, Carried> {

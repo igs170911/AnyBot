@@ -34,8 +34,8 @@ export const memory = {
   scope: { bot: "這個 Bot", all: "全部 Bot" },
   by: { user: "你", bot: "Bot" },
   list: {
-    stats: "{notes} 篇・{chunks} 段・釘選每輪約 {tokens}／{budget} token",
-    overBudget: "釘選太多了，每輪要帶的超過 {budget} token",
+    stats: "{notes} 篇・{chunks} 段・每輪都帶約 {tokens}／{budget} token",
+    overBudget: "超過 {budget} token：標「放不下」的不會每輪帶，提到時才找出來",
     addLabel: "新增一條要記得的事",
     addPlaceholder: "新增一條要記得的事",
     add: "記住",
@@ -48,6 +48,7 @@ export const memory = {
     search: "搜尋記憶",
     empty: "還沒有記憶",
     emptyFiltered: "沒有符合的筆記",
+    leftOut: "放不下",
     neverUsed: "還沒被帶入過",
     used: "帶過 {n} 次",
     pinned: "釘選",

@@ -99,6 +99,18 @@ describe("MemoryPage", () => {
     );
   });
 
+  // INV-mem-7
+  it("a_note_with_no_room_says_so_and_the_totals_explain_it", async () => {
+    setup([
+      note({ pinned: true, left_out: true }),
+      note({ id: 2, title: "咖啡", pinned: true }),
+    ]);
+    render(<MemoryPage />);
+    expect(await screen.findByText("放不下")).toBeTruthy();
+    expect(screen.getAllByText("釘選").length).toBeGreaterThan(0);
+    expect(screen.getByText(/提到時才找出來/)).toBeTruthy();
+  });
+
   // FR-mem-31
   it("lists_the_notes_with_the_totals_on_top", async () => {
     setup();
@@ -106,7 +118,7 @@ describe("MemoryPage", () => {
     expect(await screen.findByText("王小明")).toBeTruthy();
     expect(screen.getByText("咖啡")).toBeTruthy();
     expect(
-      screen.getByText(/2 篇・3 段・釘選每輪約 120／2000 token/),
+      screen.getByText(/2 篇・3 段・每輪都帶約 120／2000 token/),
     ).toBeTruthy();
   });
 

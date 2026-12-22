@@ -4,6 +4,7 @@
 mod tests;
 
 use anybot_core::note_export::{ExportableNote, check_expected_revision, to_portable_markdown};
+use anybot_memory::always::{Always, BUDGET, left_out};
 use anybot_memory::notes::{self, NoteWrite};
 use anybot_memory::search::{self, Ask};
 use anybot_memory::{diff, now_ms, suggest};
@@ -119,17 +120,25 @@ async fn list(
     }
     notes.truncate(LIST_MAX);
     let stats = db.memory_stats(q.bot, scope.clone()).await?;
-    let pinned_tokens = suggest::pinned_tokens(db, scope.clone(), q.bot)
-        .await
-        .map_err(map_error)?;
+    // what a Bot has with it every turn: its own pinned ones and what all Bots share
+    let pinned_tokens = Always::of(db, q.bot.unwrap_or(0)).await.wanted();
+    let left = left_out(db, q.bot).await;
+    let rows: Vec<Value> = notes
+        .iter()
+        .map(|n| {
+            let mut v = summary(n);
+            v["left_out"] = json!(left.contains(&n.id));
+            v
+        })
+        .collect();
     Ok(Json(json!({
         "stats": {
             "notes": stats.notes, "chunks": stats.chunks, "pinned": stats.pinned,
             "deleted": stats.deleted, "pinned_tokens": pinned_tokens,
-            "pinned_budget": 2000,
+            "pinned_budget": BUDGET,
             "meaning": crate::api::memory_probe::meaning_json(state.meaning()),
         },
-        "notes": notes.iter().map(summary).collect::<Vec<_>>(),
+        "notes": rows,
     })))
 }
 

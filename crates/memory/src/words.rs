@@ -126,6 +126,24 @@ pub fn task_line(id: i64, when: &str, text: &str) -> String {
     format!("任務 {id}（{when}）：{short}")
 }
 
+/// Most titles named in [`always_left`].
+const LEFT_NAMED: usize = 10;
+
+/// Said under the notes of every turn when some did not fit.
+pub fn always_left(titles: &[&str]) -> String {
+    let named: Vec<String> = titles
+        .iter()
+        .take(LEFT_NAMED)
+        .map(|t| format!("〔{t}〕"))
+        .collect();
+    let more = if titles.len() > LEFT_NAMED { "等" } else { "" };
+    format!(
+        "（還有 {} 篇放不下，要用時用 recall 找：{}{more}）",
+        titles.len(),
+        named.join("、")
+    )
+}
+
 /// Author written on versions the background work makes (FR-mem-26).
 pub const CURATE_AUTHOR: &str = "curate";
 

@@ -39,11 +39,11 @@ async fn pinned_and_shared_notes_are_always_there_and_the_text_does_not_change()
     notes::save(&db, write("沒釘", "不會每次帶", 1, "bot", false))
         .await
         .unwrap();
-    let a = pinned_text(&db, 1).await;
+    let a = Always::of(&db, 1).await.text();
     assert!(a.contains("名字叫小明") && a.contains("早上喝咖啡"));
     assert!(!a.contains("別的 Bot") && !a.contains("不會每次帶"));
-    assert_eq!(a, pinned_text(&db, 1).await);
-    assert!(pinned_text(&db, 3).await.contains("名字叫小明"));
+    assert_eq!(a, Always::of(&db, 1).await.text());
+    assert!(Always::of(&db, 3).await.text().contains("名字叫小明"));
 }
 
 #[tokio::test]

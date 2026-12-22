@@ -3,6 +3,7 @@
 use anybot_store::{Db, MemFilter};
 
 use super::*;
+use crate::always::Always;
 
 fn db(name: &str) -> Db {
     let dir = anybot_store::scratch::path("memory-tests", name);
@@ -87,7 +88,7 @@ async fn merging_keeps_both_texts_in_one_note_and_deletes_the_other() {
 async fn pinned_notes_cost_tokens() {
     // FR-mem-17, FR-mem-34
     let db = db("suggest-tokens");
-    assert_eq!(pinned_tokens(&db, None, None).await.unwrap(), 0);
+    assert_eq!(Always::of(&db, 1).await.wanted(), 0);
     notes::save(
         &db,
         NoteWrite {
@@ -97,7 +98,7 @@ async fn pinned_notes_cost_tokens() {
     )
     .await
     .unwrap();
-    assert!(pinned_tokens(&db, None, None).await.unwrap() >= 12);
+    assert!(Always::of(&db, 1).await.wanted() >= 12);
     assert_eq!(tokens("abcdefgh"), 2);
 }
 
@@ -130,13 +131,7 @@ async fn suggestions_and_pinned_cost_follow_the_scope() {
     assert_eq!(own.similar.len(), 1);
     let about_you = suggest(&db, now, Some("all".into()), None).await.unwrap();
     assert!(about_you.similar.is_empty());
-    assert_eq!(
-        pinned_tokens(&db, Some("bot".into()), Some(1))
-            .await
-            .unwrap(),
-        0
-    );
-    assert!(pinned_tokens(&db, Some("all".into()), None).await.unwrap() >= 12);
+    assert!(Always::of(&db, 0).await.wanted() >= 12, "shared by all");
 }
 
 use proptest::prelude::*;
