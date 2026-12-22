@@ -17,6 +17,7 @@ import {
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
+import { composing, isEnter, isEscape } from "../../lib/ime";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
 import {
@@ -29,7 +30,6 @@ import {
 import { step } from "./match";
 import { usePaletteData } from "./usePaletteData";
 import "./palette.css";
-import { composing, isEnter } from "../../lib/ime";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
 
@@ -113,7 +113,7 @@ export function Palette() {
   if (!open) return null;
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (composing(e)) return;
-    if (e.key === "Escape") {
+    if (isEscape(e)) {
       e.preventDefault();
       close();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {

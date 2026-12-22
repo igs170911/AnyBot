@@ -67,6 +67,9 @@ export const toast = {
       { kind: "error", text: t("ui.toast.failed", { reason }), retry },
       ERROR_MS,
     ),
+  /** Something that is not a save went wrong: the text as it is. */
+  problem: (text: string, retry?: () => void) =>
+    show({ kind: "error", text, retry }, ERROR_MS),
   /** Something done that is not a save: 「已刪除 2 個」. */
   done: (text: string) => show({ kind: "saved", text }, SAVED_MS),
   /** Something done that can be taken back: 「已刪除 Ann　復原」. */
@@ -91,6 +94,26 @@ export async function saving<T>(
     toast.failed(reasonOf(err), () => void saving(run, what));
     return undefined;
   }
+}
+
+/**
+ * `saving` for a switch that moves at once: `show` puts the new value on the
+ * screen, `back` the old one when the save failed (a retry shows it again).
+ */
+export function savingShown<T>(
+  run: () => Promise<T>,
+  { show, back }: { show: () => void; back: () => void },
+  what?: string,
+): Promise<T | undefined> {
+  return saving(async () => {
+    show();
+    try {
+      return await run();
+    } catch (err) {
+      back();
+      throw err;
+    }
+  }, what);
 }
 
 export function currentToasts(): ToastItem[] {

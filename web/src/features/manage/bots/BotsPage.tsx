@@ -4,6 +4,7 @@ import { ChatFace } from "../../../avatar/ChatFace";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot } from "../../../lib/api";
 import { FILTER_FROM, matchBots } from "../../../lib/botFilter";
+import { isEscape } from "../../../lib/ime";
 import { go } from "../../../lib/router";
 import { BotPage } from "./BotPage";
 import { daysLeft } from "./daysLeft";
@@ -73,7 +74,7 @@ function Grid({
           value={q}
           onChange={setQ}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setQ("");
+            if (isEscape(e)) setQ("");
           }}
         />
       )}

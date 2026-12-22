@@ -444,4 +444,9 @@ forked_from: ForkInfo | null,
  * How far the asking device had read before this page (0 when the
  * caller did not say which device); the server fills it in.
  */
-read_seq: number, };
+read_seq: number, 
+/**
+ * The thread's latest work notes (the plan or goal it follows); only
+ * sent with the newest page.
+ */
+work_notes: string | null, };

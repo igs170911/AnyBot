@@ -16,8 +16,9 @@ import {
   stubBrowser,
   userItem,
 } from "../../lib/chatKit.testutil";
-import { fakeApi } from "../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { ChatView } from "./ChatView";
+import { resetOutbox } from "./outbox";
 
 vi.mock("../../lib/eventStream", async (orig) =>
   (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
@@ -30,6 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetOutbox();
   restore();
   vi.unstubAllGlobals();
 });
@@ -330,5 +332,43 @@ describe("ChatView", () => {
       seq: 2,
       on: true,
     });
+  });
+
+  it("a conversation that cannot be read says so and is read again with 重試; an unsent message can be deleted", async () => {
+    let broken = true;
+    fakeApi({
+      ...routes(),
+      "GET /threads/:id/messages": () =>
+        broken
+          ? reply(500, {})
+          : mkPage({ items: [userItem(1, "還在")], last_seq: 1 }),
+      "POST /threads/:id/messages": () => reply(500, {}),
+    });
+    render(<ChatView bot={mkBot()} threadId={1} />);
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain("這段對話讀不到");
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByText("還在")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(box(), { target: { value: "送不出去的" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("chat.msg.discard") }),
+    );
+    expect(screen.queryByText("送不出去的")).toBeNull();
+  });
+
+  it("the plan waiting for an answer is still there after coming back to the conversation", async () => {
+    const plan = [
+      "- [ ] \u8a08\u756b\u76ee\u6a19\uff1aNew home page",
+      "- [ ] read the page",
+    ].join("\n");
+    await ready(mkPage({ work_notes: plan }));
+    screen.getByText("New home page");
+    screen.getByRole("button", { name: t("chat.goalPlan.approve") });
+    // a reply that comes in while it is open replaces it
+    push("work.notes", { text: "- [ ] read the page" });
+    await waitFor(() => expect(screen.queryByText("New home page")).toBeNull());
   });
 });

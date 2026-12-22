@@ -85,6 +85,28 @@ afterEach(() => {
 });
 
 describe("FileList", () => {
+  it("files stay on screen while an event reads the list again", async () => {
+    const api = fakeApi({ "GET /files": { files: [file("a")], next: null } });
+    render(<FileList bots={BOTS} />);
+    await screen.findByText("a.txt");
+    let answer = (_: unknown) => {};
+    api.on(
+      "GET /files",
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    );
+    act(() => emit("tool.finished", { bot_id: 9 }));
+    await waitFor(() => expect(api.called("GET /files")).toHaveLength(2));
+    screen.getByText("a.txt");
+    await act(async () =>
+      answer({ files: [file("b"), file("a")], next: null }),
+    );
+    await screen.findByText("b.txt");
+    screen.getByText("a.txt");
+  });
+
   it("shows files with size, Bot and who gave it; images get a thumbnail, SVG does not", async () => {
     fakeApi({
       "GET /files": {

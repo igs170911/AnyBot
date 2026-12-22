@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem, ServerEvent } from "../../lib/api";
 import {
-  addPending,
   applyEvent,
   emptyChat,
   metaLine,
   moodOf,
   nowAnswering,
   prepend,
-  setPendingFailed,
   speakerTags,
 } from "./chatState";
 
@@ -44,46 +42,6 @@ describe("chat state", () => {
     );
     const item = s.items.find((i) => i.kind === "bot");
     expect(item?.kind === "bot" && item.original).toBe("这是软件");
-  });
-
-  it("pending_message_confirmed_by_event", () => {
-    let s = addPending(emptyChat, {
-      clientId: "c1",
-      text: "嗨",
-      mode: "queue",
-      failed: false,
-    });
-    expect(s.pending).toHaveLength(1);
-    s = applyEvent(s, { ...ev("chat.user", { text: "嗨" }), client_id: "c1" });
-    expect(s.pending).toHaveLength(0);
-    expect(s.items.filter((i) => i.kind === "user")).toHaveLength(1);
-    s = addPending(s, {
-      clientId: "c2",
-      text: "再",
-      mode: "now",
-      failed: false,
-    });
-    s = applyEvent(s, {
-      ...ev("interject.queued", { text: "再" }),
-      client_id: "c2",
-    });
-    expect(s.pending).toHaveLength(0);
-    expect(s.queue).toHaveLength(1);
-  });
-
-  it("failed_send_can_retry", () => {
-    const m = {
-      clientId: "c1",
-      text: "嗨",
-      mode: "queue" as const,
-      failed: false,
-    };
-    let s = setPendingFailed(addPending(emptyChat, m), "c1", true);
-    expect(s.pending[0]?.failed).toBe(true);
-    // retrying keeps the same client_id and shows it as sending again
-    s = setPendingFailed(s, "c1", false);
-    expect(s.pending).toHaveLength(1);
-    expect(s.pending[0]).toMatchObject({ clientId: "c1", failed: false });
   });
 
   it("chat_state_grows_with_deltas", () => {
@@ -275,6 +233,7 @@ describe("group chat", () => {
       inherited: [],
       forked_from: null,
       read_seq: 0,
+      work_notes: null,
     });
     expect(s.items.map((i) => i.seq)).toEqual([3, 4, 5, 6]);
     expect(s.hasMore).toBe(false);

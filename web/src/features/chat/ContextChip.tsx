@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
+import { isEscape } from "../../lib/ime";
 import { type ContextInfo, loopApi } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
 import { reasonOf } from "../../ui/toastStore";
@@ -79,7 +80,7 @@ export function ContextChip(props: {
       if (!pop.current?.contains(n) && !anchor.current?.contains(n))
         setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => isEscape(e) && setOpen(false);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {

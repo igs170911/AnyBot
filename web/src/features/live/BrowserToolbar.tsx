@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { LiveState, LiveTab } from "../../lib/browserLive";
 import { codedText } from "../../lib/codedText";
+import { isEscape } from "../../lib/ime";
 import type { LiveInput } from "../../lib/liveInput";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
@@ -30,7 +31,7 @@ function TabList({
       const n = e.target as Node;
       if (!pop.current?.contains(n) && !anchor.current?.contains(n)) close();
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const esc = (e: KeyboardEvent) => isEscape(e) && close();
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {

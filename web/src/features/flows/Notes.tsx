@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { useT } from "../../i18n";
 import type { FlowNote, NodeId } from "../../lib/api/flows";
+import { isEscape } from "../../lib/ime";
 import { TextArea } from "../../ui/TextArea";
 import { noteColor, strokePoints } from "./noteDraw";
 
@@ -70,7 +71,7 @@ const Note = memo(function Note({
           onChange={(e) => setText(note.id, e.target.value)}
           onBlur={done}
           onKeyDown={(e) => {
-            if (e.key === "Escape") done();
+            if (isEscape(e)) done();
           }}
           onPointerDown={(e) => e.stopPropagation()}
         />

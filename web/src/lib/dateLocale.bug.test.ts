@@ -19,7 +19,9 @@ describe("dates follow the interface language", () => {
         .split("\n")
         .map((line, n) => ({ at: `${file}:${n + 1}`, line }))
         .filter(({ line }) =>
-          /new Date\(.*\)\.toLocale(Date|Time)?String\(\)/.test(line),
+          /new Date\(.*\)\.toLocale(Date|Time)?String\((\)|undefined|\[\])/.test(
+            line,
+          ),
         )
         .map(({ at }) => at),
     );

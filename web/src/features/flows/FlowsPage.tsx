@@ -6,6 +6,7 @@ import { type Flow, flowsApi } from "../../lib/api/flows";
 import { flowChatHref } from "../../lib/flowBeside";
 import { go } from "../../lib/router";
 import { AutomationTabs } from "../../ui/AutomationTabs";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
 import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
@@ -15,6 +16,7 @@ import { ChatBeside, type ChatSlot, openChatBeside } from "./ChatBeside";
 import { FlowActions } from "./FlowActions";
 import { DeleteDialog, RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
+import { FlowsFrame } from "./FlowsFrame";
 import { FlowsOverview } from "./FlowsOverview";
 import { PhoneFlows } from "./PhoneFlows";
 import { RunBar } from "./RunBar";
@@ -49,7 +51,7 @@ export function FlowsPage({
 }) {
   const t = useT();
   const phone = useMedia(PHONE);
-  const { flows } = useFlowList();
+  const { flows, failed, reload } = useFlowList();
   const doc = useFlowDoc(flowId ?? null);
   const [asking, setAsking] = useState<Asking>(null);
   const running = useRunning(flowId ?? null, doc.graph, bots, doc.flush);
@@ -93,7 +95,14 @@ export function FlowsPage({
   };
 
   if (phone) {
-    if (flows === null) return <Page kind="full">{null}</Page>;
+    if (flows === null)
+      return (
+        <FlowsFrame>
+          {failed ? (
+            <ErrorNote text={t("flows.loadFailed")} retry={reload} />
+          ) : null}
+        </FlowsFrame>
+      );
     return <PhoneFlows flows={flows} bots={bots} />;
   }
 
@@ -107,12 +116,12 @@ export function FlowsPage({
     );
   }
 
-  if (flows === null) return <Page kind="full">{null}</Page>;
+  if (flows === null && !failed) return <Page kind="full">{null}</Page>;
 
   const menu = (
     <FlowMenu
       flow={doc.flow}
-      flows={flows}
+      flows={flows ?? []}
       open={(id) => go(flowHref(id))}
       openAll={() => go(flowHref())}
       act={act}
@@ -155,6 +164,9 @@ export function FlowsPage({
                 stop={running.stop}
               />
             </div>
+          ) : null}
+          {doc.failed ? (
+            <ErrorNote text={t("flows.oneFailed")} retry={doc.reload} />
           ) : null}
           {doc.flow && doc.graph ? (
             <Canvas

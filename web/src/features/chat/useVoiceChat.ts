@@ -81,12 +81,20 @@ export function useVoiceChat(opts: {
     speechOut.current = new SpeechOut({ onState: setSpeaking });
   }
 
-  const interrupt = useCallback(() => {
+  // the turn heard last, and the one the person cut off: nothing more of that one is spoken
+  const heard = useRef<number | null>(null);
+  const cut = useRef<number | null>(null);
+  const cutOff = useCallback(() => {
+    cut.current = heard.current;
     buffer.current.reset();
     sawDelta.current = false;
     speechOut.current?.cancel();
-    if (runningRef.current) onStopRef.current();
   }, []);
+
+  const interrupt = useCallback(() => {
+    cutOff();
+    if (runningRef.current) onStopRef.current();
+  }, [cutOff]);
 
   const ensureSpeechIn = useCallback(() => {
     if (speechIn.current) return speechIn.current;
@@ -98,18 +106,13 @@ export function useVoiceChat(opts: {
           text &&
           bargeInRef.current &&
           (speakingRef.current || runningRef.current)
-        ) {
-          buffer.current.reset();
-          sawDelta.current = false;
-          speechOut.current?.cancel();
-        }
+        )
+          cutOff();
       },
       onUtterance: (text) => {
         const clean = text.trim();
         if (!clean || !activeRef.current) return;
-        buffer.current.reset();
-        sawDelta.current = false;
-        speechOut.current?.cancel();
+        cutOff();
         onSendRef.current(clean, runningRef.current ? "now" : "queue");
       },
       onError: (code) => {
@@ -120,9 +123,9 @@ export function useVoiceChat(opts: {
       },
     });
     return speechIn.current;
-  }, []);
+  }, [cutOff]);
 
-  // Keep mic running only when voice chat is active, not paused, and either idle or barge-in enabled
+  // Keep mic running only when voice chat is active in an open conversation, not paused, and either idle or barge-in enabled
   const shouldListen =
     active &&
     !paused &&
@@ -131,12 +134,10 @@ export function useVoiceChat(opts: {
 
   useEffect(() => {
     const sin = ensureSpeechIn();
-    if (shouldListen) {
-      sin.start();
-    } else {
-      sin.stop();
-    }
-  }, [shouldListen, ensureSpeechIn]);
+    // it stops with the conversation left (below) and starts again in the next one
+    if (shouldListen && threadId !== null) sin.start();
+    else sin.stop();
+  }, [shouldListen, threadId, ensureSpeechIn]);
 
   // Keep muted state synced with SpeechOut
   useEffect(() => {
@@ -150,6 +151,8 @@ export function useVoiceChat(opts: {
     sawDelta.current = false;
     return onServerEvent((ev) => {
       if (ev.thread_id !== threadId) return;
+      if (ev.turn_id !== null) heard.current = ev.turn_id;
+      if (ev.turn_id !== null && ev.turn_id === cut.current) return;
       if (ev.kind === "text.delta") {
         const body = ev.body as { text?: unknown };
         if (typeof body.text !== "string") return;
@@ -196,11 +199,7 @@ export function useVoiceChat(opts: {
 
   // Teardown when switching threads or unmounting
   useEffect(() => {
-    if (threadId === null) {
-      speechIn.current?.stop();
-      speechOut.current?.cancel();
-      buffer.current.reset();
-    }
+    if (threadId === null) return;
     return () => {
       speechIn.current?.stop();
       speechOut.current?.cancel();

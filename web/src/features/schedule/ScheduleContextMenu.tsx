@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import type { Schedule } from "../../lib/api/schedule";
+import { isEscape } from "../../lib/ime";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { usePlacement } from "../../ui/usePlacement";
 import type { Entry } from "./model";
@@ -61,7 +62,7 @@ export function ScheduleContextMenu({
       if (!popRef.current?.contains(e.target as Node)) onClose();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (isEscape(e)) onClose();
     };
     const shut = () => onClose();
     document.addEventListener("mousedown", away);

@@ -198,6 +198,18 @@ describe("Shot", () => {
     expect(box.value).toBe("");
   });
 
+  // the order of Firefox (measured in 162): the input of the finished word comes after compositionend
+  it("a_word_is_sent_once_when_the_browser_tells_its_input_after_the_composition_ended", () => {
+    const { keys } = shown();
+    const box = keys as HTMLTextAreaElement;
+    fireEvent.compositionStart(box);
+    box.value = "你";
+    fireEvent.input(box, { data: "你" });
+    fireEvent.compositionEnd(box, { data: "你" });
+    fireEvent.input(box, { data: "你" });
+    expect(sent).toEqual([{ type: "text", text: "你" }]);
+  });
+
   // FR-scr-15
   it("sends_a_paste_as_text_and_the_text_of_a_keyboard_with_no_key_names", () => {
     const { keys } = shown();
@@ -206,6 +218,7 @@ describe("Shot", () => {
       clipboardData: { getData: () => "貼上的字" },
     });
     expect(stopped).toBe(false);
+    box.value = "x";
     fireEvent.input(box, { data: "x" });
     expect(sent).toEqual([
       { type: "text", text: "貼上的字" },

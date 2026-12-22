@@ -171,8 +171,8 @@ export function Shot({
           typed(e.clipboardData.getData("text"));
         }}
         onInput={(e) => {
-          const data = (e.nativeEvent as InputEvent).data;
-          if (!composing.current && data) typed(data);
+          // Firefox tells the end of a composition again as an input: its words are sent and the box is empty by then
+          if (!composing.current) typed(e.currentTarget.value);
         }}
       />
     </div>

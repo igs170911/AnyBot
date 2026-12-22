@@ -33,4 +33,12 @@ describe("Dialog", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it("an escape that only drops the word being typed keeps the dialog open", () => {
+    const onClose = vi.fn();
+    render(<Dialog title="T" onClose={onClose} />);
+    for (const ime of [{ isComposing: true }, { keyCode: 229 }])
+      fireEvent.keyDown(document, { key: "Escape", ...ime });
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

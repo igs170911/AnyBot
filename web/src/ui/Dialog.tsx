@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useT } from "../i18n";
+import { isEscape } from "../lib/ime";
 import { Button } from "./Button";
 import { useFocusTrap } from "./useFocusTrap";
 
@@ -42,7 +43,7 @@ export function Dialog({
   const id = useId();
   useFocusTrap(box, true);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => isEscape(e) && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);

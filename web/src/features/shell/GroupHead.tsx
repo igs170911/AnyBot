@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Group } from "../../lib/api";
-import { isEnter } from "../../lib/ime";
+import { isEnter, isEscape } from "../../lib/ime";
 import { Dialog } from "../../ui/Dialog";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
@@ -87,7 +87,7 @@ export function GroupHead({
           onBlur={() => void commit()}
           onKeyDown={(e) => {
             if (isEnter(e)) void commit();
-            if (e.key === "Escape") setEditing(false);
+            if (isEscape(e)) setEditing(false);
           }}
         />
       ) : (

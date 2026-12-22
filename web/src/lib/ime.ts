@@ -16,3 +16,8 @@ export function composing(e: Key | { nativeEvent: Key }): boolean {
 export function isEnter(e: Key | { key: string; nativeEvent: Key }): boolean {
   return e.key === "Enter" && !composing(e);
 }
+
+/** An Escape that is meant for the page, not one that drops the word being chosen. */
+export function isEscape(e: Key | { key: string; nativeEvent: Key }): boolean {
+  return e.key === "Escape" && !composing(e);
+}
