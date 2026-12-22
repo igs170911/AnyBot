@@ -2,6 +2,8 @@
 
 use std::time::{Duration, Instant};
 
+use anybot_store::BotModel;
+
 use super::Cooldown;
 
 const SPAN: Duration = Duration::from_secs(60);
@@ -76,4 +78,24 @@ fn the_public_calls_use_the_real_clock() {
     c.put(1, "m");
     assert!(c.is_cooling(1, "m"));
     assert!(!c.is_cooling(1, "other"));
+}
+
+fn m(provider_id: i64, model: &str) -> BotModel {
+    BotModel {
+        rank: 0,
+        provider_id,
+        model: model.into(),
+        thinking: "auto".into(),
+    }
+}
+
+#[tokio::test]
+async fn resting_models_are_left_out_unless_all_rest() {
+    let s = crate::test_support::setup("turn-candidates", 2).await;
+    s.agent.inner.cooldown.put(1, "a");
+    let got = s.agent.ready_models(vec![m(1, "a"), m(2, "b")]);
+    assert_eq!(got, vec![m(2, "b")]);
+    s.agent.inner.cooldown.put(2, "b");
+    let got = s.agent.ready_models(vec![m(1, "a"), m(2, "b")]);
+    assert_eq!(got.len(), 2);
 }

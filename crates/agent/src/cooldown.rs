@@ -4,6 +4,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use anybot_store::BotModel;
+
+use crate::agent::Agent;
+
 /// In-memory list of (service, model) pairs resting after a failure.
 #[derive(Debug)]
 pub struct Cooldown {
@@ -49,6 +53,19 @@ impl Cooldown {
             }
             None => false,
         }
+    }
+}
+
+impl Agent {
+    /// Models in rank order, leaving out the ones resting after a failure
+    /// (unless all of them are).
+    pub(crate) fn ready_models(&self, models: Vec<BotModel>) -> Vec<BotModel> {
+        let ready: Vec<BotModel> = models
+            .iter()
+            .filter(|m| !self.inner.cooldown.is_cooling(m.provider_id, &m.model))
+            .cloned()
+            .collect();
+        if ready.is_empty() { models } else { ready }
     }
 }
 

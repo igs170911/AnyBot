@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use anybot_provider::Usage;
-use anybot_store::{BotModel, Thread};
+use anybot_store::Thread;
 
 use super::{Base, Outcome, Rescue, Turn};
 use crate::agent::{Active, Agent};
@@ -27,7 +27,7 @@ pub(crate) async fn run(
     let base = base_of(agent, thread, voice, voice_chat).await?;
     let (skills, memory) =
         super::carry::sections(agent, thread, who, voice.is_some(), voice_chat).await?;
-    let models = candidates(agent, db.get_bot_models(who).await?);
+    let models = agent.ready_models(db.get_bot_models(who).await?);
     let set = LoopSettings::load(db, agent.tuning(), who)
         .await
         .for_model(models.first().map(|m| m.model.as_str()));
@@ -132,43 +132,4 @@ async fn offered(
         bots = agent.askable_list(who).await?;
     }
     Ok((tools, bots))
-}
-
-/// Models in rank order, leaving out the ones resting after a failure
-/// (unless all of them are).
-fn candidates(agent: &Agent, models: Vec<BotModel>) -> Vec<BotModel> {
-    let ready: Vec<BotModel> = models
-        .iter()
-        .filter(|m| !agent.inner.cooldown.is_cooling(m.provider_id, &m.model))
-        .cloned()
-        .collect();
-    if ready.is_empty() { models } else { ready }
-}
-
-#[cfg(test)]
-mod tests {
-    use anybot_store::BotModel;
-
-    use super::candidates;
-    use crate::test_support::setup;
-
-    fn m(provider_id: i64, model: &str) -> BotModel {
-        BotModel {
-            rank: 0,
-            provider_id,
-            model: model.into(),
-            thinking: "auto".into(),
-        }
-    }
-
-    #[tokio::test]
-    async fn resting_models_are_left_out_unless_all_rest() {
-        let s = setup("turn-candidates", 2).await;
-        s.agent.inner.cooldown.put(1, "a");
-        let got = candidates(&s.agent, vec![m(1, "a"), m(2, "b")]);
-        assert_eq!(got, vec![m(2, "b")]);
-        s.agent.inner.cooldown.put(2, "b");
-        let got = candidates(&s.agent, vec![m(1, "a"), m(2, "b")]);
-        assert_eq!(got.len(), 2);
-    }
 }

@@ -3,6 +3,8 @@
 
 mod agent;
 mod answer;
+mod aside;
+mod aside_words;
 mod ask;
 mod control;
 mod cooldown;
@@ -36,6 +38,7 @@ mod test_support;
 
 pub use agent::{Agent, Decision, MessagesPage};
 pub use answer::TurnEnd;
+pub use aside::Exchange;
 pub use ask::GatewayAsk;
 pub use control::{ContextInfo, RESUME_WITHIN_MS};
 pub use error::{Error, Result};

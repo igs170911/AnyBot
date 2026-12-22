@@ -7,6 +7,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "There is nothing to summarize yet",
     ),
     ("err.no_model", "This Bot has no model yet"),
+    (
+        "err.btw_group",
+        "A group chat has no side questions; ask in the chat of one of its Bots",
+    ),
     ("err.summary_empty", "The model did not write a summary"),
     ("err.summarize_failed", "Summarizing failed: {why}"),
     ("err.bad_emoji", "That reaction is not valid"),

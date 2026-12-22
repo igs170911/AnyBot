@@ -5,6 +5,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.turn_not_interrupted", "這一輪不是被中斷的"),
     ("err.nothing_to_summarize", "還沒有可以整理的對話"),
     ("err.no_model", "這個 Bot 還沒有設定模型"),
+    (
+        "err.btw_group",
+        "群組聊天不能旁問，請到其中一個 Bot 的對話裡問",
+    ),
     ("err.summary_empty", "模型沒有寫出摘要"),
     ("err.summarize_failed", "整理沒成功：{why}"),
     ("err.bad_emoji", "表情不對"),
