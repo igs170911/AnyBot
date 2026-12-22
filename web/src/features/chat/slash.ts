@@ -1,4 +1,6 @@
+import { t } from "../../i18n";
 import type { SlashSkill } from "../../lib/api";
+import { asQuote } from "./quote";
 
 /** The `/name` being typed at the very start of the box: what follows the slash. */
 export type SlashQuery = { query: string };
@@ -11,6 +13,44 @@ export function slashQuery(text: string, caret: number): SlashQuery | null {
   const m = /^\/([^\s/]*)$/.exec(text.slice(0, caret));
   if (!m || text.slice(caret).split(/\s/)[0] !== "") return null;
   return { query: m[1] ?? "" };
+}
+
+/** `/btw` is answered beside the chat: it is no skill and never becomes a message. */
+const BTW = "btw";
+/** The commands that change how the Bot works come first in the menu. */
+const FIRST = [BTW, "goal", "plan", "check"];
+
+/** What the 「/」 menu offers: `/btw`, then the Bot's skills (one of the same name gives way). */
+export function withCommands(skills: SlashSkill[]): SlashSkill[] {
+  const btw = {
+    id: -1,
+    name: BTW,
+    description: t("chat.btw.about"),
+    hint: t("chat.btw.hint"),
+  };
+  const rank = (s: SlashSkill) => {
+    const at = FIRST.indexOf(s.name.toLowerCase());
+    return at < 0 ? FIRST.length : at;
+  };
+  const rest = skills.filter((s) => s.name.toLowerCase() !== BTW);
+  return [btw, ...rest].sort((a, b) => rank(a) - rank(b));
+}
+
+/** What `/btw …` asks (empty when nothing follows it); null when the text is something else. */
+export function btwQuestion(text: string): string | null {
+  const m = /^\/btw(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  return m ? (m[1] ?? "").trim() : null;
+}
+
+/**
+ * A reply with the message it answers. The quote stands in front, but after a `/command`: the server only
+ * takes a command that starts the message.
+ */
+export function withQuote(typed: string, quoted: string): string {
+  const quote = asQuote(quoted);
+  return /^\/[^\s/]+(\s|$)/.test(typed)
+    ? `${typed}\n\n${quote.trimEnd()}`
+    : quote + typed;
 }
 
 /** The skills whose name contains what was typed, names that start with it first. */

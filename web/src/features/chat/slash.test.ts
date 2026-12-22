@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SlashSkill } from "../../lib/api";
-import { applySlash, matchSkills, slashQuery } from "./slash";
+import {
+  applySlash,
+  btwQuestion,
+  matchSkills,
+  slashQuery,
+  withCommands,
+  withQuote,
+} from "./slash";
 
 const sk = (name: string): SlashSkill => ({
   id: 1,
@@ -36,5 +43,31 @@ describe("matchSkills and applySlash", () => {
 
   it("picking_gives_slash_name_and_a_space", () => {
     expect(applySlash(sk("xlsx"))).toEqual({ text: "/xlsx ", caret: 6 });
+  });
+});
+
+describe("the commands", () => {
+  it("come_first_and_btw_is_there_without_any_skill", () => {
+    const names = (l: SlashSkill[]) => l.map((s) => s.name);
+    expect(names(withCommands([]))).toEqual(["btw"]);
+    const got = withCommands(["pdf", "plan", "BTW", "goal", "xlsx"].map(sk));
+    expect(names(got)).toEqual(["btw", "goal", "plan", "pdf", "xlsx"]);
+    expect(got[0]?.hint).not.toBe("");
+  });
+
+  it("btw_is_told_from_other_texts", () => {
+    expect(btwQuestion("/btw 做到哪了？")).toBe("做到哪了？");
+    expect(btwQuestion(" /BTW\n第一行\n第二行 ")).toBe("第一行\n第二行");
+    expect(btwQuestion("/btw")).toBe("");
+    for (const other of ["/btween x", "說 /btw x", "btw x", "/goal x"])
+      expect(btwQuestion(other)).toBeNull();
+  });
+
+  it("a_quote_never_stands_in_front_of_a_command", () => {
+    expect(withQuote("好", "原文")).toBe("> 原文\n\n好");
+    expect(withQuote("/plan 照這個", "原文")).toBe("/plan 照這個\n\n> 原文");
+    expect(withQuote("/etc/hosts 是什麼", "原文")).toBe(
+      "> 原文\n\n/etc/hosts 是什麼",
+    );
   });
 });

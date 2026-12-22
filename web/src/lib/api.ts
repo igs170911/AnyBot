@@ -40,13 +40,13 @@ export type {
   McpTool,
   McpValue,
 } from "./api/mcp";
+export type { ModelEvent } from "./api/modelStream";
 export type {
   AgentInput,
   AgentLevel,
   AgentTemplate,
   AgentTest,
   Locality,
-  ModelEvent,
   Plan,
   PlanRow,
   Provider,

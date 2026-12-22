@@ -52,6 +52,11 @@ impl Questions {
         sender.is_some_and(|(_, tx)| tx.send(text).is_ok())
     }
 
+    /// Whether the thread has a question open.
+    pub fn waits(&self, thread_id: i64) -> bool {
+        lock(&self.open).contains_key(&thread_id)
+    }
+
     /// How long a question waits from now on (tests make it short).
     pub fn set_wait(&self, d: Duration) {
         *lock(&self.wait) = d;

@@ -13,6 +13,11 @@ pub const PLAN_CHANGE: &str = "計畫要改";
 /// The message the 「放棄計畫」 action sends: leave plan mode without approving.
 pub const PLAN_ABANDON: &str = "放棄計畫";
 
+/// The message the 「放棄目標」 action sends: the open goal ends without being reached.
+pub const GOAL_ABANDON: &str = "放棄目標";
+/// What `/goal` followed by only this word means: give the goal up.
+pub const GOAL_CLEAR: [&str; 3] = ["clear", "取消", "放棄"];
+
 /// Seed an open goal item in `work_notes` when `/goal <objective>` starts.
 pub fn seed_goal(objective: &str) -> String {
     format!("- [ ] 目標：{objective}")
@@ -20,6 +25,14 @@ pub fn seed_goal(objective: &str) -> String {
 
 /// Told when the person abandons the proposed plan.
 pub const PLAN_ABANDONED: &str = "【已放棄計畫】使用者取消了這份計畫並退出規劃模式。不需要執行計畫中的步驟，等待使用者的新指示。";
+
+/// Added when the abandoned plan was written while a goal was open: that goal stays.
+pub fn plan_abandoned_goal_kept(goal: &str) -> String {
+    format!("{PLAN_ABANDONED}\n原本的目標還在：{goal}。使用者下次開口時再接著做。")
+}
+
+/// Told when the person gives the goal up.
+pub const GOAL_ABANDONED: &str = "【已放棄目標】使用者取消了這個目標，工作筆記已經清空。不要再做剩下的步驟、不用驗收。用一兩句話說明已經改了什麼、還留下什麼沒做完，然後等使用者的新指示。";
 
 /// The result of a notes write that would lower an open goal: its goal and criteria stay word for word.
 pub fn notes_lowered(lowered: &[String]) -> String {

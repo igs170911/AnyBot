@@ -1,11 +1,16 @@
 //! Planning (/plan) in the loop: while the plan is written only calls that look run, and the turn that
 //! approves it turns the plan's goal into the goal the turn works to.
 
+use anybot_store::Event;
 use serde_json::{Value, json};
+
+#[cfg(test)]
+mod commands_tests;
 
 use super::Turn;
 use crate::error::Result;
-use crate::goal::mode::Mode;
+use crate::goal::mode::{Mode, slash_arg};
+use crate::goal::notes::{approve_plan, goal, has_plan, lowered, start_goal};
 use crate::goal_words;
 
 impl Turn<'_> {
@@ -28,48 +33,84 @@ impl Turn<'_> {
             .await?
             .unwrap_or_default();
         let after = args["notes"].as_str().unwrap_or_default();
-        let lowered = crate::goal::notes::lowered(&before, after);
+        let lowered = lowered(&before, after);
         Ok((!lowered.is_empty()).then(|| goal_words::notes_lowered(&lowered)))
     }
 
-    /// At the start of a turn: prepare `/plan`, `/goal`, plan approval, or plan abandonment.
+    /// At the start of a turn: what `/goal`, an approved or abandoned plan and a goal given up do to the notes,
+    /// and what the model is told about it.
     pub(super) async fn start_approved(&mut self) -> Result<()> {
+        let notes = self
+            .agent
+            .work_notes(self.thread.id)
+            .await?
+            .unwrap_or_default();
         match self.mode {
+            Mode::Approved if notes.is_empty() => Ok(()),
             Mode::Approved => {
-                let Some(notes) = self.agent.work_notes(self.thread.id).await? else {
-                    return Ok(());
-                };
-                let notes = match crate::goal::notes::approve_plan(&notes) {
-                    Some(approved) => {
-                        self.emit("work.notes", json!({ "text": approved })).await?;
-                        approved
-                    }
+                let before = self.notes_before_plan().await?;
+                let notes = match approve_plan(&notes, &before) {
+                    Some(approved) => self.put_notes(approved).await?,
                     None => notes,
                 };
                 self.add_hint(goal_words::plan_approved(&notes)).await
             }
             Mode::Abandoned => {
-                self.emit("work.notes", json!({ "text": "" })).await?;
-                self.add_hint(goal_words::PLAN_ABANDONED.to_owned()).await
+                let before = self.notes_before_plan().await?;
+                let open = goal(&before).filter(|g| !g.ticked);
+                let kept = if open.is_some() {
+                    before
+                } else {
+                    String::new()
+                };
+                self.put_notes(kept).await?;
+                let said = open.map_or_else(
+                    || goal_words::PLAN_ABANDONED.to_owned(),
+                    |g| goal_words::plan_abandoned_goal_kept(&g.text),
+                );
+                self.add_hint(said).await
+            }
+            Mode::Dropped => {
+                self.put_notes(String::new()).await?;
+                self.add_hint(goal_words::GOAL_ABANDONED.to_owned()).await
             }
             Mode::Goal => {
-                let obj = crate::goal::mode::slash_arg(&self.replies.user, "goal").unwrap_or("");
-                if obj.is_empty() {
-                    return Ok(());
-                }
-                let notes = self
-                    .agent
-                    .work_notes(self.thread.id)
-                    .await?
-                    .unwrap_or_default();
-                let has_open_goal = crate::goal::notes::goal(&notes).is_some_and(|g| !g.ticked);
-                if !has_open_goal {
-                    let seeded = goal_words::seed_goal(obj);
-                    self.emit("work.notes", json!({ "text": seeded })).await?;
+                let objective = slash_arg(&self.replies.user, "goal").unwrap_or_default();
+                if let Some(seeded) = start_goal(&notes, objective) {
+                    self.put_notes(seeded).await?;
                 }
                 Ok(())
             }
             Mode::Plain | Mode::Plan | Mode::Check => Ok(()),
         }
+    }
+
+    /// Write the notes for the person's command. The turn starts from them: a goal that passed earlier and is
+    /// asked for again is a new one.
+    async fn put_notes(&mut self, notes: String) -> Result<String> {
+        self.emit("work.notes", json!({ "text": notes })).await?;
+        self.goal.start = Some(notes.clone());
+        Ok(notes)
+    }
+
+    /// The notes as they were before the plan was written into them; empty when there were none.
+    async fn notes_before_plan(&self) -> Result<String> {
+        let kind = anybot_tools::NOTES_EVENT;
+        let all = self
+            .agent
+            .db()
+            .thread_events_of_kind(self.thread.id, kind, 0, u64::MAX)
+            .await?;
+        // cleared notes are an answer too: a goal given up earlier does not come back
+        let text = |e: &Event| {
+            let body: Value = serde_json::from_str(&e.data.body).unwrap_or_default();
+            body["text"].as_str().unwrap_or_default().trim().to_owned()
+        };
+        Ok(all
+            .iter()
+            .rev()
+            .map(text)
+            .find(|n| !has_plan(n))
+            .unwrap_or_default())
     }
 }

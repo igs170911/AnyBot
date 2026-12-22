@@ -37,6 +37,7 @@ use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
 use serde_json::Value;
 
+use crate::goal::mode::{Mode, mode_of};
 use crate::projection::attachments_of;
 
 /// Who is speaking in a group chat, and the names of everyone in it.
@@ -116,6 +117,10 @@ fn push_parts(out: &mut Vec<Message>, role: Role, parts: Vec<Part>) {
 /// the skills in `index` (the lines `name: description` of the prompt),
 /// ignoring case (FR-skill-14, FR-chat-6). Anything else is not a command.
 fn slash_skill(text: &str, index: Option<&str>) -> Option<String> {
+    // `/goal clear` ends the goal, there is nothing to do with the skill
+    if mode_of(text, false) == Mode::Dropped {
+        return None;
+    }
     let rest = text.trim_start().strip_prefix('/')?;
     let (typed, args) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
     let name = index?

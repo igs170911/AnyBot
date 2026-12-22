@@ -1,5 +1,8 @@
 //! Sending messages: straight in, queued behind the running turn, or at once.
 
+mod command;
+#[cfg(test)]
+mod command_tests;
 #[cfg(test)]
 mod invariants_tests;
 #[cfg(test)]
@@ -8,9 +11,10 @@ mod tests;
 use anybot_store::{NewEvent, Thread};
 use serde_json::{Value, json};
 
-use crate::agent::{Agent, Decision, lock};
+use crate::agent::{Active, Agent, Decision, lock};
 use crate::error::Result;
-use crate::projection::queue_of;
+use crate::goal::mode::Mode;
+use crate::projection::{QueuedItem, queue_of};
 
 /// What to do with a message sent while a turn runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +36,22 @@ pub struct SendOpts {
     pub voice: bool,
 }
 
+impl SendOpts {
+    /// The message's event body with what goes along with it.
+    fn beside(&self, mut body: Value) -> Value {
+        if !self.files.is_empty() {
+            body["attachments"] = json!(self.files);
+        }
+        if let Some(c) = &self.canvas {
+            body["canvas"] = c.clone();
+        }
+        if self.voice {
+            body["voice"] = json!(true);
+        }
+        body
+    }
+}
+
 /// What `send` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SendOutcome {
@@ -44,7 +64,7 @@ pub struct SendOutcome {
 }
 
 /// Whether the turn has begun running tools, so it reads 「立刻插話」 itself.
-fn in_loop(active: &crate::agent::Active) -> bool {
+fn in_loop(active: &Active) -> bool {
     active.in_loop.load(std::sync::atomic::Ordering::Relaxed)
 }
 
@@ -116,11 +136,6 @@ impl Agent {
         mode: SendMode,
         opts: SendOpts,
     ) -> Result<SendOutcome> {
-        let SendOpts {
-            files,
-            canvas,
-            voice,
-        } = opts;
         self.ensure_writable()?;
         let thread = self.thread(thread_id).await?;
         // any message, an interjection too, lifts this thread's refusals (FR-gate-16)
@@ -128,56 +143,29 @@ impl Agent {
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         if let Some(active) = self.active(thread_id) {
-            let mut body = json!({ "text": text, "now": mode == SendMode::Now });
-            if !files.is_empty() {
-                body["attachments"] = json!(files);
-            }
-            if let Some(c) = &canvas {
-                body["canvas"] = c.clone();
-            }
-            if voice {
-                body["voice"] = json!(true);
-            }
+            let body = opts.beside(json!({ "text": text, "now": mode == SendMode::Now }));
             let mut e = thread_event(&thread, "interject.queued", &body);
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
-            // a turn waiting at a card reads nothing else: what the person writes is the answer to it
-            if new
-                && files.is_empty()
-                && canvas.is_none()
-                && self.answer_card(&thread, &active, seq, &text).await?
-            {
-                return Ok(SendOutcome {
-                    seq,
-                    queued: false,
-                    duplicate: false,
-                });
-            }
-            // A turn that is running tools reads this at its next step; one
-            // that is only writing is stopped and this runs next.
-            if new && mode == SendMode::Now && !in_loop(&active) {
-                Self::push_first(&active, seq);
-                active.stop.send_replace(true);
-            }
+            let queued = !new
+                || self
+                    .wait_or_run(&thread, &active, seq, &text, mode, &opts)
+                    .await?;
             return Ok(SendOutcome {
                 seq,
-                queued: true,
+                queued,
                 duplicate: !new,
             });
         }
         self.recover(&thread).await?;
-        let older = self.drain_queue(&thread, &[]).await?;
-        let mut body = json!({ "text": text });
-        if !files.is_empty() {
-            body["attachments"] = json!(files);
+        let mut older = 0;
+        loop {
+            match self.drain_queue(&thread, &[]).await? {
+                0 => break,
+                n => older += n,
+            }
         }
-        if let Some(c) = canvas {
-            body["canvas"] = c;
-        }
-        if voice {
-            body["voice"] = json!(true);
-        }
-        let mut e = thread_event(&thread, "chat.user", &body);
+        let mut e = thread_event(&thread, "chat.user", &opts.beside(json!({ "text": text })));
         e.client_id = Some(client_id);
         let (seq, new) = self.db().append_if_new(e).await?;
         if new {
@@ -193,13 +181,51 @@ impl Agent {
         })
     }
 
+    /// What the running turn does with the message `seq` that was just queued behind it. `false` when it took the
+    /// message as the answer to its card, so it waits no more.
+    async fn wait_or_run(
+        &self,
+        thread: &Thread,
+        active: &Active,
+        seq: u64,
+        text: &str,
+        mode: SendMode,
+        opts: &SendOpts,
+    ) -> Result<bool> {
+        let command = self.command(thread, text, opts.voice).await?;
+        if command != Mode::Plain {
+            // a command begins its own turn: at once when it was sent so, when it gives up what runs, or when what
+            // runs waits for the person anyway
+            if mode == SendMode::Now
+                || command::gives_up(command)
+                || self.waits_at_card(thread.id, active)
+            {
+                Self::run_first(active, seq);
+            }
+            return Ok(true);
+        }
+        // a turn waiting at a card reads nothing else: what the person writes is the answer to it
+        if opts.files.is_empty()
+            && opts.canvas.is_none()
+            && self.answer_card(thread, active, seq, text).await?
+        {
+            return Ok(false);
+        }
+        // A turn that is running tools reads this at its next step; one
+        // that is only writing is stopped and this runs next.
+        if mode == SendMode::Now && !in_loop(active) {
+            Self::run_first(active, seq);
+        }
+        Ok(true)
+    }
+
     /// The turn waits at a card (the Bot's question, the step limit, being stuck): the message `seq` the person just
     /// wrote becomes the answer, shown as their message. Without this it waited in the queue for the end of a turn
     /// that was itself waiting for them. `false` when no card waits.
     async fn answer_card(
         &self,
         thread: &Thread,
-        active: &crate::agent::Active,
+        active: &Active,
         seq: u64,
         text: &str,
     ) -> Result<bool> {
@@ -251,7 +277,7 @@ impl Agent {
         let thread = self.thread(thread_id).await?;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
-        if !self.is_queued(&thread, seq).await? {
+        if self.queued(&thread, seq).await?.is_none() {
             return Ok(false);
         }
         let e = thread_event(&thread, "interject.cancelled", &json!({ "queue_seq": seq }));
@@ -265,13 +291,13 @@ impl Agent {
         let thread = self.thread(thread_id).await?;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
-        if !self.is_queued(&thread, seq).await? {
+        let Some(q) = self.queued(&thread, seq).await? else {
             return Ok(false);
-        }
+        };
         if let Some(active) = self.active(thread_id) {
-            if !in_loop(&active) {
-                Self::push_first(&active, seq);
-                active.stop.send_replace(true);
+            let command = self.command(&thread, &q.text, q.voice).await?;
+            if command != Mode::Plain || !in_loop(&active) {
+                Self::run_first(&active, seq);
             }
         } else {
             self.drain_queue(&thread, &[seq]).await?;
@@ -280,14 +306,21 @@ impl Agent {
         Ok(true)
     }
 
-    async fn is_queued(&self, thread: &Thread, seq: u64) -> Result<bool> {
-        let events = self.db().thread_interjections(thread.id).await?;
-        Ok(queue_of(&events).iter().any(|q| q.seq == seq))
+    /// Stop the running turn and run the queued message `seq` next.
+    fn run_first(active: &Active, seq: u64) {
+        Self::push_first(active, seq);
+        active.stop.send_replace(true);
     }
 
-    /// Turn every queued message into a `chat.user` event, the ones in
-    /// `first` ahead of the rest. Returns how many. The caller holds the
-    /// thread's lock.
+    async fn queued(&self, thread: &Thread, seq: u64) -> Result<Option<QueuedItem>> {
+        let events = self.db().thread_interjections(thread.id).await?;
+        Ok(queue_of(&events).into_iter().find(|q| q.seq == seq))
+    }
+
+    /// Turn the queued messages into `chat.user` events, the ones in `first`
+    /// ahead of the rest, up to and with the first command: it decides the
+    /// kind of the turn that reads them, and what waits behind it gets the
+    /// next. Returns how many. The caller holds the thread's lock.
     pub(crate) async fn drain_queue(&self, thread: &Thread, first: &[u64]) -> Result<usize> {
         let events = self.db().thread_interjections(thread.id).await?;
         let mut queue = queue_of(&events);
@@ -297,6 +330,7 @@ impl Agent {
                 .position(|s| *s == q.seq)
                 .map_or((1, q.seq), |p| (0, p as u64))
         });
+        let mut moved = 0;
         for q in &queue {
             let promoted =
                 thread_event(thread, "interject.promoted", &json!({ "queue_seq": q.seq }));
@@ -313,7 +347,11 @@ impl Agent {
             }
             let user = thread_event(thread, "chat.user", &body);
             self.db().append(user).await?;
+            moved += 1;
+            if self.command(thread, &q.text, q.voice).await? != Mode::Plain {
+                break;
+            }
         }
-        Ok(queue.len())
+        Ok(moved)
     }
 }

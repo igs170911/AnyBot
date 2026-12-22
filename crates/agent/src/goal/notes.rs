@@ -1,7 +1,9 @@
 //! What the work notes say about a goal: the 「目標：」 item, and the plan's 「計畫目標：」 item that the person's
 //! approval turns into it. The notes are the model's own Markdown checklist (`- [ ] …`, `- [x] …`).
 
-use crate::goal_words::{CRITERION_PREFIX, GOAL_PREFIX, PLAN_GOAL_PREFIX, SKIP_PREFIX};
+use std::collections::HashSet;
+
+use crate::goal_words::{CRITERION_PREFIX, GOAL_PREFIX, PLAN_GOAL_PREFIX, SKIP_PREFIX, seed_goal};
 use crate::verify_words::VERIFIED_MARK;
 
 /// One line of the notes as an item: whether it is a checkbox, whether it is ticked, and its words.
@@ -118,23 +120,59 @@ pub(crate) fn set_goal(notes: &str, ticked: bool, verified: bool) -> Option<Stri
     changed.then(|| out.join("\n"))
 }
 
+/// What the person set as the goal, on one line (an item of the notes is one line) and without the mark that
+/// only the check may give.
+fn one_line(objective: &str) -> String {
+    let words: Vec<&str> = objective.split_whitespace().collect();
+    let mut text = words.join(" ");
+    while let Some(rest) = text.strip_suffix(VERIFIED_MARK) {
+        text = rest.trim_end().to_owned();
+    }
+    text
+}
+
+/// The notes that `/goal <objective>` starts from: only the new goal, open. `None` when they stay as they are:
+/// nothing was asked for, or this very goal is open already (it goes on with its steps and criteria).
+pub(crate) fn start_goal(notes: &str, objective: &str) -> Option<String> {
+    let text = one_line(objective);
+    let open = goal(notes).is_some_and(|g| !g.ticked && g.text == text);
+    (!text.is_empty() && !open).then(|| seed_goal(&text))
+}
+
+/// The item of a plan that is not approved yet, and the prefix it was written with.
+fn plan_goal(raw: &str) -> Option<&'static str> {
+    let l = line(raw);
+    let p = PLAN_GOAL_PREFIX.iter().find(|p| l.text.starts_with(*p))?;
+    l.checkbox.then_some(*p)
+}
+
+/// Whether the notes hold a plan that waits for the person.
+pub(crate) fn has_plan(notes: &str) -> bool {
+    notes.lines().any(|raw| plan_goal(raw).is_some())
+}
+
 /// The notes with the plan's 「計畫目標：」 turned into 「目標：」, or `None` when the notes hold no plan goal.
-pub(crate) fn approve_plan(notes: &str) -> Option<String> {
-    let mut changed = false;
-    let out: Vec<String> = notes
-        .lines()
-        .map(|raw| {
-            let l = line(raw);
-            match PLAN_GOAL_PREFIX.iter().find(|p| l.text.starts_with(*p)) {
-                Some(p) if l.checkbox => {
-                    changed = true;
-                    raw.replacen(p, GOAL_PREFIX[0], 1)
-                }
-                _ => raw.to_owned(),
-            }
-        })
-        .collect();
-    changed.then(|| out.join("\n"))
+/// The plan takes the place of the goal that was there: that goal's item goes, and the lines under it that the
+/// notes `before` the plan already had, so its criteria are not asked of the new goal.
+pub(crate) fn approve_plan(notes: &str, before: &str) -> Option<String> {
+    if !has_plan(notes) {
+        return None;
+    }
+    let had: HashSet<&str> = before.lines().map(|raw| line(raw).text).collect();
+    let mut under_old = false;
+    let mut out = Vec::new();
+    for raw in notes.lines() {
+        let l = line(raw);
+        if let Some(p) = plan_goal(raw) {
+            under_old = false;
+            out.push(raw.replacen(p, GOAL_PREFIX[0], 1));
+        } else if l.checkbox && after(l.text, &GOAL_PREFIX).is_some() {
+            under_old = true;
+        } else if !(under_old && had.contains(l.text)) {
+            out.push(raw.to_owned());
+        }
+    }
+    Some(out.join("\n"))
 }
 
 /// The goal and the 「驗收：」 lines of an open goal that the new notes no longer say word for word; empty when
@@ -235,9 +273,9 @@ mod tests {
     #[test]
     fn approving_turns_the_plan_goal_into_the_goal() {
         let notes = "- [ ] 計畫目標：官網改版\n- [ ] 驗收：首頁有新標題";
-        let got = approve_plan(notes).unwrap();
+        let got = approve_plan(notes, "").unwrap();
         assert!(got.starts_with("- [ ] 目標：官網改版"), "{got}");
         assert_eq!(goal(&got).unwrap().text, "官網改版");
-        assert!(approve_plan("- [ ] 目標：已經是目標").is_none());
+        assert!(approve_plan("- [ ] 目標：已經是目標", "").is_none());
     }
 }

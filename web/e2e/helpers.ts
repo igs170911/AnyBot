@@ -162,6 +162,12 @@ export async function fakeService(
       res.end(JSON.stringify({ data: [{ id: "m" }] }));
       return;
     }
+    // the server asks what is left on the account now and then, at any time: this service does not say
+    if (req.method !== "POST") {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
     let raw = "";
     req.on("data", (d: Buffer) => {
       raw += d.toString();

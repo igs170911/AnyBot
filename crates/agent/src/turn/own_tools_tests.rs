@@ -208,3 +208,23 @@ async fn a_message_written_while_the_bot_asks_answers_the_question() {
     let left = crate::queue_of(&l.db.thread_interjections(l.thread).await.unwrap());
     assert!(left.is_empty(), "nothing waits to run again");
 }
+
+// a command typed at the card begins its own turn: 「/plan …」 is not what was asked for
+#[tokio::test]
+async fn a_command_written_while_the_bot_asks_is_not_the_answer() {
+    let rule = |r: &Request| {
+        if all_text(r, Role::User).contains("/plan") {
+            return Reply::text("計畫如上。");
+        }
+        asking(r)
+    };
+    let l = with_questions("own-ask-command", rule).await;
+    l.say("c1", "幫我部署").await;
+    l.wait("loop.paused", 1).await;
+    l.say("c2", "/plan 官網改版").await;
+    l.wait("turn.ended", 2).await;
+    let said = l.bodies("chat.user").await;
+    assert_eq!(said[1]["text"], "/plan 官網改版");
+    assert!(said[1]["interjected"].is_null(), "{said:?}");
+    assert_eq!(l.bodies("turn.ended").await[0]["reason"], "stopped");
+}

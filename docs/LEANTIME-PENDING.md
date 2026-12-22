@@ -183,3 +183,16 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>檢查結果</b>：靜態、單元測試、文件、規格對照、覆蓋率過；e2e 287 個裡 284 過，<code>gateui</code> 停止 Bot、<code>messages</code> 重新產生兩個單獨重跑過（負載）；真桌面 22 個裡 20 過，<code>writer-docx</code> 單獨重跑過。</p>
 <p><b>還沒過、不是這批造成的</b>：① <code>flows.spec.ts</code> 200 張卡片的流暢度（NFR-wf-1）：平移 48～50 幀，門檻 50，連跑 4 次都差一點，這批沒改工作流畫面，原因沒查出來，門檻沒動；② 真桌面 <code>a_sum_is_worked_out_in_calc</code>：這台沒裝 LibreOffice Calc，12-16 就是這樣；③ <code>real_a_chromium_downloaded_after_asking_opens_a_page</code>：這台系統不讓下載來的 Chromium 開沙盒。</p>
 <p><b>正式主機看到的</b>：水哥哥請島圖（外接 Agent）產的圖存在 <code>agents/&lt;對話&gt;</code>，讀取和 send_file 都被 own_data 擋（M6-外接 Agent 被擋就停 .4 修的同一個根因）；使用者 12-17 14:53 自己裝了新版（裝到 <code>~/.local/lib/anybot2</code>，舊的還在 <code>/usr/lib/anybot</code>）。「請外接 Agent 產圖再送到聊天」沒用真的 Claude Code 驗過。</p>
+
+<h2>M6-指令：/btw、/goal、/plan（待搬）</h2>
+<p><b>來由</b>（使用者 12-22）：「做一下我要 /btw /goal /plan 這三個功能，你覺得可以怎麼做比較好，幫我做一下」。/goal、/plan 引擎已有，這次補缺口；/btw 新做。</p>
+<ul>
+<li><b>.1</b> 13d560c9 修正：<code>/goal</code> 換新目標、放棄目標；放棄計畫回到原本的目標，核准後不混進舊目標的驗收。<code>goal/mode.rs</code>、<code>goal/notes.rs</code>、<code>turn/plan.rs</code>；INV-goal-1，INV-step-1 改寫。</li>
+<li><b>.2</b> 519e4940 修正：工作中送的指令自己開一輪，不再被當插話讀掉或變成提問卡的答案。<code>interject/command.rs</code>；INV-turn-5。</li>
+<li><b>.3</b> 76c0d021：旁問後端 <code>aside.rs</code>、<code>POST /api/threads/{id}/btw</code>；INV-btw-1。</li>
+<li><b>.4</b> df6e4166：目標列加「繼續做」「放棄目標」；050aba06：旁問卡、「/」選單把指令排最前、引用放在指令後面（放前面指令會失效）。</li>
+</ul>
+<p><b>決定</b>：①旁問不給工具、不寫進討論串，之前的問答只留在網頁，所以重新整理就沒了；想留下來按「帶進對話」。②旁問的用量算進服務和 Bot，不算進討論串。③不收附件（留在輸入框），群組回「群組聊天不能旁問」。④「放棄」類不管怎麼送都立刻停下正在跑的那一輪。⑤正在工作時 Enter 送 <code>/goal</code>、<code>/plan</code> 也會停下手上的工作馬上換（跟一般插話同一個鍵），要排隊用 Ctrl+Enter。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：.1、.2 的 9 個新測試在修之前 0 過 9 敗、修後全過。網頁單元測試、<code>btw.spec.ts</code>、<code>goal.spec.ts</code> 過；1440×900 和 390×844 截圖看過。</p>
+<p><b>沒驗證</b>：這台沒有 husky 金鑰，沒用真模型跑過旁問和計畫；<code>composer.spec.ts</code> 需要 husky，跑不了；<code>make check-all</code> 沒跑。</p>

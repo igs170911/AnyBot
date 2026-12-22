@@ -1,5 +1,6 @@
 //! `/api/bots/{id}/thread` and `/api/threads/{id}/...`: chat messages, stop, queue.
 
+mod btw;
 mod control;
 #[cfg(test)]
 mod control_tests;
@@ -31,6 +32,7 @@ const MAX_LIMIT: u32 = 200;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .merge(btw::routes())
         .merge(control::routes())
         .merge(manage::routes())
         .merge(prompt::routes())

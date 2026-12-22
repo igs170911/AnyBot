@@ -174,6 +174,8 @@ export const err: Messages["err"] = {
   turn_not_interrupted: "That turn was not interrupted",
   nothing_to_summarize: "There is nothing to summarize yet",
   no_model: "This Bot has no model yet",
+  btw_group:
+    "A group chat has no side questions; ask in the chat of one of its Bots",
   summary_empty: "The model did not write a summary",
   summarize_failed: "Summarizing failed: {why}",
   bad_emoji: "That reaction is not valid",

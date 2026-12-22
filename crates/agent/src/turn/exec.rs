@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 use super::{Call, Turn, ms};
 use crate::error::Result;
 use crate::interject::thread_event;
-use crate::projection::queue_of;
 use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict, clip, clipped};
 
 mod unresolved;
@@ -396,9 +395,8 @@ impl Turn<'_> {
     /// step's results. The running step is never cut short.
     pub(super) async fn read_interjections(&mut self) -> Result<Vec<String>> {
         let db = self.agent.db();
-        let events = db.thread_interjections(self.thread.id).await?;
         let mut said = Vec::new();
-        for q in queue_of(&events).into_iter().filter(|q| q.now) {
+        for q in self.agent.remarks(self.thread).await? {
             let promoted = json!({ "queue_seq": q.seq });
             db.append(thread_event(self.thread, "interject.promoted", &promoted))
                 .await?;
@@ -433,7 +431,6 @@ impl Turn<'_> {
 
     /// Whether a 「立刻插話」 message waits to be read.
     pub(super) async fn interjection_waits(&self) -> Result<bool> {
-        let events = self.agent.db().thread_interjections(self.thread.id).await?;
-        Ok(queue_of(&events).iter().any(|q| q.now))
+        Ok(!self.agent.remarks(self.thread).await?.is_empty())
     }
 }

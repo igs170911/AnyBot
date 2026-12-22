@@ -93,3 +93,69 @@ test("a check that needs the person shows what is missing and asks them", async 
   await context.request.post(`/api/bots/${bot}/stop`);
   await svc.stop();
 });
+
+const NEWS = "- [ ] 計畫目標：上線公告\n- [ ] 驗收：公告看得到\n- [ ] 寫草稿";
+
+/** Works on a goal for as long as the test lasts; a plan is written into the notes and then told. */
+function planner() {
+  let written = 0;
+  return (s: Seen): Move => {
+    const at = (mark: string) => s.user.lastIndexOf(mark);
+    const told = Math.max(at("【已放棄目標】"), at("【已放棄計畫】"));
+    if (told > Math.max(at("上線公告"), at("照這個計畫做")))
+      return { say: "好，先停在這裡。" };
+    if (at("照這個計畫做") >= 0 || at("上線公告") < 0)
+      return { say: "還在做。", delay: 60_000 };
+    if (s.results > written) {
+      written = s.results;
+      return { say: "計畫寫好了，你看看。" };
+    }
+    const kept = "- [ ] 目標：寫一份週報";
+    return {
+      call: [{ name: "work_notes", args: { notes: `${kept}\n${NEWS}` } }],
+    };
+  };
+}
+
+test("a goal can be replaced, planned beside, approved and dropped while it runs", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const svc = await loopService(planner());
+  await login(context);
+  const bot = await loopBot(context, "目標計畫Bot", svc);
+  await page.goto(`/#/chat/${bot}`);
+  const bar = page.locator(".goal-plan-bar");
+  const press = (name: string) => bar.getByRole("button", { name }).click();
+
+  await say(page, "/goal 官網改版");
+  await expect(bar).toContainText("官網改版");
+  await say(page, "/goal 寫一份週報");
+  await expect(bar).toContainText("寫一份週報");
+  await expect(bar).not.toContainText("官網改版");
+  await page.screenshot({ path: `${SCREENS}/goal-running.png` });
+
+  await say(page, "/plan 上線公告");
+  await expect(bar).toContainText("上線公告");
+  await expect(
+    bar.getByRole("button", { name: "核准並開始執行" }),
+  ).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/plan-ready.png` });
+  await press("放棄計畫");
+  await expect(bar).toContainText("寫一份週報");
+  await expect(bar.getByRole("button", { name: "繼續做" })).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/goal-idle.png` });
+
+  await say(page, "/plan 上線公告");
+  await press("核准並開始執行");
+  await expect(bar.getByRole("button", { name: "放棄目標" })).toBeVisible();
+  await expect(bar).toContainText("上線公告");
+  await expect(bar).not.toContainText("寫一份週報");
+  await press("放棄目標");
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator(".reply .text").last()).toContainText(
+    "好，先停在這裡",
+  );
+  await svc.stop();
+});

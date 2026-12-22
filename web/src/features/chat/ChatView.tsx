@@ -10,6 +10,7 @@ import { go } from "../../lib/router";
 import { IconButton } from "../../ui/IconButton";
 import { WidgetActions } from "../../ui/markdown/widget/WidgetActions";
 import { activityText, runningStep } from "./activity";
+import { BtwPanel } from "./BtwPanel";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
@@ -17,10 +18,12 @@ import { EmptyState } from "./EmptyState";
 import { GoalPlanBar } from "./GoalPlanBar";
 import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
+import { QueueList } from "./QueueList";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { waitingCard } from "./stepState";
 import { ThreadSurfaces } from "./ThreadSurfaces";
+import { useBtw } from "./useBtw";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
@@ -35,7 +38,6 @@ import "./messages.css";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
-import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
@@ -76,6 +78,7 @@ export function ChatView({
     onSend: (text, mode) => void chat.send(text, mode, [], true),
     onStop: () => void stopTurn(),
   });
+  const btw = useBtw(chat.threadId);
   const everyone = useMentionBots();
   const askable = everyone.filter((b) => !b.gone && b.id !== bot.id);
   const { state } = chat;
@@ -369,19 +372,12 @@ export function ChatView({
             <p className="sub waiting-note">{t("chat.status.waitTurn")}</p>
           ) : null}
           {chat.error ? <p className="error">{chat.error}</p> : null}
-          {state.queue.map((q) => (
-            <p key={q.seq} className="queued" data-queued={q.seq}>
-              <span className="q-text">
-                {t("chat.status.queuedText", { text: q.text, bot: bot.name })}
-              </span>
-              <RowButton onClick={() => chat.promote(q.seq)}>
-                {t("chat.composer.interject")}
-              </RowButton>
-              <RowButton onClick={() => chat.cancel(q.seq)}>
-                {t("chat.status.cancel")}
-              </RowButton>
-            </p>
-          ))}
+          <QueueList
+            queue={state.queue}
+            botName={bot.name}
+            promote={chat.promote}
+            cancel={chat.cancel}
+          />
           {chat.threadId !== null ? (
             <MachineBar threadId={chat.threadId} />
           ) : null}
@@ -398,6 +394,11 @@ export function ChatView({
             />
           ) : null}
           {!isGroup ? <VoiceBar voice={voice} /> : null}
+          <BtwPanel
+            btw={btw}
+            errors={errors}
+            onUse={(text) => ops.onQuote(text, t("chat.btw.who"))}
+          />
           <Composer
             botName={bot.name}
             botId={bot.id}
@@ -413,6 +414,7 @@ export function ChatView({
             onToggleVoice={isGroup ? undefined : voice.toggle}
             onSend={(t, m, f) => chat.send(t, m, f, voice.active)}
             onStop={stopTurn}
+            onAside={btw.ask}
           />
         </div>
       </div>
