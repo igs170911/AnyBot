@@ -22,7 +22,6 @@ import { QueueList } from "./QueueList";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { waitingCard } from "./stepState";
-import { ThreadSurfaces } from "./ThreadSurfaces";
 import { useBtw } from "./useBtw";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
@@ -321,7 +320,6 @@ export function ChatView({
               botName={bot.name}
               botId={bot.id}
             />
-            <ThreadSurfaces threadId={chat.threadId} />
           </WidgetActions.Provider>
           <div
             ref={(el) => {

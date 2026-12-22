@@ -1,6 +1,5 @@
 //! Domain types and the settings list.
 
-pub mod a2ui;
 pub mod ag_ui;
 mod agents;
 mod bots;
@@ -18,7 +17,6 @@ mod looks;
 pub mod needs;
 pub mod note_export;
 pub mod op_state;
-pub mod presentation;
 pub mod risk;
 pub mod rule_ablation;
 mod rules;
@@ -26,7 +24,6 @@ mod sandbox;
 mod settings;
 pub mod steps;
 pub mod tool_error;
-pub mod ui_surface;
 mod zone;
 
 pub use agents::{AGENTS, AgentKind, CONTEXT_WINDOW, agent_kind, model_context_window};

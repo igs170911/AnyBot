@@ -1,16 +1,4 @@
 export const ui = {
-  surface: {
-    filter: "篩選表格",
-    principal: "本金",
-    annualRate: "年利率 (%)",
-    months: "期數（月）",
-    years: "年數",
-    base: "基數",
-    rate: "百分比 (%)",
-    loan: "每月付款",
-    compound: "複利終值",
-    result: "計算結果",
-  },
   history: {
     title: "修改紀錄",
     loadFailed: "讀不到修改紀錄",

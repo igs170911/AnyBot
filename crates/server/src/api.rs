@@ -28,6 +28,8 @@ mod memory_embed;
 mod memory_map;
 mod memory_probe;
 mod needs;
+#[cfg(test)]
+mod old_events_tests;
 mod ops;
 mod pages;
 mod providers;
@@ -44,7 +46,6 @@ mod storage;
 mod tasks;
 mod threads;
 mod try_it;
-mod ui_surfaces;
 mod update;
 mod workdir;
 
@@ -102,7 +103,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(pages::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
-        .merge(ui_surfaces::routes())
         .merge(search::routes())
         .merge(secrets::routes())
         .merge(skills::routes())
