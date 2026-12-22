@@ -103,6 +103,8 @@ impl Turn<'_> {
                     let body = json!({ "from": from, "to": to, "reason": reason });
                     self.emit("model.switched", body).await?;
                     self.cur += 1;
+                    self.set.window = self.agent.tuning().window;
+                    self.set = self.set.clone().for_model(Some(&next.model));
                     // the next model has read none of this (no cache to keep), so old
                     // results are collapsed as in a new turn (FR-loop-15); it may
                     // not take the last one's thinking back either

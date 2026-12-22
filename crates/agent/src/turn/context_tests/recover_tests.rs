@@ -262,3 +262,40 @@ async fn the_old_results_are_collapsed_when_a_fallback_takes_over_in_the_middle(
     let switched: Vec<Value> = l.bodies("model.switched").await;
     assert_eq!(switched.len(), 1);
 }
+
+// FR-loop-15
+#[tokio::test]
+async fn a_fallback_that_reads_less_is_summed_up_for_by_its_own_window() {
+    let l = lp("ctx-fallback-window", vec![big(3000)], None, |r| {
+        let k = results_in(r);
+        if is_aside(r) {
+            Reply::summary("目標：測試")
+        } else if k == 4 && r.model.starts_with("gemini") {
+            Reply::fail(ErrorKind::Temporary)
+        } else if k < 6 {
+            Reply::calls(&[("c", "look", json!({ "n": k }))])
+        } else {
+            Reply::text("備用的接著做完")
+        }
+    })
+    .await;
+    // too little to sum up for the first model, far over the line for the second
+    l.tune(|t| {
+        t.start_pct = 2;
+        t.stop_pct = 3;
+        t.keep = 4;
+    });
+    let provider = l.db.get_bot_models(l.bot).await.unwrap()[0].provider_id;
+    let both = vec![
+        model(provider, "gemini-3-pro", 0),
+        model(provider, "backup", 1),
+    ];
+    l.db.set_bot_models(l.bot, both).await.unwrap();
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    let kinds = l.kinds().await;
+    let first = |kind: &str| kinds.iter().position(|k| k == kind);
+    let (switched, summary) = (first("model.switched"), first("context.summary"));
+    assert!(switched.is_some() && summary > switched, "{kinds:?}");
+}
