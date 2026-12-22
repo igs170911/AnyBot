@@ -20,6 +20,7 @@ pub use calls::LastCall;
 pub use list::{BotActivity, ThreadRow};
 pub(crate) use log::Logs;
 pub use log::ThreadLog;
+pub(crate) use search::like_pattern;
 pub use search::{SearchHit, TitleHit};
 
 use rusqlite::{OptionalExtension, Row, params};

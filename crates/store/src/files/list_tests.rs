@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use proptest::prelude::*;
+
 use crate::test_support::temp_dir;
 use crate::{Db, FileFilter, FileRow, NewFile};
 
@@ -221,4 +223,29 @@ async fn usage_counts_each_content_once_and_lists_the_five_biggest() {
             ("f0.bin", 20)
         ]
     );
+}
+
+// A name is searched for the text itself, whatever is in it: backslashes and wildcards too.
+#[test]
+fn a_file_is_found_by_any_part_of_its_name_and_only_by_that() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    proptest!(ProptestConfig::with_cases(48), |(w in "[ab\\\\%_]{1,5}", other in "[ab\\\\%_]{1,5}")| {
+        let dir = temp_dir("flist-literal");
+        let db = Db::open(&dir).unwrap();
+        let found = rt.block_on(async {
+            std::fs::write(dir.join("src"), b"x").unwrap();
+            for name in [&w, &other] {
+                let new = NewFile { name: format!("{name}.txt"), bot_id: 1, thread_id: None, machine: "host".into() };
+                db.import_file(dir.join("src"), new, false).await.unwrap();
+            }
+            let f = FileFilter { query: Some(w.clone()), ..FileFilter::default() };
+            db.list_files(f, 10).await.unwrap()
+        });
+        let hits = 1 + usize::from(other.contains(&w));
+        prop_assert_eq!(found.len(), hits, "query {:?}", w);
+        prop_assert!(found.iter().all(|r| r.name.contains(&w)));
+    });
 }

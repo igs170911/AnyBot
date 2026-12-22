@@ -36,7 +36,8 @@ pub struct TitleHit {
 const BEFORE: usize = 15;
 const AFTER: usize = 25;
 
-fn like_pattern(q: &str) -> String {
+/// The `LIKE` pattern (escape `\`) of any text that holds `q` as it is written.
+pub(crate) fn like_pattern(q: &str) -> String {
     let mut out = String::from("%");
     for c in q.chars() {
         if matches!(c, '%' | '_' | '\\') {
