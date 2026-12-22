@@ -1,11 +1,11 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../i18n";
+import { t } from "../../i18n";
 import { FakeRtc } from "./fakeRtc.testutil";
 import { useScreenVideo } from "./useScreenVideo";
 
 const post = vi.fn();
-vi.mock("./request", () => ({
+vi.mock("../request", () => ({
   request: (...a: unknown[]) => post(...a),
 }));
 
@@ -81,6 +81,8 @@ describe("useScreenVideo", () => {
     const { rerender } = render(<Probe on />);
     await waitFor(() => expect(FakeRtc.made[0]?.remote).not.toBeNull());
     const first = FakeRtc.made[0] as FakeRtc;
+    first.connectionState = "connected";
+    act(() => first.onconnectionstatechange?.());
     first.connectionState = "failed";
     act(() => first.onconnectionstatechange?.());
     expect(first.closed).toBe(true);
@@ -103,7 +105,7 @@ describe("useScreenVideo", () => {
     act(() => first.oniceconnectionstatechange?.());
     expect(first.closed).toBe(true);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1100);
+      await vi.advanceTimersByTimeAsync(3100);
     });
     await waitFor(() => expect(FakeRtc.made.length).toBe(2));
     await waitFor(() => expect(FakeRtc.made[1]?.remote).not.toBeNull());

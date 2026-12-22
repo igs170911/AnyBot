@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fakeApi } from "./fakeApi.testutil";
-import { screenLiveApi, screenLivePath, screenViewer } from "./screenLive";
+import {
+  screenLiveApi,
+  screenLivePath,
+  screenViewer,
+  videoViewer,
+} from "./screenLive";
 
 describe("the screen live view", () => {
   // FR-scr-14
@@ -12,6 +17,8 @@ describe("the screen live view", () => {
     // a Bot working on a desktop of its own is shown there
     expect(screenLivePath(2, 7)).toBe("/api/machines/2/screen/live?thread=7");
     expect(screenViewer()).toBe("");
+    expect(videoViewer()).toBe("");
+    expect(videoViewer(4, true)).toBe("?thread=4&again=true");
   });
 
   // FR-scr-15

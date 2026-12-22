@@ -1,5 +1,5 @@
 import { Monitor, RotateCw, ShieldCheck } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { machinesApi } from "../../lib/machinesApi";
 import {
@@ -7,15 +7,33 @@ import {
   screenLiveApi,
   screenLivePath,
 } from "../../lib/screenLive";
+import { useScreenVideo } from "../../lib/screenVideo/useScreenVideo";
 import { screenWhy } from "../../lib/screenWhy";
 import { useLiveView } from "../../lib/useLiveView";
-import { useScreenVideo } from "../../lib/useScreenVideo";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
+import { StatusPill } from "../../ui/StatusPill";
 import { saving } from "../../ui/toastStore";
 import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
+
+/** A desktop that is started again is back within this; the last picture stays meanwhile. */
+const BACK_WITHIN_MS = 8000;
+
+/** `now`, except that it goes on being true for a while after it stops. */
+function useLingering(now: boolean, ms: number) {
+  const [held, setHeld] = useState(now);
+  useEffect(() => {
+    if (now) {
+      setHeld(true);
+      return;
+    }
+    const timer = setTimeout(() => setHeld(false), ms);
+    return () => clearTimeout(timer);
+  }, [now, ms]);
+  return now || held;
+}
 
 /** 「○○ 的螢幕」: the live video of a machine's screen, and the person's hands on it. */
 export function ScreenPane({
@@ -44,8 +62,14 @@ export function ScreenPane({
   );
   const taken = state?.taken === true;
   const shown = state?.machine || name;
-  const usable = state?.screen === true && state.ready === true;
+  const usable = useLingering(
+    state?.screen === true && state.ready === true,
+    BACK_WITHIN_MS,
+  );
   const video = useScreenVideo(machine, usable, thread);
+  /** What is seen is the last picture, not the screen now: the line is being made again, or the desktop is away. */
+  const stale =
+    video.size !== null && !(video.live && state?.screen && state.ready);
   const macSwitch = state?.code === "mac_permission";
   const retryScreen = () => {
     setRetrying(true);
@@ -57,9 +81,9 @@ export function ScreenPane({
   let body: ReactNode;
   if (!state) {
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
-  } else if (!state.screen) {
+  } else if (!usable && !state.screen) {
     body = <EmptyState icon={Monitor} text={t("threads.live.screenNone")} />;
-  } else if (!state.ready) {
+  } else if (!usable) {
     body = (
       <EmptyState
         icon={Monitor}
@@ -85,12 +109,11 @@ export function ScreenPane({
           <EmptyState
             icon={Monitor}
             text={
-              video.error ??
-              (state.stream_error
+              state.stream_error
                 ? t("threads.live.streamFail", {
                     why: screenWhy(state.stream_error),
                   })
-                : t("threads.live.waiting"))
+                : (video.error ?? t("threads.live.waiting"))
             }
           />
         )}
@@ -108,11 +131,33 @@ export function ScreenPane({
             <video
               ref={video.ref}
               className="live-shot"
+              style={
+                video.size
+                  ? { aspectRatio: `${video.size.w} / ${video.size.h}` }
+                  : undefined
+              }
               aria-label={t("threads.live.screenAlt", { machine: shown })}
               muted
               playsInline
               autoPlay
             />
+            <canvas
+              ref={video.hold}
+              className="live-held"
+              hidden={video.size === null || video.live}
+            />
+            {stale ? (
+              <span className="live-stale" role="status">
+                <StatusPill status="wait">
+                  {t("threads.live.reconnecting")}
+                  {state.stream_error
+                    ? t("threads.live.reconnectingWhy", {
+                        why: screenWhy(state.stream_error),
+                      })
+                    : null}
+                </StatusPill>
+              </span>
+            ) : null}
           </Shot>
         </div>
       </>

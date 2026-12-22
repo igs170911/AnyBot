@@ -32,6 +32,7 @@ export const machines: Messages["machines"] = {
   screenWhy: {
     no_driver: "this version has no driver yet",
     no_picture: "the screen gave no picture",
+    screen_asleep: "the screen is off; click the picture to wake it",
     no_adapter: "the driver is ready but this version cannot talk to it yet",
     no_desktop: "no desktop was found",
     download_failed: "the driver could not be downloaded ({why})",

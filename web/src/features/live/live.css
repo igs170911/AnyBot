@@ -6,6 +6,28 @@
   border-radius: var(--r2);
 }
 
+/* the last picture, over a video that is being connected again (a press still goes to the screen) */
+.live-held {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r2);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.live-held[hidden] {
+  display: none;
+}
+
+.live-stale {
+  position: absolute;
+  top: var(--s2);
+  left: var(--s2);
+  pointer-events: none;
+}
+
 /* Keep the <video> in layout while waiting for the first frame: display: none stalls decoding in Safari and hardware-decoded Chromium. */
 .live-video-pending {
   position: fixed;
@@ -19,6 +41,7 @@
 }
 
 .btn.live-drive {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;

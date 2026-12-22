@@ -3,7 +3,7 @@ import { type Mock, vi } from "vitest";
 import { t } from "../../i18n";
 import type { LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { FakeRtc } from "../../lib/fakeRtc.testutil";
+import { FakeRtc } from "../../lib/screenVideo/fakeRtc.testutil";
 
 export { FakeRtc };
 

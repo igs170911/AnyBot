@@ -17,6 +17,10 @@ export class FakeRtc {
   setRemoteDescription = async (d: RTCSessionDescriptionInit) => {
     this.remote = d;
   };
+  /** Pictures decoded so far. */
+  frames = 0;
+  getStats = async () =>
+    new Map([["v", { type: "inbound-rtp", framesDecoded: this.frames }]]);
   close() {
     this.closed = true;
   }

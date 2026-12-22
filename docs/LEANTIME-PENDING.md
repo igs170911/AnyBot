@@ -254,3 +254,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：修的錯都有先失敗後通過的測試：換後備模型時先收起舊結果、換成能讀比較少的模型時照它的長度寫摘要、工作流收尾那一瞬間按的「繼續」「停止」不再弄丟（INV-flow-1；原本時好時壞的測試，修之前 8 次壞 1 次，修之後 16 次全過）、手機的工作流搜尋欄不消失。</p>
 <p>五批合在一起跑過一次：Rust 3,557 個、網頁 2,126 個測試全過；行覆蓋率後端合計 95.5%（最低 stream 89.4%）、網頁 96.0%，都過門檻；文件連結、doctest、沒用到的依賴、每條 FR 對到測試都過。全套 e2e 293 個有 280 個過；沒過的 13 個裡，3 個是測試自己的問題（長度條的字改了、假服務把 /btw 當成取標題、推播測試把這台掃連接埠的請求也算進去），改好後重跑都過，其餘 10 個的問題寫給真模型，這台只有假的替身。</p>
 <p><b>沒驗證</b>：真 husky、真桌面、真遠端手腳（這台沒有）。</p>
+
+## 待搬：遠端螢幕打開就有畫面（12-22，第一批，共三批）
+
+<p><b>來源</b>：使用者 12-22：「遠端螢幕會怪怪的…他有時候都不會顯示」「越快速，接近原生的方法更好，不要有 lag 感」；問卷選三批都做，先修不顯示。</p>
+<p><b>改了</b>：<code>crates/stream</code>（<code>feed.rs</code>、<code>streams.rs</code>、新的 <code>pace.rs</code>）、<code>crates/screen</code>（<code>prepared.rs</code>、<code>native.rs</code>、<code>x11/shot.rs</code>、<code>wlr_shot.rs</code>）、<code>crates/server/src/api/screen/</code>（新的 <code>video.rs</code>）、<code>web/src/lib/screenVideo/</code>、<code>features/live/ScreenPane.tsx</code>。</p>
+<p><b>決定</b>：①先走 WebRTC，1.5 秒不通就走網頁同一個埠（WebSocket＋Media Source），不用設定；用 Media Source 不用 WebCodecs，因為 http 沒有 WebCodecs，而且量起來沒有比較慢。②抓不到畫面就不送，不再每秒重送舊的一張。③桌面重開、比 AnyBot 晚啟動、改解析度都自己跟上。④Wayland 抓圖最多等 0.7 秒；螢幕關掉時，打開畫面或按一下會叫醒它，頁面開著不動不會。⑤用網域打開時也公布這台的區網和 Tailscale 位址。⑥<code>rustix</code> 多開 <code>event</code>（等 Wayland 要有時限），<code>stream</code> 的測試加 <code>proptest</code>。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：真的 X11（Xvfb）、真的 Wayland（headless Sway）和真的 Chrome。只有網頁埠通時：以前一直是空白，現在 1.7 秒有畫面。桌面結束後 1～4 秒標「重新連線中」，桌面回來後 3.3 秒接上（一次），改解析度也跟上。螢幕關掉（Sway）：標明關掉了，按一下就亮；關著時打開頁面會自己叫醒（時間沒量）。1080p 點擊到畫面反應（25 次的中位數／p90）：WebRTC 105／137 毫秒（改之前 99～108／132～135，量不出差別），走網頁同一個埠 87～96／105～110 毫秒。</p>
+<p><b>沒驗證</b>：真的遠端手腳、Mac、Safari、Firefox、GNOME／KDE、真的顯示卡和螢幕。</p>

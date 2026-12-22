@@ -104,6 +104,8 @@ export const threads: Messages["threads"] = {
     streamFail: "The live picture could not start: {why}",
     streamTimeout:
       "Video timed out (check that UDP 7810–7899 is open on this machine); retrying",
+    reconnecting: "Reconnecting",
+    reconnectingWhy: ": {why}",
     screenDrive: "Click here to drive the screen of {machine}",
     bar: {
       back: "Back",
