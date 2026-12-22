@@ -203,5 +203,5 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>改了</b>：<code>web/src/features/memory/map/</code> 整個重寫（<code>groups.ts</code> 分組、<code>place.ts</code> 擺位置、<code>labels.ts</code> 名稱、<code>draw.ts</code> 畫、<code>useMapView.ts</code> 拖曳縮放、<code>MapPanel.tsx</code> 旁邊看筆記、<code>MapShow.tsx</code> 顯示設定）；新共用元件 <code>ui/ToggleTags</code>；<code>ui/ZoomBar</code> 從工作流搬出來共用；全畫面頁撐滿視窗高度（<code>ui/page.css</code>）；INV-mem-5、INV-mem-6。</p>
 <p><b>決定</b>：①筆記照專案和人物分組：有 <code>[[連結]]</code> 或意思夠像（0.66 以上）才歸進去，其他的放「其他主題」這類。②位置直接算，不再用背景程式慢慢推開：同樣的筆記每次都在同一個地方，舊的力導向和 Web Worker 刪掉。③日誌預設收起來（一天一篇，太多）；搜尋或回覆用到的日誌還是會亮出來。④點一下在旁邊看，按「打開筆記」才進去；點一組會拉近那一組。⑤意思相近的虛線平常只畫打開的那篇的，要全部畫在「顯示設定」打開。⑥離開再回來，位置、縮放、種類、打開的那篇都記得；從回覆的「在地圖上看」進來不套用也不覆蓋。⑦點和字不隨放大等比變大。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
-<p><b>驗證</b>：同一個動作（滾輪 20 下、每下 4 像素）修之前放大 16 倍（每下固定 1.15 倍），修之後 55% → 64%，1.16 倍。名稱不重疊、組不重疊、每篇剛好在一組用屬性測試。1 萬篇擺位置在 1 秒內（測試擋）。<code>memory-map.spec.ts</code>、<code>expandShared.spec.ts</code>、<code>flows.spec.ts</code> 結果見 PR；1440×900 和 390×844 截圖看過。</p>
+<p><b>驗證</b>：同一個動作（滾輪 20 下、每下 4 像素）修之前放大 16 倍（每下固定 1.15 倍），修之後 55% → 64%，1.16 倍。名稱不重疊、組不重疊、每篇剛好在一組用屬性測試。1 萬篇擺位置在 1 秒內（測試擋）。<code>memory-map.spec.ts</code>、<code>expandShared.spec.ts</code>、<code>flows.spec.ts</code> ：地圖和展開的規格全過；<code>flows.spec.ts</code> 其中一條要真的 husky，這台沒有，沒跑成。1440×900 和 390×844 截圖看過。</p>
 <p><b>沒驗證</b>：手機雙指縮放只用模擬的觸控測過，沒用真手機；沒在使用者的真資料上看過（這台沒有）。</p>
