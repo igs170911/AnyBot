@@ -2,6 +2,9 @@
 export const PLAN_APPROVE = "\u7167\u9019\u500b\u8a08\u756b\u505a";
 export const PLAN_CHANGE_PREFIX = "\u8a08\u756b\u8981\u6539\uff1a";
 export const PLAN_ABANDON = "\u653e\u68c4\u8a08\u756b";
+export const GOAL_ABANDON = "\u653e\u68c4\u76ee\u6a19";
+/** The same goal again: it goes on with its notes. */
+export const goalAgain = (title: string) => `/goal ${title}`;
 
 const GOAL_PREFIX = ["\u76ee\u6a19\uff1a", "\u76ee\u6a19:"];
 const PLAN_GOAL_PREFIX = [

@@ -592,7 +592,7 @@
 }
 
 .goal-plan-bar.is-plan {
-  border-color: var(--accent);
+  border-color: var(--acc);
 }
 
 .goal-plan-head {
@@ -608,7 +608,7 @@
   gap: calc(var(--s1) / 2);
   font-size: var(--fs-caption);
   font-weight: 600;
-  color: var(--accent);
+  color: var(--acc);
 }
 
 .goal-plan-title {

@@ -263,6 +263,22 @@ export const chat: Messages["chat"] = {
     criteriaHeading: "Acceptance criteria",
     skipHeading: "Out of scope",
     stepsHeading: "Steps",
+    goOn: "Go on",
+    dropGoal: "Drop goal",
+  },
+  btw: {
+    about:
+      "Ask in passing: the Bot answers at once from the conversation, its work goes on and nothing is kept in the chat",
+    hint: "[question] without stopping the work",
+    title: "By the way",
+    note: "The work goes on; nothing is kept in the chat",
+    close: "Close the side question",
+    more: "Ask on",
+    ask: "Send",
+    who: "the side answer",
+    use: "Use in chat",
+    unreachable: "Cannot reach AnyBot",
+    cut: "The answer broke off",
   },
   voice: {
     open: "Voice chat",

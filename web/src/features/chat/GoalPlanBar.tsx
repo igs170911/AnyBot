@@ -12,6 +12,8 @@ import { useT } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
 import {
+  GOAL_ABANDON,
+  goalAgain,
   PLAN_ABANDON,
   PLAN_APPROVE,
   PLAN_CHANGE_PREFIX,
@@ -167,6 +169,26 @@ export function GoalPlanBar({
             onClick={() => onSend(PLAN_ABANDON)}
           >
             {t("chat.goalPlan.abandon")}
+          </Button>
+        </div>
+      ) : null}
+      {view.kind === "goal" && !view.done ? (
+        <div className="goal-plan-actions">
+          {running ? null : (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => onSend(goalAgain(view.title))}
+            >
+              {t("chat.goalPlan.goOn")}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onSend(GOAL_ABANDON)}
+          >
+            {t("chat.goalPlan.dropGoal")}
           </Button>
         </div>
       ) : null}
