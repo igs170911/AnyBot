@@ -30,6 +30,7 @@ export function NoteEditor({
               readOnly
             />
           </Disclosure>
+          <p className="sub">{t("memory.conflict.yours")}</p>
         </>
       ) : null}
       <TextArea
