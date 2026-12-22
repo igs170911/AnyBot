@@ -156,6 +156,7 @@ export const memory: Messages["memory"] = {
       "This note was changed while you were editing. What you typed is still here and not saved yet. If you save yours, the other text stays under Versions.",
     look: "See the latest version",
     latest: "Text of the latest version",
+    yours: "What you typed (not saved yet)",
     mine: "Save mine anyway",
   },
   margin: {

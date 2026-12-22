@@ -65,6 +65,7 @@ describe("NoteEditDialog", () => {
     press(t("memory.save"));
     await screen.findByText(t("memory.conflict.changed"));
     expect(note.last()).toBe("theirs");
+    screen.getByText(t("memory.conflict.yours"));
     expect((await box()).value).toBe("mine");
     expect(closed).not.toHaveBeenCalled();
     press(t("memory.conflict.look"));
