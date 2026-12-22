@@ -235,7 +235,7 @@ impl Agent {
             .answer(thread.id, text.to_owned())
             || lock(&active.decision)
                 .take()
-                .is_some_and(|tx| tx.send(Decision::Teach(text.to_owned())).is_ok());
+                .is_some_and(|tx| tx.send(Decision::Said(text.to_owned())).is_ok());
         if answered {
             let db = self.db();
             db.append(thread_event(

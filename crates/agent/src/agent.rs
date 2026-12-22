@@ -48,6 +48,8 @@ pub enum Decision {
     Teach(String),
     /// The user's answer to the Bot's question card (`ask_user`).
     Answer(String),
+    /// Go on; what the user wrote while the card waited, already stored as their message.
+    Said(String),
 }
 
 pub(crate) struct Inner {
