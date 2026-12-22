@@ -54,6 +54,7 @@ export const ui: Messages["ui"] = {
     undoFailed: "“{name}” was not brought back: {reason}",
     retry: "Retry",
     undo: "Undo",
+    open: "Open",
     rejected: "The host did not accept it",
     unreachable: "Can't reach the host",
   },

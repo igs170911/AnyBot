@@ -66,13 +66,11 @@ test("search by meaning, the test bench, close notes and the memory map", async 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#/memory/bot/${bot.id}`);
     // the model is fetched once there are notes, then every chunk gets a vector
-    await expect(page.getByText(/意思搜尋：就緒/)).toBeVisible({
-      timeout: 240_000,
-    });
+    await expect(page.getByText(/^\d+ 篇$/)).toBeVisible({ timeout: 240_000 });
     await page.screenshot({ path: `${DIR}/list-1440.png` });
 
     // the test bench: a question that shares no words with the note
-    await page.getByText("搜尋測試台").click();
+    await page.getByText("進階", { exact: true }).click();
     await page
       .getByLabel("輸入一句話，看會找到哪些段落")
       .fill("我老同學的電話幾號");
@@ -127,7 +125,7 @@ test("search by meaning, the test bench, close notes and the memory map", async 
     );
     expect(wide).toBeLessThanOrEqual(390);
     await page.goto(`/#/memory/bot/${bot.id}`);
-    await expect(page.getByText(/意思搜尋：就緒/)).toBeVisible();
+    await expect(page.getByText(/^\d+ 篇$/)).toBeVisible();
     await page.screenshot({ path: `${DIR}/list-390.png` });
   } finally {
     for (const id of ids)

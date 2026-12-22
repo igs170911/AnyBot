@@ -32,10 +32,8 @@ export const memory: Messages["memory"] = {
   scope: { bot: "This Bot", all: "All Bots" },
   by: { user: "You", bot: "Bot" },
   list: {
-    stats:
-      "{notes} notes, {chunks} pieces, pinned about {tokens}/{budget} tokens per turn",
-    overBudget:
-      "Too much is pinned: every turn brings more than {budget} tokens",
+    stats: "{notes} notes",
+    overBudget: "Too many pinned notes cost tokens on every reply: unpin a few",
     addLabel: "Add something to remember",
     addPlaceholder: "Add something to remember",
     add: "Remember",
@@ -48,7 +46,6 @@ export const memory: Messages["memory"] = {
     search: "Search memory",
     empty: "No memory yet",
     emptyFiltered: "No note matches",
-    neverUsed: "Never brought in",
     used: "Brought in {n} times",
     pinned: "Pinned",
     pin: "Pin",
@@ -65,6 +62,7 @@ export const memory: Messages["memory"] = {
     idle: "Not brought in for half a year",
   },
   note: {
+    autoSave: "Click anywhere else to save; press Esc to drop this change.",
     back: "Memory",
     body: "Text",
     settings: "Settings",
@@ -90,6 +88,7 @@ export const memory: Messages["memory"] = {
     gone: "That note is gone",
     loadFailed: "Couldn't load this note",
   },
+  advanced: "Advanced",
   meaning: {
     waiting: "Search by meaning: the model comes once there are notes",
     fetching: "Search by meaning: downloading the model",
@@ -148,6 +147,7 @@ export const memory: Messages["memory"] = {
     words: "No meaning scores: the model is not ready",
   },
   conflict: {
+    left: "Somebody changed this note first; your words are not saved yet",
     changed:
       "This note was changed while you were editing. What you typed is still here and not saved yet. If you save yours, the other text stays under Versions.",
     look: "See the latest version",

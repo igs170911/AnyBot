@@ -104,7 +104,7 @@ export function NotePage({ id }: { id: number }) {
     );
   }, [id]);
   useEffect(load, [load]);
-  const edit = useNoteEdit(id, load);
+  const edit = useNoteEdit(id, load, { auto: true });
   const again = useRef(load);
   again.current = load;
   useEffect(
@@ -150,11 +150,13 @@ export function NotePage({ id }: { id: number }) {
               icon: Trash2,
               label: t("memory.delete"),
               danger: true,
-              onSelect: () =>
+              onSelect: () => {
+                edit.stop();
                 void deleteNote(note, {
                   gone: () => go("#/memory"),
                   back: () => go(`#/memory/${id}`),
-                }),
+                });
+              },
             },
           ]}
         />
@@ -175,19 +177,26 @@ export function NotePage({ id }: { id: number }) {
           <Chunks d={d} />
         ) : (
           <>
-            <NoteEditor edit={edit} rows={10} />
-            <div className="mem-actions">
-              <Button onClick={edit.stop}>{t("memory.note.cancel")}</Button>
-              <Button
-                variant="primary"
-                onClick={() => void edit.save()}
-                disabled={edit.busy}
-              >
-                {t(
-                  edit.latest === null ? "memory.save" : "memory.conflict.mine",
-                )}
-              </Button>
-            </div>
+            <NoteEditor
+              edit={edit}
+              rows={10}
+              onLeave={edit.leave}
+              onGiveUp={edit.stop}
+            />
+            {edit.latest === null ? (
+              <p className="sub">{t("memory.note.autoSave")}</p>
+            ) : (
+              <div className="mem-actions">
+                <Button onClick={edit.stop}>{t("memory.note.cancel")}</Button>
+                <Button
+                  variant="primary"
+                  onClick={() => void edit.save()}
+                  disabled={edit.busy}
+                >
+                  {t("memory.conflict.mine")}
+                </Button>
+              </div>
+            )}
           </>
         )}
       </Section>

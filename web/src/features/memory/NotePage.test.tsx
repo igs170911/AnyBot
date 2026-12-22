@@ -11,6 +11,7 @@ import { ApiError } from "../../lib/api";
 import { emit } from "../../lib/events.testutil";
 import { memoryApi, type NoteDetail } from "../../lib/memoryApi";
 import "../../ui/select.testutil";
+import { currentToasts, resetToasts } from "../../ui/toastStore";
 
 vi.mock(
   "../../lib/eventStream",
@@ -21,6 +22,7 @@ import { NotePage } from "./NotePage";
 
 afterEach(() => {
   cleanup();
+  resetToasts();
   vi.restoreAllMocks();
 });
 
@@ -126,7 +128,7 @@ describe("NotePage", () => {
   });
 
   // FR-mem-32
-  it("the_text_can_be_edited_and_saved", async () => {
+  it("leaving_the_box_saves_the_text", async () => {
     vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
     const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
     render(<NotePage id={7} />);
@@ -135,11 +137,119 @@ describe("NotePage", () => {
     fireEvent.change(screen.getByDisplayValue("電話 0912"), {
       target: { value: "電話 0933" },
     });
-    fireEvent.click(screen.getByText("儲存"));
+    // another window taking the focus is not leaving
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent.blur(screen.getByDisplayValue("電話 0933"));
+    expect(update).not.toHaveBeenCalled();
+    focus.mockReturnValue(true);
+    fireEvent.blur(screen.getByDisplayValue("電話 0933"));
     await vi.waitFor(() =>
       expect(update).toHaveBeenCalledWith(7, {
         body: "電話 0933",
         expected_revision: 2,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByLabelText(t("memory.note.body"))).toBeNull(),
+    );
+  });
+
+  it("esc_gives_the_change_up_and_an_unchanged_text_is_not_saved", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
+    render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    const box = () => screen.getByLabelText(t("memory.note.body"));
+    fireEvent.click(screen.getByText("編輯"));
+    fireEvent.change(box(), { target: { value: "oops" } });
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(screen.queryByLabelText(t("memory.note.body"))).toBeNull();
+    fireEvent.click(screen.getByText("編輯"));
+    expect(box()).toHaveProperty("value", "電話 0912");
+    fireEvent.blur(box());
+    expect(screen.queryByLabelText(t("memory.note.body"))).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("going_to_another_page_saves_what_was_typed", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
+    const page = render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    fireEvent.click(screen.getByText("編輯"));
+    fireEvent.change(screen.getByLabelText(t("memory.note.body")), {
+      target: { value: "half" },
+    });
+    page.unmount();
+    expect(update).toHaveBeenCalledWith(7, {
+      body: "half",
+      expected_revision: 2,
+    });
+  });
+
+  // INV-note-3
+  it("words_that_could_not_be_saved_on_the_way_out_are_there_when_it_opens_again", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi
+      .spyOn(memoryApi, "update")
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({} as never);
+    const page = render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    fireEvent.click(screen.getByText("編輯"));
+    fireEvent.change(screen.getByLabelText(t("memory.note.body")), {
+      target: { value: "mine" },
+    });
+    page.unmount();
+    await vi.waitFor(() => expect(currentToasts()[0]?.retry).toBeDefined());
+    const next = render(<NotePage id={7} />);
+    expect(await screen.findByLabelText(t("memory.note.body"))).toHaveProperty(
+      "value",
+      "mine",
+    );
+    next.unmount();
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    render(<NotePage id={7} />);
+    expect(await screen.findByText("聯絡")).toBeTruthy();
+  });
+
+  // INV-note-3
+  it("words_that_met_another_change_after_the_page_was_gone_are_there_when_it_opens_again", async () => {
+    const read = vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi
+      .spyOn(memoryApi, "update")
+      .mockRejectedValueOnce(new ApiError(409, "conflict"));
+    const page = render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    fireEvent.click(screen.getByText("編輯"));
+    fireEvent.change(screen.getByLabelText(t("memory.note.body")), {
+      target: { value: "mine" },
+    });
+    read.mockResolvedValue({
+      ...detail,
+      note: { ...detail.note, body: "theirs", revision: 3 },
+    });
+    page.unmount();
+    await vi.waitFor(() =>
+      expect(currentToasts()[0]?.text).toBe(t("memory.conflict.left")),
+    );
+    currentToasts()[0]?.open?.();
+    expect(location.hash).toBe("#/memory/7");
+    // it stays there however often the page is left without a choice
+    render(<NotePage id={7} />).unmount();
+    render(<NotePage id={7} />);
+    expect(await screen.findByText(t("memory.conflict.changed"))).toBeTruthy();
+    expect(screen.getByLabelText(t("memory.note.body"))).toHaveProperty(
+      "value",
+      "mine",
+    );
+    update.mockResolvedValue({} as never);
+    fireEvent.click(screen.getByText(t("memory.conflict.mine")));
+    await vi.waitFor(() =>
+      expect(update).toHaveBeenLastCalledWith(7, {
+        body: "mine",
+        expected_revision: 3,
       }),
     );
   });
@@ -164,7 +274,8 @@ describe("NotePage", () => {
     fireEvent.change(box(), { target: { value: "mine" } });
     read.mockResolvedValue(theirs);
     await act(async () => emit("memory.changed", {}));
-    fireEvent.click(screen.getByRole("button", { name: t("memory.save") }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    fireEvent.blur(box());
     await screen.findByText(t("memory.conflict.changed"));
     expect(box()).toHaveProperty("value", "mine");
     fireEvent.click(screen.getByText(t("memory.conflict.look")));
@@ -208,6 +319,7 @@ describe("NotePage", () => {
   for (const status of [500, 404])
     it(`words_being_typed_stay_when_reading_the_note_again_fails_(${status})`, async () => {
       const read = vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+      vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
       render(<NotePage id={7} />);
       fireEvent.click(
         await screen.findByRole("button", { name: t("memory.edit") }),

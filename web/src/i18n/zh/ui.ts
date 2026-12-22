@@ -51,6 +51,7 @@ export const ui = {
     undoFailed: "「{name}」沒復原：{reason}",
     retry: "重試",
     undo: "復原",
+    open: "打開",
     rejected: "主機沒接受",
     unreachable: "連不到主機",
   },

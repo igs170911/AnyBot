@@ -12,6 +12,8 @@ export type ToastItem = {
   text: string;
   retry?: () => void;
   undo?: () => void;
+  /** Goes to where it can be put right: 「打開」. */
+  open?: () => void;
 };
 
 let items: ToastItem[] = [];
@@ -75,6 +77,9 @@ export const toast = {
   /** Something that is not a save went wrong: the text as it is. */
   problem: (text: string, retry?: () => void) =>
     show({ kind: "error", text, retry }, ERROR_MS),
+  /** Something waits for an answer somewhere else: 「…　打開」. */
+  waiting: (text: string, open: () => void) =>
+    show({ kind: "error", text, open }, UNDO_MS),
   /** Something done that is not a save: 「已刪除 2 個」. */
   done: (text: string) => show({ kind: "saved", text }, SAVED_MS),
   /** Something done that can be taken back: 「已刪除 Ann　復原」. */
