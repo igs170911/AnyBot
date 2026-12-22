@@ -116,7 +116,8 @@ async fn usage_by_day_with_prices_set_in_manage() {
         .await;
     assert_eq!(ok.status, StatusCode::OK);
     let r = c.get("/api/usage").await;
-    assert!((r.json["days"][0]["cost"].as_f64().unwrap() - 0.004).abs() < 1e-9);
+    // $1 in, $2 out: 2000 fresh, 6000 read at half, 500 written at 1.25, 1000 out
+    assert!((r.json["days"][0]["cost"].as_f64().unwrap() - 0.007_625).abs() < 1e-9);
     let list = c.get("/api/usage/prices").await;
     assert_eq!(list.json["prices"][0]["price_out"], 2.0);
 }

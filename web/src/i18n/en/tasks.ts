@@ -58,7 +58,7 @@ export const tasks: Messages["tasks"] = {
     cacheRead: "{n} cached",
     cacheNone: "—",
     output: "Output tokens",
-    cost: "Cost",
+    cost: "Cost (estimate)",
     unpriced:
       "Some services have no price yet; the cost counts only those that do.",
     setPrice: "Set prices in Manage",

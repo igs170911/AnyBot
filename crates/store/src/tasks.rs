@@ -6,6 +6,9 @@
 //! `running`, `waiting` (for the person), `done`, `failed`, `stopped` or
 //! `interrupted`.
 
+mod cost;
+#[cfg(test)]
+mod cost_tests;
 mod detail;
 mod list;
 #[cfg(test)]
@@ -147,8 +150,9 @@ fn model_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) 
     let (input, output) = (num(b, "input"), num(b, "output"));
     let (cache_read, cache_write) = (num(b, "cache_read"), num(b, "cache_write"));
     tx.execute(
-        "UPDATE tasks SET input = input + ?2, output = output + ?3, last_ms = ?4 WHERE id = ?1",
-        params![task, input, output, at_ms],
+        "UPDATE tasks SET input = input + ?2, output = output + ?3, last_ms = ?4,
+           cache_read = cache_read + ?5, cache_write = cache_write + ?6 WHERE id = ?1",
+        params![task, input, output, at_ms, cache_read, cache_write],
     )?;
     let model = b.get("model").and_then(Value::as_str).unwrap_or_default();
     tx.execute(

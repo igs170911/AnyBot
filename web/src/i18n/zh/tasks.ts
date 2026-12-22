@@ -56,7 +56,7 @@ export const tasks = {
     cacheRead: "命中 {n}",
     cacheNone: "—",
     output: "輸出 token",
-    cost: "費用",
+    cost: "費用（估算）",
     unpriced: "有些服務還沒設價格，費用只算有設價格的。",
     setPrice: "到管理設價格",
     empty: "這段時間沒有用量",

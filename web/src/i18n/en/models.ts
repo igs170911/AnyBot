@@ -111,7 +111,7 @@ export const models: Messages["models"] = {
   },
   price: {
     title: "Price",
-    help: "US dollars per million tokens; the usage page works out cost from it. Leave empty for none.",
+    help: "US dollars per million tokens; the usage page works out cost from it, with cached input at the ratio that kind of service publishes. Leave empty for none.",
     input: "Input",
     output: "Output",
     save: "Save",

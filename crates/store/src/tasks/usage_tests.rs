@@ -196,7 +196,10 @@ async fn cache_read_and_write_are_tracked_and_rebuilt_from_model_calls() {
 #[tokio::test]
 async fn migration_0083_backfills_cache_columns_from_historical_model_calls() {
     let dir = temp_dir("usage-cache-mig");
-    let prev = &crate::MIGRATIONS[..crate::MIGRATIONS.len() - 1];
+    let at = crate::MIGRATIONS
+        .iter()
+        .position(|m| m.name == "0083_usage_cache");
+    let prev = &crate::MIGRATIONS[..at.unwrap()];
     let old = Db::open_with(&dir, prev).unwrap();
     let db_path = old.path().to_path_buf();
     drop(old);
