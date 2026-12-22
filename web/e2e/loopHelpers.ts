@@ -63,7 +63,8 @@ function look(b: Body): Seen {
     results: b.messages.filter((m) => m.role === "tool").length,
     toolOut: text("tool"),
     tools: (b.tools ?? []).map((t) => t.function.name),
-    aside: isAside(b.max_tokens),
+    // a `/btw` question has the cap of a side request, but `decide` answers it
+    aside: isAside(b.max_tokens) && !system.includes("【旁問】"),
     stuck: last.includes("你卡住了"),
     cacheKey: b.prompt_cache_key,
   };
