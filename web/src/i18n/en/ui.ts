@@ -110,6 +110,12 @@ export const ui: Messages["ui"] = {
     table: "Table",
     tableFoot: "{rows} rows · click a column title to sort",
   },
+  zoom: {
+    in: "Zoom in",
+    out: "Zoom out",
+    fit: "Fit to screen",
+    now: "Zoom level",
+  },
   ability: {
     files: "Files and commands",
     browser: "Browser",
@@ -224,6 +230,7 @@ export const ui: Messages["ui"] = {
     eventSample: "Morning brief",
     eventManual: "By hand",
     days: "Days",
+    map: "Kinds and zoom on a map",
     r1: "10 buttons, inputs",
     r2: "14 cards",
     r3: "20 dialogs",

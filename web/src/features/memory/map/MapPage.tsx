@@ -1,6 +1,6 @@
 import { Waypoints } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getLang, useT } from "../../../i18n";
+import { useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
 import { type MapData, memoryApi } from "../../../lib/memoryApi";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -10,31 +10,65 @@ import { Page } from "../../../ui/Page";
 import { SearchField } from "../../../ui/SearchField";
 import { Select } from "../../../ui/Select";
 import { Skeleton } from "../../../ui/Skeleton";
-import { Slider } from "../../../ui/Slider";
-import { Toggle } from "../../../ui/Toggle";
-import { MapCanvas, type MapPoint } from "./MapCanvas";
-import { mapGraph, visible } from "./mapGraph";
-import { savedPlaces, useLayout } from "./useLayout";
+import { ToggleTags } from "../../../ui/ToggleTags";
+import { useMedia } from "../../../ui/useMedia";
+import { KIND_VARS } from "./draw";
+import { KINDS } from "./groups";
+import { MapCanvas } from "./MapCanvas";
+import { NoteList, NotePeek } from "./MapPanel";
+import { MapShow, SHOW } from "./MapShow";
+import { chart, counts, FIRST_KINDS, sceneOf } from "./scene";
+import { savedMap, saveMap } from "./view";
 import "../memory.css";
+
+/** Typing stops this long before the search goes out. */
+const TYPING_MS = 200;
+
+/** The ids of the notes `q` finds, or null when nothing is searched. */
+function useFound(q: string, bot: number | undefined): number[] | null {
+  const [found, setFound] = useState<number[] | null>(null);
+  useEffect(() => {
+    const word = q.trim();
+    if (!word) return setFound(null);
+    let live = true;
+    const wait = setTimeout(() => {
+      memoryApi
+        .search(word, bot)
+        .then((r) => r.notes.map((n) => n.id))
+        .catch(() => [])
+        .then((ids) => live && setFound(ids));
+    }, TYPING_MS);
+    return () => {
+      live = false;
+      clearTimeout(wait);
+    };
+  }, [q, bot]);
+  return found;
+}
 
 /**
  * 記憶地圖 (FR-mem-35～39), a full-window tool: every note a point (colour by
- * kind, size by how much it holds and is used), links solid, notes alike in
- * meaning dashed; filters, a search that lights points up, `lit` (what a reply
- * used) lit up from the start, and a timeline to watch the memory grow.
+ * kind, size by how much it holds and is used) in the group of the project or
+ * person it belongs to. Press one to read it beside the map with its lines; a
+ * search, or `lit` (what a reply used), lights notes up and lists them. Left
+ * and opened again, it is as it was.
  */
 export function MapPage({ lit }: { lit: number[] }) {
   const t = useT();
+  const phone = useMedia("(max-width: 640px)");
+  // coming from a reply, only what it used matters: not where the map was left
+  const [last] = useState(() => (lit.length > 0 ? {} : savedMap()));
   const [bots, setBots] = useState<Bot[]>([]);
-  const [bot, setBot] = useState("all");
-  const [kind, setKind] = useState("all");
-  const [dashed, setDashed] = useState(true);
-  const [floor, setFloor] = useState(60);
-  const [until, setUntil] = useState(100);
+  const [bot, setBot] = useState(last.bot ?? "all");
+  const [kinds, setKinds] = useState(last.kinds ?? FIRST_KINDS);
+  const [open, setOpen] = useState<number | null>(last.open ?? null);
+  const [show, setShow] = useState(SHOW);
+  const [used, setUsed] = useState(lit);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Set<number>>(new Set());
   const [data, setData] = useState<MapData | null>(null);
   const [failed, setFailed] = useState(false);
+  const who = bot === "all" ? undefined : Number(bot);
+  const found = useFound(q, who);
   useEffect(() => {
     api
       .bots()
@@ -44,48 +78,54 @@ export function MapPage({ lit }: { lit: number[] }) {
   const load = useCallback(() => {
     setFailed(false);
     memoryApi
-      .map(bot === "all" ? undefined : Number(bot))
+      .map(who)
       .then(setData)
       .catch(() => setFailed(true));
-  }, [bot]);
+  }, [who]);
   useEffect(load, [load]);
-  useEffect(() => {
-    const word = q.trim();
-    if (!word) {
-      setFound(new Set());
-      return;
-    }
-    memoryApi
-      .search(word, bot === "all" ? undefined : Number(bot))
-      .then((r) => setFound(new Set(r.notes.map((n) => n.id))))
-      .catch(() => setFound(new Set()));
-  }, [q, bot]);
-  const graph = useMemo(
-    () => (data ? mapGraph(data, savedPlaces()) : null),
-    [data],
+  const c = useMemo(
+    () => (data ? chart(data, phone ? 0.6 : 1.7) : null),
+    [data, phone],
   );
-  const xy = useLayout(graph?.job ?? null);
-  const span = useMemo(() => {
-    const times = data?.nodes.map((n) => n.created_ms) ?? [];
-    return times.length ? [Math.min(...times), Math.max(...times)] : [0, 0];
-  }, [data]);
-  const cutoff =
-    (span[0] ?? 0) + (((span[1] ?? 0) - (span[0] ?? 0)) * until) / 100;
-  const points: MapPoint[] = useMemo(
-    () => (data && graph ? visible(data, graph.points, kind, cutoff) : []),
-    [data, graph, kind, cutoff],
-  );
-  const lights = useMemo(() => new Set([...lit, ...found]), [lit, found]);
-  const dashedPairs = useMemo(
+  const [from, to] = c?.span ?? [0, 0];
+  const cutoff = from + ((to - from) * show.until) / 100;
+  const lights = found ?? used;
+  const scene = useMemo(
     () =>
-      dashed && graph
-        ? graph.similar
-            .filter((s) => s[2] * 100 >= floor)
-            .map(([a, b]) => [a, b] as [number, number])
-        : [],
-    [dashed, graph, floor],
+      c &&
+      sceneOf(c, {
+        kinds,
+        until: cutoff,
+        alike: show.alike,
+        floor: show.floor,
+        lit: new Set(lights),
+        open,
+        restName: (k) => t(`memory.map.rest.${k}`),
+      }),
+    [c, kinds, cutoff, show, lights, open, t],
   );
-  const when = new Date(cutoff || Date.now()).toLocaleDateString(getLang());
+  const node = data?.nodes.find((n) => n.id === open);
+  const listed = found !== null || used.length > 0;
+  const many = data ? counts(data) : null;
+  const pick = (id: number | null) => {
+    setOpen(id);
+    if (lit.length === 0) saveMap({ open: id });
+  };
+  const whose = (
+    <Select
+      label={t("memory.side.bot")}
+      value={bot}
+      onChange={(b) => {
+        setBot(b);
+        pick(null);
+        saveMap({ bot: b });
+      }}
+      options={[
+        { value: "all", label: t("memory.map.allBots") },
+        ...bots.map((b) => ({ value: String(b.id), label: b.name })),
+      ]}
+    />
+  );
   return (
     <Page
       kind="full"
@@ -93,95 +133,82 @@ export function MapPage({ lit }: { lit: number[] }) {
       back={{ label: t("memory.note.back"), href: "#/memory" }}
     >
       <FilterBar
-        selects={
-          <>
-            <Select
-              label={t("memory.side.bot")}
-              value={bot}
-              onChange={setBot}
-              options={[
-                { value: "all", label: t("memory.map.allBots") },
-                ...bots.map((b) => ({ value: String(b.id), label: b.name })),
-              ]}
-            />
-            <Select
-              label={t("memory.list.kind")}
-              value={kind}
-              onChange={setKind}
-              options={[
-                { value: "all", label: t("memory.list.allKinds") },
-                ...(["person", "project", "topic", "journal"] as const).map(
-                  (k) => ({
-                    value: k,
-                    label: t(`memory.kind.${k}`),
-                  }),
-                ),
-              ]}
-            />
-          </>
-        }
+        selects={phone ? undefined : whose}
         search={
           <SearchField
             label={t("memory.map.search")}
             value={q}
-            onChange={setQ}
+            onChange={(v) => {
+              setQ(v);
+              setOpen(null);
+            }}
           />
         }
+        tools={
+          <MapShow show={show} set={setShow} cutoff={cutoff}>
+            {phone ? whose : null}
+          </MapShow>
+        }
       />
-      <div className="mem-map-tools">
-        <Toggle
-          label={t("memory.map.dashed")}
-          on={dashed}
-          onChange={setDashed}
-        />
-        <span className="sub">
-          {t("memory.map.threshold", { n: (floor / 100).toFixed(2) })}
-        </span>
-        <Slider
-          aria-label={t("memory.map.threshold", {
-            n: (floor / 100).toFixed(2),
-          })}
-          min={30}
-          max={95}
-          step={5}
-          value={floor}
-          disabled={!dashed}
-          onChange={(e) => setFloor(Number(e.target.value))}
-        />
-        {lights.size > 0 ? (
-          <span className="sub">{t("memory.map.lit", { n: lights.size })}</span>
-        ) : null}
-      </div>
       {failed ? (
         <ErrorNote text={t("memory.map.loadFailed")} retry={load} />
-      ) : data === null || (graph && !xy && data.nodes.length > 0) ? (
+      ) : !scene || !data || !many ? (
         <Skeleton rows={6} />
       ) : data.nodes.length === 0 ? (
         <EmptyState icon={Waypoints} text={t("memory.map.empty")} />
-      ) : xy && graph ? (
-        <MapCanvas
-          points={points}
-          xy={xy}
-          links={graph.links}
-          dashed={dashedPairs}
-          lit={lights}
-          label={t("memory.map.label")}
-          onOpen={(id) => {
-            location.hash = `#/memory/${id}`;
-          }}
-        />
-      ) : null}
-      <div className="mem-map-tools">
-        <span className="sub">{t("memory.map.timeline", { when })}</span>
-        <Slider
-          aria-label={t("memory.map.timeline", { when })}
-          min={0}
-          max={100}
-          value={until}
-          onChange={(e) => setUntil(Number(e.target.value))}
-        />
-      </div>
-      <p className="sub mem-stats">{t("memory.map.legend")}</p>
+      ) : (
+        <>
+          <ToggleTags
+            label={t("memory.map.kinds")}
+            value={kinds}
+            options={KINDS.map((k) => ({
+              value: k,
+              label: t(`memory.kind.${k}`),
+              color: KIND_VARS[k],
+              count: many[k],
+            }))}
+            onChange={(k) => {
+              setKinds(k);
+              saveMap({ kinds: k });
+            }}
+          />
+          <div className="mem-map">
+            <MapCanvas
+              scene={scene}
+              label={t("memory.map.label")}
+              onSelect={(i) => pick(scene.points[i]?.id ?? null)}
+              start={last.view}
+              onLeave={(view) => {
+                if (lit.length === 0) saveMap({ view });
+              }}
+              refit={`${bot} ${kinds.join()} ${lights.join()} ${phone}`}
+              cover={node || listed ? (phone ? "bottom" : "right") : null}
+            />
+            {node ? (
+              <NotePeek
+                isJournal={(id) =>
+                  data.nodes.find((n) => n.id === id)?.kind === "journal"
+                }
+                node={node}
+                onPick={pick}
+                onClose={() => pick(null)}
+              />
+            ) : listed ? (
+              <NoteList
+                title={t("memory.map.lit", { n: lights.length })}
+                notes={lights.flatMap(
+                  (id) => data.nodes.find((n) => n.id === id) ?? [],
+                )}
+                onPick={pick}
+                onClose={() => {
+                  setQ("");
+                  setUsed([]);
+                }}
+              />
+            ) : null}
+          </div>
+        </>
+      )}
     </Page>
   );
 }

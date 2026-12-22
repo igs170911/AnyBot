@@ -72,10 +72,10 @@ pub(crate) async fn run(
         step: 0,
         est: Estimator::default(),
         est_raw: 0,
-        summary: None,
+        summary: crate::agent::lock(&agent.inner.summaries).remove(&thread.id),
         sent: Vec::new(),
         prompt_dirty: true,
-        summarized_at: 0,
+        summarized_at: None,
         rescue: Rescue::default(),
         strip: false,
         hints: Vec::new(),
@@ -89,6 +89,7 @@ pub(crate) async fn run(
     };
     turn.reload().await?;
     let result = turn.go().await;
+    turn.leave_summary();
     db.touch_thread(thread.id).await?;
     result?;
     turn.outcome.text = std::mem::take(&mut turn.text);

@@ -4,7 +4,7 @@ use anybot_store::{Event, NewEvent, SearchHit, Thread, TitleHit};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::agent::Agent;
+use crate::agent::{Agent, lock};
 use crate::error::{Error, Result};
 use crate::projection::{Item, Status, project};
 use crate::slots::ThreadState;
@@ -114,6 +114,7 @@ impl Agent {
     pub async fn delete_thread(&self, thread_id: i64) -> Result<()> {
         self.thread(thread_id).await?;
         self.stop(thread_id);
+        lock(&self.inner.summaries).remove(&thread_id);
         if self.db().delete_thread(thread_id).await? {
             Ok(())
         } else {

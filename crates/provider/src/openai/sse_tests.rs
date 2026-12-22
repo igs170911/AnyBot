@@ -269,6 +269,8 @@ fn an_error_object_stops_the_stream_with_a_kind_from_its_code_or_type() {
         (json!({"type": "rate_limit_exceeded"}), ErrorKind::Temporary),
         (json!({"code": "mystery"}), ErrorKind::Other),
         (json!({"message": "no code"}), ErrorKind::Other),
+        (json!("model crashed"), ErrorKind::Other),
+        (json!("insufficient_quota"), ErrorKind::QuotaExceeded),
     ] {
         let mut p = Parser::default();
         let e = p.feed(&json!({"error": err}).to_string()).unwrap_err();
@@ -282,4 +284,24 @@ fn chunks_that_are_not_json_or_have_no_choices_say_nothing() {
     assert_eq!(p.feed("garbage").unwrap(), Step::Events(vec![]));
     assert_eq!(p.feed("").unwrap(), Step::Events(vec![]));
     assert!(feed(&mut p, &json!({"choices": []})).is_empty());
+}
+
+#[test]
+fn an_error_in_the_stream_tells_what_the_service_said() {
+    for err in [json!("model crashed"), json!({"message": "model crashed"})] {
+        let e = Parser::default()
+            .feed(&json!({"error": err}).to_string())
+            .unwrap_err();
+        assert!(e.message.contains("model crashed"), "{}", e.message);
+    }
+}
+
+#[test]
+fn an_empty_error_field_is_no_error() {
+    let mut p = Parser::default();
+    let said = vec![Event::TextDelta { text: "Hi".into() }];
+    for e in [json!(null), json!(""), json!(false)] {
+        let chunk = json!({"error": e, "choices": [{"delta": {"content": "Hi"}}]});
+        assert_eq!(feed(&mut p, &chunk), said, "{e}");
+    }
 }

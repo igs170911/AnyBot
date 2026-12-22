@@ -52,6 +52,16 @@ export async function designPopoverCases(page: Page, tag: string) {
   await expect(nd).toHaveCount(0);
 }
 
+/** The memory map's settings: a popover off the button at the end of the search row. */
+export async function memoryMapCases(page: Page, tag: string) {
+  await page.goto("/#/memory/map");
+  const open = page.getByRole("button", { name: "顯示設定" });
+  await open.click();
+  const box = page.getByRole("dialog", { name: "顯示設定" });
+  await expand(page, `${tag}-memory-map-settings`, box, open);
+  await dismiss(page, box);
+}
+
 /** `#/design`: the wide drawer is about 60% wide on a desktop, covers a phone, and covers the window when made bigger. */
 export async function wideDrawerCases(page: Page, tag: string) {
   await page.goto("/#/design");

@@ -100,25 +100,63 @@ test("search by meaning, the test bench, close notes and the memory map", async 
     await page.goto(`/#/memory/map/${ids[0]},${ids[1]}`);
     const canvas = page.locator("canvas.mem-map-canvas");
     await expect(canvas).toBeVisible();
+    // every note but the journal, which waits until it is asked for
     expect(
       Number(await canvas.getAttribute("data-points")),
-    ).toBeGreaterThanOrEqual(NOTES.length);
+    ).toBeGreaterThanOrEqual(NOTES.length - 1);
     await expect(canvas).toHaveAttribute("data-lit", "2");
-    await page.waitForTimeout(1500);
+    await expect(page.getByText("亮起 2 篇")).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${DIR}/map-lit-1440.png` });
+    await page.getByRole("button", { name: "關閉" }).click();
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `${DIR}/map-1440.png` });
-    // a search lights its notes up
+
+    // a light swipe of the wheel zooms a little, not to the end
+    const zoom = async () => Number(await canvas.getAttribute("data-zoom"));
+    const whole = await zoom();
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error("no map");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -4);
+    await expect.poll(zoom).toBeGreaterThan(whole);
+    expect(await zoom()).toBeLessThan(whole * 1.4);
+    await page.getByRole("button", { name: "符合畫面" }).click();
+    await expect.poll(zoom).toBe(whole);
+
+    // a search lists its notes; one pressed is read beside the map
     await page.getByLabel("在地圖上找").fill("貓咪打疫苗");
     await expect(page.getByText(/亮起 [3-9] 篇/)).toBeVisible();
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `${DIR}/map-search-1440.png` });
-    // a filter, opened
-    await page.getByRole("button", { name: "種類" }).click();
-    await page.screenshot({ path: `${DIR}/map-filter-1440.png` });
+    const panel = page.locator(".mem-map-side");
+    await panel.getByRole("button", { name: /貓咪麻糬/ }).click();
+    await expect(panel.getByText(/家裡的橘貓/)).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${DIR}/map-note-1440.png` });
+    await panel.getByRole("button", { name: "打開筆記" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/memory/${ids[5]}$`));
+
+    // left and opened again: the same note, the same place
+    await page.goto("/#/memory/map");
+    await expect(canvas).toBeVisible();
+    const kept = await zoom();
+    await page.getByRole("button", { name: "放大" }).click();
+    await expect.poll(zoom).toBeGreaterThan(kept);
+    await page.waitForTimeout(400);
+    const left = await zoom();
+    await page.goto("/#/memory");
+    await expect(canvas).toHaveCount(0);
+    await page.goto("/#/memory/map");
+    await expect.poll(zoom).toBe(left);
+    await page.getByRole("button", { name: "顯示設定" }).click();
+    await page.screenshot({ path: `${DIR}/map-settings-1440.png` });
     await page.keyboard.press("Escape");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#/memory/map/${ids[0]}`);
     await expect(canvas).toBeVisible();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `${DIR}/map-390.png` });
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth,

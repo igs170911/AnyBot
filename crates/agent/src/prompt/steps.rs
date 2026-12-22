@@ -100,14 +100,18 @@ impl Summary {
     }
 }
 
-/// The seq of the user's last message, and the names of the tools called after it.
-pub(super) fn this_turn_tools(events: &[Event]) -> (u64, Vec<String>) {
+/// The seq of the user's last message, and the names of the tools called after it (not by an answer in `replaced`).
+pub(super) fn this_turn_tools(
+    events: &[Event],
+    replaced: &[(Option<i64>, i64)],
+) -> (u64, Vec<String>) {
     let Some(last) = events.iter().rfind(|e| e.data.kind == "chat.user") else {
         return (0, Vec::new());
     };
     let mut names: Vec<String> = Vec::new();
     for e in events.iter().filter(|e| e.seq > last.seq) {
-        if e.data.kind != "step.model" {
+        let turn = e.data.turn_id.map(|t| (e.data.thread_id, t));
+        if e.data.kind != "step.model" || turn.is_some_and(|t| replaced.contains(&t)) {
             continue;
         }
         let calls = body(e).get("calls").cloned().unwrap_or_default();

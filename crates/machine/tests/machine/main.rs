@@ -4,6 +4,7 @@ mod asks;
 mod bug_props;
 mod calls;
 mod files;
+mod jobs;
 mod live;
 mod live_tab;
 mod pairing;

@@ -1,12 +1,17 @@
 //! After a restart, the work that was running goes on by itself (#561): the old AnyBot kept a Bot
 //! working until it was done; a restart or a crash must not leave it waiting for 「繼續」.
 //! A conversation that was cut off three times in a row is left for the person (a crash loop).
+//!
+//! Whatever a conversation waits for (a turn that was cut off, a message no turn had read yet, a background command
+//! that ended with AnyBot), it is looked at once, under its lock, and at most one turn begins for all of it.
 
-use anybot_store::Event;
-use serde_json::Value;
+use anybot_store::{Event, Thread};
+use serde_json::{Value, json};
 
 use crate::agent::Agent;
-use crate::error::Result;
+use crate::error::{Error, Result};
+use crate::interject::thread_event;
+use crate::projection::queue_of;
 
 /// How old a cut-off turn may be and still go on by itself.
 pub const RESUME_WITHIN_MS: i64 = 24 * 3600 * 1000;
@@ -49,167 +54,124 @@ impl Agent {
     }
 
     async fn resume_each(&self, since_ms: i64) -> Result<Vec<i64>> {
-        let mut went_on = Vec::new();
-        for id in self.db().open_turn_threads(since_ms).await? {
-            // the turn that was cut off is closed first; it counts as one more cut
-            let ends_before = self
-                .db()
-                .thread_events_of_kind(id, "turn.ended", 0, u64::MAX)
-                .await?;
-            if cuts_in_a_row(&ends_before) + 1 >= CUTS_IN_A_ROW {
-                if let Ok(thread) = self.thread(id).await {
-                    let l = self.lock_of(id);
-                    let _g = l.lock().await;
-                    self.recover(&thread).await?;
-                }
-                continue;
+        let cut = self.db().open_turn_threads(since_ms).await?;
+        let mut ids = cut.clone();
+        let waiting = self.db().unread_threads(since_ms).await?;
+        for id in waiting
+            .into_iter()
+            .chain(self.threads_with_lost_jobs().await?)
+        {
+            if !ids.contains(&id) {
+                ids.push(id);
             }
-            if self.resume(id).await.is_ok() {
-                went_on.push(id);
+        }
+        let mut went_on = Vec::new();
+        for id in ids {
+            // one conversation that cannot go on does not keep the others waiting
+            match self.go_on_after_restart(id, cut.contains(&id)).await {
+                Ok(true) => went_on.push(id),
+                Ok(false) => {}
+                Err(e) => eprintln!("thread {id} could not go on after the restart: {e}"),
             }
         }
         Ok(went_on)
     }
+
+    /// Go on with one conversation (`cut_off`: its last turn was cut off lately). Whether a turn began.
+    async fn go_on_after_restart(&self, id: i64, cut_off: bool) -> Result<bool> {
+        let l = self.lock_of(id);
+        let _g = l.lock().await;
+        let thread = match self.thread(id).await {
+            Err(Error::NotFound) => return Ok(false),
+            other => other?,
+        };
+        // the person wrote before this ran: that turn closed the one cut off and read what waited, and hears of the
+        // commands like of any that end while it runs
+        if self.active(id).is_some() {
+            self.end_lost_jobs(&thread).await?;
+            return Ok(false);
+        }
+        self.ensure_writable()?;
+        let ends = self
+            .db()
+            .thread_events_of_kind(id, "turn.ended", 0, u64::MAX)
+            .await?;
+        let unread = self.unread(id).await?;
+        let queue = queue_of(&self.db().thread_interjections(id).await?);
+        let (turned, open) = self.db().last_turn(id).await?;
+        // the turn that was cut off is closed now; it counts as one more cut
+        let loops = cuts_in_a_row(&ends) + usize::from(cut_off) >= CUTS_IN_A_ROW;
+        let wrote_since = unread || (!open && queue.iter().any(|q| q.seq > turned));
+        self.recover(&thread).await?;
+        self.end_lost_jobs(&thread).await?;
+        let may_begin = wrote_since || !loops;
+        let woken = self.tell_ended_jobs(&thread, may_begin).await?;
+        if !may_begin {
+            return Ok(false);
+        }
+        // the messages in the queue are read after the turn that goes on, or make one
+        let begins = cut_off || unread || self.drain_queue(&thread, &[]).await? > 0 || woken;
+        if begins {
+            self.start(&thread);
+        }
+        Ok(begins)
+    }
+
+    /// Whether the newest message of the conversation was read by no turn, and the person did not take it back by
+    /// stopping while it waited. The caller holds the thread's lock and no runner is active.
+    async fn unread(&self, thread_id: i64) -> Result<bool> {
+        let Some(said) = self.db().last_user_seq(thread_id).await? else {
+            return Ok(false);
+        };
+        // what was written during a turn was read by it
+        let (turned, open) = self.db().last_turn(thread_id).await?;
+        if open || said < turned {
+            return Ok(false);
+        }
+        let taken_back = self
+            .db()
+            .thread_interjections(thread_id)
+            .await?
+            .iter()
+            .filter(|e| e.data.kind == "interject.cancelled")
+            .filter_map(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+            .any(|b| b["queue_seq"].as_u64() == Some(said));
+        Ok(!taken_back)
+    }
+
+    /// Begin the turn of a message that none was begun for. Whether one runs now.
+    pub(crate) async fn begin_unread(&self, thread_id: i64) -> Result<bool> {
+        let l = self.lock_of(thread_id);
+        let _g = l.lock().await;
+        if self.active(thread_id).is_some() {
+            return Ok(true);
+        }
+        if !self.unread(thread_id).await? {
+            return Ok(false);
+        }
+        let thread = self.thread(thread_id).await?;
+        self.ensure_writable()?;
+        self.start(&thread);
+        Ok(true)
+    }
+
+    /// The person stopped the conversation while its message waited for a free place: a restart must not answer it.
+    /// The caller holds the thread's lock.
+    pub(crate) async fn take_back_unread(&self, thread: &Thread) -> Result<()> {
+        if self.active(thread.id).is_some() || !self.unread(thread.id).await? {
+            return Ok(());
+        }
+        if let Some(said) = self.db().last_user_seq(thread.id).await? {
+            let body = json!({ "queue_seq": said });
+            self.db()
+                .append(thread_event(thread, "interject.cancelled", &body))
+                .await?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use anybot_store::NewEvent;
-
-    fn end(kind: &str) -> Event {
-        Event {
-            seq: 0,
-            at_ms: 0,
-            data: NewEvent::new(
-                "turn.ended",
-                "bot",
-                serde_json::json!({ "error_kind": kind }).to_string(),
-            ),
-        }
-    }
-
-    // FR-loop-17
-    #[test]
-    fn only_the_newest_cut_offs_in_a_row_count() {
-        assert_eq!(cuts_in_a_row(&[]), 0);
-        let ends = [
-            end("interrupted"),
-            end(""),
-            end("interrupted"),
-            end("interrupted"),
-        ];
-        assert_eq!(cuts_in_a_row(&ends), 2);
-        assert_eq!(cuts_in_a_row(&ends[..2]), 0);
-    }
-
-    /// A turn the server never finished (started, a step, no end) in a conversation of its own.
-    async fn cut_off(l: &crate::test_support::lp::L, ends: &[&str]) {
-        use crate::test_support::ev;
-        let said = ev(
-            l.thread,
-            None,
-            "chat.user",
-            &serde_json::json!({ "text": "做" }),
-        );
-        l.db.append(said).await.unwrap();
-        for (i, kind) in ends.iter().enumerate() {
-            let turn = Some(i64::try_from(i).unwrap() + 1);
-            l.db.append(ev(l.thread, turn, "turn.started", &serde_json::json!({})))
-                .await
-                .unwrap();
-            let body = serde_json::json!({ "reason": "interrupted", "error_kind": kind });
-            l.db.append(ev(l.thread, turn, "turn.ended", &body))
-                .await
-                .unwrap();
-        }
-        let turn = Some(i64::try_from(ends.len()).unwrap() + 1);
-        let mut started = ev(l.thread, turn, "turn.started", &serde_json::json!({}));
-        started.bot_id = Some(l.bot);
-        l.db.append(started).await.unwrap();
-        l.db.append(ev(l.thread, turn, "step.model", &serde_json::json!({})))
-            .await
-            .unwrap();
-    }
-
-    fn plain(_: &anybot_provider::Request) -> crate::test_support::scripted::Reply {
-        crate::test_support::scripted::Reply::text("做好了")
-    }
-
-    // FR-loop-17
-    #[tokio::test]
-    async fn a_cut_off_turn_goes_on_by_itself_after_a_restart() {
-        let l = crate::test_support::lp::lp("auto-resume", vec![], None, plain).await;
-        cut_off(&l, &[]).await;
-        let went = l.agent.resume_interrupted(0).await.unwrap();
-        assert_eq!(went, [l.thread]);
-        l.wait("turn.ended", 2).await;
-        let ends = l.bodies("turn.ended").await;
-        assert_eq!(ends[0]["error_kind"], "interrupted");
-        assert_eq!(ends[1]["reason"], "done");
-    }
-
-    // FR-loop-17
-    #[tokio::test]
-    async fn the_third_cut_in_a_row_is_left_for_the_person() {
-        let l = crate::test_support::lp::lp("auto-resume-loop", vec![], None, plain).await;
-        cut_off(&l, &["interrupted", "interrupted"]).await;
-        assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
-        // the open turn was closed, nothing runs
-        let ends = l.bodies("turn.ended").await;
-        assert_eq!(ends.len(), 3);
-        assert!(!l.agent.is_running(l.thread));
-    }
-
-    // FR-loop-17: the page reconnects right after a restart and opens the conversation before the resume runs
-    #[tokio::test]
-    async fn opening_the_conversation_before_the_resume_leaves_the_turn_for_it() {
-        let l = crate::test_support::lp::lp("auto-resume-open", vec![], None, plain).await;
-        cut_off(&l, &[]).await;
-        l.agent.hold_cut_off_work();
-        l.agent.open_thread(l.bot, None).await.unwrap();
-        assert!(l.bodies("turn.ended").await.is_empty());
-        let went = l.agent.resume_interrupted(0).await.unwrap();
-        assert_eq!(went, [l.thread]);
-        l.wait("turn.ended", 2).await;
-        assert_eq!(l.bodies("turn.ended").await[1]["reason"], "done");
-        // after the resume, opening closes a turn left open again (a crash) as before
-        assert!(
-            !l.agent
-                .inner
-                .holding
-                .load(std::sync::atomic::Ordering::Acquire)
-        );
-    }
-
-    // bug: b1a5c589
-    #[test]
-    fn however_often_the_page_opens_the_conversation_before_the_resume_the_turn_is_left_for_it() {
-        use proptest::prelude::*;
-        let n = std::sync::atomic::AtomicU32::new(0);
-        let rt = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()
-            .unwrap();
-        proptest!(ProptestConfig::with_cases(8), |(opens in 1usize..4, prior in 0usize..2)| {
-            let k = n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            rt.block_on(async {
-                let l = crate::test_support::lp::lp(&format!("auto-resume-prop{k}"), vec![], None, plain).await;
-                let before: Vec<&str> = vec!["interrupted"; prior];
-                cut_off(&l, &before).await;
-                l.agent.hold_cut_off_work();
-                for _ in 0..opens {
-                    l.agent.open_thread(l.bot, None).await.unwrap();
-                }
-                prop_assert_eq!(l.bodies("turn.ended").await.len(), prior, "opening closed the cut-off turn");
-                let went = l.agent.resume_interrupted(0).await.unwrap();
-                prop_assert_eq!(went, vec![l.thread]);
-                l.wait("turn.ended", prior + 2).await;
-                let last = l.bodies("turn.ended").await.pop().unwrap();
-                prop_assert_eq!(last["reason"].as_str(), Some("done"));
-                Ok(())
-            })?;
-        });
-    }
-}
+mod left_tests;
+#[cfg(test)]
+mod tests;

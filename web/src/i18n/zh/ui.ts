@@ -107,6 +107,7 @@ export const ui = {
     table: "表格",
     tableFoot: "{rows} 列 · 點欄位標題排序",
   },
+  zoom: { in: "放大", out: "縮小", fit: "符合畫面", now: "縮放比例" },
   ability: {
     files: "檔案與指令",
     browser: "瀏覽器",
@@ -217,6 +218,7 @@ export const ui = {
     eventSample: "晨報",
     eventManual: "手動",
     days: "星期",
+    map: "地圖上的種類和縮放",
     r1: "10 按鈕、輸入",
     r2: "14 卡片",
     r3: "20 對話框",

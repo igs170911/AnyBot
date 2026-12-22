@@ -5,6 +5,7 @@ use rusqlite::{OptionalExtension, Row, params_from_iter};
 
 use crate::Db;
 use crate::error::Result;
+use crate::threads::like_pattern;
 
 /// What to leave out of the list.
 #[derive(Debug, Clone, Default)]
@@ -123,8 +124,7 @@ impl Db {
                 and("f.created_ms < ?", n.into());
             }
             if let Some(q) = f.query.filter(|q| !q.is_empty()) {
-                let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
-                and("f.name LIKE ? ESCAPE '\\'", like.into());
+                and("f.name LIKE ? ESCAPE '\\'", like_pattern(&q).into());
             }
             if let Some(n) = f.after {
                 and("f.n < ?", n.into());

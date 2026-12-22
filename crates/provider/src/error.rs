@@ -2,7 +2,8 @@
 
 use serde::Serialize;
 
-/// Why a call failed. Never decided by reading message text.
+/// Why a call failed. Never decided by reading message text, but for one failure a service documents by its words
+/// alone (`http::prompt_too_long`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorKind {

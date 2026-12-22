@@ -111,8 +111,8 @@ pub(crate) struct Inner {
     pub update_source: Mutex<Option<Arc<dyn crate::UpdateSource>>>,
     /// The machines that update at their next hello.
     pub wanted: Mutex<std::collections::HashSet<i64>>,
-    /// Maps `(machine_id, hand_job_started_seq)` to the host's `job.started` seq.
-    pub job_seqs: Mutex<HashMap<(i64, u64), u64>>,
+    /// One background command event of a hand is written at a time ([`jobs::deliver`]).
+    pub job_log: tokio::sync::Mutex<()>,
 }
 
 /// The connected hands. Cheap to clone.
@@ -143,7 +143,7 @@ impl Hub {
                 changes: broadcast::channel(64).0,
                 update_source: Mutex::new(None),
                 wanted: Mutex::default(),
-                job_seqs: Mutex::default(),
+                job_log: tokio::sync::Mutex::default(),
             }),
         }
     }
@@ -412,7 +412,11 @@ impl Hub {
                             watch::deliver(live, &id, &kind, data);
                         }
                         Some(Msg::Stream { id, kind, data }) if kind == crate::proto::JOB_EVENT => {
-                            jobs::deliver(&self.inner, live.id, &id, &data).await;
+                            if let Some(seq) = jobs::deliver(&self.inner, live.id, &id, &data).await
+                                && !link.send(&Msg::JobSeen { seq }).await
+                            {
+                                return;
+                            }
                         }
                         Some(other) => live.calls.route(other),
                         None => {}

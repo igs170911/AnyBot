@@ -1,290 +1,203 @@
-import type { PointerEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { isEnter, isEscape } from "../../../lib/ime";
+import { ZoomBar } from "../../../ui/ZoomBar";
+import { draw, pointAt, type Scene, spotAt } from "./draw";
+import { useMapView } from "./useMapView";
+import { centre, fitSpots, type Size, type View, zoomAt } from "./view";
 
-/** A point of the map, already laid out. */
-export type MapPoint = {
-  id: number;
-  title: string;
-  /** 0 person, 1 project, 2 topic, 3 journal. */
-  group: number;
-  r: number;
-  /** Shown by the filters and the timeline. */
-  shown: boolean;
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 };
+/** How far an arrow key moves the map when no note is open. */
+const STEP = 80;
+/** A note opened is at least this close to the edge of what can be seen… */
+const EDGE = 48;
+/** …and at least this big, so its name and its neighbours' can be read. */
+const READABLE = 0.8;
 
-/** Colours of the groups (FR-mem-35): orange, blue, green, grey. */
-const GROUP_VARS = ["--accent-amber", "--blue", "--accent-moss", "--sub"];
+/** What the panel hides (memory.css `.mem-map-side`): its width, or its share of the height. */
+const COVER_W = 340;
+const COVER_H = 0.48;
 
-type View = { k: number; tx: number; ty: number };
-
-function colors(el: Element) {
-  const s = getComputedStyle(el);
-  const v = (name: string) => s.getPropertyValue(name).trim() || "gray";
-  return {
-    groups: GROUP_VARS.map(v),
-    line: v("--sub"),
-    ink: v("--ink"),
-    paper: v("--paper"),
-    acc: v("--acc"),
-    font: `${v("--fs-caption") || "12px"} ${v("--font-ui") || "sans-serif"}`,
-  };
-}
-
-type Props = {
-  points: MapPoint[];
-  /** x, y, x, y… by point index. */
-  xy: Float32Array;
-  /** Solid lines: explicit links, by point index. */
-  links: [number, number][];
-  /** Dashed lines: alike in meaning, by point index. */
-  dashed: [number, number][];
-  /** Points to light up (a search, or what a reply used); empty: none. */
-  lit: Set<number>;
-  onOpen: (id: number) => void;
-  /** What the picture is, for screen readers. */
-  label: string;
-};
-
-function drawLines(
-  g: CanvasRenderingContext2D,
-  pairs: [number, number][],
-  xy: Float32Array,
-  points: MapPoint[],
-) {
-  g.beginPath();
-  for (const [a, b] of pairs) {
-    if (!points[a]?.shown || !points[b]?.shown) continue;
-    g.moveTo(xy[a * 2] ?? 0, xy[a * 2 + 1] ?? 0);
-    g.lineTo(xy[b * 2] ?? 0, xy[b * 2 + 1] ?? 0);
-  }
-  g.stroke();
-}
-
-function draw(c: HTMLCanvasElement, p: Props, view: View, hover: number) {
-  const g = c.getContext("2d");
-  if (!g) return;
-  const col = colors(c);
-  const dpr = window.devicePixelRatio || 1;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, c.width, c.height);
-  g.setTransform(
-    view.k * dpr,
-    0,
-    0,
-    view.k * dpr,
-    view.tx * dpr,
-    view.ty * dpr,
+/** The shown note nearest to a place of the map, or -1. */
+function nearest(s: Scene, x: number, y: number): number {
+  const d = (i: number) =>
+    Math.hypot((s.xy[i * 2] ?? 0) - x, (s.xy[i * 2 + 1] ?? 0) - y);
+  return s.points.reduce(
+    (best, p, i) => (p.shown && (best < 0 || d(i) < d(best)) ? i : best),
+    -1,
   );
-  g.lineWidth = 1 / view.k;
-  g.strokeStyle = col.line;
-  g.globalAlpha = 0.25;
-  g.setLineDash([4 / view.k, 4 / view.k]);
-  drawLines(g, p.dashed, p.xy, p.points);
-  g.setLineDash([]);
-  g.globalAlpha = 0.6;
-  drawLines(g, p.links, p.xy, p.points);
-  const dim = p.lit.size > 0;
-  p.points.forEach((pt, i) => {
-    if (!pt.shown) return;
-    g.globalAlpha = dim && !p.lit.has(pt.id) ? 0.2 : 1;
-    g.fillStyle = col.groups[pt.group] ?? col.line;
-    g.beginPath();
-    g.arc(p.xy[i * 2] ?? 0, p.xy[i * 2 + 1] ?? 0, pt.r, 0, Math.PI * 2);
-    g.fill();
-    if (p.lit.has(pt.id)) {
-      g.strokeStyle = col.acc;
-      g.lineWidth = 2 / view.k;
-      g.stroke();
-    }
-  });
-  g.globalAlpha = 1;
-  g.fillStyle = col.ink;
-  g.font = col.font;
-  const scale = 1 / view.k;
-  p.points.forEach((pt, i) => {
-    const named = i === hover || p.lit.has(pt.id) || view.k > 1.6;
-    if (!pt.shown || !named) return;
-    g.save();
-    g.translate(
-      (p.xy[i * 2] ?? 0) + pt.r + 2 * scale,
-      (p.xy[i * 2 + 1] ?? 0) + 4 * scale,
-    );
-    g.scale(scale, scale);
-    g.fillText(pt.title, 0, 0);
-    g.restore();
-  });
 }
 
-/** The view that shows every point of `xy` in a `w`×`h` canvas (not closer than 2.5×). */
-export function fitView(xy: Float32Array, w: number, h: number): View {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let i = 0; i + 1 < xy.length; i += 2) {
-    const x = xy[i] ?? 0;
-    const y = xy[i + 1] ?? 0;
-    x0 = Math.min(x0, x);
-    x1 = Math.max(x1, x);
-    y0 = Math.min(y0, y);
-    y1 = Math.max(y1, y);
-  }
-  if (!Number.isFinite(x0)) return { k: 1, tx: w / 2, ty: h / 2 };
-  const pad = 48;
-  const k = Math.min(
-    2.5,
-    (w - pad * 2) / Math.max(1, x1 - x0),
-    (h - pad * 2) / Math.max(1, y1 - y0),
-  );
-  return {
-    k,
-    tx: w / 2 - ((x0 + x1) / 2) * k,
-    ty: h / 2 - ((y0 + y1) / 2) * k,
-  };
-}
-
-/** The point under (`x`, `y`) on screen, or -1. */
-export function pointAt(p: Props, view: View, x: number, y: number): number {
-  const wx = (x - view.tx) / view.k;
-  const wy = (y - view.ty) / view.k;
+/** The nearest shown note from `from` in a direction, or -1. */
+export function nextPoint(s: Scene, from: number, dir: [number, number]) {
+  const [x, y] = [s.xy[from * 2] ?? 0, s.xy[from * 2 + 1] ?? 0];
   let best = -1;
-  let bestD = Number.POSITIVE_INFINITY;
-  p.points.forEach((pt, i) => {
-    if (!pt.shown) return;
-    const d = Math.hypot((p.xy[i * 2] ?? 0) - wx, (p.xy[i * 2 + 1] ?? 0) - wy);
-    const hit = Math.max(pt.r + 6 / view.k, 14 / view.k);
-    if (d <= hit && d < bestD) {
+  let bestCost = Number.POSITIVE_INFINITY;
+  s.points.forEach((p, i) => {
+    if (!p.shown || i === from) return;
+    const dx = (s.xy[i * 2] ?? 0) - x;
+    const dy = (s.xy[i * 2 + 1] ?? 0) - y;
+    const ahead = dx * dir[0] + dy * dir[1];
+    const aside = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+    if (ahead <= 0 || aside > ahead * 2) return;
+    const cost = ahead + aside * 2;
+    if (cost < bestCost) {
       best = i;
-      bestD = d;
+      bestCost = cost;
     }
   });
   return best;
 }
 
 /**
- * The memory map's drawing (FR-mem-35～39): one canvas, dragged to move,
- * wheeled to zoom; a point clicked opens its note, a point under the mouse
- * shows its title.
+ * The memory map's drawing (FR-mem-35～39): drag to move, wheel or pinch to
+ * zoom, press a note to open it beside the map, press a group to look closer.
+ * With the keyboard: arrows go from note to note, ＋ － 0 zoom, Esc closes.
  */
-export function MapCanvas(props: Props) {
+export function MapCanvas({
+  scene,
+  label,
+  onSelect,
+  start,
+  onLeave,
+  refit,
+  cover,
+}: {
+  scene: Scene;
+  /** What the picture is, for screen readers. */
+  label: string;
+  /** A note pressed, by point index; -1: the open one is let go. */
+  onSelect: (i: number) => void;
+  /** Where to look first; without it, at everything. */
+  start?: View;
+  /** Told the last view when it changes, to come back to. */
+  onLeave: (v: View) => void;
+  /** Look at everything again when this changes. */
+  refit: string;
+  /** The side the panel hides, if one is open. */
+  cover: "right" | "bottom" | null;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [view, setView] = useState<View>({ k: 1, tx: 0, ty: 0 });
   const [hover, setHover] = useState(-1);
-  const [grabbing, setGrabbing] = useState(false);
-  // a new size clears the canvas: the size in state draws it again
-  const [, setSize] = useState("");
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  // the view follows the layout until the person moves or zooms it
-  const touched = useRef(false);
-  const [size, setSizeNow] = useState<[number, number]>([0, 0]);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const m = useMapView(ref, (at) => {
+    const i = pointAt(scene, m.view, at.x, at.y);
+    if (i >= 0) return onSelect(i);
+    if (scene.sel >= 0) return onSelect(-1);
+    const spot = scene.spots[spotAt(scene, m.view, at.x, at.y)];
+    if (spot) m.glide(fitSpots([spot], free));
+  });
+  const free: Size = {
+    w: Math.max(80, m.size.w - (cover === "right" ? COVER_W : 0)),
+    h: m.size.h * (cover === "bottom" ? 1 - COVER_H : 1),
+  };
+  const freeRef = useRef(free);
+  freeRef.current = free;
+  const { set, glide, now } = m;
+  const whole = () => {
+    const s = sceneRef.current;
+    // with notes lit up, the groups they are in
+    const on = s.spots.filter(
+      (g) =>
+        g.shown &&
+        (s.lit.size === 0 ||
+          g.members.some((i) => s.lit.has(s.points[i]?.id ?? -1))),
+    );
+    return fitSpots(on, freeRef.current);
+  };
+  const wholeRef = useRef(whole);
+  wholeRef.current = whole;
+  const ready = m.size.w > 0;
+  const fitted = useRef<string | null>(null);
   useEffect(() => {
-    if (touched.current || size[0] === 0) return;
-    setView(fitView(props.xy, size[0], size[1]));
-  }, [props.xy, size]);
+    if (!ready || fitted.current === refit) return;
+    if (fitted.current === null) set(start ?? wholeRef.current());
+    else glide(wholeRef.current());
+    fitted.current = refit;
+  }, [ready, refit, start, set, glide]);
+  // a note opened from a list or by a key comes into sight, not under the panel
+  const { sel, xy } = scene;
   useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.round(c.clientWidth * dpr);
-      const h = Math.round(c.clientHeight * dpr);
-      // setting the size clears the canvas, even to the same size: only when it changed
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-        setSize(`${w}x${h}`);
-      }
-      setSizeNow((old) =>
-        old[0] === c.clientWidth && old[1] === c.clientHeight
-          ? old
-          : [c.clientWidth, c.clientHeight],
-      );
+    if (!ready || sel < 0) return;
+    const v = now.current;
+    const [x, y] = [xy[sel * 2] ?? 0, xy[sel * 2 + 1] ?? 0];
+    const [sx, sy] = [x * v.k + v.tx, y * v.k + v.ty];
+    const { w, h } = freeRef.current;
+    const seen = sx > EDGE && sx < w - EDGE && sy > EDGE && sy < h - EDGE;
+    if (!seen || v.k < READABLE) glide(centre(v, x, y, { w, h }, READABLE));
+  }, [ready, sel, xy, glide, now]);
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  useEffect(() => {
+    const keep = () => leave.current(now.current);
+    window.addEventListener("pagehide", keep);
+    return () => {
+      window.removeEventListener("pagehide", keep);
+      keep();
     };
-    resize();
-    const ro =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
-    ro?.observe(c);
-    return () => ro?.disconnect();
-  }, []);
+  }, [now]);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const id = requestAnimationFrame(() => draw(c, props, view, hover));
+    const id = requestAnimationFrame(() => draw(c, scene, m.view, hover));
     return () => cancelAnimationFrame(id);
   });
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const onWheel = (e: globalThis.WheelEvent) => {
-      e.preventDefault();
-      touched.current = true;
-      const b = c.getBoundingClientRect();
-      const x = e.clientX - b.left;
-      const y = e.clientY - b.top;
-      const cur = viewRef.current;
-      const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      const k = Math.min(8, Math.max(0.1, cur.k * f));
-      setView({
-        k,
-        tx: x - ((x - cur.tx) * k) / cur.k,
-        ty: y - ((y - cur.ty) * k) / cur.k,
-      });
-    };
-    c.addEventListener("wheel", onWheel, { passive: false });
-    return () => c.removeEventListener("wheel", onWheel);
-  }, []);
-  const local = (e: PointerEvent) => {
-    const b = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - b.left, y: e.clientY - b.top };
+  const zoom = (f: number) =>
+    glide(zoomAt(m.view, m.view.k * f, free.w / 2, free.h / 2));
+  const onKeyDown = (e: KeyboardEvent) => {
+    const dir = ARROWS[e.key];
+    if (dir && sel >= 0) {
+      const next = nextPoint(scene, sel, dir);
+      if (next >= 0) onSelect(next);
+    } else if (dir) {
+      const { k, tx, ty } = m.view;
+      set({ k, tx: tx - dir[0] * STEP, ty: ty - dir[1] * STEP });
+    } else if (e.key === "+" || e.key === "=") zoom(1.25);
+    else if (e.key === "-") zoom(0.8);
+    else if (e.key === "0") glide(whole());
+    else if (isEnter(e) && sel < 0) {
+      const w = (at: number, t: number) => (at - t) / m.view.k;
+      const near = nearest(
+        scene,
+        w(free.w / 2, m.view.tx),
+        w(free.h / 2, m.view.ty),
+      );
+      if (near >= 0) onSelect(near);
+    } else if (isEscape(e) && sel >= 0) onSelect(-1);
+    else return;
+    e.preventDefault();
   };
-  const cursor = grabbing ? "grabbing" : hover >= 0 ? "pointer" : "grab";
   return (
-    <canvas
-      ref={ref}
-      className="mem-map-canvas"
-      style={{ cursor }}
-      role="img"
-      aria-label={props.label}
-      data-points={props.points.filter((p) => p.shown).length}
-      data-lit={props.lit.size}
-      onPointerDown={(e) => {
-        touched.current = true;
-        setGrabbing(true);
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { ...local(e), moved: false };
-      }}
-      onPointerMove={(e) => {
-        const at = local(e);
-        const d = drag.current;
-        if (d) {
-          if (Math.abs(at.x - d.x) + Math.abs(at.y - d.y) > 2) d.moved = true;
-          setView((cur) => ({
-            ...cur,
-            tx: cur.tx + at.x - d.x,
-            ty: cur.ty + at.y - d.y,
-          }));
-          drag.current = { ...at, moved: d.moved };
-          return;
-        }
-        setHover(pointAt(props, view, at.x, at.y));
-      }}
-      onPointerUp={(e) => {
-        const d = drag.current;
-        drag.current = null;
-        setGrabbing(false);
-        e.currentTarget.releasePointerCapture?.(e.pointerId);
-        if (d?.moved) return;
-        const { x, y } = local(e);
-        const i = pointAt(props, view, x, y);
-        const pt = props.points[i];
-        if (pt) props.onOpen(pt.id);
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-        setGrabbing(false);
-      }}
-      onPointerLeave={() => {
-        if (!drag.current) setHover(-1);
-      }}
-    />
+    <>
+      <canvas
+        ref={ref}
+        className="mem-map-canvas"
+        style={{
+          cursor: m.grabbing ? "grabbing" : hover >= 0 ? "pointer" : "grab",
+        }}
+        tabIndex={0}
+        aria-label={label}
+        data-points={scene.points.filter((p) => p.shown).length}
+        data-lit={scene.lit.size}
+        data-zoom={Math.round(m.view.k * 100)}
+        {...m.pointer}
+        onPointerMove={(e) => {
+          m.pointer.onPointerMove(e);
+          if (e.pointerType === "touch") return;
+          const at = m.local(e);
+          setHover(pointAt(scene, m.view, at.x, at.y));
+        }}
+        onPointerLeave={() => setHover(-1)}
+        onKeyDown={onKeyDown}
+      />
+      <div className="mem-map-zoom">
+        <ZoomBar z={m.view.k} zoom={zoom} fit={() => glide(whole())} />
+      </div>
+    </>
   );
 }

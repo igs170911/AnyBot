@@ -5,6 +5,7 @@ import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { CardType, Graph, NodeId } from "../../lib/api/flows";
 import { isEscape } from "../../lib/ime";
+import { ZoomBar } from "../../ui/ZoomBar";
 import { Board, type NoteState, type Tool } from "./Board";
 import { CARD_H, CARD_W, graphBounds } from "./geometry";
 import {
@@ -24,7 +25,6 @@ import type { Match } from "./search";
 import { ToolButton, Toolbar } from "./Toolbar";
 import type { TriggerOn } from "./triggers";
 import { centerOn, fitView, type View, zoomAt } from "./view";
-import { ZoomBar } from "./ZoomBar";
 
 const typing = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
