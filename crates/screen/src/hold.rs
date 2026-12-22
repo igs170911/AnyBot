@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::act::{aim, facts, int, send, text};
 use crate::backend::Act;
+use crate::input::Button;
 use crate::screen::Screen;
 use crate::words;
 
@@ -34,10 +35,10 @@ pub(crate) async fn long_press(
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     s.note_click(ctx.bot_id, hit.at);
     let ms = int(args, "ms").unwrap_or(HOLD.0).clamp(HOLD.1, HOLD.2);
-    let right = text(args, "button") == Some("right");
+    let button = Button::named(text(args, "button"));
     let press = |down| Act::Press {
         at: hit.at,
-        right,
+        button,
         down,
         mods: Vec::new(),
     };

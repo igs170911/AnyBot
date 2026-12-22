@@ -23,18 +23,18 @@ fn kind(v: &Value) -> &str {
     v["type"].as_str().unwrap_or_default()
 }
 
-/// Whether `next` can be folded into `last`: the same kind, at the same keys held, for the wheel,
-/// pointer moves and text.
+/// Whether `next` can be folded into `last`: the same kind, at the same keys held, for the wheel (by notches or
+/// by pixels), pointer moves, text and what is still held.
 fn folds(last: &Value, next: &Value) -> bool {
     match (kind(last), kind(next)) {
-        ("wheel", "wheel") => last["mods"] == next["mods"],
+        ("wheel", "wheel") => last["mods"] == next["mods"] && last["fine"] == next["fine"],
         ("move", "move") => last["buttons"] == next["buttons"],
-        ("text", "text") => true,
+        ("text", "text") | ("held", "held") => true,
         _ => false,
     }
 }
 
-/// Fold `next` into `last`: the wheel adds up where the pointer is now, a move is only the newest, text joins.
+/// Fold `next` into `last`: the wheel adds up where the pointer is now, a move and what is held are only the newest, text joins.
 fn fold(last: &mut Value, next: Value) {
     match kind(&next) {
         "wheel" => {
@@ -153,6 +153,13 @@ mod tests {
             (got[5]["buttons"].as_i64(), got[6]["buttons"].as_i64()),
             (Some(1), Some(0))
         );
+        // notches and pixels are not the same turn, and what is held is only the newest
+        let mut fine = wheel(3.0);
+        fine["fine"] = json!(true);
+        assert_eq!(merge(vec![wheel(100.0), fine.clone(), fine]).len(), 2);
+        let held = |codes: Value| json!({"type": "held", "codes": codes});
+        let got = merge(vec![held(json!(["Tab", "F5"])), held(json!([]))]);
+        assert_eq!(got, [held(json!([]))]);
         // presses never fold
         let presses = vec![json!({"type": "down"}), json!({"type": "down"})];
         assert_eq!(merge(presses).len(), 2);

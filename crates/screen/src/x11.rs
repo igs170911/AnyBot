@@ -15,7 +15,7 @@ use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
 use crate::backend::{App, Error, Result};
-use crate::input::{Button, Input};
+use crate::input::{Button, Input, Turn};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER};
 use crate::user::Activity;
 
@@ -35,6 +35,8 @@ pub struct X11 {
     root: Window,
     lock: Mutex<()>,
     drawn: Mutex<shot::Drawn>,
+    /// What the person's wheel turned that was not a whole notch yet, across and down.
+    turned: Mutex<(i32, i32)>,
     /// When the person's mouse and keyboard are watched (the real desktop, not the Bot's own): when they last were used.
     user: Option<Arc<Activity>>,
 }
@@ -106,6 +108,7 @@ pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
         root,
         lock: Mutex::new(()),
         drawn: Mutex::default(),
+        turned: Mutex::default(),
         user: None,
     })
 }
@@ -367,16 +370,33 @@ impl Input for X11 {
         let _g = guard(&self.lock);
         self.move_to(at)?;
         if let Some((button, down)) = press {
-            let held = self.modifier_keys(mods)?;
-            for k in &held {
-                self.fake(KEY_PRESS, *k, 0, 0)?;
-            }
-            let b = if button == Button::Right { 3 } else { 1 };
-            self.fake(if down { BUTTON_PRESS } else { BUTTON_RELEASE }, b, 0, 0)?;
-            for k in held.iter().rev() {
-                self.fake(KEY_RELEASE, *k, 0, 0)?;
-            }
+            let b = match button {
+                Button::Left => 1,
+                Button::Middle => 2,
+                Button::Right => 3,
+            };
+            self.with_mods(mods, || {
+                self.fake(if down { BUTTON_PRESS } else { BUTTON_RELEASE }, b, 0, 0)
+            })?;
         }
+        self.sync()
+    }
+
+    fn wheel(&self, at: (i32, i32), turn: Turn, mods: u32) -> Result<()> {
+        let _g = guard(&self.lock);
+        self.wheel_by_person(at, turn, mods)
+    }
+
+    fn holds(&self, keysym: u32) -> bool {
+        // the keys that make no character: those are typed, past the desktop's input method
+        (0xff00..=0xffff).contains(&keysym)
+    }
+
+    fn hold(&self, keysym: u32, down: bool) -> Result<()> {
+        let _g = guard(&self.lock);
+        let (map, first) = self.map()?;
+        let (key, _) = find(&map, first, keysym).ok_or_else(|| failed("no such key"))?;
+        self.fake(if down { KEY_PRESS } else { KEY_RELEASE }, key, 0, 0)?;
         self.sync()
     }
 

@@ -60,6 +60,6 @@ anybot-agent = { version = "0.1.0", path = "../agent" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 anybot-screen = { version = "0.1.0", path = ".", features = ["test-support"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "test-util"] }
 zune-jpeg = { version = "0.5.15", default-features = false }
 proptest = "=1.11.0"

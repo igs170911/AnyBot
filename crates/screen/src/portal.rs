@@ -15,7 +15,7 @@ use serde_json::json;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::backend::{App, Error, NotReady, Result};
-use crate::input::{Button, Input};
+use crate::input::{Button, Input, NOTCH, Turn};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
 
 /// The file next to the driver that keeps the desktop's "remember this" token, so the user allows once.
@@ -25,6 +25,7 @@ const ANSWER: Duration = Duration::from_secs(120);
 /// The Linux button codes the portal takes (`BTN_LEFT`, `BTN_RIGHT`).
 const BTN_LEFT: i32 = 0x110;
 const BTN_RIGHT: i32 = 0x111;
+const BTN_MIDDLE: i32 = 0x112;
 /// Milliseconds between the steps of a click, a drag and between typed characters.
 const STEP: u64 = 8;
 const TYPE_GAP: u64 = 4;
@@ -40,6 +41,8 @@ pub(crate) enum Op {
     Scroll(i32),
     /// The horizontal wheel, in notches; negative is left.
     ScrollHorizontal(i32),
+    /// The touchpad, in the desktop's own pixels: across and down.
+    Pan(f64, f64),
     /// A keysym down (`true`) or up.
     Key(i32, bool),
     /// A pause, in milliseconds.
@@ -148,9 +151,23 @@ pub(crate) fn text_ops(text: &str) -> Vec<Op> {
         .collect()
 }
 
+/// The steps of the person's wheel or touchpad at a point: no rest between, the pointer is already there.
+pub(crate) fn turn_ops(to: Op, turn: Turn) -> Vec<Op> {
+    let mut ops = vec![to];
+    if turn.fine {
+        ops.push(Op::Pan(f64::from(turn.dx), f64::from(turn.dy)));
+        return ops;
+    }
+    let (across, down) = (turn.dx / NOTCH, turn.dy / NOTCH);
+    ops.extend((down != 0).then_some(Op::Scroll(down)));
+    ops.extend((across != 0).then_some(Op::ScrollHorizontal(across)));
+    ops
+}
+
 fn button_code(button: Button) -> i32 {
     match button {
         Button::Left => BTN_LEFT,
+        Button::Middle => BTN_MIDDLE,
         Button::Right => BTN_RIGHT,
     }
 }
@@ -245,6 +262,18 @@ impl Input for Portal {
             ops.extend(held(mods, vec![Op::Button(button_code(button), down)]));
         }
         self.send(ops)
+    }
+
+    fn wheel(&self, at: (i32, i32), turn: Turn, _mods: u32) -> Result<()> {
+        self.send(turn_ops(self.move_to(at), turn))
+    }
+
+    fn holds(&self, keysym: u32) -> bool {
+        (0xff00..=0xffff).contains(&keysym)
+    }
+
+    fn hold(&self, keysym: u32, down: bool) -> Result<()> {
+        self.send(vec![Op::Key(sym(keysym), down)])
     }
 
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {

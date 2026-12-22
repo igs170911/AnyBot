@@ -14,7 +14,7 @@ use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use core_graphics::geometry::CGPoint;
 
 use crate::backend::{App, Error, Result};
-use crate::input::{Button, Input};
+use crate::input::{Button, Input, Turn};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER};
 use crate::mac_keys;
 
@@ -77,6 +77,12 @@ fn modifier_keys(mods: u32) -> Vec<u16> {
 
 fn mouse_types(button: Button) -> (CGEventType, CGEventType, CGEventType, CGMouseButton) {
     match button {
+        Button::Middle => (
+            CGEventType::OtherMouseDown,
+            CGEventType::OtherMouseUp,
+            CGEventType::OtherMouseDragged,
+            CGMouseButton::Center,
+        ),
         Button::Left => (
             CGEventType::LeftMouseDown,
             CGEventType::LeftMouseUp,
@@ -269,6 +275,19 @@ impl Input for MacInput {
         let e = CGEvent::new_scroll_event(source()?, ScrollEventUnit::LINE, 2, 0, -lines, 0)
             .map_err(|()| failed("scroll"))?;
         e.set_location(p);
+        e.post(CGEventTapLocation::HID);
+        Ok(())
+    }
+
+    fn wheel(&self, at: (i32, i32), turn: Turn, mods: u32) -> Result<()> {
+        let p = self.point(at);
+        self.mouse(CGEventType::MouseMoved, p, CGMouseButton::Left, 0, 0)?;
+        // a Mac scrolls by pixels, up and left being positive
+        let e =
+            CGEvent::new_scroll_event(source()?, ScrollEventUnit::PIXEL, 2, -turn.dy, -turn.dx, 0)
+                .map_err(|()| failed("scroll"))?;
+        e.set_location(p);
+        e.set_flags(flags(mods));
         e.post(CGEventTapLocation::HID);
         Ok(())
     }

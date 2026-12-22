@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use anybot_screen::Act;
+use anybot_screen::{Act, Button};
 use serde_json::json;
 
 use crate::support::open_world;
@@ -39,13 +39,13 @@ async fn long_press_holds_the_button_for_the_time_asked_then_lets_go() {
         [
             Act::Press {
                 at: (50, 100),
-                right: true,
+                button: Button::Right,
                 down: true,
                 ..
             },
             Act::Press {
                 at: (50, 100),
-                right: true,
+                button: Button::Right,
                 down: false,
                 ..
             },

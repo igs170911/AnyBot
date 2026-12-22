@@ -1,13 +1,37 @@
 //! What puts the pointer and keys on a desktop as the real mouse and keyboard would (Linux: cua-driver's own
 //! input is refused without a compositor plugin; a Mac: the driver's presses go into one app only).
 
-use crate::backend::{App, Result};
+use crate::backend::{App, Error, Result};
 
 /// A mouse button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
     Left,
+    Middle,
     Right,
+}
+
+impl Button {
+    /// The button a page or a tool names (`middle`, `right`; anything else is the left one).
+    pub fn named(name: Option<&str>) -> Self {
+        match name {
+            Some("middle") => Self::Middle,
+            Some("right") => Self::Right,
+            _ => Self::Left,
+        }
+    }
+}
+
+/// What a notch of a wheel is in a [`Turn`].
+pub const NOTCH: i32 = 100;
+
+/// A turn of the person's wheel, in pixels to the right and down; `fine` when it comes from a touchpad, which goes
+/// by pixels and not by notches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Turn {
+    pub dx: i32,
+    pub dy: i32,
+    pub fine: bool,
 }
 
 /// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.
@@ -29,6 +53,26 @@ pub trait Input: Send + Sync {
     fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let _ = (at, lines);
         Ok(())
+    }
+    /// Turn the wheel at a point as the person does in the live view: at once, as far as `turn` says. `mods` are the
+    /// modifier keys of a desktop that does not hold them ([`Input::holds`]).
+    fn wheel(&self, at: (i32, i32), turn: Turn, mods: u32) -> Result<()> {
+        let _ = mods;
+        if turn.dy / NOTCH != 0 {
+            self.scroll(at, turn.dy / NOTCH)?;
+        }
+        if turn.dx / NOTCH != 0 {
+            self.scroll_horizontal(at, turn.dx / NOTCH)?;
+        }
+        Ok(())
+    }
+    /// Whether [`Input::hold`] can hold this key down.
+    fn holds(&self, _keysym: u32) -> bool {
+        false
+    }
+    /// A key goes down and stays down (the desktop repeats it), or comes up.
+    fn hold(&self, keysym: u32, _down: bool) -> Result<()> {
+        Err(Error::Failed(format!("cannot hold keysym {keysym:#x}")))
     }
     /// Put the pointer at a point; with `press`, a button goes down (`true`) or comes up there (`false`) while
     /// the modifier keys `mods` are held. A button held across calls is a drag.

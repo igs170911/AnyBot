@@ -7,6 +7,7 @@ use anybot_tools::BoxFuture;
 use serde_json::Value;
 
 use crate::frame::Frame;
+use crate::input::{Button, Turn};
 use crate::shoot::Raw;
 
 /// A rectangle on the screen, in the screen's own pixels.
@@ -137,9 +138,20 @@ pub enum Act {
     /// A button goes down or comes up there, with the modifier keys held (the person's hand in the live view).
     Press {
         at: (i32, i32),
-        right: bool,
+        button: Button,
         down: bool,
         mods: Vec<String>,
+    },
+    /// The person's wheel or touchpad in the live view.
+    Wheel {
+        at: (i32, i32),
+        turn: Turn,
+        mods: Vec<String>,
+    },
+    /// A key (`ctrl`, `ArrowLeft`) goes down and stays down, or comes up; only one [`Backend::holds`] says yes to.
+    Hold {
+        key: String,
+        down: bool,
     },
     OpenApp {
         name: String,
@@ -231,6 +243,10 @@ pub trait Backend: Send + Sync {
     /// mouse", so a backend that waits for a moving pointer (FR-scr-17) does not wait for this.
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         self.act(act)
+    }
+    /// Whether a key can be held down here ([`Act::Hold`]); where it cannot it is pressed and let go at once.
+    fn holds(&self, _key: &str) -> bool {
+        false
     }
     /// The picture for the live view (FR-scr-14): only the pixels, without reading the elements.
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {

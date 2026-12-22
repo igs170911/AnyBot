@@ -3,7 +3,8 @@
 
 use serde_json::Value;
 
-use crate::backend::{Act, Backend, Error, Result};
+use crate::backend::Act;
+use crate::input::{Button, Turn};
 
 fn number(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
@@ -24,7 +25,8 @@ fn point(input: &Value, native: (u32, u32)) -> Option<(i32, i32)> {
     ))
 }
 
-fn names(input: &Value, key: &str) -> Vec<String> {
+/// The strings of the list `key` of an input.
+pub(crate) fn names(input: &Value, key: &str) -> Vec<String> {
     input
         .get(key)
         .and_then(Value::as_array)
@@ -56,7 +58,7 @@ fn key_act(input: &Value) -> Option<Act> {
 }
 
 /// What the person did in the live view, as an action on a screen of `native` pixels: `move`, `down` and `up`
-/// (a button; with `button` `right` or `left`, and `mods`), `wheel` (with `dy`), `key` (with `mods`) and `text`.
+/// (a button; with `button` `left`, `middle` or `right`, and `mods`), `wheel` (with `dx`, `dy`, `fine` and `mods`), `key` (with `mods`) and `text`.
 /// A point is in the picture the page showed (`w`, `h` are its size). `None` for what is not an input.
 pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
     match input.get("type")?.as_str()? {
@@ -65,22 +67,21 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
         }),
         kind @ ("down" | "up") => Some(Act::Press {
             at: point(input, native)?,
-            right: input.get("button").and_then(Value::as_str) == Some("right"),
+            button: Button::named(input.get("button").and_then(Value::as_str)),
             down: kind == "down",
             mods: names(input, "mods"),
         }),
         "wheel" => {
-            let dy = number(input, "dy")?;
-            // a notch of a wheel is about a hundred pixels
-            let lines = (dy / 100.0).round() as i32;
-            let lines = if lines == 0 {
-                dy.signum() as i32
-            } else {
-                lines
-            };
-            Some(Act::Scroll {
+            // no finger turns a wheel further than this in one frame
+            let far = |k| number(input, k).unwrap_or(0.0).clamp(-9999.0, 9999.0);
+            Some(Act::Wheel {
                 at: point(input, native)?,
-                lines: lines.clamp(-20, 20),
+                turn: Turn {
+                    dx: far("dx").round() as i32,
+                    dy: far("dy").round() as i32,
+                    fine: input.get("fine").and_then(Value::as_bool) == Some(true),
+                },
+                mods: names(input, "mods"),
             })
         }
         "key" => key_act(input),
@@ -91,20 +92,6 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
         }),
         _ => None,
     }
-}
-
-/// What the person did in the live view, done on `screen`: placed by the size of the picture the view shows (known
-/// without taking a picture where the backend can tell, so the click lands at once).
-pub async fn person_input(screen: &dyn Backend, input: &Value) -> Result<()> {
-    let size = match screen.live_size().await {
-        Some(size) => size,
-        None => {
-            let f = screen.live().await?;
-            (f.w, f.h)
-        }
-    };
-    let act = input_act(input, size).ok_or_else(|| Error::Failed("not an input".to_owned()))?;
-    screen.act_by_person(act).await
 }
 
 #[cfg(test)]
@@ -120,7 +107,7 @@ mod tests {
             input_act(&down, (2560, 1440)),
             Some(Act::Press {
                 at: (1280, 720),
-                right: true,
+                button: Button::Right,
                 down: true,
                 mods: vec!["ctrl".to_owned()],
             })
@@ -129,7 +116,7 @@ mod tests {
         assert!(matches!(
             input_act(&up, (2560, 1440)),
             Some(Act::Press {
-                right: false,
+                button: Button::Left,
                 down: false,
                 ..
             })
@@ -144,46 +131,39 @@ mod tests {
     }
 
     // FR-scr-15
-    #[tokio::test]
-    async fn the_persons_press_reaches_the_screen_and_a_non_input_does_not() {
-        let screen = crate::test_support::FakeScreen::demo();
-        let down = json!({"type": "down", "x": 1, "y": 1, "w": 2, "h": 2});
-        assert!(person_input(&screen, &down).await.is_ok());
-        assert!(matches!(
-            screen.acts().as_slice(),
-            [Act::Press { down: true, .. }]
-        ));
-        assert!(
-            person_input(&screen, &json!({"type": "dance"}))
-                .await
-                .is_err()
-        );
-        assert_eq!(screen.acts().len(), 1);
-    }
-
-    // FR-scr-15
     #[test]
     fn the_pointer_moves_where_the_picture_shows_it() {
         let m = json!({"type": "move", "x": 50, "y": 25, "w": 100, "h": 50});
         assert_eq!(input_act(&m, (200, 100)), Some(Act::Move { at: (100, 50) }));
     }
 
+    // FR-scr-15
     #[test]
-    fn the_wheel_turns_the_screen_by_lines() {
-        let wheel =
-            json!({"type": "wheel", "x": 10, "y": 10, "w": 100, "h": 100, "dx": 0, "dy": 250});
-        assert_eq!(
-            input_act(&wheel, (100, 100)),
-            Some(Act::Scroll {
+    fn the_wheel_turns_both_ways_by_the_pixels_the_page_told() {
+        let at = json!({"type": "wheel", "x": 10, "y": 10, "w": 100, "h": 100});
+        let wheel = |more: Value| {
+            let mut v = at.clone();
+            for (k, m) in more.as_object().unwrap() {
+                v[k] = m.clone();
+            }
+            input_act(&v, (100, 100))
+        };
+        let turned = |dx, dy, fine, mods: &[&str]| {
+            Some(Act::Wheel {
                 at: (10, 10),
-                lines: 3
+                turn: Turn { dx, dy, fine },
+                mods: mods.iter().map(|m| (*m).to_owned()).collect(),
             })
+        };
+        assert_eq!(
+            wheel(json!({"dx": 0, "dy": 250})),
+            turned(0, 250, false, &[])
         );
-        let small = json!({"type": "wheel", "x": 10, "y": 10, "w": 100, "h": 100, "dy": -4});
-        assert!(matches!(
-            input_act(&small, (100, 100)),
-            Some(Act::Scroll { lines: -1, .. })
-        ));
+        assert_eq!(
+            wheel(json!({"dx": -7.4, "dy": -4, "fine": true, "mods": ["ctrl"]})),
+            turned(-7, -4, true, &["ctrl"])
+        );
+        assert_eq!(wheel(json!({"dy": 1e12})), turned(0, 9999, false, &[]));
         assert_eq!(input_act(&json!({"type": "dance"}), (1, 1)), None);
     }
 

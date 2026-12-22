@@ -1,12 +1,10 @@
 //! Tests of taking the screen of a machine.
 
 use axum::http::{Method, StatusCode};
-use axum::response::IntoResponse;
 use serde_json::{Value, json};
 
 use std::sync::Arc;
 
-use anybot_screen::Act;
 use anybot_screen::test_support::FakeScreen;
 
 use crate::state::AppState;
@@ -23,7 +21,7 @@ async fn login(name: &str) -> (Client, AppState) {
     (c, state)
 }
 
-async fn put(c: &mut Client, id: i64, taken: bool) -> (StatusCode, Value) {
+pub(super) async fn put(c: &mut Client, id: i64, taken: bool) -> (StatusCode, Value) {
     let path = format!("/api/machines/{id}/screen/taken");
     let r = c
         .send(Method::PUT, &path, Some(json!({ "taken": taken })), &[])
@@ -59,7 +57,7 @@ async fn a_machine_that_is_not_there_has_no_screen_to_take() {
     assert_eq!(put(&mut c, 99, true).await.0, StatusCode::NOT_FOUND);
 }
 
-async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
+pub(super) async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
     let db = temp_db(name);
     let fake = FakeScreen::demo();
     let state =
@@ -70,102 +68,6 @@ async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
         .await;
     assert_eq!(r.status, StatusCode::OK);
     (c, state, fake)
-}
-
-async fn send(state: &AppState, body: Value) -> Result<(), StatusCode> {
-    super::apply_input(state, 1, None, body)
-        .await
-        .map_err(|e| e.into_response().status())
-}
-
-// FR-scr-15
-#[tokio::test]
-async fn input_needs_taken_and_lands_in_screen_pixels() {
-    let (mut c, state, fake) = login_with_screen("screen_input").await;
-    // the picture the page shows is half the size of the screen: (40, 110) there is (80, 220) here
-    let at = json!({"x": 40, "y": 110, "w": 640, "h": 360});
-    let press = |kind: &str, extra: Value| {
-        let mut v = at.clone();
-        v["type"] = json!(kind);
-        v["button"] = json!("right");
-        v["mods"] = extra;
-        v
-    };
-    assert_eq!(
-        send(&state, press("down", json!([]))).await,
-        Err(StatusCode::CONFLICT)
-    );
-    assert!(fake.acts().is_empty());
-    put(&mut c, 1, true).await;
-    for body in [
-        press("down", json!(["ctrl"])),
-        json!({"type": "move", "x": 41, "y": 111, "w": 640, "h": 360}),
-        press("up", json!(["ctrl"])),
-        json!({"type": "key", "key": "c", "mods": ["ctrl"]}),
-        json!({"type": "key", "key": "Enter", "mods": []}),
-        json!({"type": "text", "text": "你好"}),
-    ] {
-        assert_eq!(send(&state, body).await, Ok(()));
-    }
-    let acts = fake.acts();
-    let press = |down| Act::Press {
-        at: (80, 220),
-        right: true,
-        down,
-        mods: vec!["ctrl".to_owned()],
-    };
-    assert_eq!(
-        acts,
-        vec![
-            press(true),
-            Act::Move { at: (82, 222) },
-            press(false),
-            Act::Key {
-                combo: "ctrl+c".into()
-            },
-            Act::Key {
-                combo: "Enter".into()
-            },
-            Act::Type {
-                text: "你好".into(),
-                into: None,
-                replace: false,
-            },
-        ]
-    );
-    // what the page cannot say is refused
-    assert_eq!(
-        send(&state, json!({"type": "dance"})).await,
-        Err(StatusCode::BAD_REQUEST)
-    );
-}
-
-// FR-scr-15
-#[tokio::test]
-async fn the_input_is_written_as_a_record_without_the_text_typed() {
-    let (mut c, state, _fake) = login_with_screen("screen_input_record").await;
-    put(&mut c, 1, true).await;
-    assert_eq!(
-        send(&state, json!({"type": "text", "text": "hunter2"})).await,
-        Ok(())
-    );
-    // a pointer that only moved is not written down
-    assert_eq!(
-        send(
-            &state,
-            json!({"type": "move", "x": 1, "y": 1, "w": 10, "h": 10})
-        )
-        .await,
-        Ok(())
-    );
-    let events = state.db().read_since(0, 1000).await.unwrap_or_default();
-    let inputs: Vec<&str> = events
-        .iter()
-        .filter(|e| e.data.kind == "screen.input")
-        .map(|e| e.data.body.as_str())
-        .collect();
-    assert_eq!(inputs.len(), 1);
-    assert!(inputs[0].contains("text") && !inputs[0].contains("hunter2"));
 }
 
 /// What Chromium offers for a receive-only video, with a made-up certificate fingerprint.

@@ -205,13 +205,13 @@ async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
         Act::Move { at: (1, 1) },
         Act::Press {
             at: (1, 1),
-            right: false,
+            button: Button::Left,
             down: true,
             mods: vec![],
         },
         Act::Press {
             at: (2, 2),
-            right: true,
+            button: Button::Right,
             down: false,
             mods: vec![],
         },
@@ -311,7 +311,7 @@ async fn the_pointer_is_checked_against_where_our_own_input_left_it() {
     let n = Native::new(Cua::new(driver(&d)), Some(pointer.clone()), d.join("shots"));
     let press = |at| Act::Press {
         at,
-        right: false,
+        button: Button::Left,
         down: false,
         mods: vec![],
     };
