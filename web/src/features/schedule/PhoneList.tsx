@@ -8,36 +8,42 @@ import {
 } from "../../lib/api/schedule";
 import { onServerEvent } from "../../lib/eventStream";
 import { useInfinite } from "../../lib/useInfinite";
+import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { EventChip } from "../../ui/EventChip";
 import { Skeleton } from "../../ui/Skeleton";
 import { Avatar } from "./Avatar";
 import { addDays, clock, dayOf, dayStart } from "./dates";
-import { type Entry, entries, ofDay, upcoming } from "./model";
+import { type Entry, entries, nothingYet, ofDay, upcoming } from "./model";
+import { NoSchedules } from "./NoSchedules";
 import { Upcoming } from "./Upcoming";
 
 /** Days before today the list starts, and days in its first stretch (FR-sch-20). */
 const BEFORE = 3;
 const FIRST = BEFORE + 8;
 const MORE = 7;
+/** Weeks in a row with nothing in them before it stops loading by itself. */
+const QUIET = 4;
 
 type Chunk = { from: number; days: number; cal: Calendar };
 
 /**
- * The phone's schedule (FR-sch-20): 即將執行 on top, then one group a day
- * from three days ago to a week ahead; scrolling to the end loads seven more
- * days, with no limit.
+ * The phone's schedule (FR-sch-20): 即將執行 on top, then today and every day
+ * that has something, from three days ago; scrolling to the end loads seven
+ * more days, with no limit. After weeks of nothing a button asks for more.
  */
 export function PhoneList({
   now,
   bots,
   pick,
   open,
+  add,
 }: {
   now: number;
   bots: Bot[];
   pick: (e: Entry) => void;
   open: (s: Schedule) => void;
+  add: () => void;
 }) {
   const t = useT();
   const start = addDays(dayStart(now), -BEFORE);
@@ -54,6 +60,10 @@ export function PhoneList({
     [reload],
   );
   const first = pages.items[0];
+  if (first && nothingYet(first.cal)) return <NoSchedules add={add} />;
+  const quiet =
+    pages.items.length > QUIET &&
+    pages.items.slice(-QUIET).every((c) => entries(c.cal, t).length === 0);
   return (
     <div className="sch-phone">
       {first ? (
@@ -71,7 +81,13 @@ export function PhoneList({
         <ErrorNote text={t("schedule.loadFailed")} retry={reload} />
       ) : null}
       {pages.loading ? <Skeleton rows={2} /> : null}
-      <div ref={pages.sentinel} className="pg-end" />
+      {quiet ? (
+        <Button variant="ghost" onClick={pages.more} disabled={pages.loading}>
+          {t("schedule.phone.later")}
+        </Button>
+      ) : (
+        <div ref={pages.sentinel} className="pg-end" />
+      )}
     </div>
   );
 }
@@ -94,6 +110,7 @@ function Days({
     const d = addDays(chunk.from, i);
     const date = new Date(d);
     const here = ofDay(list, d);
+    if (here.length === 0 && d !== today) return null;
     const p = {
       m: date.getMonth() + 1,
       d: date.getDate(),
@@ -106,7 +123,7 @@ function Days({
     return (
       <section key={d} className="sch-pday" aria-label={head}>
         <h2 className="sch-phead">{head}</h2>
-        {here.length === 0 && d === today ? (
+        {here.length === 0 ? (
           <p className="sch-none">{t("schedule.dayNone")}</p>
         ) : null}
         {here.map((e) => (

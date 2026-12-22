@@ -20,7 +20,8 @@ import { addDays, span, step, type View } from "./dates";
 import { type Form, formAtSlot, formFromSchedule, newForm } from "./formRule";
 import { Grid } from "./Grid";
 import { MonthGrid } from "./MonthGrid";
-import { type Entry, entries, upcoming } from "./model";
+import { type Entry, entries, nothingYet, upcoming } from "./model";
+import { NoSchedules } from "./NoSchedules";
 import { PhoneList } from "./PhoneList";
 import { rangeText } from "./rangeText";
 import { ScheduleCard } from "./ScheduleCard";
@@ -53,6 +54,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   });
   const [ctx, setCtx] = useState<ContextTarget | null>(null);
 
+  const add = () => setOpen({ form: newForm(Date.now()) });
   const bump = () => setRevision((r) => r + 1);
   const pick = (e: Entry) => {
     if (e.run?.thread_id && e.bot !== null)
@@ -110,7 +112,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
       title={t("schedule.title")}
       tabs={<AutomationTabs value="schedule" />}
       actions={
-        <Button onClick={() => setOpen({ form: newForm(Date.now()) })}>
+        <Button onClick={add}>
           <Plus size={16} />
           {t("schedule.add")}
         </Button>
@@ -122,6 +124,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           bots={bots}
           pick={pick}
           open={(s) => setOpen({ schedule: s })}
+          add={add}
         />
       ) : (
         <Desk
@@ -135,6 +138,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           pick={pick}
           openDay={openDay}
           openSchedule={(s) => setOpen({ schedule: s })}
+          add={add}
           onEntryMenu={onEntryMenu}
           onScheduleMenu={onScheduleMenu}
           onSlotMenu={onSlotMenu}
@@ -189,6 +193,7 @@ function Desk({
   pick,
   openDay,
   openSchedule,
+  add,
   onEntryMenu,
   onScheduleMenu,
   onSlotMenu,
@@ -203,6 +208,7 @@ function Desk({
   pick: (e: Entry) => void;
   openDay: (d: number) => void;
   openSchedule: (s: Schedule) => void;
+  add: () => void;
   onEntryMenu: (e: MouseEvent, entry: Entry) => void;
   onScheduleMenu: (e: MouseEvent, s: Schedule) => void;
   onSlotMenu: (pos: { x: number; y: number }, at: number) => void;
@@ -215,6 +221,7 @@ function Desk({
     revision,
   );
   const list = cal ? entries(cal, t) : [];
+  if (cal && !error && nothingYet(cal)) return <NoSchedules add={add} />;
   return (
     <>
       <div className="sch-bar">

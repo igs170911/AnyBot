@@ -111,7 +111,7 @@ describe("SchedulePage", () => {
   });
 
   // FR-sch-20
-  it("a phone gets a list from three days ago, loading on", async () => {
+  it("a phone gets today and the days that have something, from three days ago", async () => {
     stubBrowser(true);
     vi.stubGlobal(
       "IntersectionObserver",
@@ -126,14 +126,68 @@ describe("SchedulePage", () => {
     );
     render(<SchedulePage bots={BOTS} />);
     expect(await screen.findByText("今天・12 月 15 日（二）")).toBeTruthy();
-    expect(screen.getByText("12 月 12 日（六）")).toBeTruthy();
-    expect(screen.getByText("12 月 22 日（二）")).toBeTruthy();
-    expect(screen.queryByText("12 月 23 日（三）")).toBeNull();
+    expect(screen.getByText("12 月 16 日（三）")).toBeTruthy();
+    // days with nothing on them are left out
+    expect(screen.queryByText("12 月 12 日（六）")).toBeNull();
+    expect(screen.queryByText("12 月 22 日（二）")).toBeNull();
     const url = api.called("GET /schedule")[0].url;
     expect(Number(url.searchParams.get("from"))).toBe(
       new Date(2026, 11, 12).getTime(),
     );
   });
+
+  // a list with nothing to show never fills the window, so its end is always in view
+  it("a phone stops loading by itself after weeks of nothing", async () => {
+    stubBrowser(true);
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private seen: (e: object[]) => void) {}
+        private timer?: ReturnType<typeof setTimeout>;
+        observe() {
+          this.timer = setTimeout(() => this.seen([{ isIntersecting: true }]));
+        }
+        disconnect() {
+          clearTimeout(this.timer);
+        }
+      },
+    );
+    const api = fakeApi();
+    api.on("GET /schedule", {
+      now_ms: NOW,
+      schedules: [sched({ next_ms: null })],
+      runs: [],
+    });
+    render(<SchedulePage bots={BOTS} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "再看後面的日子" }),
+    );
+    await waitFor(() => expect(api.called("GET /schedule")).toHaveLength(6));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(api.called("GET /schedule")).toHaveLength(6);
+  });
+
+  for (const phone of [false, true])
+    it(`with no schedule at all one button makes the first (${phone ? "phone" : "desktop"})`, async () => {
+      stubBrowser(phone);
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const api = fakeApi();
+      api.on("GET /schedule", { now_ms: NOW, schedules: [], runs: [] });
+      render(<SchedulePage bots={BOTS} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "加一個排程" }),
+      );
+      expect(screen.getByRole("dialog", { name: "新排程" })).toBeTruthy();
+      expect(screen.queryByText("即將執行")).toBeNull();
+    });
 
   it("right-clicking a schedule opens context actions: run, pause, edit, and undoable delete", async () => {
     const api = fakeApi();

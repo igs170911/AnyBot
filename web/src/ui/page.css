@@ -56,6 +56,7 @@
 
 .pg-head h1 {
   flex: 1;
+  min-width: 4em;
   font-size: var(--fs-page);
   font-weight: 600;
 }

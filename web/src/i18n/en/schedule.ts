@@ -25,6 +25,8 @@ export const schedule: Messages["schedule"] = {
   colHead: "{w} {m}/{d}",
   add: "Schedule",
   upcoming: "Coming up",
+  none: "No schedules yet. Let a Bot do things at set times.",
+  firstOne: "Add a schedule",
   upcomingNone: "Nothing scheduled in the next 14 days",
   dayNone: "Nothing planned for this day",
   more: "{n} more",
@@ -137,6 +139,7 @@ export const schedule: Messages["schedule"] = {
       "This workflow has no Bot card, so only the time can be changed here",
   },
   phone: {
+    later: "Show later days",
     dayHead: "{w}, {m}/{d}",
     todayHead: "Today, {w} {m}/{d}",
   },

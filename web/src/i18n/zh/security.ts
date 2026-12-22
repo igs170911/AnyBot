@@ -85,8 +85,7 @@ export const security = {
     loadFailed: "讀不到秘密",
     title: "秘密",
     add: "新增",
-    blurb:
-      "API 金鑰、指令要用的 token 都加密存在這裡。Bot 可以用，但永遠看不到內容。",
+    blurb: "加密存在這裡，Bot 能用但看不到內容。",
     kind: "種類",
     search: "搜尋秘密",
     none: "還沒有秘密",
@@ -103,8 +102,7 @@ export const security = {
     loadFailed: "讀不到還原金鑰",
     title: "還原金鑰",
     locked: "秘密打不開：{reason}。用還原金鑰解鎖。",
-    blurb:
-      "主金鑰放在這台電腦的鑰匙圈。搬到別台電腦、或鑰匙圈壞掉時，用這 24 個英文字解開秘密。請抄下來或存進密碼管理器。",
+    blurb: "換電腦或鑰匙圈壞掉時，用這 24 個字解開秘密。抄下來收好。",
     show: "顯示還原金鑰",
     again: "輸入密碼再看一次",
     password: "登入密碼",
@@ -166,7 +164,7 @@ export const security = {
   },
   search: {
     title: "網路搜尋",
-    hint: "Bot 查資料時用。設定 Exa 金鑰後搜尋比較穩，不太會被驗證碼擋住；沒設定時 Bot 用自己的瀏覽器開搜尋頁。",
+    hint: "設定 Exa 金鑰後，Bot 查資料比較不會被驗證碼擋住。",
     getKey: "取得 Exa 金鑰",
     label: "Exa 金鑰",
     set: "已設定",

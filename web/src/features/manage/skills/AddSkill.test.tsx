@@ -47,9 +47,9 @@ const market = {
       skill_id: null,
     },
     {
-      key: "b2",
+      key: "pdf",
       name: "pdf",
-      description: "d",
+      description: "Read PDF",
       kind: "builtin",
       reference: "pdf",
       state: "added",
@@ -74,6 +74,10 @@ describe("AddSkill", () => {
     render(<AddSkill />);
     expect(await screen.findByText("news")).toBeTruthy();
     expect(screen.getByText(t("skills.add.joined"))).toBeTruthy();
+    // a known entry is said in the page's language, another one as it came
+    expect(screen.getByText(t("skills.market.pdf"))).toBeTruthy();
+    expect(screen.queryByText("Read PDF")).toBeNull();
+    expect(screen.getAllByText("d")).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: t("skills.add.update") }),
     ).toBeTruthy();
