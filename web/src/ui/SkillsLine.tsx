@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../i18n";
 import { api, type BotSettings, type SkillInfo } from "../lib/api";
 import { Segmented } from "./Segmented";
 import { Toggle } from "./Toggle";
-import { saving } from "./toastStore";
+import { savingShown } from "./toastStore";
 import "./line.css";
 
 /**
@@ -25,13 +25,15 @@ export function SkillsLine({
     settings["bot.skills.mode"]?.value === "selected" ? "selected" : "all";
   const [library, setLibrary] = useState<SkillInfo[]>([]);
   const [ticks, setTicks] = useState<number[]>([]);
+  const ids = useRef<number[]>([]);
   useEffect(() => {
     let live = true;
     Promise.all([api.skills(), api.botSkillTicks(botId)])
-      .then(([all, ids]) => {
+      .then(([all, ticked]) => {
         if (!live) return;
         setLibrary(all);
-        setTicks(ids);
+        ids.current = ticked;
+        setTicks(ticked);
       })
       .catch(() => undefined);
     return () => {
@@ -43,10 +45,14 @@ export function SkillsLine({
     { value: "selected" as const, label: t("skills.mine.ticked") },
   ];
   const tick = (s: SkillInfo, on: boolean) => {
-    const ids = on ? [...ticks, s.id] : ticks.filter((i) => i !== s.id);
-    setTicks(ids);
-    void saving(
-      () => api.setBotSkillTicks(botId, ids),
+    const show = (shown: boolean) => {
+      const others = ids.current.filter((i) => i !== s.id);
+      ids.current = shown ? [...others, s.id] : others;
+      setTicks(ids.current);
+    };
+    void savingShown(
+      () => api.setBotSkillTicks(botId, ids.current),
+      { show: () => show(on), back: () => show(!on) },
       t(on ? "skills.mine.on" : "skills.mine.off", { name: s.name }),
     );
   };

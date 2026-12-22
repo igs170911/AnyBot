@@ -11,7 +11,7 @@ import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import { TextField } from "../../../ui/TextField";
 import { Toggle } from "../../../ui/Toggle";
-import { reasonOf, saving, toast } from "../../../ui/toastStore";
+import { reasonOf, saving, savingShown, toast } from "../../../ui/toastStore";
 import { whenText } from "./backupTime";
 import { RestoreDialog } from "./RestoreDialog";
 import "./backup.css";
@@ -104,9 +104,9 @@ export function BackupCard() {
               label={t("backup.auto")}
               on={auto}
               onChange={(v) => {
-                setAuto(v);
-                void saving(
+                void savingShown(
                   () => api.putSetting("backup.auto", v),
+                  { show: () => setAuto(v), back: () => setAuto(!v) },
                   t("backup.autoSaved"),
                 );
               }}
