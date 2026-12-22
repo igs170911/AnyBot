@@ -9,6 +9,8 @@ export type Infinite<T> = {
   failed: boolean;
   /** Put on an element after the list; reaching it loads the next page. */
   sentinel: (el: HTMLElement | null) => void;
+  /** Load the next page now (a list with a button instead of `sentinel`). */
+  more: () => void;
   /** Read what is shown again; it stays on screen until the new answer is there. */
   reload: () => void;
 };
@@ -120,12 +122,17 @@ export function useInfinite<T, C>(
     if (run.current) void load(run.current, true);
   }, [load]);
 
+  const more = useCallback(() => {
+    if (run.current && !run.current.busy) void load(run.current, false);
+  }, [load]);
+
   return {
     items,
     loading: work === "load",
     done,
     failed,
     sentinel: setEnd,
+    more,
     reload,
   };
 }

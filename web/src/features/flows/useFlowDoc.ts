@@ -21,6 +21,9 @@ export type FlowDoc = {
   show: (f: Flow) => void;
   /** Save what is waiting now (before a run, which uses the saved picture). */
   flush: () => Promise<void>;
+  /** It could not be read and there is nothing to show. */
+  failed: boolean;
+  reload: () => void;
 };
 
 /**
@@ -66,6 +69,7 @@ const stayOn = (id: number | null): Stay => ({
 export function useFlowDoc(id: number | null): FlowDoc {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [graph, setGraph] = useState<Graph | null>(null);
+  const [failed, setFailed] = useState(false);
   const stay = useRef(stayOn(null));
 
   const put = useCallback((s: Stay, f: Flow) => {
@@ -73,9 +77,30 @@ export function useFlowDoc(id: number | null): FlowDoc {
     s.name = f.name;
     s.graph = f.graph;
     if (!s.open) return;
+    setFailed(false);
     setFlow(f);
     setGraph(f.graph);
   }, []);
+
+  const load = useCallback(
+    async (s: Stay) => {
+      if (s.id === null) return;
+      try {
+        const f = await flowsApi.flow(s.id);
+        if (!s.open || s.waiting || s.saving) return;
+        // our own save comes back as an event too: nothing new in it
+        if (s.saved && f.updated_ms <= s.saved.updated_ms) return;
+        put(s, f);
+      } catch {
+        if (s.open && !s.saved) setFailed(true);
+      }
+    },
+    [put],
+  );
+  const reload = useCallback(() => {
+    setFailed(false);
+    void load(stay.current);
+  }, [load]);
 
   const save = useCallback(
     async (s: Stay) => {
@@ -165,24 +190,15 @@ export function useFlowDoc(id: number | null): FlowDoc {
   useEffect(() => {
     setFlow(null);
     setGraph(null);
+    setFailed(false);
     const s = stayOn(id);
     stay.current = s;
     if (id === null) return;
-    const load = () =>
-      flowsApi
-        .flow(id)
-        .then((f) => {
-          if (!s.open || s.waiting || s.saving) return;
-          // our own save comes back as an event too: nothing new in it
-          if (s.saved && f.updated_ms <= s.saved.updated_ms) return;
-          put(s, f);
-        })
-        .catch(() => {});
-    void load();
+    void load(s);
     const off = onServerEvent((ev) => {
       if (ev.kind !== "flow.changed") return;
       const b = ev.body as { flow_id?: number; deleted?: boolean };
-      if (b.flow_id === id && !b.deleted) void load();
+      if (b.flow_id === id && !b.deleted) void load(s);
     });
     return () => {
       off();
@@ -195,7 +211,7 @@ export function useFlowDoc(id: number | null): FlowDoc {
         )
         .catch(() => {});
     };
-  }, [id, put, send]);
+  }, [id, load, send]);
 
-  return { flow, graph, edit, rename, show, flush };
+  return { flow, graph, edit, rename, show, flush, failed, reload };
 }

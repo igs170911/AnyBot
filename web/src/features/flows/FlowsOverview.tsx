@@ -17,6 +17,7 @@ import { go } from "../../lib/router";
 import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { FilterBar } from "../../ui/FilterBar";
 import { ListRow } from "../../ui/ListRow";
 import { Page } from "../../ui/Page";
@@ -76,7 +77,7 @@ export function FlowsOverview({
   const [renaming, setRenaming] = useState<Flow | null>(null);
   const [deleting, setDeleting] = useState<Flow | null>(null);
 
-  const { data, reload } = useFlowsOverview({
+  const { data, failed, reload } = useFlowsOverview({
     bot_id: botFilter,
     q,
     trigger,
@@ -94,7 +95,10 @@ export function FlowsOverview({
     if (page > pages) setPage(pages);
   }, [data, page]);
 
-  if (data === null) return <Page kind="full">{null}</Page>;
+  const problem = failed ? (
+    <ErrorNote text={t("flows.loadFailed")} retry={reload} />
+  ) : null;
+  if (data === null) return <FlowsFrame>{problem}</FlowsFrame>;
 
   // Whole-site empty state keeps the centred empty view under the shared header.
   if (data.all_total === 0) {
@@ -336,6 +340,7 @@ export function FlowsOverview({
         }
       />
 
+      {problem}
       {data.flows.length === 0 ? (
         <EmptyState
           icon={Workflow}

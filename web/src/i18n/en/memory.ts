@@ -92,6 +92,7 @@ export const memory: Messages["memory"] = {
     stale: "(old)",
     cancel: "Cancel",
     gone: "That note is gone",
+    loadFailed: "Couldn't load this note",
   },
   meaning: {
     waiting: "Search by meaning: the model comes once there are notes",

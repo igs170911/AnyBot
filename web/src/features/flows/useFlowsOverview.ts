@@ -16,6 +16,7 @@ export const OVERVIEW_PAGE_SIZE = 20;
  */
 export function useFlowsOverview(query: FlowListQuery) {
   const [data, setData] = useState<FlowListPage | null>(null);
+  const [failed, setFailed] = useState(false);
   const seq = useRef(0);
   const botId = query.bot_id ?? "all";
   const q = query.q ?? "";
@@ -36,23 +37,11 @@ export function useFlowsOverview(query: FlowListQuery) {
       .listFlows(req)
       .then((res) => {
         if (id !== seq.current) return;
+        setFailed(false);
         setData(res.server_paged ? res : applyClientFilter(res.flows, req));
       })
       .catch(() => {
-        if (id !== seq.current) return;
-        setData(
-          (prev) =>
-            prev ?? {
-              flows: [],
-              total: 0,
-              all_total: 0,
-              page,
-              page_size: pageSize,
-              bot_counts: {},
-              unassigned_count: 0,
-              server_paged: false,
-            },
-        );
+        if (id === seq.current) setFailed(true);
       });
   }, [botId, q, trigger, page, pageSize]);
 
@@ -63,5 +52,5 @@ export function useFlowsOverview(query: FlowListQuery) {
     });
   }, [reload]);
 
-  return { data, reload };
+  return { data, failed, reload };
 }

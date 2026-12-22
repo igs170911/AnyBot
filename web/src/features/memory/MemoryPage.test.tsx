@@ -6,7 +6,9 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import { api } from "../../lib/api";
+import { bot } from "../../lib/fixtures.testutil";
 import {
   type MemoryList,
   memoryApi,
@@ -80,6 +82,22 @@ function setup(
 }
 
 describe("MemoryPage", () => {
+  it("bots_that_cannot_be_read_are_said_instead_of_no_memory", async () => {
+    vi.spyOn(memoryApi, "list").mockResolvedValue(list([note()]));
+    vi.spyOn(memoryApi, "suggestions").mockResolvedValue({
+      similar: [],
+      idle: [],
+    });
+    vi.spyOn(api, "bots")
+      .mockRejectedValueOnce(new Error("busy"))
+      .mockResolvedValue([bot(1)]);
+    render(<MemoryPage />);
+    await screen.findByText(t("bots.loadFailed"));
+    expect(screen.queryByText(t("memory.list.empty"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    await screen.findByText("王小明");
+  });
+
   // FR-mem-31
   it("switching_the_side_fetches_the_totals_and_suggestions_again", async () => {
     setup();
