@@ -105,6 +105,8 @@ export const threads = {
     reconnecting: "重新連線中",
     reconnectingWhy: "：{why}",
     screenDrive: "點這裡操作 {machine} 的螢幕",
+    full: "全螢幕",
+    leaveFull: "離開全螢幕",
     bar: {
       back: "上一頁",
       forward: "下一頁",

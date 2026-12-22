@@ -280,3 +280,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 </ul>
 <p>量法限制：每格約 25 次點擊、一次；同一台上的 Xvfb 和 headless Chrome（8 核、沒有顯示卡），不含真的網路來回時間。</p>
 <p><b>沒驗證</b>：真的遠端手腳、Mac（這台不能編譯那幾個檔）、Safari、Firefox、真的顯示卡。GNOME／KDE 的 Wayland 桌面沒有快速抓圖的方法，還是用截圖，會比較慢。</p>
+
+## 待搬：遠端螢幕操作像本機（12-22，第三批，共三批）
+
+<p><b>來源</b>：使用者 12-22：「讓我好用一點」「接近原生的方法更好，不要有 lag 感」；三批的第三批。</p>
+<p><b>改了</b>：<code>crates/screen</code>（新的 <code>person.rs</code>、<code>wlr/live.rs</code>、<code>native_act/driver.rs</code>；<code>input.rs</code>、<code>backend.rs</code>、<code>keys.rs</code>、<code>x11/wheel.rs</code>、<code>portal.rs</code>、<code>mac_input.rs</code>）、<code>crates/machine</code>（新的 <code>inputs.rs</code>）、<code>crates/server</code>（新的 <code>api/screen/input.rs</code>）、<code>web</code>（<code>liveInput.ts</code>、新的 <code>liveHeld.ts</code>、<code>useFullscreen.ts</code>、<code>features/live/</code>）。</p>
+<p><b>決定</b>：①按住就真的按住，重複由那個桌面做；放開靠網頁一直說「還按著哪些」，沒說到就放（INV-live-9）。②有字的鍵還是一下一下送：真的按住會被那邊的輸入法吃掉。③滾輪一格對一格；觸控板照像素走，X11 只有整格所以累積到一格才轉。④滑鼠移動不再限制 30 毫秒一次。⑤<b>滑鼠移動沒有改走 WebRTC</b>（跟計畫不同）：來回 40 毫秒、掉 1% 封包時只有 1.1% 的時間落後超過 80 毫秒，掉 3% 時 3.5%，沒有掉包就是 0，不值得多一條會亂序的路。⑥在畫面上按 Esc 是給遠端的，不再關掉抽屜。⑦全螢幕按鈕：http 也能用；https 時 Esc、Alt+Tab、Win 鍵也會送過去。⑧畫面不會高過視窗，不用捲。⑨<code>anybot-screen</code> 的測試多開 tokio 的 <code>test-util</code>：放開的時間用暫停的時鐘測，不用真的等。</p>
+<p><b>順便修的錯</b>：遠端手腳上每個操作各自做，慢的會被後面的超過，「放開」可能比「按下」先到；測試 <code>a_slow_input_is_done_before_the_ones_after_it</code> 修之前失敗、修之後通過。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：真的 Chrome 對真的 X11（Xvfb）：方向鍵按住 1.2～1.5 秒自己重複、放開就停；滾輪 1、4、左右、Ctrl＋滾輪、中鍵、Alt+Tab、全螢幕裡的 Esc 和 Win 鍵都到；中文和 @ 打得進去。真的 Sway：同樣的項目，觸控板 200 像素捲 240 像素（X11 和 Sway 的一格是 120）。遠端滑鼠落後（中位數／p90 毫秒，每秒移動 60 次、1200 次、各量兩次結果一樣）：18／32、每秒到 30 次 → 9／16、每秒到 60 次，變快。量法限制：同一台上的 Xvfb 和 headless Chrome，不含網路。</p>
+<p><b>沒驗證</b>：真的遠端手腳、Mac（這台不能編譯那幾個檔）、Windows、GNOME／KDE、Safari、Firefox、真的觸控板、手機。</p>

@@ -77,7 +77,8 @@
     border-left: 0;
   }
 
-  .ui-drawer[data-size="wide"] > .ui-splitter {
+  .ui-drawer[data-size="wide"] > .ui-splitter,
+  .ui-drawer-tools .ui-drawer-bigger {
     display: none;
   }
 }

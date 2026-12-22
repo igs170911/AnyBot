@@ -5,21 +5,37 @@ export type LivePoint = { x: number; y: number; w: number; h: number };
 export type LiveInput =
   | ({
       type: "move";
-      /** The buttons held (bit 1 left, bit 2 right), so a drag is a drag. */
+      /** The buttons held (1 left, 2 right, 4 middle), so a drag is a drag. */
       buttons: number;
     } & LivePoint)
   | ({
       type: "down" | "up";
-      button: "left" | "right";
+      button: "left" | "right" | "middle";
       /** 1 for a click, 2 for the second press of a double click. */
       count: number;
       mods: string[];
     } & LivePoint)
-  | ({ type: "wheel"; dx: number; dy: number } & LivePoint)
+  | ({
+      type: "wheel";
+      dx: number;
+      dy: number;
+      /** On a screen: `dx` and `dy` are pixels (a touchpad), not notches of 100. */
+      fine?: boolean;
+      /** On a screen: Ctrl and the wheel zoom. */
+      mods?: string[];
+    } & LivePoint)
   | { type: "nav"; op: "back" | "forward" | "reload" }
   | { type: "nav"; op: "go"; url: string }
   | { type: "tab"; op: "switch" | "close"; id: string }
-  | { type: "key"; key: string; mods: string[] }
+  | {
+      type: "key";
+      key: string;
+      mods: string[];
+      /** On a screen: which key of the keyboard it is; the key stays down there while `held` names it. */
+      code?: string;
+    }
+  /** On a screen: all that is still down. What is not named, or not told for a while, is let go. */
+  | { type: "held"; codes: string[]; mods: string[]; buttons: number }
   | { type: "text"; text: string };
 
 /** The modifier keys held in an event, in a fixed order. */
@@ -71,10 +87,13 @@ export function keyInput(e: {
   shiftKey: boolean;
   metaKey: boolean;
   isComposing?: boolean;
-}): LiveInput | null {
+  /** AltGr makes characters (`@`, `€`), though Windows tells it as Ctrl and Alt. */
+  altGraph?: boolean;
+}): Extract<LiveInput, { type: "key" | "text" }> | null {
   if (e.isComposing || QUIET.has(e.key)) return null;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return null;
-  if ([...e.key].length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey)
+  const shortcut = (e.ctrlKey || e.altKey || e.metaKey) && !e.altGraph;
+  if ([...e.key].length === 1 && !shortcut)
     return { type: "text", text: e.key };
   return { type: "key", key: e.key, mods: modsOf(e) };
 }
@@ -89,4 +108,44 @@ export function wheelPixels(
 ): { dx: number; dy: number } {
   const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? pageHeight : 1;
   return { dx: e.deltaX * unit, dy: e.deltaY * unit };
+}
+
+/** A notch of a mouse wheel, as the server counts it. */
+const NOTCH = 100;
+/** What a browser says for a notch in the old `wheelDelta`, whatever `delta` it makes of it. */
+const WHEEL_DELTA = 120;
+
+type Wheel = {
+  deltaX: number;
+  deltaY: number;
+  deltaMode: number;
+  wheelDeltaX?: number;
+  wheelDeltaY?: number;
+};
+
+/**
+ * A wheel turn on a screen: a mouse in whole notches, so one notch here is one notch there whatever the
+ * browser scrolls for it, and a touchpad in its own pixels (`fine`).
+ */
+export function wheelTurn(
+  e: Wheel,
+  pageHeight: number,
+): { dx: number; dy: number; fine: boolean } {
+  const notches = (delta: number, old: number | undefined) => {
+    if (delta === 0) return 0;
+    // on a Mac a touchpad says three times its pixels: 40 of them are not a notch
+    const whole = old && old % WHEEL_DELTA === 0 && old !== -3 * delta;
+    return whole ? -old / WHEEL_DELTA : null;
+  };
+  if (e.deltaMode === 1) {
+    const way = (lines: number) => Math.sign(lines) * NOTCH;
+    const by = (lines: number) =>
+      Math.abs(lines) < 3 ? way(lines) : (lines / 3) * NOTCH;
+    return { dx: by(e.deltaX), dy: by(e.deltaY), fine: false };
+  }
+  const across = notches(e.deltaX, e.wheelDeltaX);
+  const down = notches(e.deltaY, e.wheelDeltaY);
+  if (e.deltaMode === 0 && across !== null && down !== null && (across || down))
+    return { dx: across * NOTCH, dy: down * NOTCH, fine: false };
+  return { ...wheelPixels(e, pageHeight), fine: true };
 }

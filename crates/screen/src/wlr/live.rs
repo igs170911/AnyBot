@@ -4,11 +4,8 @@ use wayland_client::protocol::wl_pointer::{Axis, AxisSource};
 
 use super::{ENTER, STEP, TAB, Wlr, failed, lock};
 use crate::backend::Result;
-use crate::input::{NOTCH, Turn};
+use crate::input::{NOTCH, Turn, WIRE_NOTCH};
 use crate::keys::mod_of_keysym;
-
-/// What a notch of a wheel is on the wire.
-const WIRE_NOTCH: f64 = 10.0;
 
 impl Wlr {
     /// Turn the wheel by notches at a point the pointer may not be at yet.
@@ -39,15 +36,15 @@ impl Wlr {
             AxisSource::Wheel
         };
         s.pointer.axis_source(source);
-        for (axis, by) in [
-            (Axis::VerticalScroll, turn.dy),
-            (Axis::HorizontalScroll, turn.dx),
+        let (across, down) = turn.on_the_wire();
+        for (axis, by, far) in [
+            (Axis::VerticalScroll, turn.dy, down),
+            (Axis::HorizontalScroll, turn.dx, across),
         ] {
             let lines = by / NOTCH;
             if turn.fine && by != 0 {
-                s.pointer.axis(s.now(), axis, f64::from(by));
+                s.pointer.axis(s.now(), axis, far);
             } else if lines != 0 {
-                let far = f64::from(lines) * WIRE_NOTCH;
                 s.pointer.axis_discrete(s.now(), axis, far, lines);
             }
         }

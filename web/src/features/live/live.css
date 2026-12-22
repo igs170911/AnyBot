@@ -46,7 +46,7 @@
   width: 100%;
   height: auto;
   padding: 0;
-  cursor: pointer;
+  cursor: default;
 }
 
 /* Never scale the live screen on press: .btn:active's scale(0.98) makes the
@@ -108,4 +108,66 @@
 .live-tabs .live-tab .ui-menu-item {
   flex: 1;
   min-width: 0;
+}
+
+/* the whole screen is seen at once, in the drawer, in a window of its own and in full screen: never scrolled to */
+.live-stage .live-drive-box {
+  width: min(
+    100%,
+    max(320px, calc((100dvh - var(--live-around)) * var(--live-ratio)))
+  );
+  margin: 0 auto;
+}
+
+.live-stage {
+  /* the title, the foot and the spaces around the picture */
+  --live-around: 172px;
+}
+
+.live-stage:fullscreen {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+}
+
+.live-stage:fullscreen .live-drive-box {
+  width: min(100vw, calc(100dvh * var(--live-ratio)));
+}
+
+.live-stage:fullscreen .live-shot,
+.live-stage:fullscreen .live-held {
+  border: 0;
+  border-radius: 0;
+}
+
+/* over the picture at the top: seen for a moment, then only when the pointer is there */
+.live-full-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--r2) var(--r2);
+  background: var(--card);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 120ms;
+  animation: live-full-bar 3s;
+}
+
+.live-full-bar:hover,
+.live-full-bar:focus-within {
+  opacity: 1;
+}
+
+@keyframes live-full-bar {
+  0%,
+  90% {
+    opacity: 1;
+  }
 }

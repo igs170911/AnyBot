@@ -1,17 +1,26 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { composing as imeKey } from "../../lib/ime";
+import { Held } from "../../lib/liveHeld";
 import {
   keyInput,
   type LiveInput,
   modsOf,
   wheelPixels,
+  wheelTurn,
 } from "../../lib/liveInput";
+import { ownsAllKeys } from "../../lib/useFullscreen";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
 import { useDrive } from "./useDrive";
 
-/** The most often a moving pointer is told (a drag is told as often; the press and the release are never dropped). */
-const MOVE_EVERY_MS = 30;
+type Turn = Extract<LiveInput, { type: "wheel" }>;
+
+/** The buttons of a mouse as a browser numbers them, each with its bit in `buttons`. */
+const BUTTONS = [
+  { name: "left", bit: 1 },
+  { name: "middle", bit: 4 },
+  { name: "right", bit: 2 },
+] as const;
 
 /**
  * The picture. What the person does on it (a press, the wheel, a key, an input method, a paste) goes to what it
@@ -24,6 +33,7 @@ export function Shot({
   driveLabel,
   take,
   send,
+  whole,
 }: {
   /** The size of the picture in `children` (a press is told in it). */
   size: { w: number; h: number };
@@ -34,17 +44,44 @@ export function Shot({
   /** Take the picture over (the Bot pauses). */
   take: () => Promise<unknown>;
   send: (input: LiveInput) => void;
+  /** The picture is a whole screen: it has a middle button, keys that stay down and a wheel with notches. */
+  whole?: boolean;
 }) {
   const surface = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLTextAreaElement>(null);
-  const last = useRef({ at: 0, held: 0 });
+  const buttons = useRef(0);
+  const drags = useRef(new Set<AbortController>());
   const composing = useRef(false);
+  /** Only the system's own key was pressed since it went down: letting it go opens the start menu there too. */
+  const metaAlone = useRef(false);
   const drive = useDrive(taken, take, send);
+  const driving = useRef(drive);
+  driving.current = drive;
+  const [held] = useState(() => new Held((input) => driving.current(input)));
   const go = (input: LiveInput) => {
-    // hovering is not driving
-    if (input.type === "move" && !taken) return;
     drive(input);
+    if (whole && input.type !== "move" && input.type !== "wheel")
+      held.sent(input, buttons.current);
   };
+  useEffect(() => {
+    const open = drags.current;
+    return () => {
+      for (const drag of open) drag.abort();
+      open.clear();
+    };
+  }, []);
+  useEffect(() => {
+    if (!whole) return;
+    const up = (e: KeyboardEvent) => held.up(e, modsOf(e));
+    const away = () => held.drop();
+    window.addEventListener("keyup", up, true);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keyup", up, true);
+      window.removeEventListener("blur", away);
+      away();
+    };
+  }, [whole, held]);
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {
     const r = surface.current
@@ -59,49 +96,53 @@ export function Shot({
       h,
     };
   };
-  const move = (e: MouseEvent | React.MouseEvent) => {
-    const now = Date.now();
-    if (now - last.current.at < MOVE_EVERY_MS) return;
-    last.current.at = now;
-    go({ type: "move", buttons: last.current.held, ...at(e) });
-  };
+  // the browser tells it once a frame, and the server does only the newest of what piled up
+  const move = (e: MouseEvent | React.MouseEvent) =>
+    go({ type: "move", buttons: buttons.current, ...at(e) });
   // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling. A touchpad
   // tells it many times a frame: it is added up and told once a frame, so the page never runs behind the hand
   useEffect(() => {
     const el = surface.current;
     if (!taken || !el) return;
-    let turn: Extract<LiveInput, { type: "wheel" }> | null = null;
+    let turn: Turn | null = null;
     let frame = 0;
     const flush = () => {
+      cancelAnimationFrame(frame);
       frame = 0;
       if (turn) go(turn);
       turn = null;
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      const { dx, dy } = wheelPixels(e, size.h);
+      const now = whole
+        ? { ...wheelTurn(e, size.h), mods: modsOf(e) }
+        : wheelPixels(e, size.h);
+      const next: Turn = { type: "wheel", ...at(e), ...now };
+      // notches and pixels, or with and without Ctrl, are not one turn
+      const same =
+        turn?.fine === next.fine && `${turn?.mods}` === `${next.mods}`;
+      if (turn && !same) flush();
       turn = {
-        type: "wheel",
-        ...at(e),
-        dx: (turn?.dx ?? 0) + dx,
-        dy: (turn?.dy ?? 0) + dy,
+        ...next,
+        dx: (turn?.dx ?? 0) + next.dx,
+        dy: (turn?.dy ?? 0) + next.dy,
       };
       if (!frame) frame = requestAnimationFrame(flush);
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", wheel);
-      if (frame) cancelAnimationFrame(frame);
       flush();
     };
   });
   const press = (e: React.MouseEvent) => {
-    if (e.button > 2 || e.button === 1) return;
+    const pressed = BUTTONS[e.button];
+    if (!pressed || (pressed.name === "middle" && !whole)) return;
     e.preventDefault();
+    metaAlone.current = false;
     keys.current?.focus({ preventScroll: true });
-    const button = e.button === 2 ? "right" : "left";
-    last.current.held = e.button === 2 ? 2 : 1;
-    last.current.at = 0;
+    const { name: button, bit } = pressed;
+    buttons.current |= bit;
     const mods = modsOf(e);
     go({
       type: "down",
@@ -111,15 +152,18 @@ export function Shot({
       ...at(e),
     });
     // the drag goes on outside the picture, and the release is told wherever it is
-    const drag = (m: MouseEvent) => move(m);
+    const over = new AbortController();
+    const { signal } = over;
+    drags.current.add(over);
     const release = (u: MouseEvent) => {
-      window.removeEventListener("mousemove", drag);
-      window.removeEventListener("mouseup", release);
-      last.current.held = 0;
+      if (u.button !== e.button) return;
+      over.abort();
+      drags.current.delete(over);
+      buttons.current &= ~bit;
       go({ type: "up", button, count: 1, mods: modsOf(u), ...at(u) });
     };
-    window.addEventListener("mousemove", drag);
-    window.addEventListener("mouseup", release);
+    window.addEventListener("mousemove", move, { signal });
+    window.addEventListener("mouseup", release, { signal });
   };
   /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
   const typed = (text: string) => {
@@ -135,7 +179,7 @@ export function Shot({
         aria-label={driveLabel}
         onMouseDown={press}
         onMouseMove={(e) => {
-          if (last.current.held === 0) move(e);
+          if (buttons.current === 0) move(e);
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -154,10 +198,22 @@ export function Shot({
             shiftKey: e.shiftKey,
             metaKey: e.metaKey,
             isComposing: composing.current || imeKey(e),
+            altGraph: e.getModifierState("AltGraph"),
           });
+          metaAlone.current = e.key === "Meta";
           if (!input) return;
           e.preventDefault();
-          go(input);
+          // the key is the picture's: Esc there does not close the drawer here
+          e.stopPropagation();
+          go(
+            whole && e.code && input.type === "key"
+              ? { ...input, code: e.code }
+              : input,
+          );
+        }}
+        onKeyUp={(e) => {
+          if (!whole || e.key !== "Meta" || !metaAlone.current) return;
+          if (ownsAllKeys()) go({ type: "key", key: "Meta", mods: [] });
         }}
         onCompositionStart={() => {
           composing.current = true;

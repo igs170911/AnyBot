@@ -34,6 +34,17 @@ pub struct Turn {
     pub fine: bool,
 }
 
+/// A notch in the units of a Wayland pointer: programs scroll `10` of them as far as one notch, a touchpad's too.
+pub const WIRE_NOTCH: f64 = 10.0;
+
+impl Turn {
+    /// The turn in the units of a Wayland pointer, to the right and down.
+    pub fn on_the_wire(self) -> (f64, f64) {
+        let units = |by: i32| f64::from(by) / f64::from(NOTCH) * WIRE_NOTCH;
+        (units(self.dx), units(self.dy))
+    }
+}
+
 /// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.
 /// Everything is in the screen's own pixels and blocks until sent.
 pub trait Input: Send + Sync {
@@ -96,5 +107,18 @@ pub trait Input: Send + Sync {
     /// used to correct Chromium's double-applied X11 web-content accessibility offset.
     fn gtk_frame_extents(&self, _window_id: i64) -> Option<(i32, i32)> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-scr-15: measured in Chromium on Sway, where 10 units scroll 120 pixels whatever the pointer says it is
+    #[test]
+    fn a_touchpad_goes_as_far_as_a_wheel_that_turned_as_much() {
+        let turn = |dx, dy, fine| Turn { dx, dy, fine }.on_the_wire();
+        assert_eq!(turn(0, NOTCH, false), (0.0, WIRE_NOTCH));
+        assert_eq!(turn(-50, 200, true), (-5.0, 20.0));
     }
 }

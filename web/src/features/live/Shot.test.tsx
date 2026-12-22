@@ -31,7 +31,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const shown = (taken = true) => {
+const shown = (taken = true, whole = false) => {
   render(
     <Shot
       size={size}
@@ -39,6 +39,7 @@ const shown = (taken = true) => {
       driveLabel="drive"
       take={take}
       send={(i) => sent.push(i)}
+      whole={whole}
     >
       <img className="live-shot" alt="pic" src="blob:p" />
     </Shot>,
@@ -93,7 +94,7 @@ describe("Shot", () => {
   });
 
   // FR-scr-15
-  it("tells_a_double_click_as_the_second_press_and_ignores_the_middle_button", () => {
+  it("tells_a_double_click_as_the_second_press_and_a_page_has_no_middle_button", () => {
     const { surface } = shown();
     fireEvent.mouseDown(surface as HTMLElement, { detail: 2 });
     expect(sent[0]).toMatchObject({ type: "down", count: 2 });
@@ -123,17 +124,16 @@ describe("Shot", () => {
   });
 
   // FR-scr-15
-  it("tells_the_pointer_moving_over_the_picture_but_not_more_than_every_thirty_milliseconds", () => {
+  it("tells_every_move_of_the_pointer_over_the_picture_the_moment_the_browser_does", () => {
     const { surface } = shown();
     const over = (t: number, x: number) => {
       vi.setSystemTime(t);
       fireEvent.mouseMove(surface as HTMLElement, { clientX: x, clientY: 20 });
     };
     over(100, 20);
-    over(110, 30);
-    over(120, 40);
-    over(140, 50);
-    expect(sent.map((s) => (s as { x: number }).x)).toEqual([20, 80]);
+    over(108, 30);
+    over(116, 40);
+    expect(sent.map((s) => (s as { x: number }).x)).toEqual([20, 40, 60]);
     expect(sent[0]).toMatchObject({ type: "move", buttons: 0 });
   });
 
@@ -255,5 +255,90 @@ describe("Shot", () => {
         h: 600,
       },
     ]);
+  });
+});
+
+const none = { codes: [], mods: [], buttons: 0 };
+
+describe("Shot of a whole screen", () => {
+  // INV-live-9
+  it("a_key_that_stays_down_is_told_with_its_place_and_named_until_it_comes_up", () => {
+    const { keys } = shown(true, true);
+    fireEvent.keyDown(keys, { key: "ArrowLeft", code: "ArrowLeft" });
+    expect(sent).toEqual([
+      { type: "key", key: "ArrowLeft", code: "ArrowLeft", mods: [] },
+    ]);
+    vi.advanceTimersByTime(200);
+    const still = { type: "held", ...none, codes: ["ArrowLeft"] };
+    expect(sent.slice(1)).toEqual([still, still]);
+    fireEvent.keyUp(keys, { key: "ArrowLeft", code: "ArrowLeft" });
+    expect(sent.at(-1)).toEqual({ type: "held", ...none });
+    // and then nothing more is told
+    sent.length = 0;
+    vi.advanceTimersByTime(1000);
+    expect(sent).toEqual([]);
+  });
+
+  // INV-live-9
+  it("what_is_down_is_let_go_when_the_window_loses_the_keyboard_or_the_picture_is_closed", () => {
+    for (const gone of [() => fireEvent.blur(window), cleanup]) {
+      sent = [];
+      const { surface, keys } = shown(true, true);
+      fireEvent.mouseDown(surface, { button: 0 });
+      fireEvent.keyDown(keys, { key: "Tab", code: "Tab", altKey: true });
+      gone();
+      expect(sent.at(-1)).toEqual({ type: "held", ...none });
+      sent.length = 0;
+      vi.advanceTimersByTime(500);
+      expect(sent).toEqual([]);
+      cleanup();
+    }
+  });
+
+  // FR-scr-15
+  it("alt_stays_down_between_two_tabs_so_the_next_window_can_be_picked", () => {
+    const { keys } = shown(true, true);
+    const tab = { key: "Tab", code: "Tab", altKey: true };
+    fireEvent.keyDown(keys, tab);
+    fireEvent.keyUp(keys, tab);
+    expect(sent.at(-1)).toEqual({ type: "held", ...none, mods: ["alt"] });
+    fireEvent.keyDown(keys, tab);
+    fireEvent.keyUp(keys, tab);
+    fireEvent.keyUp(keys, { key: "Alt", code: "AltLeft" });
+    expect(sent.at(-1)).toEqual({ type: "held", ...none });
+  });
+
+  // FR-scr-15
+  it("has_a_middle_button_and_one_notch_of_a_mouse_is_one_notch_with_the_keys_held", () => {
+    const { surface } = shown(true, true);
+    fireEvent.mouseDown(surface, { button: 1 });
+    fireEvent.mouseMove(window, { clientX: 20, clientY: 20 });
+    fireEvent.mouseUp(window, { button: 1 });
+    expect(sent.slice(0, 3)).toMatchObject([
+      { type: "down", button: "middle" },
+      { type: "move", buttons: 4 },
+      { type: "up", button: "middle" },
+    ]);
+    sent.length = 0;
+    fireEvent.wheel(surface, { deltaY: 3, deltaMode: 1, ctrlKey: true });
+    fireEvent.wheel(surface, { deltaY: 3, deltaMode: 1, ctrlKey: true });
+    // a touchpad turning at the same time is a turn of its own
+    fireEvent.wheel(surface, { deltaX: 7, deltaY: 2 });
+    vi.advanceTimersByTime(50);
+    expect(sent).toMatchObject([
+      { type: "wheel", dx: 0, dy: 200, fine: false, mods: ["ctrl"] },
+      { type: "wheel", dx: 7, dy: 2, fine: true, mods: [] },
+    ]);
+  });
+
+  // FR-scr-15
+  it("a_key_of_the_picture_is_not_a_key_of_the_page_around_it", () => {
+    const page = vi.fn();
+    document.addEventListener("keydown", page);
+    const { keys } = shown(true, true);
+    fireEvent.keyDown(keys, { key: "Escape", code: "Escape" });
+    expect(sent[0]).toMatchObject({ type: "key", key: "Escape" });
+    expect(page).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", page);
   });
 });

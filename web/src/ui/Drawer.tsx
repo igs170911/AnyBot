@@ -67,6 +67,7 @@ export function Drawer({
           {tools}
           {size === "wide" ? (
             <IconButton
+              className="ui-drawer-bigger"
               icon={full ? Minimize2 : Maximize2}
               label={t(full ? "ui.drawer.smaller" : "ui.drawer.bigger")}
               onClick={() => setFull(!full)}

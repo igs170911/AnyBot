@@ -41,7 +41,7 @@ pub(crate) enum Op {
     Scroll(i32),
     /// The horizontal wheel, in notches; negative is left.
     ScrollHorizontal(i32),
-    /// The touchpad, in the desktop's own pixels: across and down.
+    /// The touchpad, in the units of a Wayland pointer ([`Turn::on_the_wire`]): across and down.
     Pan(f64, f64),
     /// A keysym down (`true`) or up.
     Key(i32, bool),
@@ -155,7 +155,8 @@ pub(crate) fn text_ops(text: &str) -> Vec<Op> {
 pub(crate) fn turn_ops(to: Op, turn: Turn) -> Vec<Op> {
     let mut ops = vec![to];
     if turn.fine {
-        ops.push(Op::Pan(f64::from(turn.dx), f64::from(turn.dy)));
+        let (across, down) = turn.on_the_wire();
+        ops.push(Op::Pan(across, down));
         return ops;
     }
     let (across, down) = (turn.dx / NOTCH, turn.dy / NOTCH);
