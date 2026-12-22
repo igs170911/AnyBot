@@ -12,11 +12,11 @@ import {
 } from "@playwright/test";
 
 /** Whether a request to a fake model is a side one (title, summary, quick question, memory
- * tidying), told by its output cap: those set a small one (≤ 3,000), while since #686 the turn
+ * tidying), told by its output cap: those set a small one (8,192 at most, crates/agent/src/ask.rs), while since #686 the turn
  * itself carries the model's whole cap (32,000), so the cap merely being there says nothing.
  * Both fake models use this, so neither can go back to "a cap means a title". */
 export function isAside(maxTokens: number | undefined): boolean {
-  return maxTokens !== undefined && maxTokens <= 8000;
+  return maxTokens !== undefined && maxTokens <= 8192;
 }
 
 /** The newest answer as it reads now: while it is still coming, a short one is in `.reply-live`

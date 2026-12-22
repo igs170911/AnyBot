@@ -294,7 +294,7 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
             budget: s.pinned_budget,
           })}
           {s.pinned_tokens > s.pinned_budget || notes.some((n) => n.left_out)
-            ? ` ${t("memory.list.overBudget", { budget: s.pinned_budget })}`
+            ? t("memory.list.overBudget")
             : ""}
           {s.meaning
             ? `・${t(`memory.meaning.${s.meaning.state}`, {

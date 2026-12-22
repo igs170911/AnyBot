@@ -118,7 +118,7 @@ describe("MemoryPage", () => {
     expect(await screen.findByText("王小明")).toBeTruthy();
     expect(screen.getByText("咖啡")).toBeTruthy();
     expect(
-      screen.getByText(/2 篇・3 段・每輪都帶約 120／2000 token/),
+      screen.getByText(/2 篇・3 段・要每輪都帶的約 120 token（上限 2000）/),
     ).toBeTruthy();
   });
 

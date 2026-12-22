@@ -34,8 +34,9 @@ export const memory = {
   scope: { bot: "這個 Bot", all: "全部 Bot" },
   by: { user: "你", bot: "Bot" },
   list: {
-    stats: "{notes} 篇・{chunks} 段・每輪都帶約 {tokens}／{budget} token",
-    overBudget: "超過 {budget} token：標「放不下」的不會每輪帶，提到時才找出來",
+    stats:
+      "{notes} 篇・{chunks} 段・要每輪都帶的約 {tokens} token（上限 {budget}）",
+    overBudget: "・超過了：標「放不下」的不會每輪帶，提到時才找出來",
     addLabel: "新增一條要記得的事",
     addPlaceholder: "新增一條要記得的事",
     add: "記住",
