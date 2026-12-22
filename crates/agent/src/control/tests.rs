@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 use anybot_provider::{ErrorKind, Request};
 use anybot_store::{BotModel, NewBot, NewProvider};
+use proptest::prelude::*;
 use serde_json::json;
 
+use super::learned_factor;
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Reply, is_aside, is_summary};
 use crate::test_support::{Fake, ev, temp_db};
@@ -206,6 +208,25 @@ async fn the_latest_real_count_corrects_the_guess() {
     // the newest one wins
     l.db.append(call(500, 1000)).await.unwrap();
     assert!(tokens().await.abs_diff(raw / 2) <= 2);
+}
+
+proptest! {
+    // INV-ctx-6
+    #[test]
+    fn the_factor_does_not_care_which_part_of_the_prompt_came_from_a_cache(
+        fresh in 0u64..200_000, read in 0u64..200_000, write in 0u64..200_000, est in 1u64..200_000,
+    ) {
+        let total = fresh + read + write;
+        prop_assume!(total > 0);
+        let call = |b: serde_json::Value| anybot_store::Event {
+            seq: 1, at_ms: 0, data: ev(1, Some(1), "model.call", &b),
+        };
+        let split = learned_factor(&[call(json!({
+            "input": fresh, "cache_read": read, "cache_write": write, "est_input": est,
+        }))]);
+        let whole = learned_factor(&[call(json!({ "input": total, "est_input": est }))]);
+        prop_assert!((split - whole).abs() < 1e-9, "{split} against {whole}");
+    }
 }
 
 #[tokio::test]
