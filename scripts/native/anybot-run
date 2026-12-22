@@ -22,7 +22,8 @@ add_all() {
 shell=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f7)
 [ -n "$shell" ] && [ -x "$shell" ] || shell=/bin/sh
 mark=__ANYBOT_PATH__
-login=$(timeout 5 "$shell" -lic "printf '\\n$mark%s\\n' \"\$PATH\"" </dev/null 2>/dev/null |
+# an interactive shell ignores TERM, so a ~/.bashrc that hangs needs the KILL or AnyBot never starts
+login=$(timeout -k 1 5 "$shell" -lic "printf '\\n$mark%s\\n' \"\$PATH\"" </dev/null 2>/dev/null |
   sed -n "s/^$mark//p" | tail -n 1)
 add_all "$login"
 add_all "$PATH"
