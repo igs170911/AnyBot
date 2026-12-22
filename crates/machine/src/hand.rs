@@ -7,7 +7,6 @@ use std::time::Instant;
 use anybot_core::SandboxRules;
 use anybot_store::Db;
 use anybot_tools::{BoxFuture, Permit, Tool, ToolContext, ToolOutput};
-use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
@@ -249,23 +248,6 @@ impl Hand {
         });
     }
 
-    /// What the person did in a live view: on the screen, or in the tab of `thread`.
-    fn person_input(&self, input: Value, thread: Option<i64>, running: &mut JoinSet<()>) {
-        match (thread, self.live.clone(), self.live_tab.clone()) {
-            (None, Some(live), _) => {
-                running.spawn(async move {
-                    let _ = live.input(input).await;
-                });
-            }
-            (Some(t), _, Some(tab)) => {
-                running.spawn(async move {
-                    let _ = tab.input(t, input).await;
-                });
-            }
-            _ => {}
-        }
-    }
-
     /// Answer the host until the line drops.
     async fn serve(&self, mut link: Link, stop: &mut watch::Receiver<bool>) -> Over {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
@@ -273,6 +255,7 @@ impl Hand {
         let mut running: JoinSet<()> = JoinSet::new();
         // the pictures of the screen and the tabs, while the host says someone watches
         let mut watching = crate::live::Watching::default();
+        let mut inputs = crate::live::Inputs::default();
         let media = link.media_tx.clone();
         let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward_from(
@@ -304,7 +287,9 @@ impl Hand {
                             let sinks = crate::live::Sinks { out: &out_tx, media: &media };
                             watching.set((on, thread), (&self.live, &self.live_tab), &sinks);
                         }
-                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
+                        Some(Msg::Input { input, thread }) => {
+                            inputs.give(input, thread, (&self.live, &self.live_tab), &mut running);
+                        }
                         Some(Msg::JobSeen { seq }) => self.job_cursor.saw(seq),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Bots { alive }) => {

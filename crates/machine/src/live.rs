@@ -101,3 +101,37 @@ impl Watching {
         }
     }
 }
+
+/// What the person does in the live views, each view's in the order it came: a release is never done before its press.
+#[derive(Default)]
+pub(crate) struct Inputs {
+    to: HashMap<Option<i64>, mpsc::UnboundedSender<Value>>,
+}
+
+impl Inputs {
+    /// Do `input` on the screen, or in the tab of `thread`, after the ones given before it.
+    pub fn give(
+        &mut self,
+        input: Value,
+        thread: Option<i64>,
+        (screen, tab): (&Looks<dyn LiveScreen>, &Looks<dyn LiveBrowser>),
+        running: &mut JoinSet<()>,
+    ) {
+        let to = self.to.entry(thread).or_insert_with(|| {
+            let (tx, mut rx) = mpsc::unbounded_channel::<Value>();
+            let (screen, tab) = (screen.clone(), tab.clone());
+            running.spawn(async move {
+                while let Some(input) = rx.recv().await {
+                    // the host has answered the page already: an input that fails here is only not done
+                    let _ = match (thread, &screen, &tab) {
+                        (None, Some(screen), _) => screen.input(input).await,
+                        (Some(t), _, Some(tab)) => tab.input(t, input).await,
+                        _ => Ok(()),
+                    };
+                }
+            });
+            tx
+        });
+        let _ = to.send(input);
+    }
+}
