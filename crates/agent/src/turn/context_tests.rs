@@ -3,6 +3,7 @@
 
 mod batch_tests;
 mod figure_measure_tests;
+mod recover_tests;
 
 use std::time::Duration;
 

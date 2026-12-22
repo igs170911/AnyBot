@@ -1,13 +1,18 @@
 //! A turn is not ended by a count of calls, a clock or a token total nobody can see:
-//! the only limit that stops it to ask is the step limit (INV-turn-4).
+//! the only limit that stops it to ask is the step limit (INV-turn-4). What the Bot is
+//! set to is read once, when the turn starts (FR-bot-22).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anybot_provider::{Event, Request};
+use anybot_store::{NewBot, Target};
+use anybot_tools::{Tool, Toolbox};
 use serde_json::json;
 
 use crate::test_support::lp::lp;
 use crate::test_support::scripted::{Probe, Reply, results_in};
+use crate::test_support::{Fake, Step, build, wait_for};
 
 /// Asks for the tool `n` times, then answers.
 fn working(n: usize) -> impl Fn(&Request) -> Reply + Send + Sync + 'static {
@@ -69,4 +74,73 @@ async fn a_turn_that_reads_more_than_two_million_tokens_is_still_done() {
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "done");
     assert_eq!(l.gw.steps().len(), 5);
+}
+
+/// What one request was told: the model, the instructions, whether the tool was on offer.
+fn told(r: &Request) -> (String, bool, bool) {
+    let system = r.messages[0].text_joined();
+    let tool = r.tools.iter().any(|t| t.name == "t");
+    (r.model.clone(), system.contains("你是測試"), tool)
+}
+
+// FR-bot-22
+#[tokio::test]
+async fn changing_the_bot_leaves_the_running_turn_alone_and_counts_from_the_next() {
+    let fake = Arc::new(Fake::default());
+    let tools = Toolbox::empty()
+        .with_gate(Arc::new(anybot_tools::test_support::AllowAll))
+        .with_tools([Probe::in_category("t", "browser") as Arc<dyn Tool>]);
+    let (db, agent, bot, thread) = build("budget-steady", 1, fake.clone(), tools).await;
+    let gate = Arc::new(tokio::sync::Notify::new());
+    // the first step waits in the middle until the Bot has been changed
+    fake.script_then(
+        1,
+        vec![vec![
+            Step::Text("先看一下"),
+            Step::Gate(gate.clone()),
+            Step::Call("{}".into()),
+            Step::Done,
+        ]],
+    );
+    let say = |id: &str| {
+        let (agent, id) = (agent.clone(), id.to_owned());
+        async move {
+            let mode = crate::SendMode::Queue;
+            agent.send(thread, id, "做".into(), mode).await.unwrap();
+        }
+    };
+    say("c1").await;
+    wait_for(&db, thread, "turn.started", 1).await;
+    let old = db.get_bot(bot).await.unwrap().unwrap();
+    let new = NewBot {
+        name: old.name,
+        description: old.description,
+        instructions: "你是改過的".into(),
+        face: old.face,
+        pinned: old.pinned,
+        sort: None,
+        group_id: None,
+    };
+    db.update_bot(bot, new).await.unwrap();
+    let mut models = db.get_bot_models(bot).await.unwrap();
+    models[0].model = "changed".into();
+    db.set_bot_models(bot, models).await.unwrap();
+    let target = Target::Bot(bot);
+    db.set_setting("bot.tools.browser", target, json!(false), "test")
+        .await
+        .unwrap();
+    gate.notify_one();
+    wait_for(&db, thread, "turn.ended", 1).await;
+    say("c2").await;
+    wait_for(&db, thread, "turn.ended", 2).await;
+    let seen: Vec<_> = fake.calls().iter().map(|(_, r)| told(r)).collect();
+    assert_eq!(
+        seen,
+        [
+            ("m0".to_owned(), true, true),
+            ("m0".to_owned(), true, true),
+            ("changed".to_owned(), false, false)
+        ],
+        "both steps of the running turn read the Bot as it was"
+    );
 }
