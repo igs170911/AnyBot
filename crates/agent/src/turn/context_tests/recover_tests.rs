@@ -4,7 +4,7 @@
 
 use anybot_provider::{ErrorKind, Message, Part, Request};
 use anybot_store::{Attachment, BotModel};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::big;
 use crate::SendMode;
@@ -225,4 +225,40 @@ async fn the_old_results_are_collapsed_when_the_bot_has_another_model() {
     let read = results(&first);
     assert_eq!(read.len(), 5);
     assert!(read.iter().all(|t| collapsed(t)));
+}
+
+// FR-loop-15
+#[tokio::test]
+async fn the_old_results_are_collapsed_when_a_fallback_takes_over_in_the_middle() {
+    let l = lp(
+        "ctx-fallback-mid",
+        vec![big(900)],
+        None,
+        after_steps(6, |r| {
+            if r.model == "m0" {
+                Reply::fail(ErrorKind::Temporary)
+            } else {
+                Reply::text("備用的接著做完")
+            }
+        }),
+    )
+    .await;
+    l.tune(|t| t.keep = 2);
+    let provider = l.db.get_bot_models(l.bot).await.unwrap()[0].provider_id;
+    let both = vec![model(provider, "m0", 0), model(provider, "backup", 1)];
+    l.db.set_bot_models(l.bot, both).await.unwrap();
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    let main = asked(&l, "m0").pop().unwrap();
+    assert!(!results(&main).iter().any(|t| collapsed(t)));
+    let backup = results(&asked(&l, "backup")[0]);
+    assert_eq!(backup.len(), 6);
+    assert!(collapsed(&backup[0]), "the first result is a note");
+    assert!(
+        !collapsed(&backup[5]),
+        "the newest result stays whole for the next model"
+    );
+    let switched: Vec<Value> = l.bodies("model.switched").await;
+    assert_eq!(switched.len(), 1);
 }
