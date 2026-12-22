@@ -29,6 +29,7 @@
 }
 
 .pg-full .pg-col {
+  min-height: 100%;
   max-width: none;
 }
 

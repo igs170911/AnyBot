@@ -29,6 +29,8 @@
 - **INV-mem-2**：刪掉的筆記只出現在「最近刪除」，還原後整個回到原來的樣子（內容和全部版本）。在哪裡成立：`crates/store/src/memory.rs` 的 `memory_delete`、`memory_restore`。
 - **INV-mem-3**：Bot 只看得到自己的筆記和「給所有 Bot」的筆記，看不到別的 Bot 的（列表和每輪固定放進提示詞的都是）。在哪裡成立：`crates/store/src/memory/query.rs` 的 `VISIBLE`。
 - **INV-mem-4**：清除（purge）只拿掉已經刪除的筆記，活的筆記和它們的版本不動。在哪裡成立：`crates/store/src/memory.rs` 的 `memory_purge`。
+- **INV-mem-5**：記憶地圖上每篇筆記剛好在一組裡，而且畫在那一組的圈內；任兩組的圈不重疊。在哪裡成立：`web/src/features/memory/map/groups.ts`、`place.ts`。
+- **INV-mem-6**：記憶地圖上的名稱不互相蓋住（只有打開的那篇和滑鼠指著的那篇例外）；放不下的先不顯示，放大才出現。在哪裡成立：`web/src/features/memory/map/labels.ts` 的 `pickLabels`。
 - **INV-purge-4**：刪掉的 Bot 在 30 天內都能還原，過了清掉之後就還原不了。在哪裡成立：`crates/store/src/bots/purge.rs`、`crates/store/src/bots.rs` 的 `restore_bot`。
 - **INV-purge-5**：清除只拿掉刪除超過 30 天的 Bot；沒刪的和 30 天內的 Bot 清單不變。在哪裡成立：`crates/store/src/bots/purge.rs` 的 `purge`。
 - **INV-migr-1**：資料庫版本 N 就是清單前 N 步跑過；從任何一版接著升級，結果的資料表結構跟全新的一模一樣。在哪裡成立：`crates/store/src/db/migrate.rs` 的 `migrate`。

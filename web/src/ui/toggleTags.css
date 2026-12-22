@@ -1,0 +1,51 @@
+.ui-toggle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ui-toggle-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border: 1px dashed var(--line);
+  border-radius: var(--rpill);
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.ui-toggle-tag.on {
+  border-style: solid;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.ui-toggle-tag i {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--rpill);
+  opacity: 0.35;
+}
+
+.ui-toggle-tag.on i {
+  opacity: 1;
+}
+
+.ui-toggle-tag span {
+  color: var(--sub);
+}
+
+/* four kinds stay on one line of a phone */
+@media (max-width: 640px) {
+  .ui-toggle-tag {
+    padding: 0 var(--s1);
+  }
+}
