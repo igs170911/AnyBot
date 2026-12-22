@@ -31,7 +31,7 @@ fn schedule() -> Value {
         "properties": {
             "freq": { "type": "string", "enum": ["once", "minutes", "hours", "days", "weeks", "months", "years"] },
             "every": { "type": "integer" },
-            "time": { "type": "string", "description": "HH:MM local" },
+            "time": { "type": "string", "description": "HH:MM" },
             "date": { "type": "string", "description": "YYYY-MM-DD (once)" },
             "days": { "type": "array", "items": day_enum },
             "day": { "type": "integer" },

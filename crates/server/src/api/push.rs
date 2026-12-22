@@ -175,7 +175,7 @@ async fn presence(
     if let Some(left) = state.presence().report(&device.id, body.thread_id) {
         let curation = state.curation().clone();
         tokio::spawn(async move {
-            if let Err(e) = curation.curate_thread(left).await {
+            if let Err(e) = curation.curate_if_worth(left).await {
                 eprintln!("tidying the memory of thread {left} failed: {e}");
             }
         });

@@ -4,10 +4,12 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use anybot_store::Db;
-use anybot_tools::{BoxFuture, Carried, PromptContext};
+use anybot_tools::{BoxFuture, Carried, Piece, PromptContext};
 use serde_json::json;
 
-use crate::search::{Ask, search};
+use crate::always::Always;
+use crate::relevant::about;
+use crate::search::{Ask, MIN_SCORE, search_all};
 use crate::semantic::Semantic;
 use crate::words;
 
@@ -41,22 +43,10 @@ impl MemoryContext {
     }
 }
 
-/// The notes that are in the prompt every turn, as the model reads them. The
-/// text has no ages in it: it must be the same from turn to turn so the prompt
-/// can be cached, and it changes only when a note does.
-pub async fn pinned_text(db: &Db, bot: i64) -> String {
-    let notes = db.memory_always(bot).await.unwrap_or_default();
-    notes
-        .iter()
-        .map(|n| format!("〔{}〕\n{}", n.title, n.body.trim()))
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
 /// Longest piece of a chunk kept in the record the chat shows, in characters.
 const SHOWN: usize = 160;
 
-/// Up to [`PER_MESSAGE`] chunks found for `text`: the lines for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
+/// Up to [`PER_MESSAGE`] chunks found for `text`: the pieces for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
 pub async fn found_text(
     db: &Db,
     meaning: Option<&Semantic>,
@@ -64,37 +54,37 @@ pub async fn found_text(
     text: &str,
     now_ms: i64,
 ) -> Carried {
-    let always: HashSet<i64> = db
-        .memory_always(bot)
-        .await
-        .unwrap_or_default()
-        .iter()
-        .map(|n| n.id)
-        .collect();
+    let always = Always::of(db, bot).await;
+    let always: HashSet<i64> = always.told.iter().map(|n| n.id).collect();
     let ask = Ask {
         bot: Some(bot),
-        limit: PER_MESSAGE + always.len(),
+        limit: PER_MESSAGE,
         now_ms,
     };
-    let Ok(mut found) = search(db, meaning, text, ask).await else {
+    let Ok(found) = search_all(db, meaning, text, ask).await else {
         return Carried::default();
     };
-    found.retain(|f| !always.contains(&f.hit.chunk.note_id));
+    let floor = meaning.and_then(|m| m.embedder().unrelated_below());
+    let mut found = about(text, found, floor);
+    found.retain(|f| f.score >= MIN_SCORE && !always.contains(&f.hit.chunk.note_id));
     found.truncate(PER_MESSAGE);
     let zone = anybot_tools::zone(db).await;
-    let lines: Vec<String> = found
+    let pieces = found
         .iter()
         .map(|f| {
             let h = &f.hit;
-            words::chunk_line(
-                h.chunk.note_id,
-                &h.title,
-                h.chunk.id,
-                &zone.date(h.updated_ms),
-                &words::age((now_ms - h.updated_ms) / DAY_MS),
-                h.chunk.stale,
-                &h.chunk.body,
-            )
+            Piece {
+                id: format!("{}:{}:{}", h.chunk.id, h.chunk.stale, h.title),
+                head: words::chunk_head(
+                    h.chunk.note_id,
+                    &h.title,
+                    h.chunk.id,
+                    &zone.date(h.updated_ms),
+                    &words::age((now_ms - h.updated_ms) / DAY_MS),
+                    h.chunk.stale,
+                ),
+                body: h.chunk.body.clone(),
+            }
         })
         .collect();
     let items = found
@@ -115,10 +105,7 @@ pub async fn found_text(
         .collect();
     let notes: Vec<i64> = found.iter().map(|f| f.hit.chunk.note_id).collect();
     let _ = db.memory_touch(notes).await;
-    Carried {
-        text: lines.join("\n\n"),
-        items,
-    }
+    Carried { pieces, items }
 }
 
 impl PromptContext for MemoryContext {
@@ -127,7 +114,7 @@ impl PromptContext for MemoryContext {
     }
 
     fn memory_pinned(&self, bot: i64) -> BoxFuture<'_, String> {
-        Box::pin(async move { pinned_text(&self.db, bot).await })
+        Box::pin(async move { Always::of(&self.db, bot).await.text() })
     }
 
     fn memory_for_message(&self, bot: i64, text: &str) -> BoxFuture<'_, Carried> {

@@ -6,7 +6,7 @@ pub const PROPOSE_DESC: &str = "提議一條「一定要／一定不」的規則
 使用者在聊天裡按「好」才生效；你看不到也改不了已有的規則。\
 只在使用者明講「以後一律…」「不要再…」，或同一件事糾正過你好幾次時用；一次性的錯誤不要提議。\
 動作的安全（刪、寄、付款）是使用者的權限規則，不是你提議的；做法用 save_skill，事實用 remember；\
-只有條件積木寫得出來的才用這個，選放得下的最強一層，why 寫為什麼放這一層。";
+只有條件積木寫得出來的才用這個，選放得下的最強一層。";
 pub const PROPOSE_WHEN: &str = "simplified (value * or words to keep), emoji, contains (words split by |), pattern (regex), length (over n characters), no_source (a long answer without sources), model (last resort: a model judges value)";
 pub const PROPOSE_VALUE: &str = "the words, pattern, length or condition sentence";
 pub const PROPOSE_DO: &str = "fix (only simplified, emoji, contains, pattern), retry (you rewrite), ask (the user), flag (only mark)";

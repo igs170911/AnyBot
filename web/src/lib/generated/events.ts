@@ -173,7 +173,7 @@ export type ScreenInputBody = { machine: number; input: string };
 /** `memory.changed` (v1): a memory note was written, deleted or brought back */
 export type MemoryChangedBody = { note_id: number };
 /** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
-export type MemoryCarriedBody = { seq: number; text: string; items: { note_id: number; title: string; chunk_id: number; heading: string; text: string; place: number; score: number; text_rank: number | null; coverage: number; via: string | null; pinned: boolean; recent: boolean; stale: boolean }[] };
+export type MemoryCarriedBody = { seq: number; text?: string | null; pieces?: { id: string; head: string; body: string }[] | null; items: { note_id: number; title: string; chunk_id: number; heading: string; text: string; place: number; score: number; text_rank: number | null; coverage: number; via: string | null; pinned: boolean; recent: boolean; stale: boolean }[] };
 /** `memory.noted` (v1): the background tidying wrote notes, found a candidate rule or offered a learned skill after a conversation (shown in the chat as a margin note) */
 export type MemoryNotedBody = { items: { note_id: number; title: string; action: "add" | "append" | "update" | "stale" | "rule" | "skill"; version: number | null; before: number | null; text: string }[] };
 /** `test` (v1): a test event from the diagnostics page */

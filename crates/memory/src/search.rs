@@ -48,6 +48,10 @@ pub struct Why {
     pub vec_rank: Option<usize>,
     /// Cosine with the question (0 when not found by meaning).
     pub similarity: f64,
+    /// Cosine with the question however far it is; `None` when the chunk has no vector (yet).
+    pub cosine: Option<f64>,
+    /// How many of the question's words the chunk holds.
+    pub matched: usize,
     /// The score of the two lists fused, before links and weights.
     pub fused: f64,
     /// Title of the note whose link led here.
@@ -131,8 +135,13 @@ fn weight(hit: &ChunkHit, base: f64, now_ms: i64) -> (f64, bool, bool) {
     (s, hit.pinned, recent)
 }
 
+/// A chunk of the full-text list, how many of the query's terms it holds and their share.
+type WordHit = (ChunkHit, usize, f64);
+/// The meaning list with each chunk's cosine, then the cosine of the full-text hits that have one.
+type Near = (Vec<(ChunkHit, f32)>, HashMap<i64, f32>);
+
 /// The full-text list: hits holding enough of the query's terms, best first, with their coverage.
-async fn by_words(db: &Db, query: &str, bot: Option<i64>) -> Result<Vec<(ChunkHit, f64)>> {
+async fn by_words(db: &Db, query: &str, bot: Option<i64>) -> Result<Vec<WordHit>> {
     let terms = text::query_terms(query);
     let Some(expr) = text::match_expr(&terms) else {
         return Ok(Vec::new());
@@ -142,7 +151,7 @@ async fn by_words(db: &Db, query: &str, bot: Option<i64>) -> Result<Vec<(ChunkHi
     for h in db.memory_search_text(expr, bot, PER_PATH).await? {
         let (n, cov) = coverage(&terms, &h);
         if n >= need && cov >= MIN_COVERAGE.min(1.0) {
-            hits.push((h, cov));
+            hits.push((h, n, cov));
         }
     }
     Ok(hits)
@@ -154,32 +163,35 @@ async fn by_meaning(
     meaning: Option<&Semantic>,
     query: &str,
     bot: Option<i64>,
-) -> Result<Vec<(ChunkHit, f32)>> {
+    words: &[WordHit],
+) -> Result<Near> {
     let Some(sem) = meaning else {
-        return Ok(Vec::new());
+        return Ok(Near::default());
     };
-    let near = sem.find(query, VEC_LOOK).await;
+    let also: Vec<i64> = words.iter().map(|w| w.0.chunk.id).collect();
+    let (near, cosines) = sem.find_with(query, VEC_LOOK, &also).await;
     if near.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Near::default());
     }
     let sims: HashMap<i64, f32> = near.iter().copied().collect();
     let mut hits = db
         .memory_chunk_hits(near.iter().map(|(id, _)| *id).collect(), bot)
         .await?;
     hits.truncate(PER_PATH);
-    Ok(hits
+    let hits = hits
         .into_iter()
         .map(|h| {
             let s = sims.get(&h.chunk.id).copied().unwrap_or(0.0);
             (h, s)
         })
-        .collect())
+        .collect();
+    Ok((hits, cosines))
 }
 
 /// Both lists fused by rank (the meaning list counts by its cosine), each chunk once.
-fn fused(words: &[(ChunkHit, f64)], meaning: &[(ChunkHit, f32)], now_ms: i64) -> Vec<Found> {
+fn fused(words: &[WordHit], (meaning, cosines): &Near, now_ms: i64) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
-    for (i, (h, cov)) in words.iter().enumerate() {
+    for (i, (h, n, cov)) in words.iter().enumerate() {
         found.push(Found {
             hit: h.clone(),
             score: rrf(i),
@@ -189,6 +201,8 @@ fn fused(words: &[(ChunkHit, f64)], meaning: &[(ChunkHit, f32)], now_ms: i64) ->
                 coverage: *cov,
                 vec_rank: None,
                 similarity: 0.0,
+                cosine: cosines.get(&h.chunk.id).copied().map(f64::from),
+                matched: *n,
                 fused: 0.0,
                 via: None,
                 pinned: false,
@@ -213,6 +227,8 @@ fn fused(words: &[(ChunkHit, f64)], meaning: &[(ChunkHit, f32)], now_ms: i64) ->
                     coverage: 0.0,
                     vec_rank: Some(i + 1),
                     similarity: f64::from(*sim),
+                    cosine: Some(f64::from(*sim)),
+                    matched: 0,
                     fused: 0.0,
                     via: None,
                     pinned: false,
@@ -257,6 +273,8 @@ async fn along_links(db: &Db, found: &[Found], ask: Ask) -> Result<Vec<Found>> {
                 coverage: 0.0,
                 vec_rank: None,
                 similarity: 0.0,
+                cosine: None,
+                matched: 0,
                 fused: 0.0,
                 via: Some(lead.hit.title.clone()),
                 pinned,
@@ -277,7 +295,7 @@ pub async fn search_all(
     ask: Ask,
 ) -> Result<Vec<Found>> {
     let words = by_words(db, query, ask.bot).await?;
-    let near = by_meaning(db, meaning, query, ask.bot).await?;
+    let near = by_meaning(db, meaning, query, ask.bot, &words).await?;
     let mut found = fused(&words, &near, ask.now_ms);
     let extra = along_links(db, &found, ask).await?;
     found.extend(extra);

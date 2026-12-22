@@ -122,17 +122,17 @@ async fn a_changed_body_is_found_and_0079_repairs_what_was_lost() {
     let call =
         json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": "oldword" } });
     ev(&db, "tool.call", call).await;
-    let task = found(&db, "oldword").await;
-    assert_eq!(task.len(), 1);
+    // the index itself: the task list asks for columns this old database does not have yet
+    let old = db.read(|c| Ok(indexed(c, "oldword"))).await.unwrap();
+    assert_eq!(old, 1);
     change_first_call(&db, "newword").await;
-    assert!(
-        found(&db, "newword").await.is_empty(),
-        "lost with the triggers of 0075"
-    );
+    let new = db.read(|c| Ok(indexed(c, "newword"))).await.unwrap();
+    assert_eq!(new, 0, "lost with the triggers of 0075");
     drop(db);
 
     let db = Db::open(&dir).unwrap();
-    assert_eq!(found(&db, "newword").await, task, "0079 puts it back");
+    let task = found(&db, "newword").await;
+    assert_eq!(task.len(), 1, "0079 puts it back");
     assert!(found(&db, "oldword").await.is_empty());
     change_first_call(&db, "thirdword").await;
     assert_eq!(found(&db, "thirdword").await, task);

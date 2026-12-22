@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
-use super::list::{SELECT, TaskRow, from_row};
+use super::list::{TaskRow, from_row, select};
 use crate::Db;
 use crate::error::Result;
 
@@ -60,7 +60,7 @@ impl Db {
     pub async fn task_detail(&self, id: i64) -> Result<Option<TaskDetail>> {
         self.read(move |conn| {
             let task = conn
-                .query_row(&format!("{SELECT} WHERE t.id = ?1"), [id], from_row)
+                .query_row(&format!("{} WHERE t.id = ?1", select()), [id], from_row)
                 .optional()?;
             let Some(task) = task else {
                 return Ok(None);

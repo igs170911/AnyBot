@@ -26,6 +26,12 @@ pub trait Embedder: Send + Sync + std::fmt::Debug {
     /// The model's name; stored next to every vector it made.
     fn model(&self) -> &str;
 
+    /// The cosine that a question and a text with nothing in common stay under, when it was
+    /// measured for this model; every model has its own scale, so there is no default.
+    fn unrelated_below(&self) -> Option<f32> {
+        None
+    }
+
     /// Where the model is: missing, coming in, ready or failed.
     fn state(&self) -> EmbedState;
 

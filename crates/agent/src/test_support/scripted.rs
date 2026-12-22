@@ -195,7 +195,7 @@ pub fn is_aside(r: &Request) -> bool {
         .last()
         .map(anybot_provider::Message::text_joined)
         .unwrap_or_default();
-    first.starts_with("【摘要】") || (r.tools.is_empty() && last.contains("你卡住了"))
+    first.starts_with("【摘要】") || last.starts_with(crate::words::STUCK_ASK)
 }
 
 /// How many tool results the conversation holds.

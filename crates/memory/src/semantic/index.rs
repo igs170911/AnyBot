@@ -26,6 +26,13 @@ pub(super) fn quantize(v: &[f32]) -> (Vec<i8>, f32) {
     (q, m / 127.0)
 }
 
+fn dot(a: &[i8], b: &[i8]) -> i32 {
+    a.iter()
+        .zip(b)
+        .map(|(a, b)| i32::from(*a) * i32::from(*b))
+        .sum()
+}
+
 /// The vectors in memory: one row of `dim` int8 values per chunk.
 #[derive(Debug, Default)]
 pub(super) struct Index {
@@ -71,11 +78,9 @@ impl Index {
             return Vec::new();
         }
         let (q, qs) = quantize(v);
-        let q: Vec<i32> = q.into_iter().map(i32::from).collect();
         let mut best: Vec<(f32, i64)> = Vec::with_capacity(k + 1);
         for (i, row) in self.data.chunks_exact(self.dim).enumerate() {
-            let dot: i32 = row.iter().zip(&q).map(|(a, b)| i32::from(*a) * b).sum();
-            let s = dot as f32 * self.scale[i] * qs;
+            let s = dot(row, &q) as f32 * self.scale[i] * qs;
             if (best.len() == k && s <= best[k - 1].0) || skip(self.notes[i]) {
                 continue;
             }
@@ -84,6 +89,20 @@ impl Index {
             best.truncate(k);
         }
         best.into_iter().map(|(s, id)| (id, s)).collect()
+    }
+
+    /// The cosine of `v` with each of the rows `ids` that are here.
+    pub(super) fn cosines(&self, v: &[f32], ids: &[i64]) -> HashMap<i64, f32> {
+        if self.dim == 0 || v.len() != self.dim || ids.is_empty() {
+            return HashMap::new();
+        }
+        let (q, qs) = quantize(v);
+        self.data
+            .chunks_exact(self.dim)
+            .enumerate()
+            .filter(|(i, _)| ids.contains(&self.ids[*i]))
+            .map(|(i, row)| (self.ids[i], dot(row, &q) as f32 * self.scale[i] * qs))
+            .collect()
     }
 
     /// The average vector of every note's chunks (FR-mem-32, 36), and the chunks each note has.

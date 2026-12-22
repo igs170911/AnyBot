@@ -54,7 +54,10 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
       window.clearTimeout(timer);
     };
   }, [load]);
-  const name = (id: number) => bots.find((b) => b.id === id)?.name ?? `#${id}`;
+  const name = (id: number) =>
+    id === 0
+      ? t("tasks.usage.noBot")
+      : (bots.find((b) => b.id === id)?.name ?? `#${id}`);
   const days = groupDays(usage?.days ?? []);
   const sum = (f: (d: (typeof days)[number]) => number) =>
     days.reduce((n, d) => n + f(d), 0);

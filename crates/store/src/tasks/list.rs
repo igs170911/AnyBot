@@ -3,7 +3,7 @@
 use rusqlite::types::Value as Sql;
 use rusqlite::{OptionalExtension, Row, params_from_iter};
 
-use super::STUCK_MS;
+use super::{STUCK_MS, cost};
 use crate::Db;
 use crate::error::Result;
 use crate::settings::now_ms;
@@ -135,12 +135,16 @@ pub(crate) fn pieces(pattern: &str) -> Option<String> {
     (!out.is_empty()).then(|| out.join(" AND "))
 }
 
-pub(super) const SELECT: &str =
-    "SELECT t.id, t.bot_id, t.thread_id, t.text, t.started_ms, t.last_ms, t.ended_ms,
+pub(super) fn select() -> String {
+    format!(
+        "SELECT t.id, t.bot_id, t.thread_id, t.text, t.started_ms, t.last_ms, t.ended_ms,
        t.status, t.rank, t.steps, t.reads, t.writes, t.runs, t.sends, t.failed, t.input, t.output,
-       CASE WHEN p.price_in IS NULL OR p.price_out IS NULL THEN NULL
-            ELSE (t.input * p.price_in + t.output * p.price_out) / 1000000.0 END, t.model
-     FROM tasks t LEFT JOIN provider_prices p ON p.provider_id = t.provider_id";
+       {cost}, t.model
+     FROM tasks t {join}",
+        cost = cost::sql("t", ["p.price_in", "p.price_out"]),
+        join = cost::join("t"),
+    )
+}
 
 pub(super) fn from_row(r: &Row<'_>) -> rusqlite::Result<TaskRow> {
     let status: String = r.get(7)?;
@@ -174,7 +178,7 @@ impl Db {
     /// then the rest, newest first; at most `limit` after `filter.after`.
     pub async fn list_tasks(&self, f: TaskFilter, limit: u32) -> Result<Vec<TaskRow>> {
         self.read(move |conn| {
-            let mut sql = format!("{SELECT} WHERE 1 = 1");
+            let mut sql = format!("{} WHERE 1 = 1", select());
             let mut args: Vec<Sql> = Vec::new();
             let mut and = |clause: &str, v: Sql| {
                 args.push(v);
@@ -262,7 +266,7 @@ impl Db {
     pub async fn get_task(&self, id: i64) -> Result<Option<TaskRow>> {
         self.read(move |conn| {
             Ok(conn
-                .query_row(&format!("{SELECT} WHERE t.id = ?1"), [id], from_row)
+                .query_row(&format!("{} WHERE t.id = ?1", select()), [id], from_row)
                 .optional()?)
         })
         .await

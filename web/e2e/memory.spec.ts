@@ -138,6 +138,44 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
 });
 
 // FR-mem-29, FR-mem-27
+test("pinned notes past what a Bot always has with it are marked and stay findable", async ({
+  page,
+  context,
+}) => {
+  mkdirSync(DIR, { recursive: true });
+  const svc = await fakeService();
+  await login(context);
+  const bot = await makeBot(context, "釘太多", [svc]);
+  for (const n of [1, 2, 3, 4, 5]) {
+    const made = await context.request.post("/api/memory", {
+      data: { title: `長筆記${n}`, body: "記".repeat(600), bot, pinned: true },
+    });
+    const { id } = (await made.json()) as { id: number };
+    const pin = await context.request.put(`/api/memory/${id}`, {
+      data: { pinned: true },
+    });
+    expect(pin.ok()).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/#/memory/bot/${bot}`);
+  await expect(page.locator(".ui-list-row")).toHaveCount(5);
+  await expect(page.getByText("放不下", { exact: true })).toHaveCount(2);
+  await expect(page.getByText(/標「放不下」的不會每次都帶/)).toBeVisible();
+  await page.screenshot({ path: `${DIR}/left-out-1440.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText("放不下", { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: `${DIR}/left-out-390.png` });
+  // the oldest one lost its place, not its words
+  const found = (await (
+    await context.request.get(
+      `/api/memory?bot=${bot}&q=${encodeURIComponent("長筆記1")}`,
+    )
+  ).json()) as { notes: { title: string }[] };
+  expect(found.notes.map((x) => x.title)).toContain("長筆記1");
+  await context.request.delete(`/api/bots/${bot}`);
+  await svc.stop();
+});
+
 test("leaving a chat writes a margin note that can be undone, and a later message brings that memory with its reasons", async ({
   page,
   context,

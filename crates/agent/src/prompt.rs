@@ -13,6 +13,9 @@ pub(crate) use figures::shrink as shrunk;
 #[cfg(test)]
 mod figures_tests;
 #[cfg(test)]
+mod prefix_tests;
+mod recalled;
+#[cfg(test)]
 mod render_eval_cases_tests;
 #[cfg(test)]
 mod render_eval_judge_tests;
@@ -28,6 +31,7 @@ mod tests;
 mod viewed;
 
 pub(crate) use attach::{Files, rejects_images, without_images};
+pub(crate) use recalled::memory_told;
 pub(crate) use shots::{is_from_tool, needs_reading};
 pub(crate) use steps::Replay;
 pub(crate) use steps::collapse_before as collapsed_before;
@@ -241,16 +245,14 @@ fn build(
     let replaced = replaced_turns(events);
     let summary = steps::Summary::latest(events);
     let collapse = steps::collapse_before(events);
-    let carried = carried_memory(events);
+    let mut recalled = recalled::Recalled::new(events);
     if let Some(s) = &summary {
         out.push(s.message(replay.search));
     }
     let mut calls = steps::Calls::default();
     let mut date = String::new();
     let mut screens = screens::Screens::default();
-    let this_turn = summary
-        .is_some()
-        .then(|| steps::this_turn_tools(events, &replaced));
+    let turn_notes = steps::turn_notes(events, &replaced);
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;
@@ -283,12 +285,10 @@ fn build(
                     }
                 }
                 parts.extend(screens.take());
-                if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
-                    parts.push(Part::Text(crate::words::memory_found(found)));
+                if let Some(found) = recalled.with(e.seq) {
+                    parts.push(Part::Text(crate::words::memory_found(&found)));
                 }
-                if let Some((seq, names)) = &this_turn
-                    && *seq == e.seq
-                {
+                if let Some(names) = turn_notes.get(&e.seq) {
                     parts.push(Part::Text(crate::words::turn_tools(names)));
                 }
                 if let Some(zone) = replay.dated
@@ -327,19 +327,6 @@ fn answer(
         }
         _ => push(out, Role::Assistant, t),
     }
-}
-
-/// The memory found for each user message when it was sent, by the message's seq (FR-mem-19):
-/// written once and never changed, so the prompt stays the same and can be cached.
-fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
-    events
-        .iter()
-        .filter(|e| e.data.kind == "memory.carried")
-        .filter_map(|e| {
-            let v: Value = serde_json::from_str(&e.data.body).ok()?;
-            Some((v.get("seq")?.as_u64()?, v.get("text")?.as_str()?.to_owned()))
-        })
-        .collect()
 }
 
 /// The last step's words when the turn had steps (the earlier ones are in

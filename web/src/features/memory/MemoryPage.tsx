@@ -38,6 +38,7 @@ import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
+import { StatusPill } from "../../ui/StatusPill";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
@@ -117,7 +118,13 @@ function NoteRow({
           note.preview,
           note.uses > 0 ? t("memory.list.used", { n: note.uses }) : undefined,
         ]}
-        status={note.pinned ? <Tag>{t("memory.list.pinned")}</Tag> : undefined}
+        status={
+          note.left_out ? (
+            <StatusPill status="wait">{t("memory.list.leftOut")}</StatusPill>
+          ) : note.pinned ? (
+            <Tag>{t("memory.list.pinned")}</Tag>
+          ) : undefined
+        }
         time={whenText(note.deleted_ms ?? note.updated_ms, now)}
         actions={
           <RowActions
@@ -284,7 +291,9 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
         <p className="sub mem-stats">
           {[
             t("memory.list.stats", { notes: s.notes }),
-            s.pinned_tokens > s.pinned_budget && t("memory.list.overBudget"),
+            (s.pinned_tokens > s.pinned_budget ||
+              notes.some((n) => n.left_out)) &&
+              t("memory.list.overBudget"),
             s.meaning &&
               s.meaning.state !== "ready" &&
               t(`memory.meaning.${s.meaning.state}`, {

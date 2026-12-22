@@ -74,7 +74,8 @@ pub(super) async fn carry(agent: &Agent, thread: &Thread, who: i64) -> Result<()
 }
 
 /// Look in memory for the message at `seq` and keep what was found in an event;
-/// returns the text for the model (empty when nothing was found). Also used for
+/// returns the text for the model, as the prompt built from the events has it (empty when
+/// nothing was found, or the model still sees all of it). Also used for
 /// a message sent while the Bot worked, so it brings memory like any other.
 pub(super) async fn keep_for(
     agent: &Agent,
@@ -87,10 +88,14 @@ pub(super) async fn keep_for(
     let mut event = NewEvent::new(
         "memory.carried",
         "system",
-        json!({ "seq": seq, "text": found.text, "items": found.items }).to_string(),
+        json!({ "seq": seq, "pieces": found.pieces, "items": found.items }).to_string(),
     );
     event.thread_id = Some(thread.id);
     event.bot_id = Some(who);
     agent.db().append(event).await?;
-    Ok(found.text)
+    if found.pieces.is_empty() {
+        return Ok(String::new());
+    }
+    let events = agent.prompt_recent(thread).await?;
+    Ok(crate::prompt::memory_told(&events, seq))
 }
