@@ -65,6 +65,7 @@ export const tasks: Messages["tasks"] = {
     empty: "No usage in this period",
     tokens: "{n} tokens",
     bot: "Bot",
+    noBot: "Workflows and try-outs",
     calls: "Calls",
     noPrice: "No price",
     tools: "Tools used",

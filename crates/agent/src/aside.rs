@@ -12,7 +12,6 @@ use anybot_provider::{
     ErrorKind, Event, Message, Part, ProviderError, Request, Role, Thinking, Usage,
 };
 use anybot_store::{BotModel, NewEvent, Thread, engine_rule};
-use serde_json::json;
 use tokio::sync::mpsc;
 
 use crate::agent::Agent;
@@ -227,17 +226,7 @@ impl Asking {
             Ended::Failed(e) => Some(e),
             Ended::Answered(_) | Ended::Left => None,
         };
-        let body = json!({
-            "provider_id": m.provider_id,
-            "model": m.model,
-            "input": u.input,
-            "output": u.output,
-            "cache_read": u.cache_read,
-            "cache_write": u.cache_write,
-            "duration_ms": u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
-            "error_kind": error.map(|e| e.kind.name()),
-            "error_message": error.map(|e| anybot_provider::scrub(&e.message)),
-        });
+        let body = crate::ask::call_body(m.provider_id, &m.model, began, u, error);
         let mut e = NewEvent::new("model.call", "bot", body.to_string());
         e.bot_id = Some(self.bot);
         if let Err(e) = self.agent.db().append(e).await {

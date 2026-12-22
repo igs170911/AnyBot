@@ -324,6 +324,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0084_task_cache",
         sql: include_str!("../../migrations/0084_task_cache.sql"),
     },
+    Migration {
+        name: "0085_usage_outside",
+        sql: include_str!("../../migrations/0085_usage_outside.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

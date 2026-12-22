@@ -82,6 +82,14 @@ describe("UsageTab", () => {
     );
   });
 
+  // INV-usage-3
+  it("names the calls no Bot made", async () => {
+    const day = { ...USAGE.days[0], bot_id: 0 };
+    fakeApi({ "GET /usage": { days: [day], tools: [] } });
+    render(<UsageTab bots={BOTS} />);
+    expect(await screen.findByText(t("tasks.usage.noBot"))).toBeTruthy();
+  });
+
   it("asks for a wider range when the span changes", async () => {
     const api = fakeApi({ "GET /usage": { days: [], tools: [] } });
     render(<UsageTab bots={BOTS} />);

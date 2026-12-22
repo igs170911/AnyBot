@@ -62,6 +62,7 @@ export const tasks = {
     empty: "這段時間沒有用量",
     tokens: "{n} token",
     bot: "Bot",
+    noBot: "工作流和試打",
     calls: "呼叫",
     noPrice: "沒設價格",
     tools: "用了哪些工具",
