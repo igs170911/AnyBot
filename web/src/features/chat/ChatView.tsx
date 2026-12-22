@@ -38,6 +38,7 @@ import "./messages.css";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
@@ -301,6 +302,12 @@ export function ChatView({
               </a>
             </>
           ) : null}
+          {chat.loadError ? (
+            <ErrorNote
+              text={t("chat.err.load", { why: chat.loadError })}
+              retry={chat.reload}
+            />
+          ) : null}
           {chat.ready &&
           state.items.length === 0 &&
           state.pending.length === 0 &&
@@ -316,6 +323,7 @@ export function ChatView({
               pending={state.pending}
               queue={state.queue}
               onRetry={(id) => chat.retry(id)}
+              onDiscard={chat.discard}
               ops={ops}
               unreadSeq={state.unreadSeq}
               botName={bot.name}

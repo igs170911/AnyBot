@@ -43,6 +43,7 @@ export const chat: Messages["chat"] = {
     resend: "Send again",
     unread: "Unread below",
     retry: "Resend",
+    discard: "Delete",
     moreOptions: "More options",
     older: "Loading earlier messages…",
     forkedFrom: 'New chat started from "{title}"',
@@ -220,6 +221,7 @@ export const chat: Messages["chat"] = {
     models: "Go to settings",
     bot: "Set a model",
     generic: "Something went wrong",
+    load: "Couldn't load this chat: {why}",
     withModel: "{label} ({model})",
   },
   context: {
