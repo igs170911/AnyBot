@@ -130,6 +130,8 @@ export function Composer(props: {
       att.clear();
     }
     setReplying(null);
+    setAt(null);
+    setSlash(null);
     props.clearDraft();
   };
 
