@@ -7,7 +7,8 @@ use anybot_store::Db;
 use anybot_tools::{BoxFuture, Carried, Piece, PromptContext};
 use serde_json::json;
 
-use crate::search::{Ask, search};
+use crate::relevant::about;
+use crate::search::{Ask, MIN_SCORE, search_all};
 use crate::semantic::Semantic;
 use crate::words;
 
@@ -73,13 +74,15 @@ pub async fn found_text(
         .collect();
     let ask = Ask {
         bot: Some(bot),
-        limit: PER_MESSAGE + always.len(),
+        limit: PER_MESSAGE,
         now_ms,
     };
-    let Ok(mut found) = search(db, meaning, text, ask).await else {
+    let Ok(found) = search_all(db, meaning, text, ask).await else {
         return Carried::default();
     };
-    found.retain(|f| !always.contains(&f.hit.chunk.note_id));
+    let floor = meaning.and_then(|m| m.embedder().unrelated_below());
+    let mut found = about(text, found, floor);
+    found.retain(|f| f.score >= MIN_SCORE && !always.contains(&f.hit.chunk.note_id));
     found.truncate(PER_MESSAGE);
     let zone = anybot_tools::zone(db).await;
     let pieces = found

@@ -354,18 +354,28 @@ impl Semantic {
 
     /// The `k` chunks whose meaning is nearest to `query`, with the cosine; empty when not ready.
     pub async fn find(&self, query: &str, k: usize) -> Vec<(i64, f32)> {
+        self.find_with(query, k, &[]).await.0
+    }
+
+    /// [`Semantic::find`], and the cosine of each of `also` that has a vector, near or not.
+    pub async fn find_with(
+        &self,
+        query: &str,
+        k: usize,
+        also: &[i64],
+    ) -> (Vec<(i64, f32)>, HashMap<i64, f32>) {
         if !self.ready() {
-            return Vec::new();
+            return Default::default();
         }
         let Ok(mut v) = self.embedder().embed(vec![query.to_owned()], true).await else {
-            return Vec::new();
+            return Default::default();
         };
         let Some(q) = v.pop() else {
-            return Vec::new();
+            return Default::default();
         };
         self.index
             .read()
-            .map(|i| i.nearest(&q, k, &|_| false))
+            .map(|i| (i.nearest(&q, k, &|_| false), i.cosines(&q, also)))
             .unwrap_or_default()
     }
 

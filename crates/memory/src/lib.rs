@@ -6,6 +6,7 @@ pub mod context;
 pub mod curate;
 pub mod diff;
 pub mod notes;
+pub mod relevant;
 pub mod search;
 pub mod semantic;
 pub mod similar;
