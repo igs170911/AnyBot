@@ -90,12 +90,13 @@ use std::time::Instant;
 
 use anybot_provider::{Message, Usage};
 use anybot_store::{BotModel, Thread};
-use tokio::sync::{oneshot, watch};
+use tokio::sync::watch;
 
 use crate::agent::{Active, Agent};
 use crate::looping::{Estimator, LoopSettings, Tracker};
 use anybot_tools::Tool;
 
+pub(crate) use context::Coming;
 use model_use::{effective_thinking, model_ref, ms, switch_reason};
 pub(crate) use pause::WAIT as PAUSE_WAIT;
 pub(crate) use prompt_log::Logged;
@@ -198,13 +199,13 @@ struct Turn<'a> {
     /// The guess for the prompt of the current call, before correction.
     est_raw: u64,
     /// A summary being written in the background.
-    summary: Option<oneshot::Receiver<context::Written>>,
+    summary: Option<Coming>,
     /// The messages the last `step.prompt` event covered, as written.
     sent: Vec<serde_json::Value>,
     /// The messages changed since, other than by adding to the end.
     prompt_dirty: bool,
-    /// The step at which the last summary was put in place.
-    summarized_at: u32,
+    /// The step at which the last summary of this turn was put in place (or failed).
+    summarized_at: Option<u32>,
     rescue: Rescue,
     /// Pictures are left out of requests.
     strip: bool,

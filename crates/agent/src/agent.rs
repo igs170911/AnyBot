@@ -83,6 +83,8 @@ pub(crate) struct Inner {
     pub(crate) views: crate::projection::Views,
     /// The last prompt each conversation logged, for the next turn's first step to build on.
     pub(crate) prompts: Mutex<HashMap<i64, crate::turn::Logged>>,
+    /// The summaries still being written when the turn that began them ended, by conversation: the next turn takes it.
+    pub(crate) summaries: Mutex<HashMap<i64, crate::turn::Coming>>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -146,6 +148,7 @@ impl Agent {
                 described: Mutex::new(HashMap::new()),
                 views: crate::projection::Views::default(),
                 prompts: Mutex::new(HashMap::new()),
+                summaries: Mutex::new(HashMap::new()),
             }),
         }
     }
