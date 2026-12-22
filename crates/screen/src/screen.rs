@@ -111,7 +111,7 @@ pub(crate) fn said(e: &Error) -> String {
     match e {
         Error::NotReady(n) if n.code == "user_took_over" => words::took_over(&n.params),
         Error::NotReady(n) => words::not_ready(n),
-        Error::Failed(why) => words::failed(why),
+        Error::Failed(why) | Error::Gone(why) => words::failed(why),
     }
 }
 

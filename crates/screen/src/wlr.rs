@@ -160,7 +160,7 @@ impl Session {
         self.queue
             .roundtrip(&mut self.state)
             .map(|_| ())
-            .map_err(failed)
+            .map_err(|e| Error::Gone(format!("wayland: {e}")))
     }
 
     fn move_to(&self, at: (i32, i32), screen: (i32, i32)) {

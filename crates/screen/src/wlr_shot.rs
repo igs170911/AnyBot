@@ -4,7 +4,11 @@
 use std::os::fd::AsFd;
 use std::os::unix::fs::FileExt;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use wayland_client::backend::WaylandError;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_output::WlOutput;
@@ -12,21 +16,34 @@ use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::protocol::wl_shm::{self, WlShm};
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
 use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum};
+use wayland_protocols_wlr::output_power_management::v1::client::{
+    zwlr_output_power_manager_v1::ZwlrOutputPowerManagerV1,
+    zwlr_output_power_v1::{self, Mode, ZwlrOutputPowerV1},
+};
 use wayland_protocols_wlr::screencopy::v1::client::{
     zwlr_screencopy_frame_v1::{self, ZwlrScreencopyFrameV1},
     zwlr_screencopy_manager_v1::ZwlrScreencopyManagerV1,
 };
 
-use crate::backend::{Error, Result};
+use crate::backend::{Error, NotReady, Result};
 use crate::frame::Frame;
 use crate::shoot::{Shoot, rgba_of};
 
+/// The longest a copy may take: a screen that is switched off draws nothing, and its copy would never come.
+const COPY_WITHIN: Duration = Duration::from_millis(700);
+/// How long a screen that was switched on has to light up.
+const LIGHT_UP: Duration = Duration::from_secs(4);
+/// Somebody who starts looking wakes the screen; while they go on looking it may go to sleep as it always does.
+const NEW_LOOK: Duration = Duration::from_secs(10);
+
 #[derive(Default)]
 struct State {
-    format: Option<(wl_shm::Format, u32, u32, u32)>,
+    format: Option<Copied>,
     buffer_done: bool,
     ready: bool,
     failed: bool,
+    /// Whether the screen is switched off (kept from picture to picture).
+    off: bool,
 }
 
 macro_rules! ignore_events {
@@ -41,8 +58,27 @@ ignore_events!(
     WlShmPool,
     WlBuffer,
     WlOutput,
+    ZwlrOutputPowerManagerV1,
     ZwlrScreencopyManagerV1
 );
+
+impl Dispatch<ZwlrOutputPowerV1, ()> for State {
+    fn event(
+        s: &mut Self,
+        _: &ZwlrOutputPowerV1,
+        e: zwlr_output_power_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let zwlr_output_power_v1::Event::Mode {
+            mode: WEnum::Value(m),
+        } = e
+        {
+            s.off = m == Mode::Off;
+        }
+    }
+}
 
 impl Dispatch<WlRegistry, GlobalListContents> for State {
     fn event(
@@ -89,6 +125,9 @@ struct Buffer {
     format: wl_shm::Format,
 }
 
+/// A copy that came: the format of its pixels, its width, height and stride.
+type Copied = (wl_shm::Format, u32, u32, u32);
+
 struct Session {
     conn: Connection,
     queue: EventQueue<State>,
@@ -98,15 +137,30 @@ struct Session {
     output: WlOutput,
     shm: WlShm,
     buffer: Option<Buffer>,
+    /// The switch of the screen, when the desktop lets it be used.
+    power: Option<ZwlrOutputPowerV1>,
+    looked: Option<Instant>,
 }
 
 /// The screen copy of one wlroots desktop.
 pub struct WlrShot {
     session: Mutex<Session>,
+    /// The person pressed something on it: a screen that is off is switched on at the next look.
+    wake: AtomicBool,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("screencopy: {why}"))
+}
+
+/// The desktop ended (or dropped us): this connection never works again.
+fn gone(why: impl std::fmt::Display) -> Error {
+    Error::Gone(format!("screencopy: {why}"))
+}
+
+/// Whether somebody who looks now, having last looked at `before`, only starts to.
+fn starts_looking(before: Option<Instant>, now: Instant) -> bool {
+    before.is_none_or(|t| now.saturating_duration_since(t) > NEW_LOOK)
 }
 
 /// Connect to the desktop of this session when it offers a screen copy.
@@ -124,7 +178,9 @@ fn probe_on(conn: Connection) -> Option<WlrShot> {
     let (globals, queue) = registry_queue_init::<State>(&conn).ok()?;
     let qh = queue.handle();
     let manager = globals.bind(&qh, 1..=3, ()).ok()?;
-    let output = globals.bind(&qh, 1..=4, ()).ok()?;
+    let output: WlOutput = globals.bind(&qh, 1..=4, ()).ok()?;
+    let switches: Option<ZwlrOutputPowerManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
+    let power = switches.map(|m| m.get_output_power(&output, &qh, ()));
     let shm = globals.bind(&qh, 1..=1, ()).ok()?;
     Some(WlrShot {
         session: Mutex::new(Session {
@@ -136,18 +192,40 @@ fn probe_on(conn: Connection) -> Option<WlrShot> {
             output,
             shm,
             buffer: None,
+            power,
+            looked: None,
         }),
+        wake: AtomicBool::new(false),
     })
 }
 
 impl Session {
-    fn wait(&mut self, until: impl Fn(&State) -> bool) -> Result<()> {
-        while !until(&self.state) {
-            self.queue
-                .blocking_dispatch(&mut self.state)
-                .map_err(failed)?;
+    /// Read what the desktop says until `until` holds; `false` when it did not by `end`.
+    fn wait(&mut self, end: Instant, until: impl Fn(&State) -> bool) -> Result<bool> {
+        loop {
+            self.queue.dispatch_pending(&mut self.state).map_err(gone)?;
+            if until(&self.state) {
+                return Ok(true);
+            }
+            self.conn.flush().map_err(gone)?;
+            let Some(guard) = self.queue.prepare_read() else {
+                continue;
+            };
+            let left = end.saturating_duration_since(Instant::now());
+            let left = Timespec::try_from(left).map_err(failed)?;
+            let fd = guard.connection_fd();
+            match poll(&mut [PollFd::new(&fd, PollFlags::IN)], Some(&left)) {
+                Ok(0) => return Ok(false),
+                Ok(_) => {}
+                Err(rustix::io::Errno::INTR) => continue,
+                Err(e) => return Err(gone(e)),
+            }
+            match guard.read() {
+                Ok(_) => {}
+                Err(WaylandError::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(e) => return Err(gone(e)),
+            }
         }
-        Ok(())
     }
 
     /// Shared memory for a picture of `size` (width, height, stride), the old one let go.
@@ -189,20 +267,53 @@ impl Session {
         Ok(())
     }
 
-    fn capture(&mut self) -> Result<Frame> {
-        self.state = State::default();
+    /// Copy the screen into the shared memory; `None` when it does not come by `end` or the desktop will not.
+    fn copy(&mut self, end: Instant) -> Result<Option<Copied>> {
+        self.state = State {
+            off: self.state.off,
+            ..State::default()
+        };
         let frame = self.manager.capture_output(0, &self.output, &self.qh, ());
-        self.wait(|s| s.buffer_done)?;
-        let (format, w, h, stride) = self.state.format.ok_or_else(|| failed("no shm format"))?;
-        self.buffer_for(format, (w, h, stride))?;
-        let buffer = self.buffer.as_ref().ok_or_else(|| failed("no buffer"))?;
-        frame.copy(&buffer.wl);
-        self.conn.flush().map_err(failed)?;
-        self.wait(|s| s.ready || s.failed)?;
-        frame.destroy();
-        if self.state.failed {
-            return Err(failed("the copy failed"));
+        let mut done = self.wait(end, |s| s.buffer_done || s.failed)? && !self.state.failed;
+        if done {
+            let (format, w, h, stride) =
+                self.state.format.ok_or_else(|| failed("no shm format"))?;
+            self.buffer_for(format, (w, h, stride))?;
+            let buffer = self.buffer.as_ref().ok_or_else(|| failed("no buffer"))?;
+            frame.copy(&buffer.wl);
+            done = self.wait(end, |s| s.ready || s.failed)? && !self.state.failed;
         }
+        // a copy that has not come yet is called off
+        frame.destroy();
+        Ok(self.state.format.filter(|_| done))
+    }
+
+    /// Switch the screen on; `false` when that cannot be done here.
+    fn switch_on(&self) -> bool {
+        if let Some(p) = &self.power {
+            p.set_mode(Mode::On);
+        }
+        self.conn.flush().is_ok() && self.power.is_some()
+    }
+
+    /// The screen now. One that is switched off is switched on for somebody who only starts looking,
+    /// or pressed something (`wake`).
+    fn capture(&mut self, wake: bool) -> Result<Frame> {
+        let now = Instant::now();
+        let wake = starts_looking(self.looked.replace(now), now) || wake;
+        let mut got = self.copy(now + COPY_WITHIN)?;
+        if got.is_none() && self.state.off {
+            if !wake || !self.switch_on() {
+                return Err(Error::NotReady(NotReady::new("screen_asleep")));
+            }
+            let end = Instant::now() + LIGHT_UP;
+            while got.is_none() && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(50));
+                got = self.copy(Instant::now() + COPY_WITHIN)?;
+            }
+            self.looked = Some(Instant::now());
+        }
+        let (format, w, h, stride) = got.ok_or_else(|| failed("no picture in time"))?;
         let buffer = self.buffer.as_ref().ok_or_else(|| failed("no buffer"))?;
         let mut raw = vec![0u8; (stride * h) as usize];
         buffer.file.read_exact_at(&mut raw, 0).map_err(failed)?;
@@ -230,6 +341,24 @@ impl Shoot for WlrShot {
             .session
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        s.capture()
+        s.capture(self.wake.swap(false, Ordering::SeqCst))
+    }
+
+    fn wake(&self) {
+        self.wake.store(true, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_somebody_who_starts_looking_wakes_the_screen() {
+        let now = Instant::now();
+        let before = |s| now.checked_sub(Duration::from_secs(s));
+        assert!(starts_looking(None, now));
+        assert!(starts_looking(before(11), now));
+        assert!(!starts_looking(before(1), now) && !starts_looking(Some(now), now));
     }
 }

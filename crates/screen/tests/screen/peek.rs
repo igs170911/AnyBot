@@ -58,7 +58,7 @@ fn prepared(name: &str, slow: &SlowStatus) -> Prepared {
     let provision = Provision::new(d.join("tools"), Some(shipped), manifest).on("linux", "x86_64");
     let backend = slow.clone();
     let open: Opener = Arc::new(move |_| Ok(Arc::new(backend.clone()) as Arc<dyn Backend>));
-    Prepared::new(provision, Some(open), true)
+    Prepared::new(provision, Some(open), || true)
 }
 
 // INV-screen-8

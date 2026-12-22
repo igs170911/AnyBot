@@ -183,6 +183,10 @@ pub enum Error {
     NotReady(NotReady),
     #[error("{0}")]
     Failed(String),
+    /// The desktop it was connected to is not there any more (it was restarted, the person logged out): what holds
+    /// this backend opens it again.
+    #[error("{0}")]
+    Gone(String),
 }
 
 /// What the backend gives back.
@@ -229,6 +233,8 @@ pub trait Backend: Send + Sync {
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(async move { self.shot().await.map(|s| s.frame) })
     }
+    /// Somebody starts looking at the screen: one that sleeps is switched on, where this desktop lets that be done.
+    fn wake(&self) {}
     /// The size of [`Backend::live`]'s picture when it is known without taking one (the person's input is placed
     /// by it, so a click does not wait for a picture).
     fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
@@ -243,6 +249,11 @@ pub trait Backend: Send + Sync {
     /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     fn peek(&self) -> BoxFuture<'_, Status> {
         self.status()
+    }
+    /// What is known, for somebody who is looking at the screen now: a desktop that went away, or was not there yet,
+    /// is looked for again. Never asks the person anything (a permission waits for [`Backend::recheck`]).
+    fn revive(&self) -> BoxFuture<'_, Status> {
+        self.peek()
     }
     /// Check again whether it works, trying to get ready first (a download, a permission).
     fn recheck(&self) -> BoxFuture<'_, Status> {
@@ -312,9 +323,11 @@ mod tests {
         // what the person does is done like anything else
         assert!(b.act_by_person(Act::Move { at: (3, 4) }).await.is_ok());
         assert_eq!(*b.0.lock().unwrap(), [Act::Move { at: (3, 4) }]);
+        b.wake();
         // peeking and checking again are the plain status
         let status = b.status().await;
         assert_eq!(b.peek().await, status);
         assert_eq!(b.recheck().await, status);
+        assert_eq!(b.revive().await, status);
     }
 }

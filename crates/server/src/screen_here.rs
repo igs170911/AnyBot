@@ -42,7 +42,7 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     Arc::new(Prepared::new(
         provision,
         Some(anybot_screen::opener()),
-        has_screen(),
+        has_screen,
     ))
 }
 

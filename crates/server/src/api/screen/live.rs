@@ -160,6 +160,10 @@ pub(super) async fn pump(state: AppState, m: Machine, thread: Option<i64>, tx: m
         if !tell(&state, m.id, thread, &mut told, &tx).await {
             return;
         }
+        if m.is_host {
+            // somebody is looking: a desktop that was started again, or only now, is opened (INV-live-4)
+            state.screen().backend().revive().await;
+        }
         tokio::select! {
             () = tx.closed() => return,
             () = tokio::time::sleep(STATE_EVERY) => {}

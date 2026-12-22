@@ -24,6 +24,7 @@ mod person;
 mod post;
 mod provision;
 mod replace;
+mod revive;
 mod secure;
 mod see;
 mod stale;

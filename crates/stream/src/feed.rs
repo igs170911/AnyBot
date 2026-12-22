@@ -146,7 +146,8 @@ fn is_key(data: &[u8]) -> bool {
 }
 
 /// Grab `screen` as fast as about thirty times a second, and send what changed (and, when asked or once a
-/// second, the same again) encoded to `out`, until the task is dropped. A screen that cannot be looked at is tried again.
+/// second, the same again) encoded to `out`, until the task is dropped. A screen that cannot be looked at is tried again,
+/// and nothing is sent meanwhile: a viewer that hears nothing for a while knows the picture is not of now (INV-live-1).
 pub async fn run(mut screen: impl Grab, make: Arc<dyn Make>, out: Out) {
     let period = Duration::from_millis(1000 / FPS);
     let mut last: Option<Raster> = None;
@@ -159,7 +160,9 @@ pub async fn run(mut screen: impl Grab, make: Arc<dyn Make>, out: Out) {
         let key = out.take_key();
         let changed = got.as_ref().is_some_and(|g| last.as_ref() != Some(g));
         still = if changed { 0 } else { still.saturating_add(1) };
-        if changed || ((key || sent.elapsed() >= KEEPALIVE) && work.is_some()) {
+        // a screen that cannot be looked at now has nothing to send: the last picture again would pass for a living one
+        let again = got.is_some() && work.is_some() && (key || sent.elapsed() >= KEEPALIVE);
+        if changed || again {
             let raster = if changed { got.clone() } else { None };
             if let Some(r) = got.as_ref().filter(|_| changed) {
                 let (w, h) = fit(r.w as usize, r.h as usize, MAX_WIDTH);
@@ -287,6 +290,30 @@ mod tests {
         assert!(out.take_key());
         assert!(is_key(Fixed::AU));
         assert!(!is_key(&[0, 0, 0, 1, 0x41, 1, 2]));
+    }
+
+    /// Gives one picture, then says it cannot look any more.
+    struct Lost(bool);
+    impl Grab for Lost {
+        fn grab(&mut self) -> BoxFuture<'_, Option<Raster>> {
+            let got = std::mem::replace(&mut self.0, false).then(|| raster(5));
+            Box::pin(async move { got })
+        }
+    }
+
+    // INV-live-1
+    #[tokio::test]
+    async fn a_screen_that_cannot_be_looked_at_is_not_sent_again_as_if_it_were_now() {
+        let out = Out::default();
+        let mut rx = out.subscribe();
+        let task = tokio::spawn(run(Lost(true), Arc::new(Fixed), out.clone()));
+        assert!(rx.recv().await.is_ok());
+        // a newcomer asks for a picture: there is none of now, and the old one is not passed off as one
+        out.want_key();
+        let more = tokio::time::timeout(KEEPALIVE + Duration::from_millis(400), rx.recv()).await;
+        assert!(more.is_err(), "an old picture was sent again");
+        assert!(out.take_key(), "the asking is remembered");
+        task.abort();
     }
 
     struct FailingMaker;

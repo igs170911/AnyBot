@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use anybot_tools::BoxFuture;
 use tokio::sync::broadcast;
@@ -12,9 +13,12 @@ use crate::feed::{Au, Out};
 
 /// What makes the access units of one screen (a loop on this computer, or a hand sending its own).
 pub trait Producer: Send + Sync + 'static {
-    /// Make access units into `out` until the task is dropped.
+    /// Make access units into `out` until the task is dropped; one that ends is run again while somebody looks.
     fn run(self: Arc<Self>, out: Out) -> BoxFuture<'static, ()>;
 }
+
+/// How long after a producer ended (a hand went away) it is started again for those still looking.
+const AGAIN: Duration = Duration::from_millis(500);
 
 struct Running {
     out: Out,
@@ -78,14 +82,22 @@ impl Streams {
         let mut inner = lock(&self.inner);
         inner.next += 1;
         let fresh = inner.next;
-        // a producer that ended (a hand that went away) is started again for the next one to come
+        // a producer that broke (its task panicked) is started again for the next one to come
         if inner.map.get(&key).is_some_and(|r| r.task.is_finished()) {
             inner.map.remove(&key);
         }
         let r = inner.map.entry(key).or_insert_with(|| {
             let out = Out::default();
+            let producer = make();
+            let to = out.clone();
             Running {
-                task: tokio::spawn(make().run(out.clone())),
+                // those still looking are not left with a picture that stopped (INV-live-2)
+                task: tokio::spawn(async move {
+                    loop {
+                        producer.clone().run(to.clone()).await;
+                        tokio::time::sleep(AGAIN).await;
+                    }
+                }),
                 out,
                 viewers: 0,
                 id: fresh,
@@ -142,5 +154,31 @@ mod tests {
         let _c = streams.join(7, make);
         tokio::task::yield_now().await;
         assert_eq!(starts.load(Ordering::SeqCst), 2);
+    }
+
+    /// Ends at once, like the video of a hand whose connection dropped.
+    struct Ends(Arc<AtomicUsize>);
+    impl Producer for Ends {
+        fn run(self: Arc<Self>, _: Out) -> BoxFuture<'static, ()> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Box::pin(std::future::ready(()))
+        }
+    }
+
+    // INV-live-2
+    #[tokio::test]
+    async fn a_producer_that_ends_is_started_again_while_somebody_looks_and_not_after() {
+        let starts = Arc::new(AtomicUsize::new(0));
+        let streams = Streams::default();
+        let a = streams.join(7, || Arc::new(Ends(starts.clone())) as Arc<dyn Producer>);
+        tokio::time::sleep(AGAIN * 2 + AGAIN / 2).await;
+        assert!(
+            starts.load(Ordering::SeqCst) >= 2,
+            "it was not started again"
+        );
+        drop(a);
+        let ended = starts.load(Ordering::SeqCst);
+        tokio::time::sleep(AGAIN * 2).await;
+        assert_eq!(starts.load(Ordering::SeqCst), ended);
     }
 }

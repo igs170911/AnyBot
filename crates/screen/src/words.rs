@@ -203,6 +203,7 @@ pub fn not_ready(n: &NotReady) -> String {
         }
         "portal_failed" => format!("桌面的遠端控制沒有開成：{}", text("why")),
         "driver_failed" => format!("螢幕操作的底層沒有回應：{}", text("why")),
+        "screen_asleep" => "這台的螢幕關掉了，叫不醒；請使用者動一下滑鼠或鍵盤".to_owned(),
         "user_active" => "你正在動滑鼠，先暫停；停下來再試".to_owned(),
         "no_background" => "這台不支援背景操作".to_owned(),
         other => format!("原因代碼 {other}"),

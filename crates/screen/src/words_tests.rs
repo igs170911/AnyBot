@@ -50,6 +50,7 @@ fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
         "portal_declined",
         "portal_no_answer",
         "portal_missing",
+        "screen_asleep",
     ] {
         assert!(
             say(code, Value::Null).starts_with("螢幕操作還沒準備好："),

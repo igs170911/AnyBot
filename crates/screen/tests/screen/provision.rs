@@ -207,7 +207,7 @@ async fn a_screen_that_could_not_get_ready_says_so_until_retried_and_then_works(
     let b = Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(FakeScreen::demo())),
-        true,
+        || true,
     );
     let first = b.status().await;
     assert!(
@@ -231,7 +231,7 @@ async fn a_screen_that_failed_retries_automatically_after_cooldown() {
     let b = Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(FakeScreen::demo())),
-        true,
+        || true,
     )
     .with_retry_cooldown(std::time::Duration::from_millis(20));
     assert!(matches!(
@@ -249,13 +249,13 @@ async fn a_screen_that_failed_retries_automatically_after_cooldown() {
 async fn without_a_desktop_or_an_adapter_it_says_so_and_does_nothing() {
     let w = web().await;
     let d = dir("noadapter");
-    let none = Prepared::new(prov(&d, None, manifest(&w.url, "1")), None, true);
+    let none = Prepared::new(prov(&d, None, manifest(&w.url, "1")), None, || true);
     assert!(matches!(none.status().await, Status::NotReady(n) if n.code == "no_adapter"));
     assert!(none.shot().await.is_err());
     let headless = Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(FakeScreen::demo())),
-        false,
+        || false,
     );
     assert!(matches!(headless.status().await, Status::NotReady(n) if n.code == "no_desktop"));
     assert_eq!(
@@ -275,7 +275,7 @@ async fn the_tool_works_the_same_over_any_backend() {
     let backend = Arc::new(Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(FakeScreen::demo())),
-        true,
+        || true,
     ));
     let screen = anybot_screen::Screen::new(backend, Arc::new(AllowAll))
         .with_settle(std::time::Duration::ZERO);
@@ -352,7 +352,7 @@ async fn a_prepared_screen_hands_every_call_to_the_backend_once_it_is_ready() {
     let b = Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(fake.clone())),
-        true,
+        || true,
     );
     // nothing is downloaded just to find out
     assert!(matches!(b.peek().await, Status::NotReady(n) if n.code == "not_checked"));
@@ -371,14 +371,14 @@ async fn a_prepared_screen_hands_every_call_to_the_backend_once_it_is_ready() {
     let headless = Prepared::new(
         prov(&d, None, manifest(&w.url, "1")),
         Some(opener(FakeScreen::demo())),
-        false,
+        || false,
     );
     assert!(matches!(headless.peek().await, Status::NotReady(n) if n.code == "no_desktop"));
     w.status.store(500, Ordering::SeqCst);
     let broken = Prepared::new(
         prov(&dir("pass2"), None, manifest(&w.url, "2")),
         Some(opener(FakeScreen::demo())),
-        true,
+        || true,
     );
     assert!(broken.act(key()).await.is_err());
     assert!(broken.find("Save").await.is_empty());
