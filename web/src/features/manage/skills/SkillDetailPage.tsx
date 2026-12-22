@@ -12,9 +12,10 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
+import { deleteSkill } from "../../../ui/undoDelete";
 import { FilesSection } from "./FilesSection";
 import { MdSection } from "./MdSection";
-import { DeleteSkill, download } from "./SkillList";
+import { download } from "./SkillList";
 import { sourceLabel } from "./source";
 import { TrustSection } from "./TrustSection";
 import { UsesSection } from "./UsesSection";
@@ -26,7 +27,6 @@ export function SkillDetailPage({ id }: { id: number }) {
   const [d, setD] = useState<SkillDetail | null>(null);
   const [bots, setBots] = useState<Bot[]>([]);
   const [error, setError] = useState("");
-  const [asking, setAsking] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -83,7 +83,11 @@ export function SkillDetailPage({ id }: { id: number }) {
               icon: Trash2,
               label: tr("skills.detail.delete"),
               danger: true,
-              onSelect: () => setAsking(true),
+              onSelect: () =>
+                void deleteSkill(s, {
+                  gone: () => go("#/manage/skills"),
+                  back: () => go(`#/manage/skills/${id}`),
+                }),
             },
           ]}
         />
@@ -120,13 +124,6 @@ export function SkillDetailPage({ id }: { id: number }) {
       <TrustSection d={d} onChanged={reload} />
       <VersionsSection d={d} onChanged={reload} />
       <UsesSection uses={d.uses} bots={bots} />
-      {asking ? (
-        <DeleteSkill
-          skill={s}
-          close={() => setAsking(false)}
-          done={() => go("#/manage/skills")}
-        />
-      ) : null}
     </Page>
   );
 }

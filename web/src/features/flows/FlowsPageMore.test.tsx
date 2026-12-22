@@ -95,7 +95,6 @@ describe("FlowsPage more", () => {
     );
     await menu();
     fireEvent.click(screen.getByRole("menuitem", { name: "刪除工作流" }));
-    fireEvent.click(screen.getByRole("button", { name: "刪除" }));
     await waitFor(() => expect(currentToasts().length).toBe(1));
     expect(currentToasts()[0].undo).toBeUndefined();
     resetToasts();
@@ -109,11 +108,10 @@ describe("FlowsPage more", () => {
     });
     await menu();
     fireEvent.click(screen.getByRole("menuitem", { name: "刪除工作流" }));
-    fireEvent.click(screen.getByRole("button", { name: "刪除" }));
     await waitFor(() => expect(currentToasts()[0]?.undo).toBeTruthy());
     currentToasts()[0].undo?.();
     await waitFor(() =>
-      expect(currentToasts().some((x) => x.text.length > 0)).toBe(true),
+      expect(currentToasts().some((x) => x.text.includes("沒復原"))).toBe(true),
     );
   });
 

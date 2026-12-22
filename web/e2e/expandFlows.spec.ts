@@ -83,12 +83,4 @@ test("expand_flows_desktop", async ({ page, context }) => {
   await page.getByRole("menuitem", { name: "版本歷史" }).click();
   await drawerShot(page, "desktop-flow-versions");
   await page.keyboard.press("Escape");
-  await name.click();
-  await page.getByRole("menuitem", { name: "刪除工作流" }).click();
-  await expand(
-    page,
-    "desktop-flow-delete",
-    page.getByRole("dialog", { name: "刪除「Threads 晨報」？" }),
-  );
-  await expect(page.getByRole("dialog")).toBeVisible();
 });

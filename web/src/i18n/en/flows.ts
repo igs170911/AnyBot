@@ -11,12 +11,6 @@ export const flows = {
   copy: "Make a copy",
   copyName: "{name} copy",
   delete: "Delete workflow",
-  deleteAsk: "Delete “{name}”?",
-  deleteBody:
-    "The canvas and its versions go too; past runs stay in the activity log.",
-  deleted: "Deleted “{name}”",
-  deleteFailed: "Could not delete",
-  restoreFailed: "Could not restore",
   loadFailed: "Couldn't load the workflows",
   oneFailed: "Couldn't load this workflow",
   runsFailed: "Couldn't load the runs",

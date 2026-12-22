@@ -140,12 +140,6 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
     await expect(card).toContainText("晨報");
     await page.screenshot({ path: `${DIR}/schedule-card-1440.png` });
     await card.getByRole("button", { name: "刪除" }).click();
-    await expect(page.getByRole("dialog")).toContainText("刪除「晨報」？");
-    await page.screenshot({ path: `${DIR}/schedule-delete-1440.png` });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "刪除" })
-      .click();
     await page.getByRole("button", { name: "復原" }).click();
     await expect(card).toContainText("晨報");
     // 改 opens the canvas with this chat beside it

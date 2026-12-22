@@ -163,7 +163,6 @@ describe("FlowsPage", () => {
     );
     await menu();
     fireEvent.click(screen.getByRole("menuitem", { name: "刪除工作流" }));
-    fireEvent.click(screen.getByRole("button", { name: "刪除" }));
     await waitFor(() => expect(currentToasts()[0]?.undo).toBeTruthy());
     currentToasts()[0].undo?.();
     await waitFor(() =>

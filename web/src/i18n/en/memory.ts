@@ -8,10 +8,6 @@ export const memory: Messages["memory"] = {
   save: "Save",
   open: "Open memory",
   editTitle: 'Edit "{title}"',
-  deleteAsk: 'Delete "{title}"?',
-  deleteBody: "You can bring it back from Recently deleted for 30 days.",
-  deleted: 'Deleted "{title}"',
-  restoreFailed: "Not restored: a note with that name exists",
   why: {
     place: "No. {n}",
     text: "Words rank {n}",

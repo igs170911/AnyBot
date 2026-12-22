@@ -17,7 +17,6 @@ import { ErrorNote } from "../../ui/ErrorNote";
 import { FieldRow } from "../../ui/FieldRow";
 import { ListRow } from "../../ui/ListRow";
 import { Markdown } from "../../ui/markdown/Markdown";
-import { useNoteDelete } from "../../ui/noteDelete";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { Section } from "../../ui/Section";
@@ -27,6 +26,7 @@ import { Tag } from "../../ui/Tag";
 import { TextArea } from "../../ui/TextArea";
 import { Toggle } from "../../ui/Toggle";
 import { saving } from "../../ui/toastStore";
+import { deleteNote } from "../../ui/undoDelete";
 import "./memory.css";
 
 const KINDS = ["person", "project", "topic", "journal"] as const;
@@ -113,9 +113,6 @@ export function NotePage({ id }: { id: number }) {
       }),
     [],
   );
-  const del = useNoteDelete({
-    changed: () => (d?.note.deleted_ms === null ? go("#/memory") : load()),
-  });
   const now = Date.now();
   const back = { label: t("memory.note.back"), href: "#/memory" };
   const trouble =
@@ -159,7 +156,11 @@ export function NotePage({ id }: { id: number }) {
               icon: Trash2,
               label: t("memory.delete"),
               danger: true,
-              onSelect: () => del.ask({ id, title: note.title }),
+              onSelect: () =>
+                void deleteNote(note, {
+                  gone: () => go("#/memory"),
+                  back: () => go(`#/memory/${id}`),
+                }),
             },
           ]}
         />
@@ -253,7 +254,6 @@ export function NotePage({ id }: { id: number }) {
         </Section>
       ) : null}
       <Versions versions={d.versions} now={now} />
-      {del.dialog}
     </Page>
   );
 }

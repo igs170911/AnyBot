@@ -165,28 +165,22 @@ describe("ThreadMenu", () => {
     expect(api.called("PUT /threads/:id")[0].body).toEqual({ archived: true });
   });
 
-  it("delete asks, can be cancelled, and deletes on confirm", async () => {
+  it("delete goes at once, and 復原 opens the conversation again", async () => {
     const api = fakeApi({
       "GET /threads/:id": thread(5, 1, { title: "Doomed" }),
       "DELETE /threads/:id": { ok: true },
+      "POST /threads/:id/restore": thread(5, 1),
     });
     render(<ThreadMenu threadId={5} />);
     fireEvent.click(await opts());
     item("threads.deleteBtn");
-    expect(
-      screen.getByText(t("threads.delete.title", { title: "Doomed" })),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("threads.cancel") }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.item.options") }),
-    );
-    item("threads.deleteBtn");
-    fireEvent.click(within_dialog());
     await waitFor(() =>
       expect(api.called("DELETE /threads/:id")).toHaveLength(1),
     );
     await waitFor(() => expect(window.location.hash).toBe("#/chat/1"));
+    currentToasts()[0]?.undo?.();
+    await waitFor(() => expect(window.location.hash).toBe("#/chat/1/5"));
+    expect(api.called("POST /threads/:id/restore")).toHaveLength(1);
   });
 
   it("a failing save shows the error and keeps the dialog", async () => {
@@ -221,13 +215,6 @@ describe("ThreadMenu", () => {
     await act(async () => {});
   });
 });
-
-function within_dialog(): HTMLElement {
-  const d = screen.getByRole("dialog");
-  return Array.from(d.querySelectorAll("button")).find(
-    (b) => b.textContent === t("threads.deleteBtn"),
-  ) as HTMLElement;
-}
 
 function Drawer() {
   return <i data-testid="drawer">{useThreadFilesOpen() ? "open" : "closed"}</i>;

@@ -71,9 +71,6 @@ export const skills = {
     uses: "用過的紀錄",
     noUses: "還沒有人用過",
     delete: "刪除",
-    deleteAsk: "刪除 {name}？",
-    deleteBody: "會放進最近刪除，30 天內可以復原。",
-    deleted: "已刪除 {name}",
     export: "匯出 zip",
   },
   note: {

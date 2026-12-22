@@ -71,9 +71,6 @@ export const skills = {
     uses: "Where it was used",
     noUses: "Nobody used it yet",
     delete: "Delete",
-    deleteAsk: "Delete {name}?",
-    deleteBody: "It goes to Recently deleted and can be restored for 30 days.",
-    deleted: "Deleted {name}",
     export: "Export zip",
   },
   note: {

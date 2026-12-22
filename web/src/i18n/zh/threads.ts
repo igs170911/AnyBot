@@ -47,11 +47,6 @@ export const threads = {
     scheduledCount: "排程的對話（{count}）",
     archivedCount: "已封存（{count}）",
   },
-  delete: {
-    label: "刪除對話",
-    title: "刪除「{title}」？",
-    body: "刪除後就看不到、搜尋不到這個對話了。",
-  },
   cancel: "取消",
   status: {
     running: "進行中",

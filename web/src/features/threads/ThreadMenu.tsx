@@ -11,11 +11,10 @@ import { Dialog } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { TextField } from "../../ui/TextField";
 import { reasonOf, toast } from "../../ui/toastStore";
+import { deleteThread } from "../../ui/undoDelete";
 import { ThreadPop } from "./ThreadItem";
 import { titleOf } from "./threadState";
 import "./threads.css";
-
-type Asking = "rename" | "delete" | null;
 
 /** The "..." menu in the chat header: the same actions as the conversation list. */
 export function ThreadMenu({ threadId }: { threadId: number }) {
@@ -28,7 +27,7 @@ function MenuOf({ threadId }: { threadId: number }) {
   const [th, setTh] = useState<ChatThread | null>(null);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const [asking, setAsking] = useState<Asking>(null);
+  const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
 
@@ -74,24 +73,15 @@ function MenuOf({ threadId }: { threadId: number }) {
     // the person may have gone to another conversation while this was sent
     if (here.current) go(`#/chat/${th.bot_id}`);
   };
-  const attempt = async (f: () => Promise<unknown>) => {
+  const submit = async () => {
     setProblem("");
     try {
-      await f();
-      setAsking(null);
+      await api.updateThread(th.id, { title: draft });
+      setRenaming(false);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : t("threads.failed"));
     }
   };
-  const submit = () =>
-    void attempt(async () => {
-      if (asking === "rename") {
-        await api.updateThread(th.id, { title: draft });
-      } else {
-        await api.deleteThread(th.id);
-        leave();
-      }
-    });
   const archive = async () => {
     try {
       await api.updateThread(th.id, { archived: true });
@@ -103,11 +93,15 @@ function MenuOf({ threadId }: { threadId: number }) {
   const actions = {
     rename: () => {
       setDraft(th.title_custom ?? th.title);
-      setAsking("rename");
+      setRenaming(true);
     },
     archive,
     restore: () => {},
-    remove: () => setAsking("delete"),
+    remove: () =>
+      void deleteThread(
+        { id: th.id, title: titleOf(th) },
+        { gone: leave, back: () => go(`#/chat/${th.bot_id}/${th.id}`) },
+      ),
   };
   return (
     <div className="thread-menu" ref={wrap}>
@@ -128,41 +122,29 @@ function MenuOf({ threadId }: { threadId: number }) {
           close={() => setOpen(false)}
         />
       ) : null}
-      {asking ? (
+      {renaming ? (
         <Dialog
-          title={
-            asking === "rename"
-              ? t("threads.menu.rename")
-              : t("threads.delete.title", { title: titleOf(th) })
-          }
+          title={t("threads.menu.rename")}
           label={t("threads.menu.chat")}
-          onClose={() => setAsking(null)}
+          onClose={() => setRenaming(false)}
           confirm={{
-            label:
-              asking === "rename"
-                ? t("threads.menu.ok")
-                : t("threads.deleteBtn"),
-            variant: asking === "rename" ? "primary" : "danger",
-            onClick: submit,
+            label: t("threads.menu.ok"),
+            onClick: () => void submit(),
           }}
         >
-          {asking === "rename" ? (
-            <TextField
-              aria-label={t("threads.item.name")}
-              value={draft}
-              maxLength={40}
-              ref={(el) => el?.focus()}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (isEnter(e)) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-            />
-          ) : (
-            <p className="sub">{t("threads.delete.body")}</p>
-          )}
+          <TextField
+            aria-label={t("threads.item.name")}
+            value={draft}
+            maxLength={40}
+            ref={(el) => el?.focus()}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (isEnter(e)) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
           {problem ? <p className="error">{problem}</p> : null}
         </Dialog>
       ) : null}

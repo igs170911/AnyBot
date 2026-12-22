@@ -16,7 +16,6 @@ import { startThread, useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
 import "./threads.css";
 import { composing, isEnter } from "../../lib/ime";
-import { Dialog } from "../../ui/Dialog";
 import { RowButton } from "../../ui/RowButton";
 import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
@@ -233,20 +232,6 @@ export function SwitcherPanel({
         <Settings size={16} />
         {t("threads.panel.botSettings")}
       </RowButton>
-      {acts.confirm ? (
-        <Dialog
-          title={t("threads.delete.title", { title: titleOf(acts.confirm) })}
-          label={t("threads.delete.label")}
-          onClose={() => acts.setConfirm(null)}
-          confirm={{
-            label: t("threads.deleteBtn"),
-            variant: "danger",
-            onClick: acts.removeConfirmed,
-          }}
-        >
-          <p className="sub">{t("threads.delete.body")}</p>
-        </Dialog>
-      ) : null}
     </div>
   );
 }

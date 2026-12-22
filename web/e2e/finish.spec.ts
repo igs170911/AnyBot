@@ -42,14 +42,10 @@ test("add_service_dialog_and_delete_with_undo", async ({ page, context }) => {
   await addService(page, "Doomed svc");
   await page.reload();
   const row = page.locator(".ui-list-row", { hasText: "Doomed svc" });
-  await row.locator(".ui-list-text").click();
   await row.getByRole("button", { name: "更多" }).click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
-  const ask = page.getByRole("dialog", { name: "刪除" });
-  await expect(ask).toBeVisible();
-  await page.screenshot({ path: `${SCREENS}/finish-delete-service-1440.png` });
-  await ask.getByRole("button", { name: "刪除" }).click();
   await expect(row).toHaveCount(0);
+  await page.screenshot({ path: `${SCREENS}/finish-delete-service-1440.png` });
   await page.getByRole("button", { name: "復原" }).click();
   await expect(
     page.locator(".ui-list-row", { hasText: "Doomed svc" }),

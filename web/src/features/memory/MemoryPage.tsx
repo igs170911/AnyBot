@@ -31,7 +31,6 @@ import { FilterBar } from "../../ui/FilterBar";
 import { IconButton } from "../../ui/IconButton";
 import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
-import { useNoteDelete } from "../../ui/noteDelete";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { SearchField } from "../../ui/SearchField";
@@ -41,6 +40,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
+import { deleteNote } from "../../ui/undoDelete";
 import { EmbedSection } from "./EmbedSection";
 import { MemoryFilters } from "./MemoryFilters";
 import { Probe } from "./Probe";
@@ -77,7 +77,6 @@ function NoteRow({
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const del = useNoteDelete({ changed });
   const gone = note.deleted_ms !== null;
   const items = gone
     ? [
@@ -101,7 +100,8 @@ function NoteRow({
           icon: Trash2,
           label: t("memory.delete"),
           danger: true,
-          onSelect: () => del.ask({ id: note.id, title: note.title }),
+          onSelect: () =>
+            void deleteNote(note, { gone: changed, back: changed }),
         },
       ];
   return (
@@ -135,7 +135,6 @@ function NoteRow({
           />
         }
       />
-      {del.dialog}
       {editing ? (
         <NoteEditDialog
           id={note.id}

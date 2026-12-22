@@ -11,11 +11,7 @@ export const bots = {
   delete: "刪除",
   cancel: "取消",
   instructions: "指示",
-  deleteAsk: "刪除 {name}？",
-  deleteBody:
-    "它的 {n} 段對話會一起刪除，正在跑的會先停掉。刪掉後可以在管理 › Bot 還原。",
   notFound: "找不到這個 Bot",
-  deleteFailed: "刪不掉",
   loadFailed: "讀不到 Bot 清單",
   restoreFailed: "復原不了",
   newBot: "新 Bot",

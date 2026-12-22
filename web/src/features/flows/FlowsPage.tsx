@@ -10,11 +10,12 @@ import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
 import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
+import { deleteFlow } from "../../ui/undoDelete";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { Canvas } from "./Canvas";
 import { ChatBeside, type ChatSlot, openChatBeside } from "./ChatBeside";
 import { FlowActions } from "./FlowActions";
-import { DeleteDialog, RenameDialog } from "./FlowDialogs";
+import { RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
 import { FlowsFrame } from "./FlowsFrame";
 import { FlowsOverview } from "./FlowsOverview";
@@ -31,7 +32,7 @@ import "./flows.css";
 export const flowHref = (id?: number) =>
   id ? `#/automation/${id}` : "#/automation";
 
-type Asking = "rename" | "delete" | "versions" | "runs" | null;
+type Asking = "rename" | "versions" | "runs" | null;
 
 /**
  * 自動化 › 工作流 (wiki 18): overview management page at `#/automation`
@@ -70,27 +71,18 @@ export function FlowsPage({
       graph ?? f.graph,
     );
 
-  const remove = (f: Flow) => {
-    setAsking(null);
-    flowsApi
-      .deleteFlow(f.id)
-      .then(() => {
-        go(flowHref());
-        toast.undoable(t("flows.deleted", { name: f.name }), () => {
-          flowsApi
-            .restoreFlow(f.id)
-            .then(() => go(flowHref(f.id)))
-            .catch(() => toast.failed(t("flows.restoreFailed")));
-        });
-      })
-      .catch(() => toast.failed(t("flows.deleteFailed")));
-  };
+  const remove = (f: Flow) =>
+    void deleteFlow(f, {
+      gone: () => go(flowHref()),
+      back: () => go(flowHref(f.id)),
+    });
 
   const act = (a: MenuAction) => {
     const f = doc.flow;
     if (a === "new") return void make(t("flows.untitled"));
     if (!f) return;
     if (a === "copy") return copyFlow(f, doc.graph ?? f.graph);
+    if (a === "delete") return remove(f);
     setAsking(a);
   };
 
@@ -214,13 +206,6 @@ export function FlowsPage({
           graph={doc.graph}
           bots={bots}
           close={() => setAsking(null)}
-        />
-      ) : null}
-      {asking === "delete" && doc.flow ? (
-        <DeleteDialog
-          name={doc.flow.name}
-          close={() => setAsking(null)}
-          confirm={() => doc.flow && remove(doc.flow)}
         />
       ) : null}
     </Page>

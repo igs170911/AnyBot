@@ -73,16 +73,6 @@ export function graphOf(f: Form): Graph {
   };
 }
 
-/** Number of non-trigger steps in a workflow graph. */
-export function stepCount(g: Graph): number {
-  return g.nodes.filter((n) => n.type !== "trigger").length;
-}
-
-/** Whether a schedule is backed by a multi-step workflow (more than trigger + 1 step). */
-export function isMultiStepSchedule(g: Graph): boolean {
-  return stepCount(g) > 1 || g.nodes.length > 2;
-}
-
 /** Whether a workflow has a Bot card, so 「誰」 and 「做什麼」 have a place to go. */
 export function hasBotCard(g: Graph): boolean {
   return g.nodes.some((n) => n.type === "bot");

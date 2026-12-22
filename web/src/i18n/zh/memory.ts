@@ -6,10 +6,6 @@ export const memory = {
   save: "儲存",
   open: "打開記憶頁",
   editTitle: "編輯「{title}」",
-  deleteAsk: "刪除「{title}」？",
-  deleteBody: "30 天內可以在「最近刪除」還原。",
-  deleted: "已刪除「{title}」",
-  restoreFailed: "沒有還原：已經有同名的筆記",
   why: {
     place: "第 {n} 名",
     text: "字詞排第 {n}",

@@ -212,9 +212,6 @@ test("export_download_delete_and_recently_deleted", async ({
 
   await more.click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
-  const ask = page.getByRole("dialog", { name: "刪除" });
-  await page.screenshot({ path: `${SCREENS}/skills-delete.png` });
-  await ask.getByRole("button", { name: "刪除" }).click();
   await expect(page).toHaveURL(/#\/manage\/skills$/);
   await expect(page.getByText("最近刪除")).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/skills-deleted.png` });

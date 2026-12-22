@@ -224,7 +224,7 @@ describe("SchedulePage", () => {
       expect(api.called("DELETE /flows/:id")).toHaveLength(1),
     );
     const toastItem = currentToasts()[0];
-    expect(toastItem?.text).toContain("已刪除排程");
+    expect(toastItem?.text).toBe("已刪除「brief」");
     expect(toastItem?.undo).toBeTypeOf("function");
     await act(async () => {
       toastItem?.undo?.();
@@ -234,7 +234,7 @@ describe("SchedulePage", () => {
     );
   });
 
-  it("asks confirmation before deleting a multi-step scheduled workflow and supports slot right-click add", async () => {
+  it("deletes a multi-step scheduled workflow at once and supports slot right-click add", async () => {
     const api = fakeApi();
     api.on("GET /schedule", (_b: unknown, _p: unknown, url: URL) =>
       calendar(url),
@@ -292,13 +292,6 @@ describe("SchedulePage", () => {
     fireEvent.contextMenu(chip, { clientX: 200, clientY: 160 });
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "刪除排程" }));
-    });
-    expect(
-      await screen.findByRole("dialog", { name: "刪除「brief」？" }),
-    ).toBeTruthy();
-    expect(api.called("DELETE /flows/:id")).toHaveLength(0);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "刪除" }));
     });
     await waitFor(() =>
       expect(api.called("DELETE /flows/:id")).toHaveLength(1),

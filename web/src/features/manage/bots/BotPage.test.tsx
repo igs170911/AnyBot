@@ -138,19 +138,11 @@ describe("BotPage header", () => {
   });
 
   // FR-bot-13
-  it("delete_asks_with_the_thread_count_then_deletes_and_goes_back", async () => {
+  it("delete_goes_at_once_and_back_to_the_list", async () => {
     const api = setup({ "DELETE /bots/:id": { ok: true } });
     render(<BotsPage sub="1" />);
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
-    expect(screen.getByText(t("bots.deleteBody", { n: 3 }))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
-    expect(api.called("DELETE /bots/:id")).toHaveLength(0);
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
-    fireEvent.click(
-      screen.getAllByRole("button", { name: t("bots.delete") })[0],
-    );
     await waitFor(() => expect(api.called("DELETE /bots/:id")).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/manage/bot"));
   });

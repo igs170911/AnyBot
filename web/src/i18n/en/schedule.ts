@@ -87,16 +87,6 @@ export const schedule: Messages["schedule"] = {
     delete: "Delete schedule",
     addHere: "Add schedule here",
   },
-  deleteDialog: {
-    title: "Delete “{name}”?",
-    multiBody:
-      "This schedule belongs to a workflow with {n} steps. Deleting it moves the whole workflow to trash (undoable for 8 seconds).",
-    body: "Delete this schedule? You can undo for 8 seconds.",
-    confirm: "Delete",
-  },
-  deleted: "Deleted schedule “{name}”",
-  deleteFailed: "Couldn't delete the schedule",
-  restoreFailed: "Couldn't restore the schedule",
   form: {
     title: "New schedule",
     editTitle: "Edit schedule",

@@ -48,7 +48,7 @@ const steps = [
 
 describe("ScheduleStep", () => {
   // FR-sch-19: a schedule made in the chat shows as a card with 改 and 刪除
-  it("shows the schedule, 改 opens the canvas beside this chat, 刪除 asks first", async () => {
+  it("shows the schedule, 改 opens the canvas beside this chat, 刪除 deletes at once", async () => {
     window.location.hash = "#/chat/2/9";
     const api = fakeApi({
       "GET /flows/:id": flow,
@@ -60,9 +60,6 @@ describe("ScheduleStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "改" }));
     expect(window.location.hash).toBe("#/automation/3/chat/2/9");
     fireEvent.click(screen.getByRole("button", { name: "刪除" }));
-    expect(screen.getByText("刪除「晨報」？")).toBeTruthy();
-    const [, confirm] = screen.getAllByRole("button", { name: "刪除" });
-    fireEvent.click(confirm);
     await waitFor(() =>
       expect(api.called("DELETE /flows/:id")).toHaveLength(1),
     );

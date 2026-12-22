@@ -90,7 +90,7 @@ describe("SkillList", () => {
   });
 
   // FR-skill-21
-  it("delete_asks_first_and_the_recently_deleted_can_come_back", async () => {
+  it("delete_goes_at_once_and_the_recently_deleted_can_come_back", async () => {
     let gone = false;
     const api = fakeApi({
       "GET /skills": (_b: unknown, _p: unknown, url: URL) =>
@@ -115,10 +115,6 @@ describe("SkillList", () => {
     );
     fireEvent.click(
       screen.getByRole("menuitem", { name: t("skills.list.delete") }),
-    );
-    expect(api.called("DELETE /skills/:id")).toHaveLength(0);
-    fireEvent.click(
-      screen.getByRole("button", { name: t("skills.detail.delete") }),
     );
     await waitFor(() =>
       expect(api.called("DELETE /skills/:id")).toHaveLength(1),

@@ -4,7 +4,6 @@ import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
-import { useBotDelete } from "../../../ui/BotDelete";
 import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
@@ -15,6 +14,7 @@ import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { TextArea } from "../../../ui/TextArea";
 import { saving } from "../../../ui/toastStore";
+import { deleteBot } from "../../../ui/undoDelete";
 import { botPack } from "../../../ui/useBotPack";
 import { useEditable } from "../../../ui/useEditable";
 import { RulesPanel } from "../gate/RulesPanel";
@@ -104,10 +104,6 @@ export function BotPage({ who }: { who: string }) {
   const [bot, setBot] = useState<BotDetail | null>(null);
   const [error, setError] = useState("");
   const [face, setFace] = useState(false);
-  const del = useBotDelete({
-    deleted: () => go("#/manage/bot"),
-    restored: (id) => go(`#/manage/bot/${id}`),
-  });
   // putting a change back makes the values below read themselves again
   const [rev, setRev] = useState(0);
   const pack = botPack(() => {});
@@ -163,7 +159,12 @@ export function BotPage({ who }: { who: string }) {
             togglePin={() => save({ pinned: !bot.pinned })}
             copy={() => void pack.copy(bot)}
             exportFile={() => void pack.exportFile(bot)}
-            remove={() => del.ask(bot)}
+            remove={() =>
+              void deleteBot(bot, {
+                gone: () => go("#/manage/bot"),
+                back: () => go(`#/manage/bot/${bot.id}`),
+              })
+            }
           />
         )}
         {!isDefault && !bot && !error ? <Skeleton rows={4} /> : null}
@@ -204,7 +205,6 @@ export function BotPage({ who }: { who: string }) {
             }}
           />
         )}
-        {del.dialog}
       </div>
     </Page>
   );

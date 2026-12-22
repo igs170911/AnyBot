@@ -8,9 +8,8 @@ import { flowChatHref } from "../../lib/flowBeside";
 import { go, useRoute } from "../../lib/router";
 import { repeatText, whenText } from "../../lib/scheduleRule";
 import { Button } from "../../ui/Button";
-import { Dialog } from "../../ui/Dialog";
 import { ListRow } from "../../ui/ListRow";
-import { toast } from "../../ui/toastStore";
+import { deleteFlow } from "../../ui/undoDelete";
 
 /** The time rule of a workflow's trigger, when it runs on a schedule. */
 function ruleOf(f: Flow) {
@@ -21,7 +20,7 @@ function ruleOf(f: Flow) {
 /**
  * A schedule a Bot made with the workflow tool, as a card in its answer (wiki 17 FR-sch-19): the
  * name, how it repeats and when it runs next; 改 opens the canvas with this chat beside it, 刪除
- * asks first and can be undone. It follows the workflow as it changes.
+ * can be undone. It follows the workflow as it changes.
  */
 export function ScheduleStep({
   flowId,
@@ -33,7 +32,6 @@ export function ScheduleStep({
   const t = useT();
   const route = useRoute();
   const [flow, setFlow] = useState<Flow | null | undefined>(undefined);
-  const [asking, setAsking] = useState(false);
   const load = useCallback(() => {
     flowsApi
       .flow(flowId)
@@ -61,20 +59,6 @@ export function ScheduleStep({
         ? flowChatHref(flow.id, bot, threadId)
         : `#/automation/${flow.id}`,
     );
-  const remove = () => {
-    setAsking(false);
-    flowsApi
-      .deleteFlow(flow.id)
-      .then(() =>
-        toast.undoable(t("flows.deleted", { name: flow.name }), () => {
-          flowsApi
-            .restoreFlow(flow.id)
-            .then(load)
-            .catch(() => toast.failed(t("flows.restoreFailed")));
-        }),
-      )
-      .catch(() => toast.failed(t("flows.deleteFailed")));
-  };
   const next = flow.schedule?.next_ms;
   return (
     <section
@@ -96,25 +80,16 @@ export function ScheduleStep({
             <Button size="sm" onClick={edit}>
               {t("chat.sched.edit")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void deleteFlow(flow, { back: load })}
+            >
               {t("chat.sched.remove")}
             </Button>
           </>
         }
       />
-      {asking ? (
-        <Dialog
-          title={t("flows.deleteAsk", { name: flow.name })}
-          onClose={() => setAsking(false)}
-          confirm={{
-            label: t("flows.remove"),
-            variant: "danger",
-            onClick: remove,
-          }}
-        >
-          <p className="sub">{t("flows.deleteBody")}</p>
-        </Dialog>
-      ) : null}
     </section>
   );
 }

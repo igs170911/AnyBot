@@ -214,11 +214,9 @@ test("rename_and_delete", async ({ page, context }) => {
     await edit.press("Enter");
     await expect(rows(page).nth(1)).toContainText("我的專案");
     await menu(page, 1, "刪除");
-    await page
-      .getByRole("dialog", { name: "刪除對話" })
-      .getByRole("button", { name: "刪除" })
-      .click();
     await expect(rows(page)).toHaveCount(1);
+    await page.getByRole("button", { name: "復原" }).click();
+    await expect(rows(page)).toHaveCount(2);
   } finally {
   }
 });

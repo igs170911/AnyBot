@@ -94,7 +94,7 @@ describe("MemoryUsed", () => {
   });
 
   // FR-mem-29
-  it("deletes_a_note_after_asking", async () => {
+  it("deletes_a_note_at_once", async () => {
     const remove = vi
       .spyOn(memoryApi, "remove")
       .mockResolvedValue({ ok: true });
@@ -103,7 +103,6 @@ describe("MemoryUsed", () => {
     fireEvent.click(screen.getByText("用了 1 段記憶"));
     fireEvent.click(screen.getByLabelText("更多"));
     fireEvent.click(screen.getByText("刪除"));
-    fireEvent.click(screen.getAllByText("刪除").at(-1) as HTMLElement);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledWith(7));
     await vi.waitFor(() => expect(screen.queryByLabelText("編輯")).toBeNull());
   });
