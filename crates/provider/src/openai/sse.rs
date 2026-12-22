@@ -1,7 +1,5 @@
 //! Reading an OpenAI-style event stream: chunks into events.
 
-use std::collections::BTreeMap;
-
 use serde_json::Value;
 
 use crate::error::{ErrorKind, ProviderError};
@@ -18,6 +16,8 @@ pub enum Step {
 
 #[derive(Debug, Default)]
 struct PartialCall {
+    /// The place the service gave it; 0 when it gave none.
+    index: u64,
     id: String,
     name: String,
     args: String,
@@ -26,7 +26,8 @@ struct PartialCall {
 /// Turns chunk payloads into events and remembers what is still open.
 #[derive(Debug, Default)]
 pub struct Parser {
-    calls: BTreeMap<u64, PartialCall>,
+    /// In the order they began.
+    calls: Vec<PartialCall>,
     finish: Option<DoneReason>,
     usage: Option<Usage>,
 }
@@ -105,10 +106,7 @@ impl Parser {
             out.push(Event::TextDelta { text: t.to_owned() });
         }
         for call in delta["tool_calls"].as_array().into_iter().flatten() {
-            let slot = self.calls.entry(count(&call["index"])).or_default();
-            if let Some(id) = call["id"].as_str() {
-                id.clone_into(&mut slot.id);
-            }
+            let slot = self.slot(call);
             let f = &call["function"];
             if let Some(n) = f["name"].as_str() {
                 slot.name.push_str(n);
@@ -128,8 +126,45 @@ impl Parser {
         }
     }
 
+    /// The call that a piece belongs to. Not every service counts its calls in `index`: some give every one the
+    /// same number or none, and then it is a new id that begins the next call (INV-provider-3). Some give each
+    /// piece of one call another id, so where there is a number only an id that comes with a name begins one.
+    fn slot(&mut self, call: &Value) -> &mut PartialCall {
+        let id = call["id"].as_str().unwrap_or("");
+        let named = call["function"]["name"]
+            .as_str()
+            .is_some_and(|n| !n.is_empty());
+        let numbered = call["index"].is_u64();
+        let index = count(&call["index"]);
+        let mine = |c: &PartialCall| !numbered || c.index == index;
+        let same_id = self
+            .calls
+            .iter()
+            .rposition(|c| !id.is_empty() && mine(c) && c.id == id);
+        let goes_on = |c: &PartialCall| {
+            id.is_empty() || c.id.is_empty() || (numbered && !(named && !c.name.is_empty()))
+        };
+        let at = same_id
+            .or_else(|| self.calls.iter().rposition(mine))
+            .filter(|at| same_id.is_some() || self.calls.get(*at).is_some_and(goes_on))
+            .unwrap_or_else(|| {
+                self.calls.push(PartialCall {
+                    index,
+                    ..PartialCall::default()
+                });
+                self.calls.len() - 1
+            });
+        let slot = &mut self.calls[at];
+        if slot.id.is_empty() {
+            id.clone_into(&mut slot.id);
+        }
+        slot
+    }
+
     fn flush_calls(&mut self, out: &mut Vec<Event>) {
-        for (_, c) in std::mem::take(&mut self.calls) {
+        let mut calls = std::mem::take(&mut self.calls);
+        calls.sort_by_key(|c| c.index);
+        for c in calls {
             let args_json = if c.args.is_empty() {
                 "{}".to_owned()
             } else {
