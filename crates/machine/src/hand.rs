@@ -255,7 +255,7 @@ impl Hand {
         let mut running: JoinSet<()> = JoinSet::new();
         // the pictures of the screen and the tabs, while the host says someone watches
         let mut watching = crate::live::Watching::default();
-        let mut inputs = crate::live::Inputs::default();
+        let mut inputs = crate::inputs::Inputs::default();
         let media = link.media_tx.clone();
         let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward_from(
