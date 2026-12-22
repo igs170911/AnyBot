@@ -1,16 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
+import { newBotByHand } from "./newBot";
 
 type Bot = { id: number; name: string; face: Record<string, unknown> };
 
-async function newBot(page: Page, name: string) {
-  await page.goto("/#/manage/bot");
-  await page.getByRole("button", { name: "新 Bot" }).click();
-  await page.getByRole("button", { name: "空白" }).click();
-  await page.getByLabel("名字", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "建立" }).click();
-  await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
-}
+const newBot = (page: Page, name: string) => newBotByHand(page, "空白", name);
 
 const editor = (page: Page) => page.getByRole("dialog", { name: "捏臉" });
 

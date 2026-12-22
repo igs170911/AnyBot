@@ -1,9 +1,4 @@
-import {
-  FolderOpen,
-  LayoutTemplate,
-  MonitorPlay,
-  SquarePen,
-} from "lucide-react";
+import { LayoutTemplate, MonitorPlay, SquarePen } from "lucide-react";
 import {
   type ComponentType,
   lazy,
@@ -25,6 +20,7 @@ import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { PageDrawer } from "./features/pages/PageDrawer";
 import { Palette } from "./features/palette/Palette";
 import { SetupFlow } from "./features/setup/SetupFlow";
+import { NewDialog } from "./features/shell/NewDialog";
 import { OfflineScreen } from "./features/shell/OfflineScreen";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
@@ -37,7 +33,6 @@ import { type AuthState, api } from "./lib/api";
 import { openLive } from "./lib/liveStore";
 import { openPageDrawer } from "./lib/pageDrawerStore";
 import { go, useRoute } from "./lib/router";
-import { openThreadFiles } from "./lib/threadFilesStore";
 import { IconButton } from "./ui/IconButton";
 import { useSideWidths } from "./ui/sideWidth";
 import { ToastHost } from "./ui/Toast";
@@ -187,27 +182,21 @@ function AppBody() {
                     label={t("threads.panel.new")}
                     onClick={() => void startThread(bot.id).catch(() => {})}
                   />
-                  <IconButton
-                    icon={LayoutTemplate}
-                    label={t("pages.openDrawer")}
-                    onClick={() => openPageDrawer(bot.id)}
-                  />
                   {thread === undefined ? null : (
-                    <>
-                      <IconButton
-                        icon={FolderOpen}
-                        label={t("threads.item.files")}
-                        onClick={openThreadFiles}
-                      />
-                      <IconButton
-                        icon={MonitorPlay}
-                        label={t("threads.live.open")}
-                        onClick={openLive}
-                      />
-                    </>
+                    <IconButton
+                      icon={MonitorPlay}
+                      label={t("threads.live.open")}
+                      onClick={openLive}
+                    />
                   )}
                   <BotDrawerButton />
-                  {thread === undefined ? null : (
+                  {thread === undefined ? (
+                    <IconButton
+                      icon={LayoutTemplate}
+                      label={t("pages.openDrawer")}
+                      onClick={() => openPageDrawer(bot.id)}
+                    />
+                  ) : (
                     <ThreadMenu threadId={thread} />
                   )}
                 </>
@@ -267,7 +256,13 @@ function AppBody() {
           if (view === "schedule") return <SchedulePage bots={bots} />;
           return null;
         }}
-        manage={(item, sub) => <ManageShell item={item} sub={sub} />}
+        manage={(item, sub) => (
+          <ManageShell
+            item={item}
+            sub={sub}
+            newBot={(p) => <NewDialog start="bot" {...p} />}
+          />
+        )}
       />
     </>
   );

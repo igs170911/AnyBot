@@ -20,9 +20,6 @@ export const bots: Messages["bots"] = {
   deleted: "Deleted {name}",
   daysLeft: "{n} days until it is removed for good",
   restore: "Restore",
-  templatesFailed: "Could not load the templates",
-  createFailed: "Could not create it",
-  create: "Create",
   groupMembers: "Group members",
   groupHint:
     "Checked Bots answer in turn, in the order below; drag to change the order.",

@@ -293,10 +293,26 @@ button {
     min-height: 0;
   }
 
+  /* one row that slides sideways; the page's own title says where you are */
+  .manage .rail h2 {
+    display: none;
+  }
+
   .manage .entries {
     display: flex;
-    flex-wrap: wrap;
+    overflow-x: auto;
+    scrollbar-width: none;
     gap: calc(var(--s1) / 2);
+    margin: 0 calc(-1 * var(--s3));
+    padding: 0 var(--s3);
+  }
+
+  .manage .entries li {
+    flex: none;
+  }
+
+  .manage .entries svg {
+    display: none;
   }
 }
 

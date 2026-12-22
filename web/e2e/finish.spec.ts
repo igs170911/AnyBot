@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
+import { newBotByHand } from "./newBot";
 
 const sizes = [
   ["1440", { width: 1440, height: 900 }],
@@ -73,12 +74,7 @@ for (const [tag, size] of sizes) {
     test.setTimeout(90_000);
     await login(context);
     await page.setViewportSize(size);
-    await page.goto("/#/manage/bot");
-    await page.getByRole("button", { name: "新 Bot" }).click();
-    await page.getByRole("button", { name: "空白" }).click();
-    await page.getByLabel("名字", { exact: true }).fill(`Face${tag}`);
-    await page.getByRole("button", { name: "建立" }).click();
-    await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
+    await newBotByHand(page, "空白", `Face${tag}`);
     await page.getByRole("button", { name: "捏臉" }).click();
     const editor = page.getByRole("dialog", { name: "捏臉" });
     await expect(editor).toBeVisible();

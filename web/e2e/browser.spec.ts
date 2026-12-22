@@ -191,11 +191,12 @@ test("the drawer opened from the status line shows the tab's picture and stops w
     await page.waitForTimeout(1000);
   }
   await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
-  // the way in is the conversation's own ⋯ menu
-  const head = page.locator(".top").getByRole("button", { name: "對話選項" });
-  await head.click();
-  await page.screenshot({ path: `${SCREENS}/live-menu-1440.png` });
-  await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
+  // the way in is the header's own button
+
+  await page
+    .locator(".top")
+    .getByRole("button", { name: "Bot 的畫面" })
+    .click();
   const drawer = page.locator(".ui-drawer");
   await expect(drawer).toContainText("Bot 的瀏覽器");
   await expect(

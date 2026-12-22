@@ -1,21 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
-
-async function newBot(page: Page, template: string, name: string) {
-  await page.goto("/#/manage/bot");
-  await page.getByRole("button", { name: "新 Bot" }).click();
-  await page.getByRole("button", { name: template }).click();
-  await page.getByLabel("名字", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "建立" }).click();
-  await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
-  await expect(page.getByLabel("名字", { exact: true })).toHaveValue(name);
-}
+import { newBotByHand } from "./newBot";
 
 // FR-bot-5
 test("create_bot_from_template", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await newBot(page, "研究助理", "小研");
+  await newBotByHand(page, "研究助理", "小研");
   await expect(page.getByLabel("指示")).not.toBeEmpty();
   await expect(
     page.getByRole("switch", { name: "檔案與指令", exact: true }),
@@ -37,11 +28,11 @@ test("create_bot_from_template", async ({ page, context }) => {
   await page.goto("/#/manage/bot");
   await page.getByRole("button", { name: "新 Bot" }).click();
   await page.getByLabel("名字", { exact: true }).fill("小研");
-  await page.getByRole("button", { name: "建立" }).click();
   await expect(page.getByText("已經有叫 小研 的 Bot")).toBeVisible();
+  await expect(page.getByRole("button", { name: "開始聊天" })).toBeDisabled();
   await page.getByRole("button", { name: "取消" }).click();
 
-  await newBot(page, "客服助理", "小客");
+  await newBotByHand(page, "客服助理", "小客");
   await page.goto("/#/manage/bot");
   await expect(page.getByRole("link", { name: "小研" })).toBeVisible();
   await expect(page.getByRole("link", { name: "小客" })).toBeVisible();
@@ -58,7 +49,7 @@ test("create_bot_from_template", async ({ page, context }) => {
 test("face_reroll_changes_face", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await newBot(page, "空白", "捏臉測試");
+  await newBotByHand(page, "空白", "捏臉測試");
   await page.getByRole("button", { name: "捏臉" }).click();
   const preview = page.getByTestId("face-preview");
   const before = await preview.getAttribute("data-face");
@@ -80,7 +71,7 @@ test("face_reroll_changes_face", async ({ page, context }) => {
 test("bot_setting_override_and_reset", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await newBot(page, "空白", "設定測試");
+  await newBotByHand(page, "空白", "設定測試");
   const advanced = page.getByRole("button", { name: /進階/ });
   await advanced.click();
   const steps = page.getByLabel("步數上限", { exact: true });

@@ -69,9 +69,11 @@ export async function openShopDrawer(
   await page.getByLabel("訊息").fill("打開商店");
   await page.getByLabel("訊息").press("Enter");
   await allowAsked(page);
-  const head = page.locator(".top").getByRole("button", { name: "對話選項" });
-  await head.click();
-  await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
+
+  await page
+    .locator(".top")
+    .getByRole("button", { name: "Bot 的畫面" })
+    .click();
   const drawer = page.locator(".ui-drawer");
   await expect(
     drawer.getByRole("img", { name: /瀏覽器現在的畫面/ }),
