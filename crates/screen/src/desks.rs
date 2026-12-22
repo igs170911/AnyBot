@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
-use anybot_tools::{BoxFuture, Note, PermitCheck, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, PermitCheck, Tool, ToolContext, ToolOutput, Wraps};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
@@ -222,35 +222,11 @@ struct DeskRouted {
     check: Arc<dyn PermitCheck>,
 }
 
-impl Tool for DeskRouted {
-    fn name(&self) -> &str {
-        self.inner.name()
+impl Wraps for DeskRouted {
+    fn inner(&self) -> &dyn Tool {
+        self.inner.as_ref()
     }
-    fn description(&self) -> &str {
-        self.inner.description()
-    }
-    fn notes(&self) -> &[Note] {
-        self.inner.notes()
-    }
-    fn schema(&self) -> Value {
-        self.inner.schema()
-    }
-    fn category(&self) -> Option<&str> {
-        self.inner.category()
-    }
-    fn kind(&self) -> Option<&'static str> {
-        self.inner.kind()
-    }
-    fn ready(&self) -> bool {
-        self.inner.ready()
-    }
-    fn one_at_a_time(&self) -> bool {
-        self.inner.one_at_a_time()
-    }
-    fn items_field(&self, args: &Value) -> Option<&'static str> {
-        self.inner.items_field(args)
-    }
-    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+    fn run_wrapped(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let holder = args.get("desk").and_then(Value::as_str).map(str::to_owned);
             let routed = self

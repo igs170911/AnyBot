@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::{BoxFuture, Tool, ToolContext, ToolOutput};
+use crate::{BoxFuture, Tool, ToolContext, ToolOutput, Wraps};
 
 #[cfg(test)]
 mod tests;
@@ -65,35 +65,11 @@ struct Guarded {
     check: Arc<dyn PermitCheck>,
 }
 
-impl Tool for Guarded {
-    fn name(&self) -> &str {
-        self.tool.name()
+impl Wraps for Guarded {
+    fn inner(&self) -> &dyn Tool {
+        self.tool.as_ref()
     }
-    fn description(&self) -> &str {
-        self.tool.description()
-    }
-    fn notes(&self) -> &[crate::Note] {
-        self.tool.notes()
-    }
-    fn schema(&self) -> Value {
-        self.tool.schema()
-    }
-    fn category(&self) -> Option<&str> {
-        self.tool.category()
-    }
-    fn kind(&self) -> Option<&'static str> {
-        self.tool.kind()
-    }
-    fn ready(&self) -> bool {
-        self.tool.ready()
-    }
-    fn one_at_a_time(&self) -> bool {
-        self.tool.one_at_a_time()
-    }
-    fn items_field(&self, args: &Value) -> Option<&'static str> {
-        self.tool.items_field(args)
-    }
-    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+    fn run_wrapped(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         if let Err(why) = self.check.verify(self.tool.name(), &args, &ctx) {
             let text = crate::words::refused_permit(&why);
             return Box::pin(async move { ToolOutput::error(text) });
