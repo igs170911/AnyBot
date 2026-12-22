@@ -3,12 +3,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Infinite<T> = {
   items: T[];
+  /** The first or the next page is on its way (a reload of shown items is not told). */
   loading: boolean;
   done: boolean;
   failed: boolean;
   /** Put on an element after the list; reaching it loads the next page. */
   sentinel: (el: HTMLElement | null) => void;
+  /** Read what is shown again; it stays on screen until the new answer is there. */
   reload: () => void;
+};
+
+/** What one `key` has loaded so far. */
+type Run<C> = {
+  key: string;
+  /** False once another key took over: later answers are dropped. */
+  live: boolean;
+  busy: boolean;
+  /** Asked to reload while busy: once more afterwards. */
+  again: boolean;
+  failed: boolean;
+  pages: number;
+  next: C | null;
 };
 
 /**
@@ -20,67 +35,97 @@ export function useInfinite<T, C>(
   fetchPage: (cursor: C | null) => Promise<{ items: T[]; next: C | null }>,
 ): Infinite<T> {
   const [items, setItems] = useState<T[]>([]);
-  const [cursor, setCursor] = useState<C | null>(null);
   const [done, setDone] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [work, setWork] = useState<"load" | "reload" | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tick, setTick] = useState(0);
   const [end, setEnd] = useState<HTMLElement | null>(null);
-  // answers that belong to an older key are dropped
-  const epoch = useRef("");
-  const busy = useRef(false);
+  const run = useRef<Run<C> | null>(null);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
 
-  const load = useCallback(async (from: C | null, mine: string) => {
-    if (busy.current) return;
-    busy.current = true;
-    setLoading(true);
-    try {
-      const page = await fetchRef.current(from);
-      if (mine !== epoch.current) return;
-      setItems((old) => (from === null ? page.items : [...old, ...page.items]));
-      setCursor(page.next);
-      setDone(page.next === null);
-      setFailed(false);
-    } catch {
-      if (mine === epoch.current) setFailed(true);
-    } finally {
-      busy.current = false;
-      if (mine === epoch.current) setLoading(false);
+  /** The next page, or (`all`) every page shown so far from the start. */
+  const load = useCallback(async (r: Run<C>, all: boolean) => {
+    if (r.busy) {
+      r.again ||= all;
+      return;
     }
+    r.busy = true;
+    let whole = all;
+    do {
+      r.again = false;
+      setWork(whole && r.pages > 0 && !r.failed ? "reload" : "load");
+      if (r.failed) setFailed(false);
+      try {
+        const got: T[] = [];
+        let cursor = whole ? null : r.next;
+        let pages = 0;
+        do {
+          const page = await fetchRef.current(cursor);
+          if (!r.live) return;
+          got.push(...page.items);
+          cursor = page.next;
+          pages++;
+        } while (whole && cursor !== null && pages < r.pages);
+        const fresh = whole;
+        r.next = cursor;
+        r.pages = fresh ? pages : r.pages + pages;
+        r.failed = false;
+        setItems((old) => (fresh ? got : [...old, ...got]));
+        setDone(cursor === null);
+      } catch {
+        if (!r.live) return;
+        r.failed = true;
+        setFailed(true);
+      }
+      whole = true;
+    } while (r.again);
+    r.busy = false;
+    setWork(null);
   }, []);
 
-  const signature = `${key}#${tick}`;
   useEffect(() => {
-    epoch.current = signature;
-    busy.current = false;
+    const r: Run<C> = {
+      key,
+      live: true,
+      busy: false,
+      again: false,
+      failed: false,
+      pages: 0,
+      next: null,
+    };
+    run.current = r;
     setItems([]);
-    setCursor(null);
     setDone(false);
     setFailed(false);
-    void load(null, signature);
-  }, [signature, load]);
+    void load(r, true);
+    return () => {
+      r.live = false;
+    };
+  }, [key, load]);
 
   // A new observer reports whether the end is in view right now, so a page
   // that did not fill the window asks for the next one by itself.
+  const idle = work === null;
   useEffect(() => {
-    if (!end || done || failed || loading || items.length === 0) return;
+    if (!end || done || failed || !idle || items.length === 0) return;
     const watch = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        void load(cursor, epoch.current);
-      }
+      if (run.current && entries.some((e) => e.isIntersecting))
+        void load(run.current, false);
     });
     watch.observe(end);
     return () => watch.disconnect();
-  }, [end, done, failed, loading, items.length, cursor, load]);
+  }, [end, done, failed, idle, items.length, load]);
+
+  const reload = useCallback(() => {
+    if (run.current) void load(run.current, true);
+  }, [load]);
 
   return {
     items,
-    loading,
+    loading: work === "load",
     done,
     failed,
     sentinel: setEnd,
-    reload: () => setTick((n) => n + 1),
+    reload,
   };
 }
