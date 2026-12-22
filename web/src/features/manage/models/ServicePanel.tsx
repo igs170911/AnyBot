@@ -2,6 +2,7 @@ import { Cloud, Cpu } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import { sendsTo } from "../../../lib/destination";
 import { KeyRow } from "./KeyRow";
 import { PricePanel } from "./PricePanel";
@@ -36,7 +37,7 @@ export function ServicePanel({
         if (a.state !== "ok") setNote(a.message);
       } else {
         const r = await api.testProvider(p.id);
-        if (!r.ok) setNote(r.error.message);
+        if (!r.ok) setNote(codedText(r.error.message));
       }
       setFresh(true);
     } catch (e) {

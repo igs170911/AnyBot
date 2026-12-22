@@ -2,6 +2,7 @@ import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type ProviderTemplate } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { FieldRow } from "../../../ui/FieldRow";
@@ -55,7 +56,7 @@ export function AddServiceDialog({
       if (!refused) {
         const r = await api.testAddress(url, protocol, key);
         if (!r.ok) {
-          setRefused(r.error.message);
+          setRefused(codedText(r.error.message));
           setBusy(false);
           return;
         }

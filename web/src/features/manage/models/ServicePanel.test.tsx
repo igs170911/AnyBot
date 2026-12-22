@@ -12,6 +12,7 @@ import { resetToasts } from "../../../ui/toastStore";
 import { KeyRow } from "./KeyRow";
 import { API_SVC } from "./models.testutil";
 import { PricePanel } from "./PricePanel";
+import { ServicePanel } from "./ServicePanel";
 import { TryAsk } from "./TryAsk";
 import { UsagePanel } from "./UsagePanel";
 
@@ -19,6 +20,35 @@ afterEach(() => {
   cleanup();
   resetToasts();
   vi.unstubAllGlobals();
+});
+
+describe("ServicePanel", () => {
+  it("a_failed_test_says_the_coded_reason_in_words", async () => {
+    fakeApi({
+      "POST /providers/:id/test": {
+        ok: false,
+        error: {
+          kind: "unreachable",
+          message: '@i18n:{"code":"kind_unreachable","params":{}}',
+        },
+      },
+    });
+    const say = vi.fn();
+    render(
+      <ServicePanel
+        p={API_SVC}
+        onChanged={async () => {}}
+        note=""
+        setNote={say}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("models.test.retest") }),
+    );
+    await waitFor(() =>
+      expect(say).toHaveBeenLastCalledWith(t("err.kind_unreachable")),
+    );
+  });
 });
 
 describe("KeyRow", () => {

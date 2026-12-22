@@ -51,6 +51,7 @@ describe("AddServiceDialog api way", () => {
   it("picking_a_template_fills_name_and_address_then_add_posts_and_tests", async () => {
     const api = fakeApi({
       "GET /providers/templates": TEMPLATES,
+      "POST /providers/test": { ok: true, models: ["a"] },
       "POST /providers": { id: 9 },
       "POST /providers/:id/test": { ok: true, models: [] },
     });
@@ -90,37 +91,51 @@ describe("AddServiceDialog api way", () => {
     expect(submit.disabled).toBe(true);
   });
 
-  it("test_connection_shows_the_model_count_or_the_error", async () => {
+  it("an_address_that_does_not_answer_is_not_added_until_asked_again", async () => {
     const api = fakeApi({
       "GET /providers/templates": TEMPLATES,
-      "POST /providers/test": { ok: true, models: ["a", "b", "c"] },
+      "POST /providers/test": {
+        ok: false,
+        error: {
+          kind: "unreachable",
+          message: '@i18n:{"code":"kind_unreachable","params":{}}',
+        },
+      },
+      "POST /providers": { id: 9 },
+      "POST /providers/:id/test": { ok: true, models: [] },
     });
-    render(<AddServiceDialog onClose={vi.fn()} onAdded={vi.fn()} />);
+    const onAdded = vi.fn();
+    render(<AddServiceDialog onClose={vi.fn()} onAdded={onAdded} />);
     await screen.findByLabelText("OpenAI");
+    fill(t("models.add.name"), "n");
     fill(t("models.add.url"), "http://x:1/v1");
     fireEvent.click(
-      screen.getByRole("button", { name: t("models.add.testConn") }),
+      screen.getByRole("button", { name: t("models.add.submit") }),
     );
-    expect(
-      await screen.findByText(t("models.add.connected", { n: 3 })),
-    ).toBeTruthy();
+    expect(await screen.findByText(t("err.kind_unreachable"))).toBeTruthy();
     expect(api.called("POST /providers/test")[0].body).toMatchObject({
       base_url: "http://x:1/v1",
     });
-    api.on("POST /providers/test", {
-      ok: false,
-      error: { kind: "net", message: "no route" },
-    });
+    expect(api.called("POST /providers")).toHaveLength(0);
+
+    // another address is tried again from the start
     fill(t("models.add.url"), "http://y:1/v1");
+    expect(screen.queryByText(t("err.kind_unreachable"))).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: t("models.add.testConn") }),
+      screen.getByRole("button", { name: t("models.add.submit") }),
     );
-    expect(await screen.findByText("no route")).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("models.add.anyway") }),
+    );
+    await waitFor(() => expect(onAdded).toHaveBeenCalled());
+    expect(api.called("POST /providers/test")).toHaveLength(2);
+    expect(api.called("POST /providers")).toHaveLength(1);
   });
 
   it("a_rejected_add_keeps_the_dialog_with_the_message", async () => {
     fakeApi({
       "GET /providers/templates": TEMPLATES,
+      "POST /providers/test": { ok: true, models: [] },
       "POST /providers": () => reply(400, { error: "dup name" }),
     });
     const onAdded = vi.fn();
@@ -137,24 +152,25 @@ describe("AddServiceDialog api way", () => {
     expect(onAdded).not.toHaveBeenCalled();
   });
 
-  it("a_failed_test_request_and_template_load_are_reported", async () => {
-    fakeApi({
+  it("a_failed_template_load_and_a_failed_try_are_reported", async () => {
+    const api = fakeApi({
       "GET /providers/templates": () => reply(500, {}),
       "POST /providers/test": () => reply(500, {}),
     });
     render(<AddServiceDialog onClose={vi.fn()} onAdded={vi.fn()} />);
-    await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).not.toBeNull(),
-    );
+    await screen.findByText(t("models.add.templatesFailed"));
+    fill(t("models.add.name"), "n");
     fill(t("models.add.url"), "http://x");
     fireEvent.click(
-      screen.getByRole("button", { name: t("models.add.testConn") }),
+      screen.getByRole("button", { name: t("models.add.submit") }),
     );
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: t("models.add.testConn") }),
-      ).toBeTruthy(),
+      expect(document.querySelector(".msg.bad")?.textContent).not.toBe(
+        t("models.add.templatesFailed"),
+      ),
     );
+    expect(document.querySelector(".msg.bad")).not.toBeNull();
+    expect(api.called("POST /providers")).toHaveLength(0);
   });
 
   it("cancel_calls_onClose", async () => {

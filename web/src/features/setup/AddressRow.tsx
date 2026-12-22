@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useT } from "../../i18n";
+import { codedText } from "../../lib/codedText";
 import type { Check } from "./setupState";
 
 /** What the service at an address answered; "下一步" (or the scan) asks it. */
@@ -16,7 +17,7 @@ export function CheckLine({ check }: { check?: Check }) {
   ) : (
     <p className="setup-check msg bad">
       <CircleAlert size={16} />
-      {check.error.message}
+      {codedText(check.error.message)}
     </p>
   );
 }
