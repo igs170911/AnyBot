@@ -10,11 +10,13 @@ use str0m::change::SdpOffer;
 use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::net::{Protocol, Receive};
+use str0m::rtp::Extension;
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::Error;
+use crate::rate::Line;
 use crate::streams::Viewer;
 
 /// The UDP ports the video is served from, one per viewer.
@@ -22,6 +24,8 @@ pub const PORTS: std::ops::RangeInclusive<u16> = 7810..=7899;
 /// A viewer that has not connected by then, or has been silent that long, is let go.
 const CONNECT_WITHIN: Duration = Duration::from_secs(15);
 const SILENT_FOR: Duration = Duration::from_secs(10);
+/// How often `str0m` says how the line copes (browsers report about once a second; it is told soon after).
+const REPORT: Duration = Duration::from_millis(250);
 
 static CRYPTO: Once = Once::new();
 
@@ -146,7 +150,11 @@ pub async fn answer(offer: &str, viewer: Viewer, ips: &[IpAddr]) -> Result<Strin
     CRYPTO.call_once(|| str0m::crypto::from_feature_flags().install_process_default());
     let offer = SdpOffer::from_sdp_string(offer).map_err(|e| Error::Offer(e.to_string()))?;
     let (sockets, candidates) = Sockets::bind(ips).await?;
-    let mut rtc = Rtc::builder().build(Instant::now());
+    let mut rtc = Rtc::builder()
+        .set_stats_interval(Some(REPORT))
+        // the number Chrome offers it under; the answer takes the browser's own when it differs
+        .set_extension(5, Extension::PlayoutDelay)
+        .build(Instant::now());
     for addr in candidates {
         let c = Candidate::host(addr, "udp").map_err(|e| Error::Offer(e.to_string()))?;
         rtc.add_local_candidate(c);
@@ -160,8 +168,8 @@ pub async fn answer(offer: &str, viewer: Viewer, ips: &[IpAddr]) -> Result<Strin
 }
 
 /// What the loop learned from `str0m`'s events.
-#[derive(Default)]
 struct Link {
+    line: Line,
     mid: Option<Mid>,
     connected: bool,
     seen_key: bool,
@@ -169,6 +177,16 @@ struct Link {
 }
 
 impl Link {
+    fn new(now: Instant) -> Self {
+        Self {
+            line: Line::new(now),
+            mid: None,
+            connected: false,
+            seen_key: false,
+            over: false,
+        }
+    }
+
     /// A viewer starts from a key picture after it has connected, never on a delta whose key was dropped before connect.
     fn accept_au(&mut self, key: bool) -> bool {
         if !self.connected {
@@ -189,6 +207,13 @@ fn event(link: &mut Link, viewer: &Viewer, ev: Event) {
         }
         Event::MediaAdded(m) if m.kind == MediaKind::Video => link.mid = Some(m.mid),
         Event::KeyframeRequest(_) => viewer.want_key(),
+        Event::MediaEgressStats(s) => {
+            // a report the browser did not send says nothing
+            if let (Some(rtt), Some(loss)) = (s.rtt, s.loss) {
+                link.line.heard(rtt, loss, Instant::now());
+                viewer.wants(link.line.step());
+            }
+        }
         _ => {}
     }
 }
@@ -223,6 +248,9 @@ fn write(rtc: &mut Rtc, link: &Link, au: &crate::Au, base: Instant) {
         return;
     };
     let ticks = au.at.saturating_duration_since(base).as_millis() as u64 * 90;
+    // a browser keeps a picture back to even out the next ones: on a screen that seldom changes that was up to 0.4 s
+    // after it came. None at all means it is shown the moment it is there.
+    let w = w.playout_delay(MediaTime::ZERO, MediaTime::ZERO);
     let _ = w.write(
         pt,
         au.at,
@@ -233,7 +261,7 @@ fn write(rtc: &mut Rtc, link: &Link, au: &crate::Au, base: Instant) {
 
 async fn drive(mut rtc: Rtc, sockets: Sockets, mut viewer: Viewer) {
     let (base, mut heard) = (Instant::now(), Instant::now());
-    let mut link = Link::default();
+    let mut link = Link::new(Instant::now());
     let (mut buf4, mut buf6) = (vec![0u8; 2000], vec![0u8; 2000]);
     while !link.over {
         let Some(wake) = flush(&mut rtc, &sockets, &mut link, &viewer).await else {
@@ -288,7 +316,7 @@ mod tests {
 
     #[test]
     fn keyframe_seen_before_connected_does_not_unlock_delta_frames() {
-        let mut link = Link::default();
+        let mut link = Link::new(Instant::now());
         // A keyframe arriving before ICE/DTLS connects is discarded and must not mark seen_key.
         assert!(!link.accept_au(true));
         assert!(!link.seen_key);

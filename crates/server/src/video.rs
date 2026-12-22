@@ -3,10 +3,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use anybot_machine::{Hub, parse_video, parse_video_error, video_error_frame, video_frame};
 use anybot_screen::{Backend, Error, Status};
-use anybot_stream::{Au, Grab, Make, Out, Producer, Provision, Raster, Streams};
+use anybot_stream::{Au, Grab, Line, Look, Make, Out, Producer, Provision, Raster, Streams};
 use anybot_tools::BoxFuture;
 use tokio::sync::{Mutex, broadcast::error::RecvError, mpsc};
 
@@ -88,18 +89,23 @@ fn fixed() -> Option<Arc<dyn Make>> {
 pub struct BackendGrab(pub Arc<dyn Backend>);
 
 impl Grab for BackendGrab {
-    fn grab(&mut self) -> BoxFuture<'_, Option<Raster>> {
+    fn look(&mut self, wait: std::time::Duration) -> BoxFuture<'_, Look> {
         Box::pin(async move {
             // somebody is looking: a desktop that was started again is opened again (INV-live-4)
             if !matches!(self.0.revive().await, Status::Ready) {
-                return None;
+                return Look::Blind;
             }
-            let f = self.0.live().await.ok()?;
-            Some(Raster {
-                w: f.w,
-                h: f.h,
-                rgba: f.rgba,
-            })
+            match self.0.look(wait).await {
+                Ok(Some(r)) => Look::Now(Raster {
+                    w: r.w,
+                    h: r.h,
+                    stride: r.stride,
+                    blue_first: r.blue_first,
+                    px: r.px,
+                }),
+                Ok(None) => Look::Same,
+                Err(_) => Look::Blind,
+            }
         })
     }
 }
@@ -211,7 +217,7 @@ impl Producer for HandProducer {
                             out.send(Au {
                                 data: unit.to_vec(),
                                 key,
-                                at: std::time::Instant::now(),
+                                at: Instant::now(),
                             });
                         }
                     }
@@ -264,6 +270,7 @@ impl HandVideo {
         let grab = anybot_stream::run(BackendGrab(self.backend.clone()), make, video.clone());
         let forward = async {
             let mut told = false;
+            let mut line = Line::new(Instant::now());
             loop {
                 let next = tokio::time::timeout(self.quiet, rx.recv()).await;
                 let Ok(next) = next else {
@@ -279,9 +286,13 @@ impl HandVideo {
                 match next {
                     Ok(au) => {
                         told = false;
+                        let at = Instant::now();
                         if out.send(video_frame(au.key, &au.data)).await.is_err() {
                             return;
                         }
+                        // a slow line to the host takes the next one late
+                        line.heard(at.elapsed(), 0.0, Instant::now());
+                        video.wants(0, Some(line.step()));
                     }
                     Err(RecvError::Lagged(_)) => video.want_key(),
                     Err(RecvError::Closed) => return,
@@ -358,6 +369,39 @@ mod tests {
             matches!(parse_video(&frame), Some((true, unit)) if unit.starts_with(&[0, 0, 0, 1]))
         );
         task.abort();
+    }
+
+    /// Remembers what it was asked for.
+    struct Asked(std::sync::Mutex<Vec<u32>>);
+
+    impl Make for Asked {
+        fn make(
+            &self,
+            rate: &anybot_stream::Rate,
+        ) -> Result<Box<dyn anybot_stream::Encoder>, anybot_stream::Error> {
+            self.0.lock().unwrap().push(rate.kbps);
+            anybot_stream::Fixed.make(rate)
+        }
+    }
+
+    // INV-live-8
+    #[tokio::test]
+    async fn a_hand_whose_line_to_the_host_is_slow_sends_a_smaller_video() {
+        let dir = anybot_store::scratch::path("server-tests", "video-slow");
+        let asked = Arc::new(Asked(std::sync::Mutex::default()));
+        let encoders = Encoders::new(&dir);
+        *encoders.made.lock().await = Some(asked.clone());
+        let video = HandVideo::new(Arc::new(FakeScreen::demo()), Arc::new(encoders));
+        let (tx, mut rx) = mpsc::channel(1);
+        let task = tokio::spawn(async move { video.send(tx).await });
+        let began = Instant::now();
+        while began.elapsed().as_secs() < 8 && asked.0.lock().unwrap().len() < 2 {
+            tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+            let _ = rx.recv().await;
+        }
+        task.abort();
+        let asked = asked.0.lock().unwrap();
+        assert!(asked.len() > 1 && asked[1] < asked[0], "{asked:?}");
     }
 
     // FR-scr-24

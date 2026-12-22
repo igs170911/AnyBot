@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
@@ -16,7 +17,7 @@ use crate::backend::{
 use crate::cua::Cua;
 use crate::frame::Frame;
 use crate::input::Input;
-use crate::shoot::Shoot;
+use crate::shoot::{Raw, Shoot};
 
 /// What sees and drives this computer's screen.
 pub struct Native {
@@ -198,38 +199,6 @@ impl Native {
     pub fn with_shooter(mut self, shooter: Option<Arc<dyn Shoot>>) -> Self {
         self.shooter = shooter;
         self
-    }
-
-    /// The screen for the live view: the quick look when there is one, in the size the driver reports the screen in
-    /// (a scaled desktop copies more pixels than it has points), else the driver's screenshot.
-    async fn live_frame(&self) -> Result<Frame> {
-        let known = *lock(&self.screen);
-        let Some(shooter) = self.shooter.clone().filter(|_| known.0 > 0 && known.1 > 0) else {
-            return self.desktop().await;
-        };
-        let frame = match tokio::task::spawn_blocking(move || shooter.shoot()).await {
-            Ok(Ok(frame)) => frame,
-            // the driver cannot see a desktop that ended, or a screen that is off, either
-            Ok(Err(e @ (Error::Gone(_) | Error::NotReady(_)))) => return Err(e),
-            Ok(Err(Error::Failed(_))) | Err(_) => return self.desktop().await,
-        };
-        let now = (frame.w, frame.h);
-        if lock(&self.looked)
-            .replace(now)
-            .is_some_and(|was| was != now)
-        {
-            // the resolution changed: the driver says how big the screen is now, for where presses land
-            self.desktop().await?;
-        }
-        let (w, h) = (
-            u32::try_from(known.0).unwrap_or(1),
-            u32::try_from(known.1).unwrap_or(1),
-        );
-        Ok(if (frame.w, frame.h) == (w, h) {
-            frame
-        } else {
-            frame.resized(w, h)
-        })
     }
 
     /// For each action since this was last asked: the milliseconds spent checking the mouse, and pressing.
@@ -436,6 +405,10 @@ impl Backend for Native {
         Box::pin(self.live_frame())
     }
 
+    fn look(&self, wait: Duration) -> BoxFuture<'_, Result<Option<Raw>>> {
+        Box::pin(self.live_look(wait))
+    }
+
     fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
         let (w, h) = *lock(&self.screen);
         let size = u32::try_from(w).ok().zip(u32::try_from(h).ok());
@@ -483,6 +456,7 @@ impl Backend for Native {
 }
 
 mod decode;
+mod live;
 pub(crate) use decode::decode_png;
 mod read;
 mod visible;

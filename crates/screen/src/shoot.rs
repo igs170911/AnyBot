@@ -1,8 +1,48 @@
 //! Looking at this computer's screen quickly and without the driver, for the live view (FR-scr-14):
 //! the compositor's own screen copy on Wayland, `GetImage` on X11, ScreenCaptureKit on a Mac.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use crate::backend::Result;
 use crate::frame::Frame;
+
+/// The screen's pixels as they were copied from it, for the live view: turning them around costs time it does not have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Raw {
+    pub w: u32,
+    pub h: u32,
+    /// Bytes from the start of one row to the start of the next.
+    pub stride: usize,
+    /// Four bytes a pixel, blue first (Wayland's `Argb8888`/`Xrgb8888`, X11, a Mac) or red first.
+    pub blue_first: bool,
+    /// Shared, so that who copied them can use the memory again once nobody else looks at them.
+    pub px: Arc<Vec<u8>>,
+}
+
+impl From<Frame> for Raw {
+    fn from(f: Frame) -> Self {
+        Self {
+            w: f.w,
+            h: f.h,
+            stride: f.w as usize * 4,
+            blue_first: false,
+            px: Arc::new(f.rgba),
+        }
+    }
+}
+
+impl Raw {
+    /// The same as a picture; `None` when the rows are shorter than the size says.
+    pub fn frame(&self) -> Option<Frame> {
+        let size = (self.w as usize, self.h as usize);
+        rgba_of(&self.px, size, self.stride, self.blue_first).map(|rgba| Frame {
+            w: self.w,
+            h: self.h,
+            rgba,
+        })
+    }
+}
 
 /// One way of taking a picture of the whole screen; it blocks until the picture is there.
 pub trait Shoot: Send + Sync {
@@ -10,6 +50,11 @@ pub trait Shoot: Send + Sync {
     fn name(&self) -> &'static str;
     /// The screen now.
     fn shoot(&self) -> Result<Frame>;
+    /// The same for the live view, as it was copied: with no `wait` the screen of now, else the screen as soon as it
+    /// changed since the last look, or `None` when it did not within `wait`. One that cannot tell gives it at once.
+    fn look(&self, _wait: Duration) -> Result<Option<Raw>> {
+        self.shoot().map(|f| Some(f.into()))
+    }
     /// Switch the screen on when it sleeps (the person pressed something on it).
     fn wake(&self) {}
 }
@@ -62,5 +107,15 @@ mod tests {
         assert_eq!(rgb.map(|v| v[..4].to_vec()), Some(vec![1, 2, 3, 255]));
         assert_eq!(rgba_of(&raw[..10], (2, 2), 12, true), None);
         assert_eq!(rgba_of(&raw, (4, 2), 12, true), None);
+        let copied = Raw {
+            w: 2,
+            h: 2,
+            stride: 12,
+            blue_first: true,
+            px: Arc::new(raw.to_vec()),
+        };
+        let f = copied.frame().unwrap();
+        assert_eq!(Some(&f.rgba), rgba_of(&raw, (2, 2), 12, true).as_ref());
+        assert_eq!(Raw::from(f.clone()).frame(), Some(f));
     }
 }

@@ -2,8 +2,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
-use anybot_screen::{Act, App, Backend, Button, Cua, Error, Frame, Input, Native, Result, Shoot};
+use anybot_screen::{
+    Act, App, Backend, Button, Cua, Error, Frame, Input, Native, Raw, Result, Shoot,
+};
 
 fn dir(name: &str) -> PathBuf {
     let d = anybot_store::scratch::path("screen-tests", &format!("more-{name}"));
@@ -105,6 +108,45 @@ async fn the_quick_picture_is_used_once_the_screen_size_is_known_and_the_driver_
     let back = n.live().await.ok();
     assert_eq!(back.map(|f| f.w), Some(1280));
     assert!(n.take_pressed().is_empty());
+}
+
+/// Gives what it is told to, as a desktop that knows when it was drawn on.
+struct Knows(Mutex<Vec<Result<Option<Raw>>>>);
+
+impl Shoot for Knows {
+    fn name(&self) -> &'static str {
+        "knows"
+    }
+    fn shoot(&self) -> Result<Frame> {
+        Err(Error::Failed("only looks".into()))
+    }
+    fn look(&self, _: Duration) -> Result<Option<Raw>> {
+        let mut v = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        v.remove(0)
+    }
+}
+
+// FR-scr-14
+#[tokio::test]
+async fn the_live_video_gets_the_screen_in_its_own_size_and_nothing_when_nothing_changed() {
+    let d = dir("own-size");
+    let big = Raw::from(Frame::new(2560, 1600, [9, 9, 9, 255]));
+    let knows = Arc::new(Knows(Mutex::new(vec![
+        Ok(Some(big.clone())),
+        Ok(None),
+        Err(Error::Failed("no".into())),
+        Err(Error::Gone("ended".into())),
+    ])));
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots")).with_shooter(Some(knows));
+    let wait = Duration::from_millis(5);
+    // the size is not known yet: the driver's own screenshot
+    let first = n.look(wait).await.ok().flatten();
+    assert_eq!(first.map(|r| (r.w, r.h)), Some((1280, 800)));
+    assert_eq!(n.look(wait).await.ok(), Some(Some(big)));
+    assert_eq!(n.look(wait).await.ok(), Some(None));
+    let covered = n.look(wait).await.ok().flatten();
+    assert_eq!(covered.map(|r| r.w), Some(1280));
+    assert!(matches!(n.look(wait).await, Err(Error::Gone(_))));
 }
 
 // FR-scr-5

@@ -34,6 +34,7 @@ pub struct X11 {
     conn: RustConnection,
     root: Window,
     lock: Mutex<()>,
+    drawn: Mutex<shot::Drawn>,
     /// When the person's mouse and keyboard are watched (the real desktop, not the Bot's own): when they last were used.
     user: Option<Arc<Activity>>,
 }
@@ -104,6 +105,7 @@ pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
         conn,
         root,
         lock: Mutex::new(()),
+        drawn: Mutex::default(),
         user: None,
     })
 }
@@ -428,6 +430,7 @@ fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
     (left > 0 || top > 0).then_some((left, top))
 }
 
+mod shm;
 mod shot;
 mod typing;
 #[cfg(test)]

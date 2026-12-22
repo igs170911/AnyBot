@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use anybot_stream::{Au, Pace, Turn, Viewer};
+use anybot_stream::{Au, Line, Pace, Turn, Viewer};
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
@@ -43,11 +43,18 @@ fn message(au: &Au) -> Message {
 
 async fn serve(mut socket: WebSocket, mut viewer: Viewer) {
     let mut pace = Pace::default();
+    let mut line = Line::new(Instant::now());
     let mut fresh = Instant::now();
     loop {
         tokio::select! {
             got = socket.recv() => match got {
-                Some(Ok(Message::Text(_))) => pace.taken(),
+                Some(Ok(Message::Text(_))) => {
+                    let now = Instant::now();
+                    if let Some(delay) = pace.taken(now) {
+                        line.heard(delay, 0.0, now);
+                        viewer.wants(line.step());
+                    }
+                }
                 Some(Ok(Message::Close(_)) | Err(_)) | None => return,
                 Some(Ok(_)) => {}
             },
@@ -56,6 +63,7 @@ async fn serve(mut socket: WebSocket, mut viewer: Viewer) {
                     Turn::Send => {
                         if au.key {
                             fresh = Instant::now();
+                            line.sent_key(fresh);
                         } else if fresh.elapsed() >= FRESH {
                             fresh = Instant::now();
                             viewer.want_key();
@@ -65,7 +73,10 @@ async fn serve(mut socket: WebSocket, mut viewer: Viewer) {
                         }
                     }
                     Turn::SkipAndAsk => viewer.want_key(),
-                    Turn::Skip => {}
+                    Turn::Skip => {
+                        line.behind(Instant::now());
+                        viewer.wants(line.step());
+                    }
                 },
                 Err(RecvError::Lagged(_)) => pace.lost(),
                 Err(RecvError::Closed) => return,
