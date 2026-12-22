@@ -136,6 +136,13 @@ export const memory = {
     gone: "找不到這篇筆記",
     loadFailed: "這篇筆記讀不到",
   },
+  conflict: {
+    changed:
+      "你在編輯的時候，這篇筆記被改過了。你打的字還在，還沒有存。存你的之後，別人改的那一版還留在「版本」裡。",
+    look: "看最新版本",
+    latest: "最新版本的內文",
+    mine: "還是存我的",
+  },
   margin: {
     added: "記下了「{title}」",
     appended: "補充了「{title}」",

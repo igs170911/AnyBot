@@ -17,16 +17,17 @@ import { ErrorNote } from "../../ui/ErrorNote";
 import { FieldRow } from "../../ui/FieldRow";
 import { ListRow } from "../../ui/ListRow";
 import { Markdown } from "../../ui/markdown/Markdown";
+import { NoteEditor } from "../../ui/NoteEditor";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { Section } from "../../ui/Section";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
-import { TextArea } from "../../ui/TextArea";
 import { Toggle } from "../../ui/Toggle";
 import { saving } from "../../ui/toastStore";
 import { deleteNote } from "../../ui/undoDelete";
+import { useNoteEdit } from "../../ui/useNoteEdit";
 import "./memory.css";
 
 const KINDS = ["person", "project", "topic", "journal"] as const;
@@ -90,7 +91,6 @@ export function NotePage({ id }: { id: number }) {
   const t = useT();
   const [d, setD] = useState<NoteDetail | null>(null);
   const [problem, setProblem] = useState<"gone" | "failed" | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const load = useCallback(() => {
     memoryApi.note(id).then(
       (n) => {
@@ -104,6 +104,7 @@ export function NotePage({ id }: { id: number }) {
     );
   }, [id]);
   useEffect(load, [load]);
+  const edit = useNoteEdit(id, load);
   const again = useRef(load);
   again.current = load;
   useEffect(
@@ -122,7 +123,7 @@ export function NotePage({ id }: { id: number }) {
       <ErrorNote text={t("memory.note.loadFailed")} retry={load} />
     ) : null;
   // words being typed stay on screen whatever happens to the note
-  if (trouble && (!d || (problem === "gone" && editing === null)))
+  if (trouble && (!d || (problem === "gone" && edit.text === null)))
     return (
       <Page kind="settings" back={back}>
         {trouble}
@@ -137,13 +138,6 @@ export function NotePage({ id }: { id: number }) {
   const note = d.note;
   const patch = (p: { kind?: string; pinned?: boolean }) =>
     void saving(() => memoryApi.update(id, p)).then(load);
-  const save = async () => {
-    if (editing === null) return;
-    if (await saving(() => memoryApi.update(id, { body: editing }))) {
-      setEditing(null);
-      load();
-    }
-  };
   return (
     <Page
       kind="settings"
@@ -170,29 +164,28 @@ export function NotePage({ id }: { id: number }) {
       <Section
         title={t("memory.note.body")}
         action={
-          editing === null ? (
-            <Button size="sm" onClick={() => setEditing(note.body)}>
+          edit.text === null ? (
+            <Button size="sm" onClick={() => edit.start(note)}>
               {t("memory.edit")}
             </Button>
           ) : undefined
         }
       >
-        {editing === null ? (
+        {edit.text === null ? (
           <Chunks d={d} />
         ) : (
           <>
-            <TextArea
-              aria-label={t("memory.note.body")}
-              rows={10}
-              value={editing}
-              onChange={(e) => setEditing(e.target.value)}
-            />
+            <NoteEditor edit={edit} rows={10} />
             <div className="mem-actions">
-              <Button onClick={() => setEditing(null)}>
-                {t("memory.note.cancel")}
-              </Button>
-              <Button variant="primary" onClick={() => void save()}>
-                {t("memory.save")}
+              <Button onClick={edit.stop}>{t("memory.note.cancel")}</Button>
+              <Button
+                variant="primary"
+                onClick={() => void edit.save()}
+                disabled={edit.busy}
+              >
+                {t(
+                  edit.latest === null ? "memory.save" : "memory.conflict.mine",
+                )}
               </Button>
             </div>
           </>

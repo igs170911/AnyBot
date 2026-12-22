@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,7 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../../i18n";
-import { fakeApi } from "../../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { BackupCard } from "./BackupCard";
 
 afterEach(cleanup);
@@ -37,6 +39,29 @@ const list = (last: unknown) => ({
 });
 
 describe("BackupCard", () => {
+  it("a_switch_that_could_not_be_saved_goes_back_and_moves_when_the_retry_works", async () => {
+    const api = fakeApi({
+      ...settings(),
+      "GET /backups": list(null),
+      "PUT /settings/:key": () => reply(500, { error: "disk is full" }),
+    });
+    render(<BackupCard />);
+    const it = await screen.findByRole("switch", { name: t("backup.auto") });
+    const on = () => it.getAttribute("aria-checked");
+    await waitFor(() => expect(on()).toBe("true"));
+    fireEvent.click(it);
+    expect(on()).toBe("false");
+    await waitFor(() =>
+      expect(currentToasts()[0]?.text).toContain("disk is full"),
+    );
+    expect(on()).toBe("true");
+    api.on("PUT /settings/:key", (b: unknown) => b);
+    act(() => currentToasts()[0]?.retry?.());
+    await waitFor(() => expect(currentToasts()[0]?.kind).toBe("saved"));
+    expect(on()).toBe("false");
+    resetToasts();
+  });
+
   // FR-set-22, FR-set-23
   it("shows_the_last_backup_with_a_download_and_backs_up_now", async () => {
     const api = fakeApi({

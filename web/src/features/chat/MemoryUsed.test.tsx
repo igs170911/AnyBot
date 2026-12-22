@@ -79,7 +79,7 @@ describe("MemoryUsed", () => {
   // FR-mem-29
   it("edits_a_note_in_place", async () => {
     vi.spyOn(memoryApi, "note").mockResolvedValue({
-      note: { id: 7, body: "舊內文" },
+      note: { id: 7, body: "舊內文", revision: 4 },
     } as never);
     const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
     render(<MemoryUsed items={[use()]} />);
@@ -89,7 +89,10 @@ describe("MemoryUsed", () => {
     fireEvent.change(box, { target: { value: "新內文" } });
     fireEvent.click(screen.getByText("儲存"));
     await vi.waitFor(() =>
-      expect(update).toHaveBeenCalledWith(7, { body: "新內文" }),
+      expect(update).toHaveBeenCalledWith(7, {
+        body: "新內文",
+        expected_revision: 4,
+      }),
     );
   });
 

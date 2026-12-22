@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t, useT } from "../i18n";
+import { ApiError } from "../lib/api";
 import { memoryApi } from "../lib/memoryApi";
 import { Dialog } from "./Dialog";
-import { TextArea } from "./TextArea";
-import { saving } from "./toastStore";
+import { ErrorNote } from "./ErrorNote";
+import { NoteEditor } from "./NoteEditor";
+import { useNoteEdit } from "./useNoteEdit";
 
 /**
  * Edit the text of one note (the same from the chat's 「用了 N 段記憶」 and the
@@ -22,45 +24,48 @@ export function NoteEditDialog({
   onSaved?: () => void;
 }) {
   useT();
-  const [body, setBody] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    memoryApi
-      .note(id)
-      .then((d) => live && setBody(d.note.body))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [id]);
-  const save = async () => {
-    if (body === null) return;
-    const done = await saving(() => memoryApi.update(id, { body }));
-    if (!done) return;
+  const [problem, setProblem] = useState<"gone" | "failed" | null>(null);
+  const edit = useNoteEdit(id, () => {
     onSaved?.();
     onClose();
-  };
+  });
+  const start = useRef(edit.start);
+  start.current = edit.start;
+  const open = useRef(true);
+  const load = useCallback(() => {
+    setProblem(null);
+    memoryApi.note(id).then(
+      (d) => open.current && start.current(d.note),
+      (e: unknown) =>
+        open.current &&
+        setProblem(
+          e instanceof ApiError && e.status === 404 ? "gone" : "failed",
+        ),
+    );
+  }, [id]);
+  useEffect(() => {
+    open.current = true;
+    load();
+    return () => {
+      open.current = false;
+    };
+  }, [load]);
   return createPortal(
     <Dialog
       title={t("memory.editTitle", { title })}
       onClose={onClose}
       confirm={{
-        label: t("memory.save"),
-        onClick: () => void save(),
-        disabled: body === null,
+        label: t(edit.latest === null ? "memory.save" : "memory.conflict.mine"),
+        onClick: () => void edit.save(),
+        disabled: edit.text === null || edit.busy,
       }}
     >
-      {failed ? (
+      {problem === "gone" ? (
         <p className="sub">{t("memory.note.gone")}</p>
+      ) : problem ? (
+        <ErrorNote text={t("memory.note.loadFailed")} retry={load} />
       ) : (
-        <TextArea
-          aria-label={t("memory.note.body")}
-          rows={8}
-          value={body ?? ""}
-          disabled={body === null}
-          onChange={(e) => setBody(e.target.value)}
-        />
+        <NoteEditor edit={edit} rows={8} />
       )}
     </Dialog>,
     document.body,

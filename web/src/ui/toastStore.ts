@@ -101,6 +101,26 @@ export async function saving<T>(
   }
 }
 
+/**
+ * `saving` for a switch that moves at once: `show` puts the new value on the
+ * screen, `back` the old one when the save failed (a retry shows it again).
+ */
+export function savingShown<T>(
+  run: () => Promise<T>,
+  { show, back }: { show: () => void; back: () => void },
+  what?: string,
+): Promise<T | undefined> {
+  return saving(async () => {
+    show();
+    try {
+      return await run();
+    } catch (err) {
+      back();
+      throw err;
+    }
+  }, what);
+}
+
 export function currentToasts(): ToastItem[] {
   return items;
 }
