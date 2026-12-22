@@ -269,7 +269,7 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
   }
   // a small gauge in the header; it opens the details and 整理對話
   const chip = page.locator(".ctx-chip");
-  await expect(chip.locator(".ctx-pct")).toHaveText(/^[1-9]\d*%$/);
+  await expect(chip.locator(".ctx-pct")).toHaveText(/^長度 [1-9]\d*%$/);
   await expect(chip).toHaveAttribute("aria-label", /^對話長度 \d+%$/);
   await chip.click();
   const pop = page.locator(".ctx-pop");
@@ -286,6 +286,6 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
   await box.getByRole("button").click();
   await expect(box).toContainText("測試摘要");
   const after = await chip.locator(".ctx-pct").textContent();
-  expect(parseInt(after ?? "", 10)).toBeGreaterThanOrEqual(0);
+  expect(after).toMatch(/^長度 \d+%$/);
   await svc.stop();
 });

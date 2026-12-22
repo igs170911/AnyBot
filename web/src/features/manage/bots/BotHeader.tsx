@@ -1,6 +1,7 @@
 import {
   Copy,
   Download,
+  MessageSquare,
   Pin,
   PinOff,
   SlidersHorizontal,
@@ -11,8 +12,10 @@ import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import type { BotDetail } from "../../../lib/api";
 import { isEnter } from "../../../lib/ime";
+import { go } from "../../../lib/router";
 import { Button } from "../../../ui/Button";
 import { type RowAction, RowActions } from "../../../ui/RowActions";
+import { RowButton } from "../../../ui/RowButton";
 import { TextField } from "../../../ui/TextField";
 import { useEditable } from "../../../ui/useEditable";
 
@@ -87,7 +90,15 @@ export function BotHeader({
   ];
   return (
     <header className="bot-head">
-      <BotFace face={bot.face} scale={5} title={bot.name} />
+      <RowButton
+        className="head-face"
+        aria-label={t("bots.face")}
+        title={t("bots.face")}
+        onClick={editFace}
+      >
+        <BotFace face={bot.face} scale={4} title={bot.name} />
+        <Wand2 size={16} aria-hidden="true" />
+      </RowButton>
       <div className="head-text">
         <TextField
           aria-label={t("bots.name")}
@@ -106,11 +117,15 @@ export function BotHeader({
           onBlur={commitDesc}
           onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />
-        <Button variant="ghost" size="sm" onClick={editFace}>
-          <Wand2 size={16} />
-          {t("bots.face")}
-        </Button>
       </div>
+      <Button
+        size="sm"
+        aria-label={t("bots.chatWith")}
+        onClick={() => go(`#/chat/${bot.id}`)}
+      >
+        <MessageSquare size={16} />
+        <span className="head-word">{t("bots.chatWith")}</span>
+      </Button>
       <RowActions items={items} />
     </header>
   );

@@ -1,12 +1,8 @@
-import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
-import {
-  ApiError,
-  api,
-  type ProviderTemplate,
-  type TestResult,
-} from "../../../lib/api";
+import { ApiError, api, type ProviderTemplate } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { FieldRow } from "../../../ui/FieldRow";
@@ -29,7 +25,8 @@ export function AddServiceDialog({
   const [url, setUrl] = useState("");
   const [protocol, setProtocol] = useState("openai");
   const [key, setKey] = useState("");
-  const [result, setResult] = useState<TestResult | null>(null);
+  /** Why the service did not answer; adding again keeps it anyway. */
+  const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [way, setWay] = useState<"api" | "agent">("api");
@@ -43,7 +40,7 @@ export function AddServiceDialog({
 
   function pick(label: string) {
     setChosen(label);
-    setResult(null);
+    setRefused("");
     const tpl = templates.find((x) => x.name === label);
     if (!tpl) return;
     setName(tpl.base_url ? tpl.name : "");
@@ -51,22 +48,19 @@ export function AddServiceDialog({
     setProtocol(tpl.protocol);
   }
 
-  async function test() {
-    setBusy(true);
-    setResult(null);
-    try {
-      setResult(await api.testAddress(url, protocol, key));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("models.testFailed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  /** Tries the address first, so a wrong one never becomes a dead service. */
   async function add() {
     setBusy(true);
     setError("");
     try {
+      if (!refused) {
+        const r = await api.testAddress(url, protocol, key);
+        if (!r.ok) {
+          setRefused(codedText(r.error.message));
+          setBusy(false);
+          return;
+        }
+      }
       const p = await api.addProvider({ name, protocol, base_url: url, key });
       await api.testProvider(p.id);
       onAdded();
@@ -99,7 +93,9 @@ export function AddServiceDialog({
       wide={way === "agent"}
       footer={way === "agent" ? agentFooter : undefined}
       confirm={{
-        label: t("models.add.submit"),
+        label: busy
+          ? t("models.add.trying")
+          : t(refused ? "models.add.anyway" : "models.add.submit"),
         disabled: busy || !name.trim() || !url.trim(),
         onClick: () => void add(),
       }}
@@ -141,7 +137,7 @@ export function AddServiceDialog({
               placeholder={t("models.add.urlHint")}
               onChange={(e) => {
                 setUrl(e.target.value);
-                setResult(null);
+                setRefused("");
               }}
             />
           </FieldRow>
@@ -154,28 +150,16 @@ export function AddServiceDialog({
               placeholder={t("models.add.keyHint")}
               onChange={(e) => {
                 setKey(e.target.value);
-                setResult(null);
+                setRefused("");
               }}
             />
           </FieldRow>
-          <div className="test-row">
-            <Button disabled={busy || !url} onClick={test}>
-              <RefreshCw size={16} />
-              {t("models.add.testConn")}
-            </Button>
-            {result?.ok === true && (
-              <span className="msg ok">
-                <CircleCheck size={16} />
-                {t("models.add.connected", { n: result.models.length })}
-              </span>
-            )}
-            {result?.ok === false && (
-              <span className="msg bad">
-                <CircleAlert size={16} />
-                {result.error.message}
-              </span>
-            )}
-          </div>
+          {refused && (
+            <p className="msg bad">
+              <CircleAlert size={16} />
+              {refused}
+            </p>
+          )}
           {error && <p className="msg bad">{error}</p>}
         </>
       )}

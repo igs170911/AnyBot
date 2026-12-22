@@ -5,8 +5,8 @@ import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
-import { useBotDelete } from "../../ui/BotDelete";
 import { RowButton } from "../../ui/RowButton";
+import { deleteBot } from "../../ui/undoDelete";
 import { usePopover } from "../../ui/usePopover";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
@@ -49,18 +49,23 @@ type Shared = {
   current?: number;
 };
 
-/** The rail's 刪除: ask, delete, and leave the chat of a Bot that is gone. */
-function useRailDelete(changed: () => void) {
-  return useBotDelete({
-    deleted: (id) => {
+/** The rail's 刪除: it also leaves the chat of a Bot that is gone, and comes back to it. */
+function removeBot(bot: Bot, changed: () => void) {
+  const from = window.location.hash;
+  const open = new RegExp(`^#/chat/${bot.id}(/|$)`).test(from);
+  void deleteBot(bot, {
+    gone: () => {
       changed();
-      if (new RegExp(`^#/chat/${id}(/|$)`).test(window.location.hash)) go("#/");
+      if (open) go("#/");
     },
-    restored: changed,
+    back: () => {
+      changed();
+      if (open) go(from);
+    },
   });
 }
 
-/** One Bot's cell: the link (face + `text`), its "..." menu, a right click, and the delete dialog. */
+/** One Bot's cell: the link (face + `text`), its "..." menu, and a right click. */
 function BotCell({
   bot,
   bots,
@@ -82,7 +87,6 @@ function BotCell({
 }) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
-  const del = useRailDelete(changed);
   // only faces: the name is the tooltip, and every face is the same size
   const compact = useCompactRail();
   return (
@@ -125,11 +129,10 @@ function BotCell({
           changed={changed}
           newGroup={newGroup}
           close={() => pop.setOpen(false)}
-          remove={() => del.ask(bot)}
+          remove={() => removeBot(bot, changed)}
           popRef={pop.popRef}
         />
       ) : null}
-      {del.dialog}
     </li>
   );
 }

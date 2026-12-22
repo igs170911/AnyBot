@@ -4,7 +4,6 @@ import { t, useT } from "../../../i18n";
 import { ApiError, api, type SkillInfo } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { Button } from "../../../ui/Button";
-import { Dialog } from "../../../ui/Dialog";
 import { EmptyState } from "../../../ui/EmptyState";
 import { ErrorNote } from "../../../ui/ErrorNote";
 import { FilterBar } from "../../../ui/FilterBar";
@@ -18,55 +17,13 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
+import { deleteSkill } from "../../../ui/undoDelete";
 import { McpSection } from "./McpSection";
 import { sourceLabel } from "./source";
 
 /** Leave the page with the zip of a skill (the server answers as a download). */
 export function download(id: number) {
   window.location.assign(`/api/skills/${id}/export`);
-}
-
-/** 「刪除 xlsx？」, then 「已刪除　復原」; `done` runs after either. */
-export function DeleteSkill({
-  skill,
-  close,
-  done,
-}: {
-  skill: Pick<SkillInfo, "id" | "name">;
-  close: () => void;
-  done: () => void;
-}) {
-  useT();
-  const remove = async () => {
-    close();
-    try {
-      await api.deleteSkill(skill.id);
-    } catch (e) {
-      toast.failed(reasonOf(e));
-      return;
-    }
-    done();
-    toast.undoable(t("skills.detail.deleted", { name: skill.name }), () => {
-      api
-        .undeleteSkill(skill.id)
-        .then(done)
-        .catch((e: unknown) => toast.failed(reasonOf(e)));
-    });
-  };
-  return (
-    <Dialog
-      title={t("skills.detail.deleteAsk", { name: skill.name })}
-      label={t("skills.detail.delete")}
-      onClose={close}
-      confirm={{
-        label: t("skills.detail.delete"),
-        variant: "danger",
-        onClick: () => void remove(),
-      }}
-    >
-      <p className="sub">{t("skills.detail.deleteBody")}</p>
-    </Dialog>
-  );
 }
 
 function matches(s: SkillInfo, q: string, source: string): boolean {
@@ -91,7 +48,6 @@ export function SkillList() {
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [source, setSource] = useState("all");
-  const [asking, setAsking] = useState<SkillInfo | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -225,7 +181,11 @@ export function SkillList() {
                       icon: Trash2,
                       label: tr("skills.list.delete"),
                       danger: true,
-                      onSelect: () => setAsking(s),
+                      onSelect: () =>
+                        void deleteSkill(s, {
+                          gone: () => void reload(),
+                          back: () => void reload(),
+                        }),
                     },
                   ]}
                 />
@@ -260,13 +220,6 @@ export function SkillList() {
         </Section>
       ) : null}
       <McpSection />
-      {asking ? (
-        <DeleteSkill
-          skill={asking}
-          close={() => setAsking(null)}
-          done={() => void reload()}
-        />
-      ) : null}
     </Page>
   );
 }

@@ -226,6 +226,7 @@ export const chat: Messages["chat"] = {
     withModel: "{label} ({model})",
   },
   context: {
+    short: "Length",
     label: "Conversation length",
     used: "{pct}% used",
     detail: "About {tokens} of {window} tokens",

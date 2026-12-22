@@ -43,29 +43,3 @@ export function RenameDialog({
     </Dialog>
   );
 }
-
-/** 「刪除「晨報」？」 with what goes and what stays. */
-export function DeleteDialog({
-  name,
-  close,
-  confirm,
-}: {
-  name: string;
-  close: () => void;
-  confirm: () => void;
-}) {
-  const t = useT();
-  return (
-    <Dialog
-      title={t("flows.deleteAsk", { name })}
-      onClose={close}
-      confirm={{
-        label: t("flows.remove"),
-        variant: "danger",
-        onClick: confirm,
-      }}
-    >
-      <p className="sub">{t("flows.deleteBody")}</p>
-    </Dialog>
-  );
-}

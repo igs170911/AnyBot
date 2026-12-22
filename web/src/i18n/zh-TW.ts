@@ -88,7 +88,7 @@ export const zhTW = {
     replyBody: "按表情、回覆、更多（複製、重新產生…）。手機上長按。",
     interjectTitle: "Bot 回答時也能插話",
     interjectBody:
-      "Bot 正在做事時直接按送出（或 Enter）就是立刻插話，它下一步就會看到。想等它做完這輪再說，按送出鍵旁的小箭頭選「做完這輪再說」，手機上長按送出鍵。",
+      "直接送出，它下一步就會看到。想等它做完再說，按送出旁的小箭頭；手機上長按送出。",
     step: "{n}／{total}",
   },
   facePresets: {

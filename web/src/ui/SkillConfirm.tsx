@@ -88,9 +88,10 @@ export function SkillConfirm({
           ? t("skills.card.updated", { name: done.name, n: done.version })
           : t("skills.card.installed", { name: done.name }),
         () => {
-          api
-            .deleteSkill(done.id)
-            .catch((e: unknown) => toast.failed(reasonOf(e)));
+          const undo = update
+            ? api.restoreSkill(done.id, update.from)
+            : api.deleteSkill(done.id);
+          undo.catch((e: unknown) => toast.failed(reasonOf(e)));
         },
       );
       installed(done);

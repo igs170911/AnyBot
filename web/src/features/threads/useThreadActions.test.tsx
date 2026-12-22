@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { thread } from "../../lib/fixtures.testutil";
+import { currentToasts, resetToasts } from "../../ui/toastStore";
 import { startThread, useThreadActions } from "./useThreadActions";
 
 beforeEach(() => {
@@ -9,6 +10,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetToasts();
   vi.unstubAllGlobals();
 });
 
@@ -57,18 +59,19 @@ describe("useThreadActions", () => {
   });
 
   // FR-thr-14
-  it("remove asks first, then deletes on confirm and leaves the open thread", async () => {
-    const api = fakeApi({ "DELETE /threads/:id": { ok: true } });
+  it("remove deletes at once and leaves the open thread; 復原 comes back", async () => {
+    const api = fakeApi({
+      "DELETE /threads/:id": { ok: true },
+      "POST /threads/:id/restore": thread(5, 1),
+    });
     const { result } = renderHook(() =>
       useThreadActions(1, 5, () => Promise.resolve()),
     );
-    act(() => result.current.actions.remove(thread(5, 1)));
-    expect(result.current.confirm?.id).toBe(5);
-    expect(api.called("DELETE /threads/:id")).toHaveLength(0);
-    await act(async () => result.current.removeConfirmed());
+    await act(async () => result.current.actions.remove(thread(5, 1)));
     expect(api.called("DELETE /threads/:id")[0].path).toBe("/threads/5");
-    expect(result.current.confirm).toBeNull();
     expect(window.location.hash).toBe("#/chat/1");
+    await act(async () => currentToasts()[0]?.undo?.());
+    expect(window.location.hash).toBe("#/chat/1/5");
   });
 
   it("a failing call sets a problem and skips the refresh", async () => {
@@ -78,14 +81,5 @@ describe("useThreadActions", () => {
     await act(async () => result.current.actions.rename(thread(5, 1), "n"));
     expect(result.current.problem).not.toBe("");
     expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it("removeConfirmed with nothing pending does nothing", async () => {
-    const api = fakeApi({});
-    const { result } = renderHook(() =>
-      useThreadActions(1, 5, () => Promise.resolve()),
-    );
-    await act(async () => result.current.removeConfirmed());
-    expect(api.calls).toHaveLength(0);
   });
 });

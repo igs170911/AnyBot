@@ -8,10 +8,11 @@ import {
   Puzzle,
   SlidersHorizontal,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { type Key, useT } from "../../i18n";
 import { useUpdateAvailable } from "../../lib/updateDot";
 import { Dot } from "../../ui/Dot";
-import { BotsPage } from "./bots/BotsPage";
+import { BotsPage, type NewBotSlot } from "./bots/BotsPage";
 import { MachinesPage } from "./machines/MachinesPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
@@ -31,10 +32,24 @@ export const ITEMS: {
   { id: "system", label: "manage.system", Icon: SlidersHorizontal },
 ];
 
-export function ManageShell({ item, sub }: { item: string; sub?: string }) {
+export function ManageShell({
+  item,
+  sub,
+  newBot,
+}: {
+  item: string;
+  sub?: string;
+  newBot: NewBotSlot;
+}) {
   const t = useT();
   const current = ITEMS.find((i) => i.id === item) ?? ITEMS[0];
   const update = useUpdateAvailable();
+  const here = useRef<HTMLAnchorElement>(null);
+  // on a phone the sections are one sliding row: keep the open one in sight
+  useEffect(() => {
+    if (current)
+      here.current?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [current]);
   return (
     <div className="app manage">
       <nav className="rail" aria-label={t("manage.nav")}>
@@ -47,6 +62,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           {ITEMS.map(({ id, label, Icon }) => (
             <li key={id}>
               <a
+                ref={current?.id === id ? here : undefined}
                 href={`#/manage/${id}`}
                 className={current?.id === id ? "on" : ""}
               >
@@ -62,7 +78,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
       </nav>
       <main className="main">
         {current?.id === "bot" ? (
-          <BotsPage sub={sub} />
+          <BotsPage sub={sub} newBot={newBot} />
         ) : current?.id === "system" ? (
           <SystemPage sub={sub} />
         ) : current?.id === "security" ? (

@@ -25,13 +25,13 @@ import {
   type NoteSummary,
 } from "../../lib/memoryApi";
 import { Button } from "../../ui/Button";
+import { Disclosure } from "../../ui/Disclosure";
 import { EmptyState } from "../../ui/EmptyState";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { FilterBar } from "../../ui/FilterBar";
 import { IconButton } from "../../ui/IconButton";
 import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
-import { useNoteDelete } from "../../ui/noteDelete";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { SearchField } from "../../ui/SearchField";
@@ -41,6 +41,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
+import { deleteNote } from "../../ui/undoDelete";
 import { EmbedSection } from "./EmbedSection";
 import { MemoryFilters } from "./MemoryFilters";
 import { Probe } from "./Probe";
@@ -77,7 +78,6 @@ function NoteRow({
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const del = useNoteDelete({ changed });
   const gone = note.deleted_ms !== null;
   const items = gone
     ? [
@@ -101,7 +101,8 @@ function NoteRow({
           icon: Trash2,
           label: t("memory.delete"),
           danger: true,
-          onSelect: () => del.ask({ id: note.id, title: note.title }),
+          onSelect: () =>
+            void deleteNote(note, { gone: changed, back: changed }),
         },
       ];
   return (
@@ -114,9 +115,7 @@ function NoteRow({
           t(`memory.kind.${note.kind}`),
           note.scope === "all" ? t("memory.scope.all") : undefined,
           note.preview,
-          note.uses > 0
-            ? t("memory.list.used", { n: note.uses })
-            : t("memory.list.neverUsed"),
+          note.uses > 0 ? t("memory.list.used", { n: note.uses }) : undefined,
         ]}
         status={note.pinned ? <Tag>{t("memory.list.pinned")}</Tag> : undefined}
         time={whenText(note.deleted_ms ?? note.updated_ms, now)}
@@ -135,7 +134,6 @@ function NoteRow({
           />
         }
       />
-      {del.dialog}
       {editing ? (
         <NoteEditDialog
           id={note.id}
@@ -282,23 +280,20 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           {t("memory.list.add")}
         </Button>
       </div>
-      {s ? (
+      {s && s.notes > 0 ? (
         <p className="sub mem-stats">
-          {t("memory.list.stats", {
-            notes: s.notes,
-            chunks: s.chunks,
-            tokens: s.pinned_tokens,
-            budget: s.pinned_budget,
-          })}
-          {s.pinned_tokens > s.pinned_budget
-            ? ` ${t("memory.list.overBudget", { budget: s.pinned_budget })}`
-            : ""}
-          {s.meaning
-            ? `・${t(`memory.meaning.${s.meaning.state}`, {
+          {[
+            t("memory.list.stats", { notes: s.notes }),
+            s.pinned_tokens > s.pinned_budget && t("memory.list.overBudget"),
+            s.meaning &&
+              s.meaning.state !== "ready" &&
+              t(`memory.meaning.${s.meaning.state}`, {
                 done: s.meaning.done ?? 0,
                 total: s.meaning.total ?? 0,
-              })}`
-            : ""}
+              }),
+          ]
+            .filter(Boolean)
+            .join("・")}
         </p>
       ) : null}
       <FilterBar
@@ -358,8 +353,10 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           ))}
         </div>
       )}
-      <Probe bot={where?.side === "own" ? where.bot : undefined} />
-      <EmbedSection />
+      <Disclosure title={t("memory.advanced")}>
+        <Probe bot={where?.side === "own" ? where.bot : undefined} />
+        <EmbedSection />
+      </Disclosure>
     </Page>
   );
 }

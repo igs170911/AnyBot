@@ -80,6 +80,11 @@ runCases("thread_requests", [
     route: "DELETE /threads/:id",
   },
   {
+    name: "undeleteThread",
+    call: () => api.undeleteThread(6),
+    route: "POST /threads/:id/restore",
+  },
+  {
     name: "forkThread",
     call: () => api.forkThread(6, 4),
     route: "POST /threads/:id/fork",

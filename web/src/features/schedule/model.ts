@@ -120,3 +120,7 @@ export function upcoming(cal: Calendar, now: number): Schedule[] {
     .sort((a, b) => (a.next_ms ?? 0) - (b.next_ms ?? 0))
     .slice(0, 6);
 }
+
+/** No schedule at all, and nothing ran in this stretch either. */
+export const nothingYet = (cal: Calendar): boolean =>
+  cal.schedules.length === 0 && cal.runs.length === 0;

@@ -47,9 +47,6 @@ test("three_steps_then_chat", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/setup-2-cloud.png` });
     await page.getByLabel("金鑰").fill(husky.key);
     await page.getByLabel("網址").fill(husky.url);
-    await expect(page.getByRole("button", { name: "下一步" })).toBeDisabled();
-    await page.getByRole("button", { name: "測試連線" }).click();
-    await expect(page.getByText(/連上了，找到 \d+ 個模型/)).toBeVisible();
     await page.getByRole("button", { name: "下一步" }).click();
 
     await expect(

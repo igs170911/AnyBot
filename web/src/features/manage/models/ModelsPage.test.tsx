@@ -4,13 +4,12 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import type { Provider } from "../../../lib/api";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
-import { resetToasts } from "../../../ui/toastStore";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { ModelsPage } from "./ModelsPage";
 import { AGENT_SVC, API_SVC, PANEL_ROUTES } from "./models.testutil";
 
@@ -94,7 +93,7 @@ describe("ModelsPage list", () => {
 });
 
 describe("ServiceRow actions", () => {
-  it("delete_asks_first_then_calls_delete_and_reloads", async () => {
+  it("delete_goes_at_once_calls_delete_and_reloads", async () => {
     const api = fakeApi({
       "GET /providers": list(API_SVC),
       "DELETE /providers/:id": { ok: true },
@@ -103,25 +102,12 @@ describe("ServiceRow actions", () => {
     render(<ModelsPage sub="1" />);
     fireEvent.click(await screen.findByLabelText(t("models.row.more")));
     fireEvent.click(screen.getByRole("menuitem"));
-    expect(api.called("DELETE /providers/:id")).toHaveLength(0);
-    fireEvent.click(
-      within(screen.getByRole("dialog")).getByText(t("models.row.delete")),
-    );
     await waitFor(() =>
       expect(api.called("DELETE /providers/:id")[0]?.path).toBe("/providers/1"),
     );
   });
 
-  it("declining_the_confirmation_deletes_nothing", async () => {
-    const api = fakeApi({ "GET /providers": list(API_SVC), ...PANEL_ROUTES });
-    render(<ModelsPage sub="1" />);
-    fireEvent.click(await screen.findByLabelText(t("models.row.more")));
-    fireEvent.click(screen.getByRole("menuitem"));
-    fireEvent.click(screen.getByText(t("common.cancel")));
-    expect(api.called("DELETE /providers/:id")).toHaveLength(0);
-  });
-
-  it("a_failed_delete_shows_the_reason_in_the_test_card", async () => {
+  it("a_failed_delete_says_why_the_reason_in_the_test_card", async () => {
     fakeApi({
       "GET /providers": list({
         ...API_SVC,
@@ -134,12 +120,7 @@ describe("ServiceRow actions", () => {
     render(<ModelsPage sub="1" />);
     fireEvent.click(await screen.findByLabelText(t("models.row.more")));
     fireEvent.click(screen.getByRole("menuitem"));
-    fireEvent.click(
-      within(screen.getByRole("dialog")).getByText(t("models.row.delete")),
-    );
-    await waitFor(() =>
-      expect(document.querySelector(".test-why")?.textContent).toBeTruthy(),
-    );
+    await waitFor(() => expect(currentToasts()[0]?.text).toContain("in use"));
   });
 
   it("the_menu_closes_on_escape_and_on_outside_click", async () => {

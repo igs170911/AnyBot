@@ -1,12 +1,10 @@
 import { Copy } from "lucide-react";
-import { useState } from "react";
 import { BotFace } from "../avatar/BotFace";
 import { FACE_COLORS } from "../avatar/faces";
 import { useT } from "../i18n";
 import type { AgentTemplate, Change, Provider } from "../lib/api";
 import { AbilityCards, ToolToggles } from "./AbilityCards";
 import { AgentCardGrid, AgentResult } from "./AgentCards";
-import { BotDeleteDialog } from "./BotDelete";
 import { BotPill } from "./BotPill";
 import { Button } from "./Button";
 import { ChangeHistory } from "./ChangeHistory";
@@ -75,7 +73,6 @@ const CHANGES: Change[] = [
 /** The `#/design` samples of the page frame, menu parts, toast host and Bot-settings parts. */
 export function DesignMore() {
   const t = useT();
-  const [del, setDel] = useState(false);
   return (
     <>
       <section className="ds-card ds-wide">
@@ -138,20 +135,6 @@ export function DesignMore() {
             message: t("ui.design.moreAgentFail"),
           }}
         />
-        <h2>{t("ui.design.moreDeleteBot")}</h2>
-        <div className="ds-row">
-          <Button onClick={() => setDel(true)}>
-            {t("ui.design.moreDeleteOpen")}
-          </Button>
-        </div>
-        {del ? (
-          <BotDeleteDialog
-            name={t("ui.design.moreAgentName")}
-            threads={3}
-            cancel={() => setDel(false)}
-            confirm={() => setDel(false)}
-          />
-        ) : null}
       </section>
       <section className="ds-card ds-wide">
         <h2>{t("ui.design.moreBot")}</h2>

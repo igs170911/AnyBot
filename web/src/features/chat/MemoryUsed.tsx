@@ -7,8 +7,8 @@ import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
-import { useNoteDelete } from "../../ui/noteDelete";
 import { RowActions } from "../../ui/RowActions";
+import { deleteNote } from "../../ui/undoDelete";
 
 /** Why a chunk of memory came along with the message: the reasons as short phrases (FR-mem-29). */
 export function whyText(m: MemoryUse): string[] {
@@ -51,7 +51,6 @@ export function MemoryUsed({ items }: { items: MemoryUse[] }) {
       setGone(new Set(missing.filter((id): id is number => id !== null))),
     );
   };
-  const del = useNoteDelete({ changed: verify });
   if (items.length === 0) return null;
   return (
     <div className="mem-used" data-memory-used>
@@ -82,7 +81,10 @@ export function MemoryUsed({ items }: { items: MemoryUse[] }) {
                         label: t("memory.delete"),
                         danger: true,
                         onSelect: () =>
-                          del.ask({ id: m.note_id, title: m.title }),
+                          void deleteNote(
+                            { id: m.note_id, title: m.title },
+                            { gone: verify, back: verify },
+                          ),
                       },
                     ]}
                   />
@@ -103,7 +105,6 @@ export function MemoryUsed({ items }: { items: MemoryUse[] }) {
           {t("memory.map.onMap")}
         </Button>
       </Disclosure>
-      {del.dialog}
       {editing ? (
         <NoteEditDialog
           id={editing.note_id}

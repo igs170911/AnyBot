@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
+import { newBotByHand } from "./newBot";
 
 const sizes = [
   ["1440", { width: 1440, height: 900 }],
@@ -42,14 +43,10 @@ test("add_service_dialog_and_delete_with_undo", async ({ page, context }) => {
   await addService(page, "Doomed svc");
   await page.reload();
   const row = page.locator(".ui-list-row", { hasText: "Doomed svc" });
-  await row.locator(".ui-list-text").click();
   await row.getByRole("button", { name: "更多" }).click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
-  const ask = page.getByRole("dialog", { name: "刪除" });
-  await expect(ask).toBeVisible();
-  await page.screenshot({ path: `${SCREENS}/finish-delete-service-1440.png` });
-  await ask.getByRole("button", { name: "刪除" }).click();
   await expect(row).toHaveCount(0);
+  await page.screenshot({ path: `${SCREENS}/finish-delete-service-1440.png` });
   await page.getByRole("button", { name: "復原" }).click();
   await expect(
     page.locator(".ui-list-row", { hasText: "Doomed svc" }),
@@ -77,12 +74,7 @@ for (const [tag, size] of sizes) {
     test.setTimeout(90_000);
     await login(context);
     await page.setViewportSize(size);
-    await page.goto("/#/manage/bot");
-    await page.getByRole("button", { name: "新 Bot" }).click();
-    await page.getByRole("button", { name: "空白" }).click();
-    await page.getByLabel("名字", { exact: true }).fill(`Face${tag}`);
-    await page.getByRole("button", { name: "建立" }).click();
-    await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
+    await newBotByHand(page, "空白", `Face${tag}`);
     await page.getByRole("button", { name: "捏臉" }).click();
     const editor = page.getByRole("dialog", { name: "捏臉" });
     await expect(editor).toBeVisible();

@@ -118,14 +118,13 @@ describe("MemoryPage", () => {
   });
 
   // FR-mem-31
-  it("lists_the_notes_with_the_totals_on_top", async () => {
+  it("lists_the_notes_with_how_many_on_top_and_no_token_counts", async () => {
     setup();
     render(<MemoryPage />);
     expect(await screen.findByText("王小明")).toBeTruthy();
     expect(screen.getByText("咖啡")).toBeTruthy();
-    expect(
-      screen.getByText(/2 篇・3 段・釘選每輪約 120／2000 token/),
-    ).toBeTruthy();
+    expect(screen.getByText("2 篇")).toBeTruthy();
+    expect(screen.queryByText(/token/)).toBeNull();
   });
 
   // FR-mem-31
@@ -247,9 +246,21 @@ describe("MemoryPage search by meaning", () => {
       .mockResolvedValue(at("ready"));
     render(<MemoryPage />);
     expect(await screen.findByText(/意思搜尋：建索引 1／3 段/)).toBeTruthy();
-    expect(
-      await screen.findByText(/意思搜尋：就緒/, {}, { timeout: 5000 }),
-    ).toBeTruthy();
+    // once ready there is nothing to say about it
+    await waitFor(() => expect(screen.queryByText(/意思搜尋/)).toBeNull(), {
+      timeout: 5000,
+    });
+    expect(listing).toHaveBeenCalledTimes(2);
+  });
+
+  it("says_when_the_pinned_notes_cost_too_much", async () => {
+    const over = list([note()]);
+    setup().mockResolvedValue({
+      ...over,
+      stats: { ...over.stats, pinned_tokens: 9000 },
+    });
+    render(<MemoryPage />);
+    expect(await screen.findByText(/釘選的太多/)).toBeTruthy();
   });
 });
 

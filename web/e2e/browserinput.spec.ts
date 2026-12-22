@@ -91,9 +91,8 @@ test("a fast run of the wheel stops with the hand, and fast typing arrives whole
     await allowAsked(page);
     await page
       .locator(".top")
-      .getByRole("button", { name: "對話選項" })
+      .getByRole("button", { name: "Bot 的畫面" })
       .click();
-    await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
     const drawer = page.locator(".ui-drawer");
     await expect(
       drawer.getByRole("img", { name: /瀏覽器現在的畫面/ }),

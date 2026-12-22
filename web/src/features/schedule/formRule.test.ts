@@ -9,7 +9,6 @@ import {
   formAtSlot,
   formFromSchedule,
   graphOf,
-  isMultiStepSchedule,
   nameOf,
   newForm,
 } from "./formRule";
@@ -129,8 +128,6 @@ describe("the 「＋ 排程」 form", () => {
       ],
       notes: [],
     };
-    expect(isMultiStepSchedule(graphOf(newForm(NOW, "2", "單步")))).toBe(false);
-    expect(isMultiStepSchedule(multi)).toBe(true);
     const edited = applyFormToGraph(multi, newForm(NOW, "3", "更新後的任務"));
     expect(edited.nodes).toHaveLength(3);
     expect(edited.edges).toHaveLength(2);

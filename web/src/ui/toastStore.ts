@@ -12,6 +12,8 @@ export type ToastItem = {
   text: string;
   retry?: () => void;
   undo?: () => void;
+  /** Goes to where it can be put right: 「打開」. */
+  open?: () => void;
 };
 
 let items: ToastItem[] = [];
@@ -21,7 +23,9 @@ const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 const SAVED_MS = 2200;
 const ERROR_MS = 8000;
-const UNDO_MS = 8000;
+const UNDO_MS = 10_000;
+/** At most this many 「復原」 at once; the oldest goes first. */
+const UNDOS = 3;
 
 function publish(list: ToastItem[]) {
   items = list;
@@ -35,10 +39,13 @@ export function dismissToast(id: number) {
 }
 
 function show(t: Omit<ToastItem, "id">, ms: number) {
-  // only one toast at a time: the newest replaces the old
-  for (const old of items) dismissToast(old.id);
+  // one toast at a time, but a 「復原」 is the only way back from a delete
+  // that did not ask: what comes after it must not take it away
+  let undos = t.undo ? 1 : 0;
+  for (const old of items)
+    if (!old.undo || ++undos > UNDOS) dismissToast(old.id);
   const id = next++;
-  publish([{ ...t, id }]);
+  publish([{ ...t, id }, ...items]);
   timers.set(
     id,
     setTimeout(() => dismissToast(id), ms),
@@ -70,6 +77,9 @@ export const toast = {
   /** Something that is not a save went wrong: the text as it is. */
   problem: (text: string, retry?: () => void) =>
     show({ kind: "error", text, retry }, ERROR_MS),
+  /** Something waits for an answer somewhere else: 「…　打開」. */
+  waiting: (text: string, open: () => void) =>
+    show({ kind: "error", text, open }, UNDO_MS),
   /** Something done that is not a save: 「已刪除 2 個」. */
   done: (text: string) => show({ kind: "saved", text }, SAVED_MS),
   /** Something done that can be taken back: 「已刪除 Ann　復原」. */

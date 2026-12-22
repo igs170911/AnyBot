@@ -2,22 +2,22 @@ import { describe, expect, it } from "vitest";
 import { canNext, hostOf } from "./setupState";
 
 describe("canNext", () => {
-  it("next_blocked_until_test_passes", () => {
-    expect(canNext({ existing: false, way: null, passed: {} })).toBe(false);
-    expect(canNext({ existing: false, way: "cloud", passed: {} })).toBe(false);
+  it("next_blocked_until_a_row_is_filled", () => {
+    expect(canNext({ existing: false, way: null, ready: {} })).toBe(false);
+    expect(canNext({ existing: false, way: "cloud", ready: {} })).toBe(false);
     expect(
-      canNext({ existing: false, way: "cloud", passed: { cloud: false } }),
+      canNext({ existing: false, way: "cloud", ready: { cloud: false } }),
     ).toBe(false);
   });
 
-  it("next_needs_the_open_row_to_pass", () => {
-    const passed = { ollama: true };
-    expect(canNext({ existing: false, way: "agent", passed })).toBe(false);
-    expect(canNext({ existing: false, way: "ollama", passed })).toBe(true);
+  it("next_needs_the_chosen_row_to_be_ready", () => {
+    const ready = { ollama: true };
+    expect(canNext({ existing: false, way: "agent", ready })).toBe(false);
+    expect(canNext({ existing: false, way: "ollama", ready })).toBe(true);
   });
 
   it("next_open_when_a_service_exists", () => {
-    expect(canNext({ existing: true, way: null, passed: {} })).toBe(true);
+    expect(canNext({ existing: true, way: null, ready: {} })).toBe(true);
   });
 });
 

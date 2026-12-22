@@ -1,6 +1,6 @@
 import { Puzzle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { t, useT } from "../../../i18n";
+import { hasKey, t, useT } from "../../../i18n";
 import { api, type InstallCard, type MarketEntry } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { Button } from "../../../ui/Button";
@@ -13,6 +13,12 @@ import { SkillConfirm } from "../../../ui/SkillConfirm";
 import { Tag } from "../../../ui/Tag";
 import { TextField } from "../../../ui/TextField";
 import { reasonOf, toast } from "../../../ui/toastStore";
+
+/** The market keeps English; its own entries are said in the page's language. */
+function aboutOf(e: MarketEntry): string {
+  const key = `skills.market.${e.key}`;
+  return hasKey(key) ? t(key) : e.description;
+}
 
 function MarketRows({
   entries,
@@ -27,7 +33,7 @@ function MarketRows({
       key={e.key}
       icon={Puzzle}
       title={e.name}
-      meta={[e.description]}
+      meta={[aboutOf(e)]}
       status={
         e.state === "added" ? <Tag>{tr("skills.add.joined")}</Tag> : undefined
       }

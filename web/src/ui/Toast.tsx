@@ -25,6 +25,7 @@ export function ToastView({
     text: string;
     retry?: () => void;
     undo?: () => void;
+    open?: () => void;
   };
 }) {
   const t = useT();
@@ -32,28 +33,20 @@ export function ToastView({
     <div className={`toast toast-${toast.kind}`}>
       {toast.kind === "saved" ? <Check size={16} /> : <CircleAlert size={16} />}
       <span>{toast.text}</span>
-      {toast.retry ? (
-        <button
-          type="button"
-          onClick={() => {
-            dismissToast(toast.id);
-            toast.retry?.();
-          }}
-        >
-          {t("ui.toast.retry")}
-        </button>
-      ) : null}
-      {toast.undo ? (
-        <button
-          type="button"
-          onClick={() => {
-            dismissToast(toast.id);
-            toast.undo?.();
-          }}
-        >
-          {t("ui.toast.undo")}
-        </button>
-      ) : null}
+      {(["retry", "undo", "open"] as const).map((does) =>
+        toast[does] ? (
+          <button
+            key={does}
+            type="button"
+            onClick={() => {
+              dismissToast(toast.id);
+              toast[does]?.();
+            }}
+          >
+            {t(`ui.toast.${does}`)}
+          </button>
+        ) : null,
+      )}
     </div>
   );
 }

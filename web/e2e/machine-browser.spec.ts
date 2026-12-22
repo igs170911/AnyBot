@@ -213,9 +213,8 @@ test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", a
     });
     await page
       .locator(".top")
-      .getByRole("button", { name: "對話選項" })
+      .getByRole("button", { name: "Bot 的畫面" })
       .click();
-    await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
     const drawer = page.locator(".ui-drawer");
     const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
     await expect(shot).toBeVisible({ timeout: 30_000 });

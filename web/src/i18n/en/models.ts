@@ -44,8 +44,8 @@ export const models: Messages["models"] = {
     url: "Address",
     urlHint: "http://host:11434/v1",
     keyHint: "Leave empty if no key is needed",
-    testConn: "Test connection",
-    connected: "Connected, found {n} models",
+    trying: "Connecting…",
+    anyway: "Add anyway",
     submit: "Add",
   },
   agent: {
@@ -59,11 +59,6 @@ export const models: Messages["models"] = {
     addAndTest: "Add and test",
   },
   row: {
-    confirmDelete: "Delete “{name}”?",
-    deleteFailed: "Couldn't delete it",
-    deleteBody: "You can undo it right after.",
-    deleted: "Deleted “{name}”",
-    restoreFailed: "Could not restore it",
     more: "More",
     delete: "Delete",
     subscription: "Subscription",

@@ -49,11 +49,6 @@ export const threads: Messages["threads"] = {
     scheduledCount: "Scheduled ({count})",
     archivedCount: "Archived ({count})",
   },
-  delete: {
-    label: "Delete chat",
-    title: "Delete “{title}”?",
-    body: "Once deleted, this chat can't be seen or searched.",
-  },
   cancel: "Cancel",
   status: {
     running: "In progress",

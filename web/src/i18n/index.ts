@@ -51,6 +51,10 @@ export function t(key: Key, params?: Record<string, string | number>): string {
   );
 }
 
+/** Whether there is a text for a key made from data, like the key of a market entry. */
+export const hasKey = (key: string): key is Key =>
+  lookup(zhTW, key) !== undefined;
+
 /** Re-render when the language changes; returns `t` for convenience. */
 export function useT(): typeof t {
   useSyncExternalStore(

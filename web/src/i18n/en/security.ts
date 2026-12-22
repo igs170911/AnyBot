@@ -88,8 +88,7 @@ export const security: Messages["security"] = {
     loadFailed: "Could not load the secrets",
     title: "Secrets",
     add: "New",
-    blurb:
-      "API keys and tokens for commands are stored here, encrypted. Bots can use them but never see them.",
+    blurb: "Stored encrypted. Bots can use them but never see them.",
     kind: "Kind",
     search: "Search secrets",
     none: "No secrets yet",
@@ -109,7 +108,7 @@ export const security: Messages["security"] = {
     locked:
       "Secrets cannot be opened: {reason}. Unlock them with the recovery key.",
     blurb:
-      "The master key lives in this computer's keychain. If you move to another computer or the keychain breaks, these 24 words open your secrets. Write them down or keep them in a password manager.",
+      "These 24 words open your secrets on another computer. Write them down.",
     show: "Show recovery key",
     again: "Enter password to view again",
     password: "Login password",
@@ -173,7 +172,7 @@ export const security: Messages["security"] = {
   },
   search: {
     title: "Web search",
-    hint: "Used when a Bot looks things up. With an Exa key search is steadier and rarely stopped by CAPTCHAs; without one the Bot opens a search page in its own browser.",
+    hint: "With an Exa key, captchas get in the way of a Bot's searches less often.",
     getKey: "Get an Exa key",
     label: "Exa key",
     set: "Set",

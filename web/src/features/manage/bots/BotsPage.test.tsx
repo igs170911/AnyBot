@@ -8,20 +8,15 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
-import { BotsPage } from "./BotsPage";
-import { ANN, BEN, FACE } from "./bots.testutil";
+import { BotsPage, type NewBotSlot } from "./BotsPage";
+import { ANN, BEN } from "./bots.testutil";
+
+const noNew = () => null;
 
 afterEach(() => {
   cleanup();
   window.location.hash = "";
 });
-
-const TEMPLATES = {
-  templates: [
-    { id: "blank", label: "Blank", description: "", face: FACE },
-    { id: "coder", label: "Coder", description: "", face: FACE },
-  ],
-};
 
 describe("BotsPage grid", () => {
   // FR-set-7
@@ -31,7 +26,7 @@ describe("BotsPage grid", () => {
         bots: url.searchParams.get("deleted") ? [] : [ANN, BEN],
       }),
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     const ann = (await screen.findByText("Ann")).closest("a");
     expect(ann?.getAttribute("href")).toBe("#/manage/bot/1");
     expect(screen.getByText("Ben").closest("a")?.getAttribute("href")).toBe(
@@ -53,7 +48,7 @@ describe("BotsPage grid", () => {
         return BEN;
       },
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     fireEvent.click(
       await screen.findByRole("button", { name: t("bots.restore") }),
     );
@@ -74,7 +69,7 @@ describe("BotsPage grid", () => {
     fakeApi({
       "GET /bots": () => (fail ? reply(500, {}) : { bots: [ANN] }),
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
@@ -89,7 +84,7 @@ describe("BotsPage grid", () => {
       }),
       "POST /bots/:id/restore": () => reply(500, {}),
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     fireEvent.click(
       await screen.findByRole("button", { name: t("bots.restore") }),
     );
@@ -97,69 +92,41 @@ describe("BotsPage grid", () => {
   });
 });
 
-describe("NewBotDialog", () => {
-  it("creating_posts_name_and_template_and_opens_the_new_bot", async () => {
-    const api = fakeApi({
-      "GET /bots": { bots: [] },
-      "GET /bot-templates": TEMPLATES,
-      "POST /bots": { ...ANN, id: 9 },
-    });
-    render(<BotsPage sub="new" />);
-    const create = (await screen.findByRole("button", {
-      name: t("bots.create"),
-    })) as HTMLButtonElement;
-    expect(create.disabled).toBe(true);
-    fireEvent.click(await screen.findByRole("button", { name: /Coder/ }));
-    fireEvent.change(screen.getByLabelText(t("bots.name")), {
-      target: { value: " Zed " },
-    });
-    fireEvent.click(create);
-    await waitFor(() =>
-      expect(api.called("POST /bots")[0]?.body).toEqual({
-        name: "Zed",
-        template: "coder",
-      }),
-    );
-    expect(window.location.hash).toBe("#/manage/bot/9");
-  });
+describe("新 Bot", () => {
+  const newBot: NewBotSlot = ({ bots, close, changed }) => (
+    <div role="dialog">
+      <b>{bots.map((b) => b.name).join()}</b>
+      <button type="button" onClick={close}>
+        close
+      </button>
+      <button type="button" onClick={changed}>
+        changed
+      </button>
+    </div>
+  );
 
-  it("cancel_goes_back_to_the_grid_address", async () => {
-    fakeApi({ "GET /bots": { bots: [] }, "GET /bot-templates": TEMPLATES });
-    render(<BotsPage sub="new" />);
+  it("opens_the_shared_dialog_with_the_bots_and_reads_them_again_after", async () => {
+    const api = fakeApi({ "GET /bots": { bots: [ANN] } });
+    render(<BotsPage newBot={newBot} />);
+    await screen.findByRole("link", { name: /Ann/ });
     fireEvent.click(
-      await screen.findByRole("button", { name: t("common.cancel") }),
+      screen.getByRole("button", { name: new RegExp(t("bots.newBot")) }),
     );
-    expect(window.location.hash).toBe("#/manage/bot");
+    expect(screen.getByRole("dialog").textContent).toContain("Ann");
+    const before = api.called("GET /bots").length;
+    fireEvent.click(screen.getByText("changed"));
+    await waitFor(() =>
+      expect(api.called("GET /bots").length).toBeGreaterThan(before),
+    );
+    fireEvent.click(screen.getByText("close"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("a_rejected_create_and_missing_templates_show_messages", async () => {
-    fakeApi({
-      "GET /bots": { bots: [] },
-      "GET /bot-templates": () => reply(500, {}),
-      "POST /bots": () => reply(400, { error: "name taken" }),
-    });
-    render(<BotsPage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: new RegExp(t("bots.newBot")) }),
-    );
-    await waitFor(() =>
-      expect(document.querySelector(".dialog .msg.bad")).not.toBeNull(),
-    );
-    fireEvent.change(screen.getByLabelText(t("bots.name")), {
-      target: { value: "x" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: t("bots.create") }));
-    await waitFor(() =>
-      expect(
-        (
-          screen.getByRole("button", {
-            name: t("bots.create"),
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(false),
-    );
-    expect(window.location.hash).not.toContain("bot/");
+  it("the_new_address_opens_it_and_closing_goes_back_to_the_grid", async () => {
+    fakeApi({ "GET /bots": { bots: [] } });
+    render(<BotsPage sub="new" newBot={newBot} />);
+    fireEvent.click(await screen.findByText("close"));
+    expect(window.location.hash).toBe("#/manage/bot");
   });
 });
 
@@ -177,7 +144,7 @@ describe("BotsPage search", () => {
         bots: url.searchParams.get("deleted") ? [] : many,
       }),
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     const box = await screen.findByLabelText(t("shell.filter"));
     fireEvent.change(box, { target: { value: "INVOICE" } });
     expect(screen.getByText("Bot4")).toBeTruthy();
@@ -195,7 +162,7 @@ describe("BotsPage recently deleted", () => {
           : [ANN],
       }),
     });
-    render(<BotsPage />);
+    render(<BotsPage newBot={noNew} />);
     expect(await screen.findByText(t("bots.daysLeft", { n: 5 }))).toBeTruthy();
   });
 });

@@ -102,6 +102,14 @@ async fn thread_api_crud() {
         c.send(Method::DELETE, &p, None, &[]).await.status,
         StatusCode::NOT_FOUND
     );
+
+    // undo: back in the list and open again; nothing to undo twice
+    let back = format!("{p}/restore");
+    let r = c.post(&back, json!({})).await;
+    assert_eq!((r.status, &r.json["id"]), (StatusCode::OK, &json!(id1)));
+    assert!(ids(&c.get(&list).await.json).contains(&id1));
+    assert_eq!(c.get(&format!("{p}/messages")).await.status, StatusCode::OK);
+    assert_eq!(c.post(&back, json!({})).await.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

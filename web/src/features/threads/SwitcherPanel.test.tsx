@@ -137,7 +137,7 @@ describe("SwitcherPanel", () => {
     expect(await screen.findByText(t("threads.panel.noArchived"))).toBeTruthy();
   });
 
-  it("deleting goes through a confirm dialog", async () => {
+  it("deleting goes at once", async () => {
     const api = routes();
     render(<SwitcherPanel bot={B} current={10} close={() => {}} />);
     await screen.findByText("Recipes");
@@ -145,13 +145,6 @@ describe("SwitcherPanel", () => {
     fireEvent.click(row.querySelector("button.thread-more") as HTMLElement);
     fireEvent.click(
       screen.getByRole("menuitem", { name: t("threads.deleteBtn") }),
-    );
-    const dlg = screen.getByRole("dialog", { name: t("threads.delete.label") });
-    expect(dlg.textContent).toContain("Recipes");
-    fireEvent.click(
-      Array.from(dlg.querySelectorAll("button")).find(
-        (b) => b.textContent === t("threads.deleteBtn"),
-      ) as HTMLElement,
     );
     await waitFor(() =>
       expect(api.called("DELETE /threads/:id")[0]?.path).toBe("/threads/11"),

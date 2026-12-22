@@ -8,10 +8,10 @@ import {
   type ProbeRow,
 } from "../../lib/memoryApi";
 import { Button } from "../../ui/Button";
-import { Disclosure } from "../../ui/Disclosure";
 import { EmptyState } from "../../ui/EmptyState";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { ListRow } from "../../ui/ListRow";
+import { Section } from "../../ui/Section";
 import { StatusPill } from "../../ui/StatusPill";
 import { TextField } from "../../ui/TextField";
 
@@ -58,7 +58,7 @@ export function Probe({ bot }: { bot?: number }) {
       .finally(() => setBusy(false));
   };
   return (
-    <Disclosure title={t("memory.probe.title")}>
+    <Section title={t("memory.probe.title")}>
       <div className="mem-add" data-probe>
         <TextField
           aria-label={t("memory.probe.label")}
@@ -101,6 +101,6 @@ export function Probe({ bot }: { bot?: number }) {
           ))}
         </div>
       )}
-    </Disclosure>
+    </Section>
   );
 }

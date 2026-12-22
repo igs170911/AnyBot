@@ -14,6 +14,8 @@ import { BotPage } from "./BotPage";
 import { BotsPage } from "./BotsPage";
 import { ANN, BEN, detail, PAGE_ROUTES } from "./bots.testutil";
 
+const noNew = () => null;
+
 beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
@@ -45,7 +47,7 @@ const openMenu = async () =>
 describe("BotPage header", () => {
   it("renaming_on_blur_puts_the_new_name_and_blank_restores_the_old", async () => {
     const api = setup();
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const name = (await screen.findByLabelText(
       t("bots.name"),
     )) as HTMLInputElement;
@@ -74,7 +76,7 @@ describe("BotPage header", () => {
         return now;
       },
     });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const box = (key: Parameters<typeof t>[0]) =>
       screen.getByLabelText(t(key)) as HTMLInputElement;
     await screen.findByLabelText(t("bots.name"));
@@ -118,7 +120,7 @@ describe("BotPage header", () => {
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: t("bots.pin") }));
     await waitFor(() =>
@@ -139,26 +141,18 @@ describe("BotPage header", () => {
   });
 
   // FR-bot-13
-  it("delete_asks_with_the_thread_count_then_deletes_and_goes_back", async () => {
+  it("delete_goes_at_once_and_back_to_the_list", async () => {
     const api = setup({ "DELETE /bots/:id": { ok: true } });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
-    expect(screen.getByText(t("bots.deleteBody", { n: 3 }))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
-    expect(api.called("DELETE /bots/:id")).toHaveLength(0);
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
-    fireEvent.click(
-      screen.getAllByRole("button", { name: t("bots.delete") })[0],
-    );
     await waitFor(() => expect(api.called("DELETE /bots/:id")).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/manage/bot"));
   });
 
   it("an_unknown_bot_says_not_found", async () => {
     setup({ "GET /bots/:id": () => reply(404, {}) });
-    render(<BotsPage sub="77" />);
+    render(<BotsPage newBot={noNew} sub="77" />);
     expect(await screen.findByText(t("bots.notFound"))).toBeTruthy();
   });
 });
@@ -166,7 +160,7 @@ describe("BotPage header", () => {
 describe("BotPage body", () => {
   it("instructions_are_saved_only_when_changed_on_blur", async () => {
     const api = setup();
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const box = (await screen.findByLabelText(
       t("bots.instructions"),
     )) as HTMLTextAreaElement;
@@ -190,7 +184,7 @@ describe("BotPage body", () => {
         source: "bot",
       }),
     });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     fireEvent.click(
       await screen.findByRole("switch", { name: t("ui.ability.files") }),
     );
@@ -219,7 +213,7 @@ describe("BotPage body", () => {
       }),
       "DELETE /settings/:key": { value: 3, source: "default" },
     });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const head = await screen.findByRole("button", {
       name: new RegExp(t("bots.advanced")),
     });
@@ -265,7 +259,7 @@ describe("BotPage body", () => {
         source: "bot",
       }),
     });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     fireEvent.click(
       await screen.findByRole("button", {
         name: new RegExp(t("bots.advanced")),
@@ -301,7 +295,7 @@ describe("BotPage body", () => {
       },
       "POST /history/:seq/revert": { ok: true },
     });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     fireEvent.click(await screen.findByText(t("ui.history.title")));
     const before = api.called("GET /bots/:id").length;
     const settingsBefore = api.called("GET /settings").length;
@@ -318,7 +312,7 @@ describe("BotPage body", () => {
   // FR-set-7
   it("the_default_page_shows_shared_settings_without_a_bot", async () => {
     const api = setup();
-    render(<BotsPage sub="default" />);
+    render(<BotsPage newBot={noNew} sub="default" />);
     expect(await screen.findByText(t("ui.ability.title"))).toBeTruthy();
     expect(api.called("GET /settings")[0].url.searchParams.get("bot")).toBe(
       "default",
@@ -336,7 +330,7 @@ describe("BotPage body", () => {
 
   it("a_failed_settings_load_shows_a_message", async () => {
     setup({ "GET /settings": () => reply(500, {}) });
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: t("common.retry") }),
@@ -372,7 +366,7 @@ describe("Group chat page", () => {
 
   it("lists_members_first_in_order_and_hides_instructions", async () => {
     group();
-    render(<BotsPage sub="5" />);
+    render(<BotsPage newBot={noNew} sub="5" />);
     await screen.findByText(t("bots.groupMembers"));
     const names = Array.from(
       document.querySelectorAll(".member-row .ui-list-title"),
@@ -386,7 +380,7 @@ describe("Group chat page", () => {
 
   it("unticking_saves_the_members_and_a_failure_puts_them_back", async () => {
     const api = group();
-    render(<BotsPage sub="5" />);
+    render(<BotsPage newBot={noNew} sub="5" />);
     const ann = await screen.findByRole("switch", { name: "Ann" });
     fireEvent.click(ann);
     await waitFor(() =>
@@ -404,7 +398,7 @@ describe("Group chat page", () => {
 
   it("dragging_a_member_onto_another_reorders_them", async () => {
     const api = group();
-    render(<BotsPage sub="5" />);
+    render(<BotsPage newBot={noNew} sub="5" />);
     await screen.findByText(t("bots.groupMembers"));
     const rows = document.querySelectorAll<HTMLElement>(".member-row");
     fireEvent.dragStart(rows[0]);
@@ -422,7 +416,7 @@ describe("BotPage description", () => {
   // FR-bot-14
   it("the_description_saves_on_blur_and_stops_at_200_characters", async () => {
     const api = setup();
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const box = (await screen.findByLabelText(
       t("bots.description"),
     )) as HTMLInputElement;
@@ -438,7 +432,7 @@ describe("BotPage description", () => {
 
   it("offers a one-click chat button that opens this Bot's conversation", async () => {
     setup();
-    render(<BotsPage sub="1" />);
+    render(<BotsPage newBot={noNew} sub="1" />);
     const chatBtn = await screen.findByRole("button", {
       name: t("bots.chatWith"),
     });

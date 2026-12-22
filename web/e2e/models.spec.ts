@@ -14,8 +14,6 @@ test("try_streams_answer", async ({ page, context }) => {
     await page.getByLabel("名稱").fill("測試服務");
     await page.getByLabel("網址").fill(husky.url);
     await page.getByLabel("金鑰").fill(husky.key);
-    await page.getByRole("button", { name: "測試連線" }).click();
-    await expect(page.getByText(/連上了，找到 \d+ 個模型/)).toBeVisible();
     await page.getByRole("button", { name: "加入", exact: true }).click();
 
     const row = page.locator(".ui-list-row", { hasText: "測試服務" });
@@ -112,8 +110,6 @@ test("anthropic_try_streams_answer", async ({ page, context }) => {
     await page.getByLabel("網址").fill(fake.url);
     await page.getByLabel("金鑰").fill(CANARY);
     await expect(page.getByLabel("金鑰")).toHaveAttribute("type", "password");
-    await page.getByRole("button", { name: "測試連線" }).click();
-    await expect(page.getByText("連上了，找到 1 個模型")).toBeVisible();
     await page.getByRole("button", { name: "加入", exact: true }).click();
 
     await page.locator(".ui-list-text", { hasText: "Claude" }).click();

@@ -1,5 +1,5 @@
-//! A Bot's list of threads, and creating, renaming, archiving, deleting,
-//! forking and marking them read.
+//! A Bot's list of threads, and creating, renaming, archiving, deleting
+//! (and taking that back), forking and marking them read.
 
 #[cfg(test)]
 mod tests;
@@ -24,6 +24,7 @@ pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/bots/{id}/threads", get(list).post(create))
         .route("/threads/{id}", get(show).put(update).delete(remove))
+        .route("/threads/{id}/restore", post(undelete))
         .route("/threads/{id}/fork", post(fork))
         .route("/threads/{id}/read", post(read))
         .route("/threads/{id}/reactions", post(react))
@@ -134,6 +135,15 @@ async fn remove(
 ) -> Result<Json<Value>, ApiError> {
     state.agent().delete_thread(id).await.map_err(map)?;
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn undelete(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    let agent = state.agent();
+    let t = agent.undelete_thread(id).await.map_err(map)?;
+    Ok(Json(thread_view(&t, agent.state_of(id))))
 }
 
 #[derive(Deserialize)]

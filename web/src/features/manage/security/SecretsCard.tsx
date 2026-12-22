@@ -71,7 +71,7 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
             <FileUp size={16} />
             {t("security.card.import")}
           </Button>
-          <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
+          <Button size="sm" onClick={() => setEditing("new")}>
             <Plus size={16} />
             {t("security.card.add")}
           </Button>

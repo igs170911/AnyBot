@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { thread } from "../../lib/fixtures.testutil";
-import { closeLive, useLive } from "../../lib/liveStore";
+import { closePageDrawer, usePageDrawer } from "../../lib/pageDrawerStore";
 import {
   closeThreadFiles,
   useThreadFilesOpen,
@@ -49,11 +49,13 @@ const opts = () =>
 const item = (k: Parameters<typeof t>[0]) =>
   fireEvent.click(screen.getByRole("menuitem", { name: t(k) }));
 
-const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
+const Probe = () => (
+  <i data-testid="pages">{JSON.stringify(usePageDrawer())}</i>
+);
 
 describe("ThreadMenu", () => {
   // FR-scr-14
-  it("has_the_bots_picture_in_the_menu_and_it_opens_the_drawer", async () => {
+  it("has_the_bots_pages_in_the_menu_and_it_opens_their_drawer", async () => {
     fakeApi({ "GET /threads/:id": thread(5, 1, { title: "T" }) });
     render(
       <>
@@ -62,9 +64,9 @@ describe("ThreadMenu", () => {
       </>,
     );
     fireEvent.click(await opts());
-    item("threads.live.open");
-    expect(screen.getByTestId("live").textContent).toContain('"open":true');
-    closeLive();
+    item("pages.openDrawer");
+    expect(screen.getByTestId("pages").textContent).toContain("1");
+    act(closePageDrawer);
   });
 
   it("after going to another conversation it never acts on the one before", async () => {
@@ -165,28 +167,22 @@ describe("ThreadMenu", () => {
     expect(api.called("PUT /threads/:id")[0].body).toEqual({ archived: true });
   });
 
-  it("delete asks, can be cancelled, and deletes on confirm", async () => {
+  it("delete goes at once, and 復原 opens the conversation again", async () => {
     const api = fakeApi({
       "GET /threads/:id": thread(5, 1, { title: "Doomed" }),
       "DELETE /threads/:id": { ok: true },
+      "POST /threads/:id/restore": thread(5, 1),
     });
     render(<ThreadMenu threadId={5} />);
     fireEvent.click(await opts());
     item("threads.deleteBtn");
-    expect(
-      screen.getByText(t("threads.delete.title", { title: "Doomed" })),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("threads.cancel") }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.item.options") }),
-    );
-    item("threads.deleteBtn");
-    fireEvent.click(within_dialog());
     await waitFor(() =>
       expect(api.called("DELETE /threads/:id")).toHaveLength(1),
     );
     await waitFor(() => expect(window.location.hash).toBe("#/chat/1"));
+    currentToasts()[0]?.undo?.();
+    await waitFor(() => expect(window.location.hash).toBe("#/chat/1/5"));
+    expect(api.called("POST /threads/:id/restore")).toHaveLength(1);
   });
 
   it("a failing save shows the error and keeps the dialog", async () => {
@@ -221,13 +217,6 @@ describe("ThreadMenu", () => {
     await act(async () => {});
   });
 });
-
-function within_dialog(): HTMLElement {
-  const d = screen.getByRole("dialog");
-  return Array.from(d.querySelectorAll("button")).find(
-    (b) => b.textContent === t("threads.deleteBtn"),
-  ) as HTMLElement;
-}
 
 function Drawer() {
   return <i data-testid="drawer">{useThreadFilesOpen() ? "open" : "closed"}</i>;
