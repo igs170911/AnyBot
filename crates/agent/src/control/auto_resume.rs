@@ -2,8 +2,8 @@
 //! working until it was done; a restart or a crash must not leave it waiting for 「繼續」.
 //! A conversation that was cut off three times in a row is left for the person (a crash loop).
 //!
-//! Whatever a conversation waits for (a turn that was cut off, a message no turn had read yet), it is looked at once,
-//! under its lock, and at most one turn begins for all of it.
+//! Whatever a conversation waits for (a turn that was cut off, a message no turn had read yet, a background command
+//! that ended with AnyBot), it is looked at once, under its lock, and at most one turn begins for all of it.
 
 use anybot_store::{Event, Thread};
 use serde_json::{Value, json};
@@ -56,7 +56,11 @@ impl Agent {
     async fn resume_each(&self, since_ms: i64) -> Result<Vec<i64>> {
         let cut = self.db().open_turn_threads(since_ms).await?;
         let mut ids = cut.clone();
-        for id in self.db().unread_threads(since_ms).await? {
+        let waiting = self.db().unread_threads(since_ms).await?;
+        for id in waiting
+            .into_iter()
+            .chain(self.threads_with_lost_jobs().await?)
+        {
             if !ids.contains(&id) {
                 ids.push(id);
             }
@@ -81,8 +85,10 @@ impl Agent {
             Err(Error::NotFound) => return Ok(false),
             other => other?,
         };
-        // the person wrote before this ran, and that turn closed the one cut off and read what waited
+        // the person wrote before this ran: that turn closed the one cut off and read what waited, and hears of the
+        // commands like of any that end while it runs
         if self.active(id).is_some() {
+            self.end_lost_jobs(&thread).await?;
             return Ok(false);
         }
         self.ensure_writable()?;
@@ -97,11 +103,14 @@ impl Agent {
         let loops = cuts_in_a_row(&ends) + usize::from(cut_off) >= CUTS_IN_A_ROW;
         let wrote_since = unread || (!open && queue.iter().any(|q| q.seq > turned));
         self.recover(&thread).await?;
-        if loops && !wrote_since {
+        self.end_lost_jobs(&thread).await?;
+        let may_begin = wrote_since || !loops;
+        let woken = self.tell_ended_jobs(&thread, may_begin).await?;
+        if !may_begin {
             return Ok(false);
         }
         // the messages in the queue are read after the turn that goes on, or make one
-        let begins = cut_off || unread || self.drain_queue(&thread, &[]).await? > 0;
+        let begins = cut_off || unread || self.drain_queue(&thread, &[]).await? > 0 || woken;
         if begins {
             self.start(&thread);
         }
@@ -162,5 +171,7 @@ impl Agent {
     }
 }
 
+#[cfg(test)]
+mod left_tests;
 #[cfg(test)]
 mod tests;

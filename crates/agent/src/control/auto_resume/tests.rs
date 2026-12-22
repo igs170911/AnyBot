@@ -45,7 +45,7 @@ async fn cut_off(l: &L, ends: &[&str]) {
 }
 
 /// The same, cut off while the model was still thinking about its first step.
-async fn cut_off_at_once(l: &L, ends: &[&str]) {
+pub(super) async fn cut_off_at_once(l: &L, ends: &[&str]) {
     let said = ev(l.thread, None, "chat.user", &json!({ "text": "做" }));
     l.db.append(said).await.unwrap();
     for (i, kind) in ends.iter().enumerate() {
@@ -64,7 +64,7 @@ async fn cut_off_at_once(l: &L, ends: &[&str]) {
     l.db.append(started).await.unwrap();
 }
 
-fn plain(_: &Request) -> Reply {
+pub(super) fn plain(_: &Request) -> Reply {
     Reply::text("做好了")
 }
 
@@ -199,14 +199,14 @@ async fn a_tool_begun_during_the_first_call_is_not_run_again_after_the_restart()
 }
 
 /// A message of the person in the log as `kind`.
-async fn wrote(l: &L, kind: &str, text: &str) -> u64 {
+pub(super) async fn wrote(l: &L, kind: &str, text: &str) -> u64 {
     let mut e = ev(l.thread, None, kind, &json!({ "text": text }));
     e.bot_id = Some(l.bot);
     l.db.append(e).await.unwrap()
 }
 
 /// What the person said, in the order the Bot reads it.
-async fn said(l: &L) -> Vec<String> {
+pub(super) async fn said(l: &L) -> Vec<String> {
     let all = l.bodies("chat.user").await;
     all.iter()
         .map(|b| b["text"].as_str().unwrap().to_owned())

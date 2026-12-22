@@ -239,10 +239,16 @@ impl Agent {
     /// Bot and the chat. Returns whether a turn should run for it. The caller
     /// holds the thread's lock.
     pub(crate) async fn note_ended_jobs(&self, thread: &Thread) -> Result<bool> {
+        self.tell_ended_jobs(thread, true).await
+    }
+
+    /// [`Agent::note_ended_jobs`]; unless it `may_wake`, the Bot only finds the lost ones told at its next turn.
+    pub(crate) async fn tell_ended_jobs(&self, thread: &Thread, may_wake: bool) -> Result<bool> {
         let Some(n) = self.job_notice(thread.id).await? else {
             return Ok(false);
         };
-        if n.ended.is_empty() || (n.lost && self.lost_again(thread.id, &n).await?) {
+        let wakes = may_wake && !n.ended.is_empty();
+        if !wakes || (n.lost && self.lost_again(thread.id, &n).await?) {
             if n.lost {
                 let hint = json!({ "text": n.text, "jobs": n.seqs });
                 self.append_for(thread, "loop.hint", &hint).await?;
@@ -278,17 +284,35 @@ impl Agent {
     /// short, with the background commands that ended with the server, which
     /// are closed in the log so they are not listed again.
     pub(crate) async fn note_interrupted(&self, thread: &Thread) -> Result<()> {
-        let events = self.job_events(thread.id).await?;
-        let mut seqs = Vec::new();
-        let mut list = Vec::new();
-        for started in unended_starts(&events, &self.runs().await?, true) {
-            seqs.push(self.db().end_lost_job(started).await?);
-            list.push(command(&body(started)));
-        }
+        let (seqs, list): (Vec<u64>, Vec<_>) =
+            self.end_lost_jobs(thread).await?.into_iter().unzip();
         let text = crate::words::interrupted_note(&list);
         let hint = json!({ "text": text, "jobs": seqs });
         self.append_for(thread, "loop.hint", &hint).await?;
         Ok(())
+    }
+
+    /// Close in the log the background commands that ended with the AnyBot that ran them: the seq of each end, and
+    /// which command. The caller holds the thread's lock, so whoever watches for ends finds these told.
+    pub(crate) async fn end_lost_jobs(&self, thread: &Thread) -> Result<Vec<(u64, (u64, String))>> {
+        let events = self.job_events(thread.id).await?;
+        let mut ended = Vec::new();
+        for started in unended_starts(&events, &self.runs().await?, true) {
+            let seq = self.db().end_lost_job(started).await?;
+            ended.push((seq, command(&body(started))));
+        }
+        Ok(ended)
+    }
+
+    /// The threads [`Agent::end_lost_jobs`] has something to close in.
+    pub(crate) async fn threads_with_lost_jobs(&self) -> Result<Vec<i64>> {
+        let runs = self.runs().await?;
+        let open = self.db().unended_jobs(i64::MAX).await?;
+        Ok(open
+            .iter()
+            .filter(|e| runs.gone(e))
+            .filter_map(|e| e.data.thread_id)
+            .collect())
     }
 
     /// Append an event of the thread that belongs to no turn.
