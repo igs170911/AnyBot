@@ -6,6 +6,9 @@
 //! `running`, `waiting` (for the person), `done`, `failed`, `stopped` or
 //! `interrupted`.
 
+mod cost;
+#[cfg(test)]
+mod cost_tests;
 mod detail;
 mod list;
 #[cfg(test)]
@@ -147,9 +150,15 @@ fn model_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) 
     let (input, output) = (num(b, "input"), num(b, "output"));
     let (cache_read, cache_write) = (num(b, "cache_read"), num(b, "cache_write"));
     tx.execute(
-        "UPDATE tasks SET input = input + ?2, output = output + ?3, last_ms = ?4 WHERE id = ?1",
-        params![task, input, output, at_ms],
+        "UPDATE tasks SET input = input + ?2, output = output + ?3, last_ms = ?4,
+           cache_read = cache_read + ?5, cache_write = cache_write + ?6 WHERE id = ?1",
+        params![task, input, output, at_ms, cache_read, cache_write],
     )?;
+    model_use(tx, at_ms, bot, b)
+}
+
+/// Count one call to a model for its Bot (0: none) and service.
+fn model_use(tx: &Transaction<'_>, at_ms: i64, bot: i64, b: &Value) -> Result<()> {
     let model = b.get("model").and_then(Value::as_str).unwrap_or_default();
     tx.execute(
         "INSERT INTO usage_hourly
@@ -163,10 +172,10 @@ fn model_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) 
             bot,
             num(b, "provider_id"),
             model,
-            input,
-            output,
-            cache_read,
-            cache_write
+            num(b, "input"),
+            num(b, "output"),
+            num(b, "cache_read"),
+            num(b, "cache_write")
         ],
     )?;
     Ok(())
@@ -195,10 +204,15 @@ fn turn_ended(tx: &Transaction<'_>, task: i64, at_ms: i64, b: &Value) -> Result<
 /// Keep the derived tables up to date with one appended event, inside the
 /// transaction that stores it.
 pub(crate) fn apply(tx: &Transaction<'_>, seq: u64, at_ms: i64, e: &NewEvent) -> Result<()> {
+    let kind = e.kind.as_str();
     let Some(thread) = e.thread_id else {
+        // made outside any conversation (tidying memory, a workflow's card): no task, but it was paid for
+        if kind == "model.call" {
+            let b: Value = serde_json::from_str(&e.body).unwrap_or(Value::Null);
+            return model_use(tx, at_ms, e.bot_id.unwrap_or(0), &b);
+        }
         return Ok(());
     };
-    let kind = e.kind.as_str();
     if !matches!(
         kind,
         "chat.user"
@@ -266,7 +280,7 @@ pub(crate) fn rebuild(conn: &mut Connection) -> Result<()> {
     }
     {
         let mut stmt = tx.prepare(&format!(
-            "SELECT {} FROM events WHERE thread_id IS NOT NULL ORDER BY seq",
+            "SELECT {} FROM events WHERE thread_id IS NOT NULL OR kind = 'model.call' ORDER BY seq",
             crate::events::COLUMNS
         ))?;
         let mut rows = stmt.query([])?;

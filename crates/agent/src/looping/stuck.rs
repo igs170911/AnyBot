@@ -2,7 +2,7 @@
 //! ask the model when it is.
 
 use anybot_core::tool_error::{ToolErrorKind, classify};
-use anybot_provider::{Message, Request, Role, Thinking};
+use anybot_provider::{Message, Request, Role, Thinking, Tool};
 use serde_json::Value;
 
 /// Remembers the latest calls and errors.
@@ -275,6 +275,31 @@ pub(crate) fn analysis_request(model: &str, messages: &[Message]) -> Request {
         host: None,
         cwd: None,
     }
+}
+
+/// [`analysis_request`] as one more step of the turn: the same tools, session and thinking level
+/// as a moment ago, so all of the conversation is still in the service's prompt cache.
+pub(crate) fn analysis_in_turn(
+    model: &str,
+    messages: &[Message],
+    tools: Vec<Tool>,
+    thinking: Thinking,
+    session: String,
+) -> Request {
+    Request {
+        tools,
+        thinking,
+        session: Some(session),
+        ..analysis_request(model, messages)
+    }
+}
+
+/// The analysis in `text`, if it is the JSON asked for with something to show in it.
+pub(crate) fn written_analysis(text: &str) -> Option<Analysis> {
+    let json = text.get(text.find('{')?..=text.rfind('}')?)?;
+    serde_json::from_str::<Value>(json).ok()?;
+    let a = parse_analysis(text);
+    (!a.summary.is_empty() || !a.methods.is_empty()).then_some(a)
 }
 
 /// Read the model's answer. Text that is not the JSON asked for becomes the

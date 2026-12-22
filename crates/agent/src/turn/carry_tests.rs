@@ -4,12 +4,20 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anybot_provider::Role;
-use anybot_tools::{BoxFuture, Carried, PromptContext, Toolbox};
+use anybot_tools::{BoxFuture, Carried, Piece, PromptContext, Toolbox};
 use serde_json::json;
 
 use crate::test_support::build_with;
 use crate::test_support::lp::L;
 use crate::test_support::scripted::{Probe, Reply, Scripted, all_text, results_in};
+
+fn piece(title: &str, body: &str) -> Piece {
+    Piece {
+        id: title.to_owned(),
+        head: format!("〔{title}〕"),
+        body: body.to_owned(),
+    }
+}
 
 struct Fake {
     asked: AtomicUsize,
@@ -28,7 +36,7 @@ impl PromptContext for Fake {
         let n = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
         Box::pin(async move {
             Carried {
-                text: format!("〔舊事{n}〕內容{n}"),
+                pieces: vec![piece(&format!("舊事{n}"), &format!("內容{n}"))],
                 items: vec![json!({ "note_id": n, "title": format!("舊事{n}"), "place": 1 })],
             }
         })
@@ -163,7 +171,7 @@ async fn voice_chat_keeps_memory_but_omits_tools_skills_and_render_note() {
         fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Carried> {
             Box::pin(async {
                 Carried {
-                    text: "〔偏好〕喜歡簡短回答".to_owned(),
+                    pieces: vec![piece("偏好", "喜歡簡短回答")],
                     items: vec![json!({ "note_id": 9, "title": "偏好", "place": 1 })],
                 }
             })
@@ -215,5 +223,5 @@ async fn voice_chat_keeps_memory_but_omits_tools_skills_and_render_note() {
     assert!(!sys.contains("deploy service"), "{sys}");
     assert!(!sys.contains(crate::prompt::RENDER_NOTE), "{sys}");
     let user_msg = all_text(&steps[0], Role::User);
-    assert!(user_msg.contains("〔偏好〕喜歡簡短回答"), "{user_msg}");
+    assert!(user_msg.contains("〔偏好〕\n喜歡簡短回答"), "{user_msg}");
 }

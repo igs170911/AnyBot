@@ -89,6 +89,14 @@ test("usage tab reports prompt cache hit rate and sends stable prompt_cache_key"
   );
   await login(context);
   const bot = await loopBot(context, "快取測試Bot", svc);
+  const { prices } = (await (
+    await context.request.get("/api/usage/prices")
+  ).json()) as { prices: { provider_id: number; name: string }[] };
+  const service = prices.find((p) => p.name === "快取測試Bot服務")?.provider_id;
+  const priced = await context.request.put(`/api/usage/prices/${service}`, {
+    data: { price_in: 1000, price_out: 2000 },
+  });
+  expect(priced.ok()).toBeTruthy();
   await page.goto(`/#/chat/${bot}`);
   await page.getByLabel("訊息").fill("現在幾點");
   await page.getByLabel("訊息").press("Enter");
@@ -103,6 +111,11 @@ test("usage tab reports prompt cache hit rate and sends stable prompt_cache_key"
   await expect(page.getByTestId("us-cache")).not.toHaveText("—");
   const row = page.locator(".us-table tbody tr", { hasText: "快取測試Bot" });
   await expect(row).toContainText("75% (3.0k)");
+  // what was read from the cache has a price too (half the input price for this kind of service)
+  await expect(row).toContainText("$2.74");
+  await expect(
+    page.getByRole("columnheader", { name: "費用（估算）" }),
+  ).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/usage-cache-desktop.png` });
 
   await page.setViewportSize({ width: 390, height: 844 });

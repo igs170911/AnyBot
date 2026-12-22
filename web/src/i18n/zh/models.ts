@@ -101,7 +101,7 @@ export const models = {
   },
   price: {
     title: "價格",
-    help: "每一百萬個 token 多少美元；用量頁照這個算費用。留白就是沒設。",
+    help: "每一百萬個 token 多少美元；用量頁照這個算費用，讀寫快取的部分乘上該類服務公布的倍率。留白就是沒設。",
     input: "輸入",
     output: "輸出",
     save: "儲存",

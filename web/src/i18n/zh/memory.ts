@@ -31,7 +31,7 @@ export const memory = {
   by: { user: "你", bot: "Bot" },
   list: {
     stats: "{notes} 篇",
-    overBudget: "釘選的太多，每次回答都會多花 token，取消幾篇",
+    overBudget: "釘選的太多，標「放不下」的不會每次都帶，提到時才找出來",
     addLabel: "新增一條要記得的事",
     addPlaceholder: "新增一條要記得的事",
     add: "記住",
@@ -44,6 +44,7 @@ export const memory = {
     search: "搜尋記憶",
     empty: "還沒有記憶",
     emptyFiltered: "沒有符合的筆記",
+    leftOut: "放不下",
     used: "帶過 {n} 次",
     pinned: "釘選",
     pin: "釘選",

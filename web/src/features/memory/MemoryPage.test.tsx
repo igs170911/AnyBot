@@ -117,6 +117,18 @@ describe("MemoryPage", () => {
     );
   });
 
+  // INV-mem-7
+  it("a_note_with_no_room_says_so_and_the_totals_explain_it", async () => {
+    setup([
+      note({ pinned: true, left_out: true }),
+      note({ id: 2, title: "咖啡", pinned: true }),
+    ]);
+    render(<MemoryPage />);
+    expect(await screen.findByText("放不下")).toBeTruthy();
+    expect(screen.getAllByText("釘選").length).toBeGreaterThan(0);
+    expect(screen.getByText(/提到時才找出來/)).toBeTruthy();
+  });
+
   // FR-mem-31
   it("lists_the_notes_with_how_many_on_top_and_no_token_counts", async () => {
     setup();

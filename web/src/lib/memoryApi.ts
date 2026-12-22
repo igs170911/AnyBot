@@ -20,6 +20,8 @@ export type NoteSummary = {
   deleted_ms: number | null;
   chunks: number;
   preview: string;
+  /** Always wanted (pinned or for all Bots), but there is no room for it every turn; only in the list. */
+  left_out?: boolean;
 };
 
 export type MemoryStats = {

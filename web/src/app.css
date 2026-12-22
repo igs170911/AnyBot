@@ -4,6 +4,12 @@ button {
   background: none;
 }
 
+/* the browser's blue and purple are not in the theme; any class still wins over this */
+:where(a) {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
 .auth {
   min-height: 100%;
   display: flex;

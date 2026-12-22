@@ -196,7 +196,10 @@ async fn cache_read_and_write_are_tracked_and_rebuilt_from_model_calls() {
 #[tokio::test]
 async fn migration_0083_backfills_cache_columns_from_historical_model_calls() {
     let dir = temp_dir("usage-cache-mig");
-    let prev = &crate::MIGRATIONS[..crate::MIGRATIONS.len() - 1];
+    let at = crate::MIGRATIONS
+        .iter()
+        .position(|m| m.name == "0083_usage_cache");
+    let prev = &crate::MIGRATIONS[..at.unwrap()];
     let old = Db::open_with(&dir, prev).unwrap();
     let db_path = old.path().to_path_buf();
     drop(old);
@@ -237,4 +240,46 @@ async fn migration_0083_backfills_cache_columns_from_historical_model_calls() {
         ),
         (250, 40, 750, 50)
     );
+}
+
+// INV-usage-3
+#[tokio::test]
+async fn older_calls_outside_a_conversation_are_counted_like_new_ones() {
+    let dir = temp_dir("usage-outside-mig");
+    let at = crate::MIGRATIONS
+        .iter()
+        .position(|m| m.name == "0085_usage_outside");
+    let old = Db::open_with(&dir, &crate::MIGRATIONS[..at.unwrap()]).unwrap();
+    let path = old.path().to_path_buf();
+    drop(old);
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        let call = |thread: Option<i64>, bot: Option<i64>, input: i64| {
+            let body = serde_json::json!({ "provider_id": 2, "model": "m", "input": input, "output": 1, "cache_read": 3 });
+            conn.execute(
+                "INSERT INTO events (at_ms, bot_id, thread_id, kind, actor, body, v)
+                 VALUES (1, ?1, ?2, 'model.call', 'bot', ?3, 1)",
+                rusqlite::params![bot, thread, body.to_string()],
+            )
+            .unwrap();
+        };
+        call(Some(10), Some(1), 100);
+        call(None, Some(1), 20);
+        call(None, Some(1), 5);
+        call(None, None, 7);
+        conn.execute(
+            "INSERT INTO usage_hourly (hour, bot_id, provider_id, model, calls, input, output, cache_read)
+             VALUES (0, 1, 2, 'm', 1, 100, 1, 3)",
+            [],
+        )
+        .unwrap();
+    }
+    let db = Db::open(&dir).unwrap();
+    let r = db.usage_report(0, 100 * HOUR_MS, 0).await.unwrap();
+    let seen: Vec<_> = r
+        .days
+        .iter()
+        .map(|d| (d.bot_id, d.calls, d.input, d.output, d.cache_read))
+        .collect();
+    assert_eq!(seen, vec![(0, 1, 7, 1, 3), (1, 3, 125, 3, 9)]);
 }

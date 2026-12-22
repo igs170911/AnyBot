@@ -50,6 +50,19 @@ pub fn too_long() -> String {
     "內容太長，請分成幾篇或幾次記。".to_owned()
 }
 
+/// The line above a section: its note, numbers, date and age.
+pub fn chunk_head(
+    note: i64,
+    title: &str,
+    chunk: i64,
+    when: &str,
+    age: &str,
+    stale: bool,
+) -> String {
+    let mark = if stale { STALE_MARK } else { "" };
+    format!("〔{title}〕筆記 {note}・段落 {chunk}・{when}（{age}）{mark}")
+}
+
 /// One section as the model reads it.
 pub fn chunk_line(
     note: i64,
@@ -60,8 +73,8 @@ pub fn chunk_line(
     stale: bool,
     text: &str,
 ) -> String {
-    let mark = if stale { STALE_MARK } else { "" };
-    format!("〔{title}〕筆記 {note}・段落 {chunk}・{when}（{age}）{mark}\n{text}")
+    let head = chunk_head(note, title, chunk, when, age, stale);
+    format!("{head}\n{text}")
 }
 
 pub fn age(days: i64) -> String {
@@ -111,6 +124,24 @@ pub fn sources_line(seqs: &[i64]) -> String {
 pub fn task_line(id: i64, when: &str, text: &str) -> String {
     let short: String = text.chars().take(120).collect();
     format!("任務 {id}（{when}）：{short}")
+}
+
+/// Most titles named in [`always_left`].
+const LEFT_NAMED: usize = 10;
+
+/// Said under the notes of every turn when some did not fit.
+pub fn always_left(titles: &[&str]) -> String {
+    let named: Vec<String> = titles
+        .iter()
+        .take(LEFT_NAMED)
+        .map(|t| format!("〔{t}〕"))
+        .collect();
+    let more = if titles.len() > LEFT_NAMED { "等" } else { "" };
+    format!(
+        "（還有 {} 篇放不下，要用時用 recall 找：{}{more}）",
+        titles.len(),
+        named.join("、")
+    )
 }
 
 /// Author written on versions the background work makes (FR-mem-26).

@@ -1,4 +1,4 @@
-//! Tidying suggestions (FR-mem-34): notes that look like each other, notes nobody has used for half a year, the token cost of the pinned ones, and merging two notes when the user says so.
+//! Tidying suggestions (FR-mem-34): notes that look like each other, notes nobody has used for half a year, and merging two notes when the user says so.
 
 use std::collections::HashSet;
 
@@ -30,26 +30,6 @@ pub fn tokens(text: &str) -> usize {
     let wide = text.chars().filter(|c| *c as u32 >= 0x2E80).count();
     let other = text.chars().count() - wide;
     wide + other.div_ceil(4)
-}
-
-/// The most tokens the pinned notes cost one Bot each turn: the shared ones plus that Bot's own, the largest Bot.
-/// `scope` and `bot` cut it down the way the notes list is cut.
-pub async fn pinned_tokens(db: &Db, scope: Option<String>, bot: Option<i64>) -> Result<usize> {
-    let pinned = db
-        .memory_list(MemFilter {
-            pinned: Some(true),
-            scope,
-            bot,
-            ..MemFilter::default()
-        })
-        .await?;
-    let cost = |n: &MemNote| tokens(&n.title) + tokens(&n.body);
-    let shared: usize = pinned.iter().filter(|n| n.scope == "all").map(cost).sum();
-    let mut own: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-    for n in pinned.iter().filter(|n| n.scope != "all") {
-        *own.entry(n.owner_bot.unwrap_or(0)).or_default() += cost(n);
-    }
-    Ok(shared + own.values().copied().max().unwrap_or(0))
 }
 
 fn words(n: &MemNote) -> HashSet<String> {

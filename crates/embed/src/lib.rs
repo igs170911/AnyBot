@@ -141,6 +141,13 @@ impl Embedder for LocalEmbedder {
         &self.spec.name
     }
 
+    /// Short words in passing (「可以」, "ok") reached 0.44 against the notes that hold them,
+    /// short questions 0.46 and up against the note that answers them (2026-12-22, the notes
+    /// of the memory's exam and a hundred and forty messages).
+    fn unrelated_below(&self) -> Option<f32> {
+        Some(0.45)
+    }
+
     fn state(&self) -> EmbedState {
         self.state.lock().map_or(EmbedState::Missing, |g| g.clone())
     }

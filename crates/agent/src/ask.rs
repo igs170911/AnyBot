@@ -1,14 +1,15 @@
 //! One question to a Bot's own model, for the work memory does in the background.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use anybot_provider::{Message, Request, Role, Thinking};
-use anybot_store::Db;
+use anybot_provider::{ErrorKind, Message, ProviderError, Request, Role, Thinking, Usage};
+use anybot_store::{Db, NewEvent};
 use anybot_tools::{BoxFuture, ModelAsk};
+use serde_json::{Value, json};
 
 use crate::Gateway;
-use crate::looping::ask_text;
+use crate::looping::ask_text_with_usage;
 
 /// Answer length allowed for background asks (curate, learn, workflow model
 /// cards). 8,192 gives structured JSON outputs and rich markdown cards enough
@@ -37,11 +38,44 @@ impl GatewayAsk {
     }
 }
 
+/// The body of a `model.call` made outside a turn: what it used, and why it failed.
+pub(crate) fn call_body(
+    provider_id: i64,
+    model: &str,
+    began: Instant,
+    used: Usage,
+    error: Option<&ProviderError>,
+) -> Value {
+    json!({
+        "provider_id": provider_id,
+        "model": model,
+        "input": used.input,
+        "output": used.output,
+        "cache_read": used.cache_read,
+        "cache_write": used.cache_write,
+        "duration_ms": u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "error_kind": error.map(|e| e.kind.name()),
+        "error_message": error.map(|e| anybot_provider::scrub(&e.message)),
+    })
+}
+
 impl GatewayAsk {
     /// One question to one model of one service, no tools (a workflow's
     /// model card, FR-wf-6).
     pub async fn ask_model(
         &self,
+        provider_id: i64,
+        model: &str,
+        system: &str,
+        user: &str,
+    ) -> Result<String, String> {
+        self.asked(None, provider_id, model, system, user).await
+    }
+
+    /// Ask, and count the call for the service and for `bot` (a workflow's card has none).
+    async fn asked(
+        &self,
+        bot: Option<i64>,
         provider_id: i64,
         model: &str,
         system: &str,
@@ -62,11 +96,33 @@ impl GatewayAsk {
             host: None,
             cwd: None,
         };
-        match tokio::time::timeout(WAIT, ask_text(&self.gateway, provider_id, req)).await {
-            Ok(Ok(t)) if !t.trim().is_empty() => Ok(t),
-            Ok(Ok(_)) => Err("empty answer".to_owned()),
-            Ok(Err(e)) => Err(e.message),
-            Err(_) => Err("timed out".to_owned()),
+        let began = Instant::now();
+        let got = ask_text_with_usage(&self.gateway, provider_id, req);
+        let (got, used) = match tokio::time::timeout(WAIT, got).await {
+            Ok(Ok((text, used))) => (Ok(text), used.unwrap_or_default()),
+            Ok(Err(e)) => (Err(e), Usage::default()),
+            Err(_) => {
+                let mut e = ProviderError::new(ErrorKind::Temporary);
+                e.message = "timed out".to_owned();
+                (Err(e), Usage::default())
+            }
+        };
+        let body = call_body(provider_id, model, began, used, got.as_ref().err());
+        self.count(bot, body).await;
+        match got {
+            Ok(t) if !t.trim().is_empty() => Ok(t),
+            Ok(_) => Err("empty answer".to_owned()),
+            Err(e) => Err(e.message),
+        }
+    }
+
+    /// Put the call among the events: it is no part of any conversation.
+    async fn count(&self, bot: Option<i64>, mut body: Value) {
+        body["purpose"] = json!("background");
+        let mut e = NewEvent::new("model.call", "bot", body.to_string());
+        e.bot_id = bot;
+        if let Err(e) = self.db.append(e).await {
+            eprintln!("database error: {e}");
         }
     }
 }
@@ -83,7 +139,7 @@ impl ModelAsk for GatewayAsk {
             let mut last = "no model".to_owned();
             for m in models {
                 match self
-                    .ask_model(m.provider_id, &m.model, &system, &user)
+                    .asked(Some(bot), m.provider_id, &m.model, &system, &user)
                     .await
                 {
                     Ok(t) => return Ok(t),
@@ -114,6 +170,36 @@ mod tests {
         let own = s.db.get_bot_models(s.bot).await.unwrap();
         assert_eq!(calls[0].0, own[0].provider_id);
         assert_eq!(calls[0].1.model, own[0].model);
+    }
+
+    // INV-usage-3
+    #[tokio::test]
+    async fn what_the_background_uses_is_on_the_usage_page() {
+        let s = setup("ask-usage", 1).await;
+        s.fake
+            .title_script(vec![Step::Text("[]"), Step::Usage(700, 30), Step::Done]);
+        assert!(ask(&s, s.bot).await.is_some());
+        let a = GatewayAsk::new(s.db.clone(), s.fake.clone());
+        let m = s.db.get_bot_models(s.bot).await.unwrap().remove(0);
+        s.fake
+            .title_script(vec![Step::Text("好"), Step::Usage(50, 5), Step::Done]);
+        a.ask_model(m.provider_id, &m.model, "", "卡片")
+            .await
+            .unwrap();
+        s.fake
+            .title_script(vec![Step::Fail(anybot_provider::ErrorKind::Temporary)]);
+        assert!(ask(&s, s.bot).await.is_none());
+        let seen = async || {
+            let r = s.db.usage_report(0, i64::MAX / 2, 0).await.unwrap();
+            r.days
+                .iter()
+                .map(|d| (d.bot_id, d.calls, d.input, d.output))
+                .collect::<Vec<_>>()
+        };
+        let want = vec![(0, 1, 50, 5), (s.bot, 2, 700, 30)];
+        assert_eq!(seen().await, want);
+        s.db.rebuild_derived().await.unwrap();
+        assert_eq!(seen().await, want, "worked out again from the events");
     }
 
     async fn two_models(name: &str) -> (Setup, Vec<anybot_store::BotModel>) {

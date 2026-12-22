@@ -2,6 +2,7 @@
 
 use rusqlite::params;
 
+use super::cost;
 use crate::Db;
 use crate::error::Result;
 
@@ -56,16 +57,18 @@ impl Db {
     pub async fn usage_report(&self, from_ms: i64, to_ms: i64, tz_min: i64) -> Result<UsageReport> {
         self.read(move |conn| {
             let (h0, h1) = (from_ms.div_euclid(HOUR_MS), to_ms.div_euclid(HOUR_MS));
-            let mut stmt = conn.prepare_cached(
+            let mut stmt = conn.prepare_cached(&format!(
                 "SELECT (u.hour * 3600000 + ?3 * 60000) / 86400000, u.bot_id, SUM(u.calls),
                         SUM(u.input), SUM(u.output), SUM(u.cache_read), SUM(u.cache_write),
-                        SUM((u.input * COALESCE(p.price_in, 0) + u.output * COALESCE(p.price_out, 0)) / 1000000.0),
+                        SUM({cost}),
                         MAX((p.price_in IS NULL OR p.price_out IS NULL)
                             AND u.input + u.output + u.cache_read + u.cache_write > 0)
-                 FROM usage_hourly u LEFT JOIN provider_prices p ON p.provider_id = u.provider_id
+                 FROM usage_hourly u {join}
                  WHERE u.hour >= ?1 AND u.hour < ?2
                  GROUP BY 1, 2 ORDER BY 1 DESC, 2",
-            )?;
+                cost = cost::sql("u", ["COALESCE(p.price_in, 0)", "COALESCE(p.price_out, 0)"]),
+                join = cost::join("u"),
+            ))?;
             let days = stmt
                 .query_map(params![h0, h1, tz_min], |r| {
                     Ok(DayUse {

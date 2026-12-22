@@ -1,17 +1,22 @@
 //! The two cards that stop the loop and ask the user: the step limit
 //! (FR-loop-8) and being stuck (FR-loop-9, 「卡住了怎麼辦」).
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use anybot_provider::{Message, Part, Role};
+use anybot_provider::{Message, Part, ProviderError, Request, Role};
 use serde_json::json;
 use tokio::sync::oneshot;
 
 use super::Turn;
 use super::machine::{End, Phase};
+use crate::Gateway;
 use crate::agent::{Decision, lock};
 use crate::error::Result;
-use crate::looping::{Analysis, analysis_request, ask_text, hint_for, parse_analysis};
+use crate::looping::{
+    Analysis, analysis_in_turn, analysis_request, ask_text, hint_for, parse_analysis,
+    written_analysis,
+};
 
 /// How long a card waits for an answer (the same as an approval card).
 pub(crate) const WAIT: Duration = Duration::from_secs(30 * 60);
@@ -158,26 +163,49 @@ impl Turn<'_> {
         self.tracker.reset();
     }
 
-    /// One call to the model without tools, asking it to write down where it
-    /// is stuck. `None` if the user stopped meanwhile.
+    /// Ask the model to write down where it is stuck: first like a step of this turn, so the
+    /// conversation is read from the cache, and without tools when that brought no analysis (it
+    /// called a tool instead). `None` if the user stopped meanwhile.
     async fn analyze(&mut self) -> Result<Option<Analysis>> {
         let Some(m) = self.model().cloned() else {
             return Ok(Some(Analysis::default()));
         };
-        let req = analysis_request(&m.model, &self.messages);
+        let messages = self.as_read_by(&m).await?;
+        let alone = analysis_request(&m.model, &messages);
+        // an external agent keeps its own conversation: it is only asked apart from it
+        let service = self.agent.db().get_provider(m.provider_id).await?;
+        let in_turn = service.is_some_and(|p| p.protocol != "acp").then(|| {
+            let (tools, session) = (self.tool_defs(), self.session_key());
+            analysis_in_turn(&m.model, &messages, tools, self.thinking(&m), session)
+        });
         let gateway = self.agent.inner.gateway.clone();
         let mut stop = self.stop.clone();
         let got = tokio::select! {
             biased;
             _ = stop.wait_for(|v| *v) => return Ok(None),
-            r = ask_text(&gateway, m.provider_id, req) => r,
+            r = ask_analysis(&gateway, m.provider_id, in_turn, alone) => r,
         };
-        Ok(Some(match got {
-            Ok(t) => parse_analysis(&t),
-            Err(e) => Analysis {
-                summary: anybot_core::coded("stuck_no_analysis", &[("why", &e.message)]),
-                ..Analysis::default()
-            },
-        }))
+        Ok(Some(got.unwrap_or_else(|e| Analysis {
+            summary: anybot_core::coded("stuck_no_analysis", &[("why", &e.message)]),
+            ..Analysis::default()
+        })))
     }
+}
+
+/// The analysis the model gives to `in_turn`, or else to `alone`.
+async fn ask_analysis(
+    gateway: &Arc<dyn Gateway>,
+    provider_id: i64,
+    in_turn: Option<Request>,
+    alone: Request,
+) -> std::result::Result<Analysis, ProviderError> {
+    if let Some(req) = in_turn
+        && let Ok(text) = ask_text(gateway, provider_id, req).await
+        && let Some(a) = written_analysis(&text)
+    {
+        return Ok(a);
+    }
+    Ok(parse_analysis(
+        &ask_text(gateway, provider_id, alone).await?,
+    ))
 }

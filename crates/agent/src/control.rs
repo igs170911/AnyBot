@@ -230,7 +230,8 @@ impl Agent {
     }
 }
 
-/// How the service counted against the guess in the latest call.
+/// How the service counted against the guess in the latest call. The guess is of the whole
+/// prompt, so the count is too: most of a long conversation is read from the prompt cache.
 fn learned_factor(events: &[anybot_store::Event]) -> f64 {
     events
         .iter()
@@ -239,7 +240,8 @@ fn learned_factor(events: &[anybot_store::Event]) -> f64 {
         .find_map(|e| {
             let b: Value = serde_json::from_str(&e.data.body).ok()?;
             let num = |k: &str| b.get(k).and_then(Value::as_u64).unwrap_or(0);
-            let (input, est) = (num("input"), num("est_input"));
+            let input = num("input") + num("cache_read") + num("cache_write");
+            let est = num("est_input");
             (input > 0 && est > 0).then(|| input as f64 / est as f64)
         })
         .unwrap_or(1.0)

@@ -47,6 +47,19 @@ pub fn terms(text: &str) -> Vec<String> {
     out
 }
 
+/// How many words `text` has: each CJK character is one, each run of other letters and digits is one.
+pub fn words(text: &str) -> usize {
+    let mut n = 0;
+    let mut inside = false;
+    for c in text.chars() {
+        let part = c.is_alphanumeric() && !is_cjk(c);
+        n += usize::from(is_cjk(c) || (part && !inside));
+        // "I'm" is one word
+        inside = part || (inside && matches!(c, '\'' | '\u{2019}'));
+    }
+    n
+}
+
 /// What the index holds for these parts of a chunk (its note's title, its heading, its text).
 pub fn index_text(parts: &[&str]) -> String {
     parts
@@ -98,6 +111,21 @@ mod tests {
             ["電話", "合約"],
             "punctuation ends a run"
         );
+    }
+
+    #[test]
+    fn words_are_counted_the_same_way_in_every_language() {
+        for (text, n) in [
+            ("", 0),
+            ("👍 !!", 0),
+            ("謝謝", 2),
+            ("我叫小明", 4),
+            ("I'm vegan", 2),
+            ("OK，謝謝", 3),
+            ("my name is Ken", 4),
+        ] {
+            assert_eq!(words(text), n, "{text}");
+        }
     }
 
     #[test]

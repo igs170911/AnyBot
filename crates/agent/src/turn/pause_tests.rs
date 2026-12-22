@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
-use anybot_provider::{Request, Role};
+use anybot_provider::{ErrorKind, Request, Role};
 use serde_json::{Value, json};
 
 use crate::Decision;
+use crate::looping::Estimator;
 use crate::projection::{Card, Item, Status};
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, results_in};
@@ -106,9 +107,13 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
         (summary.as_str(), methods.len(), need.as_str()),
         ("一直讀同一個檔", 3, "正確的檔名")
     );
-    // the analysis was asked of the model without tools
+    // INV-ctx-8: the analysis is one more message after the last step, everything before it the same
     let ask = l.gw.requests().into_iter().find(is_aside).unwrap();
-    assert!(ask.tools.is_empty());
+    let step = l.gw.steps().pop().unwrap();
+    assert!(!ask.tools.is_empty());
+    assert_eq!(ask.tools, step.tools);
+    assert_eq!((ask.session, ask.thinking), (step.session, step.thinking));
+    assert_eq!(ask.messages[..step.messages.len()], step.messages[..]);
     assert!(l.agent.decide(l.thread, Decision::Method(1)));
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "done");
@@ -122,6 +127,66 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     let refused = l.bodies("tool.finished").await;
     assert_eq!(refused[3]["text"], crate::words::REPEAT_REFUSED);
     assert_eq!(hint[2]["text"], "用方法 B：問使用者");
+}
+
+/// Tokens of `ask` that are not the beginning it shares with `before`: tools come first in what a
+/// service reads, so with other tools nothing is shared.
+fn uncached(before: &Request, ask: &Request) -> u64 {
+    if ask.tools != before.tools {
+        return Estimator::raw(&ask.messages, &ask.tools);
+    }
+    let pairs = before.messages.iter().zip(&ask.messages);
+    let same = pairs.take_while(|(a, b)| a == b).count();
+    Estimator::raw(&ask.messages[same..], &[])
+}
+
+// INV-ctx-8
+#[tokio::test]
+async fn being_stuck_after_long_work_does_not_send_the_work_again() {
+    let rule = |r: &Request| match results_in(r) {
+        n @ 0..10 if !is_aside(r) => Reply::calls(&[("c", "look", json!({ "n": n }))]),
+        _ => circling(r),
+    };
+    let long = Probe::new("look", |_| ToolOutput::ok("字".repeat(1000)));
+    let l = lp("pause-stuck-long", vec![long], None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("loop.paused", 1).await;
+    let ask = l.gw.requests().into_iter().find(is_aside).unwrap();
+    let n = uncached(&l.gw.steps().pop().unwrap(), &ask);
+    let all = Estimator::raw(&ask.messages, &ask.tools);
+    assert!(all > 10_000 && n < 400, "{n} of {all} tokens sent again");
+}
+
+// FR-loop-9
+#[tokio::test]
+async fn an_analysis_that_brings_none_is_asked_again_without_tools() {
+    let first = |i| match i {
+        0 => Reply::calls(&[("x", "look", json!({ "same": true }))]),
+        1 => Reply::text("我再看一次檔案"),
+        2 => Reply::text(r#"{"same": true}"#),
+        _ => Reply::fail(ErrorKind::ContextTooLong),
+    };
+    for i in 0..4 {
+        let rule = move |r: &Request| {
+            if is_aside(r) && !r.tools.is_empty() {
+                return first(i);
+            }
+            circling(r)
+        };
+        let probe = Probe::ok("look");
+        let l = lp(&format!("pause-none-{i}"), vec![probe.clone()], None, rule).await;
+        l.say("c1", "做").await;
+        l.wait("loop.paused", 1).await;
+        assert_eq!(probe.count(), 3, "the call of the analysis does not run");
+        let requests = l.gw.requests();
+        let asks = requests.iter().filter(|r| is_aside(r));
+        let bare: Vec<bool> = asks.map(|r| r.tools.is_empty()).collect();
+        assert_eq!(bare, [false, true]);
+        let Some(Card::Stuck { summary, .. }) = card_of(&l).await else {
+            panic!("no stuck card");
+        };
+        assert_eq!(summary, "一直讀同一個檔");
+    }
 }
 
 // FR-loop-9
