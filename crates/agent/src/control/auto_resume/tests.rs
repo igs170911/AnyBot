@@ -86,11 +86,20 @@ async fn a_cut_off_turn_goes_on_by_itself_after_a_restart() {
 async fn the_third_cut_in_a_row_is_left_for_the_person() {
     let l = lp("auto-resume-loop", vec![], None, plain).await;
     cut_off(&l, &["interrupted", "interrupted"]).await;
+    // what the person said while it ran is no reason to try once more
+    wrote(&l, "chat.user", "快一點").await;
+    wrote(&l, "interject.queued", "還有這個").await;
     assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
     // the open turn was closed, nothing runs
     let ends = l.bodies("turn.ended").await;
     assert_eq!(ends.len(), 3);
     assert!(!l.agent.is_running(l.thread));
+    assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
+    // a new message is: it goes on with everything
+    l.say("c1", "繼續").await;
+    l.wait("text.done", 1).await;
+    l.idle().await;
+    assert_eq!(said(&l).await, ["做", "快一點", "還有這個", "繼續"]);
 }
 
 // FR-loop-17: the page reconnects right after a restart and opens the conversation before the resume runs
@@ -187,4 +196,92 @@ async fn a_tool_begun_during_the_first_call_is_not_run_again_after_the_restart()
     let first = l.gw.steps()[0].clone();
     let told = format!("{:?}", first.messages);
     assert!(told.contains("可能已經執行過"), "{told}");
+}
+
+/// A message of the person in the log as `kind`.
+async fn wrote(l: &L, kind: &str, text: &str) -> u64 {
+    let mut e = ev(l.thread, None, kind, &json!({ "text": text }));
+    e.bot_id = Some(l.bot);
+    l.db.append(e).await.unwrap()
+}
+
+/// What the person said, in the order the Bot reads it.
+async fn said(l: &L) -> Vec<String> {
+    let all = l.bodies("chat.user").await;
+    all.iter()
+        .map(|b| b["text"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+// INV-turn-7
+#[tokio::test]
+async fn a_message_no_turn_had_begun_for_is_answered_after_the_restart() {
+    let l = lp("auto-resume-unread", vec![], None, plain).await;
+    wrote(&l, "chat.user", "做").await;
+    assert_eq!(l.agent.resume_interrupted(0).await.unwrap(), [l.thread]);
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.bodies("text.done").await[0]["text"], "做好了");
+    l.idle().await;
+    assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
+    assert_eq!(said(&l).await, ["做"]);
+}
+
+// INV-turn-7
+#[tokio::test]
+async fn messages_left_in_the_queue_are_answered_after_the_restart() {
+    let l = lp("auto-resume-queue", vec![], None, plain).await;
+    l.say("c1", "一").await;
+    l.wait("turn.ended", 1).await;
+    l.idle().await;
+    wrote(&l, "interject.queued", "二").await;
+    wrote(&l, "interject.queued", "三").await;
+    assert_eq!(l.agent.resume_interrupted(0).await.unwrap(), [l.thread]);
+    l.wait("turn.ended", 2).await;
+    l.idle().await;
+    assert_eq!(said(&l).await, ["一", "二", "三"]);
+    assert_eq!(l.bodies("turn.ended").await.len(), 2);
+}
+
+// INV-turn-7
+#[tokio::test]
+async fn a_message_stopped_while_it_waited_for_its_turn_stays_unanswered() {
+    let slow = |_: &Request| Reply::text("好").after(std::time::Duration::from_millis(400));
+    let l = lp("auto-resume-stopped", vec![], None, slow).await;
+    l.tune(|t| t.max_threads = 1);
+    l.say("c1", "先做這個").await;
+    let other = l.agent.create_thread(l.bot).await.unwrap().id;
+    let mode = crate::SendMode::Queue;
+    let sent = l.agent.send(other, "c2".into(), "這個不要了".into(), mode);
+    sent.await.unwrap();
+    assert!(l.agent.is_waiting(other));
+    assert!(l.agent.stop_and_return(other).await.unwrap().0);
+    l.wait("turn.ended", 1).await;
+    l.idle().await;
+    assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
+    assert!(!l.agent.is_running(other));
+}
+
+// INV-turn-2: the person wrote before the resume ran, and that turn is not taken for a cut-off one
+#[tokio::test]
+async fn a_turn_begun_before_the_resume_ran_is_left_alone() {
+    let slow = |_: &Request| Reply::text("好").after(std::time::Duration::from_millis(300));
+    let l = lp("auto-resume-busy", vec![], None, slow).await;
+    cut_off(&l, &["interrupted", "interrupted"]).await;
+    l.agent.hold_cut_off_work();
+    l.say("c1", "我回來了").await;
+    l.wait("turn.started", 4).await;
+    assert!(l.agent.resume_interrupted(0).await.unwrap().is_empty());
+    l.idle().await;
+    let ends = l.bodies("turn.ended").await;
+    assert_eq!(ends.len(), 4, "{ends:?}");
+    assert_eq!(ends[3]["reason"], "done");
+}
+
+// INV-turn-7: work that waits for a conversation's answer (a workflow card) gets it, not a failure
+#[tokio::test]
+async fn waiting_for_a_turn_that_never_began_begins_it() {
+    let l = lp("auto-resume-wait", vec![], None, plain).await;
+    wrote(&l, "chat.user", "做").await;
+    let end = l.agent.turn_end(l.thread).await.unwrap();
+    assert_eq!(end, crate::TurnEnd::Done("做好了".into()));
 }

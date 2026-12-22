@@ -269,6 +269,10 @@ impl Agent {
                 returned.push(q.text);
             }
         }
+        if self.unqueue(thread_id) {
+            self.take_back_unread(&thread).await?;
+            return Ok((true, returned));
+        }
         Ok((self.stop(thread_id), returned))
     }
 

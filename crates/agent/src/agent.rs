@@ -304,6 +304,18 @@ impl Agent {
     /// line. `false` if nothing was running.
     pub fn stop(&self, thread_id: i64) -> bool {
         if self.unqueue(thread_id) {
+            let agent = self.clone();
+            if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                handle.spawn(async move {
+                    let l = agent.lock_of(thread_id);
+                    let _g = l.lock().await;
+                    if let Ok(thread) = agent.thread(thread_id).await
+                        && let Err(e) = agent.take_back_unread(&thread).await
+                    {
+                        eprintln!("could not write that a waiting message was stopped: {e}");
+                    }
+                });
+            }
             return true;
         }
         match self.active(thread_id) {

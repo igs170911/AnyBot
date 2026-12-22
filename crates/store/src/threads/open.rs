@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 
 use crate::error::Result;
@@ -27,6 +27,47 @@ impl Db {
             )?;
             let rows = stmt.query_map(params![since_ms], |r| r.get(0))?;
             Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
+        })
+        .await
+    }
+
+    /// The conversations where the person wrote at `since_ms` or later and that may not have been read by any turn:
+    /// the message came after the last turn, or it was put in the queue.
+    pub async fn unread_threads(&self, since_ms: i64) -> Result<Vec<i64>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT s.thread_id FROM (
+                   SELECT thread_id, MAX(seq) AS seq FROM events
+                   WHERE kind = 'chat.user' AND at_ms >= ?1 AND thread_id IS NOT NULL GROUP BY thread_id
+                 ) s
+                 WHERE NOT EXISTS (
+                   SELECT 1 FROM events e
+                   WHERE e.thread_id = s.thread_id AND e.kind IN ('turn.started', 'turn.ended') AND e.seq > s.seq
+                 )
+                 UNION
+                 SELECT thread_id FROM events
+                 WHERE kind = 'interject.queued' AND at_ms >= ?1 AND thread_id IS NOT NULL
+                 ORDER BY 1",
+            )?;
+            let rows = stmt.query_map(params![since_ms], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
+        })
+        .await
+    }
+
+    /// The newest beginning or end of a turn of the thread, and whether that turn is still open; `(0, false)` when it
+    /// never had one.
+    pub async fn last_turn(&self, thread_id: i64) -> Result<(u64, bool)> {
+        self.read(move |conn| {
+            let last: Option<(i64, bool)> = conn
+                .query_row(
+                    "SELECT seq, kind = 'turn.started' FROM events
+                     WHERE thread_id = ?1 AND kind IN ('turn.started', 'turn.ended') ORDER BY seq DESC LIMIT 1",
+                    params![thread_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            Ok(last.map_or((0, false), |(s, open)| (u64::try_from(s).unwrap_or(0), open)))
         })
         .await
     }
@@ -97,6 +138,26 @@ mod tests {
         ev(&db, 3, "turn.started").await;
         assert_eq!(db.open_turn_threads(0).await.unwrap(), [2, 3]);
         assert!(db.open_turn_threads(i64::MAX).await.unwrap().is_empty());
+    }
+
+    // INV-turn-7
+    #[tokio::test]
+    async fn a_conversation_is_unread_while_a_message_comes_after_its_last_turn_or_was_queued() {
+        let db = Db::open(&temp_dir("open-unread")).unwrap();
+        ev(&db, 1, "chat.user").await;
+        ev(&db, 1, "turn.started").await;
+        ev(&db, 1, "turn.ended").await;
+        ev(&db, 2, "chat.user").await;
+        ev(&db, 3, "turn.ended").await;
+        ev(&db, 3, "chat.user").await;
+        ev(&db, 4, "interject.queued").await;
+        ev(&db, 4, "turn.ended").await;
+        assert_eq!(db.unread_threads(0).await.unwrap(), [2, 3, 4]);
+        assert!(db.unread_threads(i64::MAX).await.unwrap().is_empty());
+        assert_eq!(db.last_turn(1).await.unwrap(), (3, false));
+        assert_eq!(db.last_turn(2).await.unwrap(), (0, false));
+        ev(&db, 2, "turn.started").await;
+        assert_eq!(db.last_turn(2).await.unwrap(), (9, true));
     }
 
     #[tokio::test]
