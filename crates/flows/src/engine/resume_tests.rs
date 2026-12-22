@@ -117,7 +117,8 @@ async fn a_run_cut_off_is_marked_interrupted_and_goes_on_without_redoing_cards()
     fake.let_go();
     flows.resume(run).await.unwrap();
     assert_eq!(settled(&db, run).await.state, "done");
-    let bots: Vec<i64> = fake.with(|s| s.asks.iter().map(|a| a.bot).collect());
+    let mut bots: Vec<i64> = fake.with(|s| s.asks.iter().map(|a| a.bot).collect());
+    bots.sort_unstable();
     assert_eq!(
         bots,
         [10, 11, 12, 13],
