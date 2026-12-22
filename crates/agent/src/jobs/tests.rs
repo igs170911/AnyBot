@@ -5,7 +5,7 @@ use std::time::Duration;
 use anybot_store::Event;
 use serde_json::{Value, json};
 
-use super::{has_auto_wake_job, notice, unended};
+use super::{Runs, has_auto_wake_job, notice, running};
 use crate::test_support::ev;
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
@@ -16,6 +16,14 @@ fn at(seq: u64, at_ms: i64, kind: &str, body: &Value) -> Event {
         seq,
         at_ms,
         data: ev(1, None, kind, body),
+    }
+}
+
+/// This run of AnyBot, begun at `born_ms`, with no hands.
+fn here(born_ms: i64) -> Runs {
+    Runs {
+        born_ms,
+        machines: Vec::new(),
     }
 }
 
@@ -41,7 +49,7 @@ fn an_ended_command_is_told_once_with_the_ones_still_running() {
         started(2, 2, "npm run dev"),
         ended(3, 1, 1, None),
     ];
-    let n = notice(&events, 0).unwrap();
+    let n = notice(&events, &here(0)).unwrap();
     assert!(
         n.text
             .contains("背景指令 #1 結束（exit 0，花了 2 分鐘）：make"),
@@ -56,17 +64,20 @@ fn an_ended_command_is_told_once_with_the_ones_still_running() {
         "loop.hint",
         &json!({ "text": "…", "jobs": [3] }),
     ));
-    assert!(notice(&events, 0).is_none(), "told once");
+    assert!(notice(&events, &here(0)).is_none(), "told once");
 }
 
 #[test]
 fn who_stopped_it_decides_what_is_said() {
     let events = vec![started(1, 1, "make"), ended(2, 1, 1, Some("user"))];
-    let n = notice(&events, 0).unwrap();
+    let n = notice(&events, &here(0)).unwrap();
     assert!(n.text.contains("使用者停掉的，不要再開"));
     assert!(n.ended.is_empty(), "nothing to wake the Bot for");
     let events = vec![started(1, 1, "make"), ended(2, 1, 1, Some("bot"))];
-    assert!(notice(&events, 0).is_none(), "the Bot stopped it itself");
+    assert!(
+        notice(&events, &here(0)).is_none(),
+        "the Bot stopped it itself"
+    );
 }
 
 #[test]
@@ -74,9 +85,20 @@ fn commands_of_an_earlier_run_of_anybot_are_not_running() {
     let mut new = started(2, 2, "new");
     new.at_ms = 200;
     let events = vec![started(1, 1, "old"), new];
-    assert_eq!(unended(&events, 150, true), vec![(1, "old".to_owned())]);
-    assert_eq!(unended(&events, 150, false), vec![(2, "new".to_owned())]);
-    assert_eq!(unended(&events, 50, false).len(), 2);
+    assert_eq!(running(&events, &here(150)), vec![(2, "new".to_owned())]);
+    assert_eq!(running(&events, &here(50)).len(), 2);
+}
+
+// INV-job-2
+#[test]
+fn a_command_of_a_hand_runs_on_through_a_restart_here_until_the_machine_is_gone() {
+    let b = json!({ "id": 1, "command": "render", "machine": 3, "hand_seq": 9 });
+    let events = vec![at(1, 100, "job.started", &b)];
+    let mut runs = here(150);
+    assert!(running(&events, &runs).is_empty());
+    runs.machines = vec![1, 3];
+    assert_eq!(running(&events, &runs), vec![(1, "render".to_owned())]);
+    assert!(has_auto_wake_job(&events, &runs));
 }
 
 // INV-job-1
@@ -94,8 +116,8 @@ fn interactive_terminals_do_not_count_as_auto_wake_jobs() {
         "job.started",
         &json!({ "id": 2, "command": "ssh gpu 'python gen.py'", "interactive": false }),
     );
-    assert!(!has_auto_wake_job(std::slice::from_ref(&pty), 0));
-    assert!(has_auto_wake_job(&[pty, pipe], 0));
+    assert!(!has_auto_wake_job(std::slice::from_ref(&pty), &here(0)));
+    assert!(has_auto_wake_job(&[pty, pipe], &here(0)));
 }
 
 #[test]
@@ -117,7 +139,7 @@ fn a_job_ended_tail_is_carried_into_the_notice() {
             }),
         ),
     ];
-    let n = notice(&events, 0).unwrap();
+    let n = notice(&events, &here(0)).unwrap();
     assert!(
         n.text.contains("最後輸出：\nsaved /tmp/voice.wav"),
         "{}",
@@ -234,4 +256,83 @@ async fn a_summary_puts_back_the_commands_still_running() {
         text.contains("【整理時的現況】") && text.contains("npm run dev"),
         "{text}"
     );
+}
+
+/// A background command of the thread that ended with the program that ran it.
+async fn job_is_lost(l: &L, id: u64) {
+    let b = json!({ "id": id, "command": "render", "interactive": false });
+    let mut s = ev(l.thread, None, "job.started", &b);
+    s.bot_id = Some(l.bot);
+    l.db.append(s).await.unwrap();
+    let open = l.db.unended_jobs(i64::MAX).await.unwrap();
+    l.db.end_lost_job(&open[0]).await.unwrap();
+}
+
+// INV-job-2
+#[tokio::test]
+async fn a_bot_whose_command_was_lost_with_its_hand_is_told_it_was_not_finished() {
+    let rule = |r: &Request| {
+        let user = all_text(r, Role::User);
+        Reply::text(if user.contains("背景指令 #1 沒有做完") {
+            "它沒做完"
+        } else {
+            "好"
+        })
+    };
+    let l = lp("jobs-lost", Vec::new(), None, rule).await;
+    l.say("c1", "算圖，好了跟我說").await;
+    l.wait("turn.ended", 1).await;
+    l.idle().await;
+    job_is_lost(&l, 1).await;
+    l.wait("turn.ended", 2).await;
+    assert_eq!(l.bodies("text.done").await[1]["text"], "它沒做完");
+    // a command that is lost every time is not begun again for ever
+    for n in 2..5 {
+        l.idle().await;
+        job_is_lost(&l, n).await;
+        l.wait("loop.hint", usize::try_from(n).unwrap()).await;
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        l.bodies("turn.ended").await.len(),
+        3,
+        "woken twice, then told only"
+    );
+}
+
+// INV-job-2
+#[tokio::test]
+async fn going_on_after_a_restart_leaves_the_commands_of_a_hand_running() {
+    let l = lp("jobs-remote", Vec::new(), None, |_: &Request| {
+        Reply::text("好")
+    })
+    .await;
+    let caps = "{}".to_owned();
+    let added =
+        l.db.add_machine("nas".into(), "k".into(), "f".into(), caps, "1".into());
+    let hand = added.await.unwrap();
+    for body in [
+        json!({ "id": 1, "command": "render", "machine": hand, "hand_seq": 5 }),
+        json!({ "id": 2, "command": "make" }),
+    ] {
+        let mut e = ev(l.thread, None, "job.started", &body);
+        e.bot_id = Some(l.bot);
+        l.db.append(e).await.unwrap();
+    }
+    l.db.append(ev(l.thread, Some(1), "turn.started", &json!({})))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let tools = anybot_tools::Toolbox::empty();
+    let again = crate::Agent::with_toolbox(l.db.clone(), l.gw.clone(), tools);
+    again.resume(l.thread).await.unwrap();
+    l.wait("turn.ended", 2).await;
+    let ended = l.bodies("job.ended").await;
+    assert_eq!(ended.len(), 1);
+    assert_eq!(
+        (&ended[0]["id"], &ended[0]["by"]),
+        (&json!(2), &json!("restart"))
+    );
+    let state = again.live_state(l.thread).await.unwrap().unwrap();
+    assert!(state.contains("#1 render"), "{state}");
 }
