@@ -42,9 +42,10 @@ export function useChat(botId: number, threadId?: number) {
   const [state, setState] = useState<ChatState>(emptyChat);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [olderError, setOlderError] = useState("");
   const pending = useOutbox(botId, threadId);
   const current = useRef<number | null>(null);
-  const loadingOlder = useRef(false);
+  const loadingOlder = useRef<{ id: number } | null>(null);
   const again = useRef(() => {});
   const opened = useRef<{ botId: number; threadId?: number } | null>(null);
 
@@ -57,6 +58,7 @@ export function useChat(botId: number, threadId?: number) {
     setThread(null);
     setState(emptyChat);
     setError("");
+    setOlderError("");
     current.current = null;
     let alive = true;
     let ready = false;
@@ -186,19 +188,26 @@ export function useChat(botId: number, threadId?: number) {
     thread ? guard(() => loopApi.decide(thread.id, d)) : null;
   /** 「繼續」 an interrupted turn. */
   const resume = () => (thread ? guard(() => loopApi.resume(thread.id)) : null);
-  const loadOlder = () => {
-    const before = state.nextBefore;
-    if (!thread || before === null || loadingOlder.current) return;
-    loadingOlder.current = true;
-    guard(async () => {
-      try {
-        const page = await api.messages(thread.id, before);
-        setState((s) => prepend(s, page));
-      } finally {
-        loadingOlder.current = false;
-      }
-    });
-  };
+  const { nextBefore } = state;
+  /** Read the page before the oldest message shown; it says so when that fails. */
+  const loadOlder = useCallback(() => {
+    if (!thread || nextBefore === null || loadingOlder.current === thread)
+      return;
+    loadingOlder.current = thread;
+    setOlderError("");
+    const here = () => current.current === thread.id;
+    api
+      .messages(thread.id, nextBefore)
+      .then((page) => {
+        if (here()) setState((s) => prepend(s, page));
+      })
+      .catch((e) => {
+        if (here()) setOlderError(message(e));
+      })
+      .finally(() => {
+        if (loadingOlder.current === thread) loadingOlder.current = null;
+      });
+  }, [thread, nextBefore]);
 
   const shown = useMemo(() => ({ ...state, pending }), [state, pending]);
 
@@ -206,6 +215,7 @@ export function useChat(botId: number, threadId?: number) {
     state: shown,
     error,
     loadError,
+    olderError,
     reload,
     ready: thread !== null,
     threadId: thread?.id ?? null,

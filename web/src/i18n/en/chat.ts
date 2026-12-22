@@ -222,6 +222,7 @@ export const chat: Messages["chat"] = {
     bot: "Set a model",
     generic: "Something went wrong",
     load: "Couldn't load this chat: {why}",
+    older: "Earlier messages could not be loaded: {why}",
     withModel: "{label} ({model})",
   },
   context: {

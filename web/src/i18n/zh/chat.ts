@@ -244,6 +244,7 @@ export const chat = {
     bot: "設定模型",
     generic: "發生錯誤",
     load: "這段對話讀不到：{why}",
+    older: "更早的訊息讀不到：{why}",
     withModel: "{label}（{model}）",
   },
   goalPlan: {
