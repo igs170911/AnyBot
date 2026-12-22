@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Graph } from "../../lib/api/flows";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
@@ -18,7 +19,7 @@ vi.mock(
 );
 
 import { NOW, sched } from "./fixtures.testutil";
-import { newForm } from "./formRule";
+import { formFromSchedule, newForm } from "./formRule";
 import { ScheduleCard } from "./ScheduleCard";
 import { ScheduleForm } from "./ScheduleForm";
 import { SchedulePage } from "./SchedulePage";
@@ -115,6 +116,85 @@ describe("ScheduleForm", () => {
     expect(screen.getByRole("button", { name: "誰" }).textContent).toContain(
       "寫作夥伴",
     );
+  });
+});
+
+describe("ScheduleForm editing a workflow", () => {
+  const trigger = {
+    id: 1,
+    x: 0,
+    y: 0,
+    type: "trigger",
+    on: "schedule",
+    rule: { freq: "days", time: "07:30" },
+  };
+  const words = { id: 2, x: 1, y: 0, type: "bot", bot: 2, task: "news" };
+  const out = { id: 3, x: 2, y: 0, type: "output", text: "" };
+  const flow = (nodes: object[]) => ({
+    id: 1,
+    name: "brief",
+    graph: { nodes, edges: [{ from: 1, to: nodes.length }], notes: [] },
+    created_ms: 1,
+    updated_ms: 1,
+  });
+  const open = (nodes: object[], load?: () => unknown) => {
+    const api = fakeApi({
+      "POST /schedule/next": { next_ms: NOW },
+      "GET /flows/:id": load ?? (() => flow(nodes)),
+      "PUT /flows/:id": flow(nodes),
+    });
+    const s = sched();
+    render(
+      <ScheduleForm
+        bots={BOTS}
+        start={formFromSchedule(s, NOW)}
+        editing={s}
+        onClose={() => {}}
+      />,
+    );
+    return api;
+  };
+  const save = () =>
+    screen.getByRole("button", { name: "儲存" }) as HTMLButtonElement;
+  const put = (api: ReturnType<typeof fakeApi>) =>
+    api.called("PUT /flows/:id").map((c) => c.body as { graph: Graph });
+
+  it("cannot save before the workflow is there", async () => {
+    const api = open([], () => new Promise(() => {}));
+    await act(async () => fireEvent.click(save()));
+    expect(put(api)).toHaveLength(0);
+    expect(save().disabled).toBe(true);
+  });
+
+  it("a failed load says so, tries again, and never saves a new workflow over it", async () => {
+    let broken = true;
+    const api = open([], () =>
+      broken ? reply(500, {}) : flow([trigger, words, out]),
+    );
+    expect(await screen.findByText("這個排程讀不到")).toBeTruthy();
+    await act(async () => fireEvent.click(save()));
+    expect(put(api)).toHaveLength(0);
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => expect(save().disabled).toBe(false));
+    await act(async () => fireEvent.click(save()));
+    expect(put(api)[0].graph.nodes.map((n) => n.id)).toEqual([1, 2, 3]);
+  });
+
+  it("a workflow without a Bot card only asks when, and keeps its cards", async () => {
+    const model = { id: 2, x: 1, y: 0, type: "model", prompt: "hi" };
+    const api = open([trigger, model, out]);
+    expect(
+      await screen.findByText("這個工作流沒有 Bot 卡片，這裡只改時間"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "做什麼" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("時間"), {
+      target: { value: "08:15" },
+    });
+    await act(async () => fireEvent.click(save()));
+    const { nodes } = put(api)[0].graph;
+    expect(nodes.map((n) => n.type)).toEqual(["trigger", "model", "output"]);
+    expect(nodes[0]).toMatchObject({ rule: { freq: "days", time: "08:15" } });
   });
 });
 

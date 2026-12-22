@@ -106,7 +106,11 @@ impl Summary {
 /// rewrite earlier ones, or the whole conversation after them would miss the prompt cache.
 /// So the turn the summary was written in says what it had called by then, and every
 /// message after the summary says nothing was called before it; what came later is there to read.
-pub(super) fn turn_notes(events: &[Event]) -> HashMap<u64, Vec<String>> {
+/// The tools of an answer in `replaced` do not count: it is no longer part of the conversation.
+pub(super) fn turn_notes(
+    events: &[Event],
+    replaced: &[(Option<i64>, i64)],
+) -> HashMap<u64, Vec<String>> {
     let Some(at) = events
         .iter()
         .rposition(|e| e.data.kind == "context.summary")
@@ -123,15 +127,19 @@ pub(super) fn turn_notes(events: &[Event]) -> HashMap<u64, Vec<String>> {
         .map(|e| (e.seq, Vec::new()))
         .collect();
     if let Some(i) = before.iter().rposition(|e| asks(&e)) {
-        notes.insert(before[i].seq, called_in(&before[i..]));
+        notes.insert(before[i].seq, called_in(&before[i..], replaced));
     }
     notes
 }
 
-/// The names of the tools called in `events`, each once.
-fn called_in(events: &[Event]) -> Vec<String> {
+/// The names of the tools called in `events`, each once, but not by an answer in `replaced`.
+fn called_in(events: &[Event], replaced: &[(Option<i64>, i64)]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for e in events.iter().filter(|e| e.data.kind == "step.model") {
+        let turn = e.data.turn_id.map(|t| (e.data.thread_id, t));
+        if turn.is_some_and(|t| replaced.contains(&t)) {
+            continue;
+        }
         let calls = body(e).get("calls").cloned().unwrap_or_default();
         for n in calls
             .as_array()

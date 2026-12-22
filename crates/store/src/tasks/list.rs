@@ -7,6 +7,7 @@ use super::{STUCK_MS, cost};
 use crate::Db;
 use crate::error::Result;
 use crate::settings::now_ms;
+use crate::threads::like_pattern;
 
 /// What to leave out of the list.
 #[derive(Debug, Clone, Default)]
@@ -72,8 +73,9 @@ pub struct TaskRow {
 
 /// The text is in the task's message, or in any event between it and the next
 /// task of the thread (the text deltas, the bulky prompts and the records without words — decisions, usage numbers, markers — are left out; results kept
-/// compressed are searched through `unpack_body`).
-pub(crate) const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
+/// compressed are searched through `unpack_body`). `?L` is the pattern for the message, `?B` the one
+/// for the bodies ([`in_json`]).
+pub(crate) const MATCH_ANY: &str = "(t.text LIKE ?L ESCAPE '\\' OR EXISTS (
     SELECT 1 FROM events e
     WHERE e.thread_id = t.thread_id AND e.seq >= t.id
       AND e.seq < COALESCE((SELECT MIN(n.id) FROM tasks n
@@ -82,10 +84,10 @@ pub(crate) const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
       AND e.kind NOT IN ('text.delta', 'step.prompt', 'gate.decided', 'model.call',
                           'tool.started', 'presentation.decided')
       AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
-          LIKE ? ESCAPE '\\'))";
+          LIKE ?B ESCAPE '\\'))";
 
-/// [`MATCH_ANY`] with the events found through `event_search` (`?L` the pattern, `?M` the
-/// pieces it must hold): only the events that hold every piece are read, and each is the event of
+/// [`MATCH_ANY`] with the events found through `event_search` (`?M` the pieces the body
+/// must hold): only the events that hold every piece are read, and each is the event of
 /// the task with the newest start at or before it in its thread, which is what [`MATCH_ANY`] asks.
 const MATCH_FOUND: &str = "(t.text LIKE ?L ESCAPE '\\' OR t.id IN (
     SELECT (SELECT MAX(n.id) FROM tasks n WHERE n.thread_id = e.thread_id AND n.id <= e.seq)
@@ -94,7 +96,15 @@ const MATCH_FOUND: &str = "(t.text LIKE ?L ESCAPE '\\' OR t.id IN (
       AND e.kind NOT IN ('text.delta', 'step.prompt', 'gate.decided', 'model.call',
                           'tool.started', 'presentation.decided')
       AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
-          LIKE ?L ESCAPE '\\'))";
+          LIKE ?B ESCAPE '\\'))";
+
+/// The `LIKE` pattern of an event's body that holds `q`: bodies are JSON, where a backslash or a
+/// quote in a text is written with a backslash before it.
+pub(crate) fn in_json(q: &str) -> String {
+    let written = serde_json::Value::from(q).to_string();
+    let inner = written.strip_prefix('"').and_then(|w| w.strip_suffix('"'));
+    like_pattern(inner.unwrap_or(q))
+}
 
 /// Most pieces asked of the index: a few already leave few events to read.
 const MOST_PIECES: usize = 16;
@@ -190,19 +200,22 @@ impl Db {
                 and("t.started_ms < ?", n.into());
             }
             if let Some(q) = f.query.filter(|q| !q.is_empty()) {
-                let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
-                match pieces(&like) {
-                    Some(m) => {
-                        args.push(like.into());
-                        args.push(m.into());
-                        let (l, m) = (args.len() - 1, args.len());
-                        let clause = MATCH_FOUND
-                            .replace("?L", &format!("?{l}"))
-                            .replace("?M", &format!("?{m}"));
-                        sql.push_str(&format!(" AND {clause}"));
-                    }
-                    None => and(MATCH_ANY, like.into()),
+                let body = in_json(&q);
+                let index = pieces(&body);
+                args.push(like_pattern(&q).into());
+                args.push(body.into());
+                let mut clause = if index.is_some() {
+                    MATCH_FOUND
+                } else {
+                    MATCH_ANY
                 }
+                .replace("?L", &format!("?{}", args.len() - 1))
+                .replace("?B", &format!("?{}", args.len()));
+                if let Some(m) = index {
+                    args.push(m.into());
+                    clause = clause.replace("?M", &format!("?{}", args.len()));
+                }
+                sql.push_str(&format!(" AND {clause}"));
             }
             if let Some((rank, id)) = f.after {
                 args.push(rank.into());

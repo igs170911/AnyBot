@@ -93,6 +93,7 @@ export const memory: Messages["memory"] = {
     stale: "(old)",
     cancel: "Cancel",
     gone: "That note is gone",
+    loadFailed: "Couldn't load this note",
   },
   meaning: {
     waiting: "Search by meaning: the model comes once there are notes",
@@ -162,6 +163,14 @@ export const memory: Messages["memory"] = {
     score: "Score {n}",
     words: "No meaning scores: the model is not ready",
   },
+  conflict: {
+    changed:
+      "This note was changed while you were editing. What you typed is still here and not saved yet. If you save yours, the other text stays under Versions.",
+    look: "See the latest version",
+    latest: "Text of the latest version",
+    yours: "What you typed (not saved yet)",
+    mine: "Save mine anyway",
+  },
   margin: {
     added: 'Noted "{title}"',
     appended: 'Added to "{title}"',
@@ -169,6 +178,8 @@ export const memory: Messages["memory"] = {
     stale: '"{title}" marked as old',
     undo: "Undo",
     undone: "Undone",
+    changedSince:
+      "Not undone: this note was changed since. To go back, open its versions.",
     edit: "Edit",
     sum: "Noted {n} things",
     open: "Show",

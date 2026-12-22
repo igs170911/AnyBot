@@ -4,6 +4,7 @@ import { BotFace } from "../../../../avatar/BotFace";
 import { decodeFace, encodeFace, type FaceData } from "../../../../avatar/face";
 import { t, useT } from "../../../../i18n";
 import { copyText } from "../../../../lib/clipboard";
+import { isEscape } from "../../../../lib/ime";
 import { Button } from "../../../../ui/Button";
 import { IconButton } from "../../../../ui/IconButton";
 import { RowButton } from "../../../../ui/RowButton";
@@ -48,7 +49,7 @@ export function SharePopover({
       const t = e.target as Node;
       if (!pop.current?.contains(t) && !anchor.current?.contains(t)) close();
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const esc = (e: KeyboardEvent) => isEscape(e) && close();
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {

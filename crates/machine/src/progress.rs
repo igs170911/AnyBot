@@ -5,37 +5,35 @@
 //! [`PROGRESS`], the same message the screen's picture will use.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use anybot_store::{Db, Event};
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
+use crate::job_cursor::JobCursor;
 use crate::proto::{JOB_EVENT, PROGRESS};
 use crate::{Asker, Msg};
-
-/// Uninitialized job cursor sentinel: first connection starts from the current tail.
-pub(crate) const UNSET_CURSOR: u64 = u64::MAX;
 
 /// Send every `tool.progress` of a running call and every `job.*` event to the host until the session ends.
 /// Events up to `from` are older than the session and are left alone.
 #[cfg(test)]
 pub(crate) async fn forward(db: Db, asker: Asker, out: mpsc::Sender<Msg>, from: u64) {
-    forward_from(db, asker, out, from, Arc::new(AtomicU64::new(from))).await;
+    let cursor = tests::cursor(&db);
+    cursor.begin_at(from);
+    forward_from(db, asker, out, from, Arc::new(cursor)).await;
 }
 
-/// Same as `forward`, but tracks forwarded `job.*` sequence numbers in `job_cursor`
-/// so a brief disconnect never drops a `job.ended` written while offline.
+/// Same as `forward`, with every `job.*` event the host does not have yet by `job_cursor`: what was written while the
+/// line was down, or was on its way when it dropped, goes (again) at the next connection.
 pub(crate) async fn forward_from(
     db: Db,
     asker: Asker,
     out: mpsc::Sender<Msg>,
     from: u64,
-    job_cursor: Arc<AtomicU64>,
+    job_cursor: Arc<JobCursor>,
 ) {
     let mut seen = db.subscribe();
-    let _ = job_cursor.compare_exchange(UNSET_CURSOR, from, Ordering::Relaxed, Ordering::Relaxed);
-    let mut last = job_cursor.load(Ordering::Relaxed).min(from);
+    let mut last = job_cursor.seen().min(from);
     asker.mark_forwarded(from);
     loop {
         while let Ok(events) = db.read_since(last, 200).await {
@@ -43,7 +41,7 @@ pub(crate) async fn forward_from(
                 break;
             };
             for e in &events {
-                if !forward_one(e, from, &asker, &job_cursor, &out).await {
+                if !forward_one(e, from, &asker, &out).await {
                     return;
                 }
             }
@@ -57,23 +55,12 @@ pub(crate) async fn forward_from(
     }
 }
 
-async fn forward_one(
-    e: &Event,
-    from: u64,
-    asker: &Asker,
-    job_cursor: &AtomicU64,
-    out: &mpsc::Sender<Msg>,
-) -> bool {
+async fn forward_one(e: &Event, from: u64, asker: &Asker, out: &mpsc::Sender<Msg>) -> bool {
     if e.seq > from && e.data.kind == "tool.progress" {
         return send_progress(e, asker, out).await;
     }
-    if matches!(e.data.kind.as_str(), "job.started" | "job.ended")
-        && e.seq > job_cursor.load(Ordering::Relaxed)
-    {
-        if !send_job(e, out).await {
-            return false;
-        }
-        job_cursor.store(e.seq, Ordering::Relaxed);
+    if matches!(e.data.kind.as_str(), "job.started" | "job.ended") {
+        return send_job(e, out).await;
     }
     true
 }
@@ -129,6 +116,19 @@ mod tests {
 
     use super::*;
 
+    /// A cursor kept beside `db`.
+    pub fn cursor(db: &Db) -> JobCursor {
+        let saved = crate::Saved {
+            host: String::new(),
+            host_name: String::new(),
+            machine_id: 2,
+            root_pem: String::new(),
+            fingerprint: String::new(),
+            key_secret_id: 1,
+        };
+        JobCursor::load(db.path().parent().unwrap(), &saved)
+    }
+
     #[tokio::test]
     async fn what_a_command_prints_so_far_goes_to_the_host_as_a_stream() {
         let s = setup("machine-progress", 0).await;
@@ -154,7 +154,8 @@ mod tests {
     #[tokio::test]
     async fn job_events_are_forwarded_and_resume_across_reconnect() {
         let s = setup("machine-progress-jobs", 0).await;
-        let cursor = Arc::new(AtomicU64::new(UNSET_CURSOR));
+        let cursor = Arc::new(cursor(&s.db));
+        cursor.begin_at(s.db.tail_seq().await.unwrap());
         let asker = Asker::default();
         let (tx, mut rx) = mpsc::channel(8);
         asker.begin(tx.clone());
@@ -186,6 +187,7 @@ mod tests {
         let payload: Value = serde_json::from_str(&data).unwrap();
         assert_eq!(payload["kind"], "job.started");
         assert_eq!(payload["hand_seq"], hand_seq);
+        cursor.saw(hand_seq);
 
         // Simulate disconnect: drop the forwarder, write job.ended while offline, then reconnect.
         drop(rx);

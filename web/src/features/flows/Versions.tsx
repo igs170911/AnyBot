@@ -1,11 +1,12 @@
 import { History } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { whenText } from "../../lib/activityState";
 import { type Flow, type FlowVersion, flowsApi } from "../../lib/api/flows";
 import { Dialog } from "../../ui/Dialog";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { ListRow } from "../../ui/ListRow";
 import { reasonOf, toast } from "../../ui/toastStore";
 
@@ -21,13 +22,16 @@ export function Versions({
 }) {
   const t = useT();
   const [list, setList] = useState<FlowVersion[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState<FlowVersion | null>(null);
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(false);
     flowsApi
       .flowVersions(flowId)
       .then(setList)
-      .catch(() => setList([]));
+      .catch(() => setFailed(true));
   }, [flowId]);
+  useEffect(load, [load]);
   const restore = (v: FlowVersion) => {
     setAsking(null);
     flowsApi
@@ -44,6 +48,9 @@ export function Versions({
     <Drawer title={t("flows.versions")} onClose={close}>
       {list?.length === 0 ? (
         <EmptyState icon={History} text={t("flows.noVersions")} />
+      ) : null}
+      {failed ? (
+        <ErrorNote text={t("flows.versionsFailed")} retry={load} />
       ) : null}
       <div className="fl-versions">
         {(list ?? []).map((v) => (

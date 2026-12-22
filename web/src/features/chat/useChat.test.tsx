@@ -8,6 +8,7 @@ import {
   userItem,
 } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { resetOutbox } from "./outbox";
 import { useChat } from "./useChat";
 
 vi.mock("../../lib/eventStream", async (orig) =>
@@ -19,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetOutbox();
   vi.unstubAllGlobals();
 });
 
@@ -53,7 +55,7 @@ describe("useChat", () => {
   it("other_load_failure_shows_an_error", async () => {
     fakeApi({ "GET /threads/:id/messages": () => reply(500, {}) });
     const { result } = renderHook(() => useChat(3, 99));
-    await waitFor(() => expect(result.current.error).not.toBe(""));
+    await waitFor(() => expect(result.current.loadError).not.toBe(""));
   });
 
   it("events_of_this_thread_update_state_and_others_are_ignored", async () => {

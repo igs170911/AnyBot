@@ -7,7 +7,7 @@ use anybot_store::{NewEvent, Thread};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, lock};
 use crate::error::{Error, Result};
 use crate::looping::{
     Estimator, LoopSettings, boundary_seq, percent, recent_user, render, summarize_with_usage,
@@ -98,6 +98,8 @@ impl Agent {
         if self.active(thread_id).is_some() {
             return Err(Error::Busy);
         }
+        // one the last turn left in the writing covers less than this one will
+        lock(&self.inner.summaries).remove(&thread_id);
         let who = self.speaker_of(&thread).await?;
         let set = LoopSettings::load(self.db(), self.tuning(), who).await;
         let events = self.prompt_history(&thread).await?;

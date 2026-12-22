@@ -180,6 +180,9 @@ pub enum Msg {
     },
     /// Host to hand: the answer to the question `req`.
     Answer { req: u64, body: Value },
+    /// Host to hand: the background command events up to `seq` of the hand's log are in the host's log (`JOB_EVENT`);
+    /// the hand does not send them again.
+    JobSeen { seq: u64 },
     /// Hand to host: a call ended; its text follows in `chunks` pieces.
     Done {
         id: String,

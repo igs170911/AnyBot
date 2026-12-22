@@ -33,6 +33,9 @@ pub struct MessagesPage {
     /// How far the asking device had read before this page (0 when the
     /// caller did not say which device); the server fills it in.
     pub read_seq: u64,
+    /// The thread's latest work notes (the plan or goal it follows); only
+    /// sent with the newest page.
+    pub work_notes: Option<String>,
 }
 
 impl Agent {
@@ -65,9 +68,10 @@ impl Agent {
             _ => (0, false),
         };
         let next_before = has_more.then_some(floor);
+        let newest = before == upto + 1;
         // the newest page: the kept view of it, unless a turn runs (its pieces of text are not
         // in the view)
-        let kept = if before == upto + 1 {
+        let kept = if newest {
             Some(self.short_view(thread_id, floor, Some(upto)).await?)
                 .filter(|items| !items.iter().any(turn_runs))
         } else {
@@ -89,6 +93,11 @@ impl Agent {
             self.inherited(&thread).await?
         };
         inherited.iter_mut().for_each(Item::shorten_results);
+        let work_notes = if newest {
+            self.work_notes(thread_id).await?
+        } else {
+            None
+        };
         Ok(MessagesPage {
             inherited,
             forked_from,
@@ -100,6 +109,7 @@ impl Agent {
             next_before,
             last_seq: upto,
             read_seq: 0,
+            work_notes,
         })
     }
 

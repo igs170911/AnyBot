@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { isEscape } from "../../lib/ime";
 import { setBaseTitle } from "../../lib/tabAlert";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { usePlacement } from "../../ui/usePlacement";
@@ -63,7 +64,7 @@ export function ThreadSwitcher({
       setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!isEscape(e)) return;
       // the ⋯ menu of a row or the delete dialog takes the key first
       if (document.querySelector(".thread-pop, .overlay")) return;
       setOpen(false);

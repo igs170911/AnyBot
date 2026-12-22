@@ -6,11 +6,14 @@ use serde_json::{Value, json};
 use super::Agent;
 use crate::error::Result;
 
+/// Why a turn has no end: the server stopped in the middle of it.
+const RESTART: &str = "restart_interrupted";
+
 impl Agent {
     /// Close a turn that has no end because the server stopped. The caller
     /// holds the thread's lock and no runner is active.
     pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
-        self.close_open(thread, "restart_interrupted").await
+        self.close_open(thread, RESTART).await
     }
 
     /// Close the newest turn if it has no end, saying why with the message `code`: after a
@@ -58,9 +61,11 @@ impl Agent {
             .filter(|e| e.data.turn_id == Some(turn))
             .collect::<Vec<_>>();
         let resume = unfinished_tools(&steps);
-        let had_steps = steps.iter().any(|e| e.data.kind == "step.model");
+        // a restart is no failure of the turn, however early it came; one that broke by itself before its first
+        // step would only break again
+        let can_go_on = code == RESTART || steps.iter().any(|e| e.data.kind == "step.model");
         let body = json!({
-            "reason": if had_steps { "interrupted" } else { "failed" },
+            "reason": if can_go_on { "interrupted" } else { "failed" },
             "error_kind": "interrupted",
             "message": anybot_core::coded(code, &[]),
             "resume": resume,

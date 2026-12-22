@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../../i18n";
 import type { UpdateStatus } from "../../../lib/api";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { UpdateCard } from "./UpdateCard";
 
 afterEach(cleanup);
@@ -34,6 +36,28 @@ const newer: UpdateStatus = {
 };
 
 describe("UpdateCard", () => {
+  it("a_switch_that_could_not_be_saved_goes_back_and_moves_when_the_retry_works", async () => {
+    const api = fakeApi({
+      "GET /system/update": base,
+      "PUT /settings/:key": () => reply(500, { error: "disk is full" }),
+    });
+    render(<UpdateCard />);
+    const it = await screen.findByRole("switch", { name: t("update.auto") });
+    const on = () => it.getAttribute("aria-checked");
+    await waitFor(() => expect(on()).toBe("true"));
+    fireEvent.click(it);
+    expect(on()).toBe("false");
+    await waitFor(() =>
+      expect(currentToasts()[0]?.text).toContain("disk is full"),
+    );
+    expect(on()).toBe("true");
+    api.on("PUT /settings/:key", (b: unknown) => b);
+    act(() => currentToasts()[0]?.retry?.());
+    await waitFor(() => expect(currentToasts()[0]?.kind).toBe("saved"));
+    expect(on()).toBe("false");
+    resetToasts();
+  });
+
   // FR-set-26
   it("checks_now_and_shows_the_new_version_with_what_changed", async () => {
     const api = fakeApi({

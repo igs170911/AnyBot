@@ -1,6 +1,6 @@
 import { LayoutTemplate, Pin, PinOff, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "../../i18n";
+import { getLang, useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import {
   type PageDetail,
@@ -34,7 +34,7 @@ function pageEventId(body: unknown): string | undefined {
 }
 
 function fmtDate(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, {
+  return new Date(ms).toLocaleDateString(getLang(), {
     month: "short",
     day: "numeric",
     hour: "2-digit",

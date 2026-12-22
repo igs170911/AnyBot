@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
+import { isEscape } from "../../../lib/ime";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
 import type { DiagramKind } from "./kind";
@@ -93,7 +94,7 @@ export function DiagramFrame(props: {
   );
   useEffect(() => {
     if (!full) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    const key = (e: KeyboardEvent) => isEscape(e) && setFull(false);
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [full, setFull]);

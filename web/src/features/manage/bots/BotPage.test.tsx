@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,7 +9,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
-import { resetToasts } from "../../../ui/toastStore";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
+import { BotPage } from "./BotPage";
 import { BotsPage } from "./BotsPage";
 import { ANN, BEN, detail, PAGE_ROUTES } from "./bots.testutil";
 
@@ -57,6 +59,43 @@ describe("BotPage header", () => {
     await waitFor(() =>
       expect(api.called("PUT /bots/:id")[0]?.body).toEqual({ name: "Anna" }),
     );
+  });
+
+  it("words typed in the next box while a save is on its way stay, and so does the cursor", async () => {
+    const saved = { ...ANN };
+    let answer = () => {};
+    setup({
+      "PUT /bots/:id": async (b: unknown) => {
+        Object.assign(saved, b);
+        const now = detail({ ...saved });
+        await new Promise<void>((done) => {
+          answer = done;
+        });
+        return now;
+      },
+    });
+    render(<BotsPage sub="1" />);
+    const box = (key: Parameters<typeof t>[0]) =>
+      screen.getByLabelText(t(key)) as HTMLInputElement;
+    await screen.findByLabelText(t("bots.name"));
+    for (const [from, to, before, typed] of [
+      ["bots.name", "bots.description", "Anna", "looks after the mail"],
+      ["bots.description", "bots.instructions", "", "answer in one line"],
+      ["bots.instructions", "bots.name", "", "Annabel"],
+    ] as const) {
+      act(() => box(from).focus());
+      if (before) fireEvent.change(box(from), { target: { value: before } });
+      act(() => box(to).focus());
+      fireEvent.change(box(to), { target: { value: typed } });
+      const el = box(to);
+      await waitFor(() => answer());
+      await act(async () => answer());
+      await waitFor(() => expect(currentToasts()[0]?.kind).toBe("saved"));
+      expect(box(to)).toBe(el);
+      expect(el.value).toBe(typed);
+      expect(document.activeElement).toBe(el);
+      resetToasts();
+    }
   });
 
   // FR-bot-13
@@ -320,6 +359,16 @@ describe("Group chat page", () => {
       "PUT /bots/:id/members": { members: [] },
     });
   }
+
+  it("members_that_cannot_be_read_are_not_shown_as_an_empty_group", async () => {
+    setup({
+      "GET /bots/:id": () => detail(GROUP, { members: [2, 1] }),
+      "GET /bots": () => reply(500, {}),
+    });
+    render(<BotPage who="5" />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(t("bots.groupMembers"))).toBeNull();
+  });
 
   it("lists_members_first_in_order_and_hides_instructions", async () => {
     group();

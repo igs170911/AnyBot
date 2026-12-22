@@ -51,6 +51,16 @@ pub(crate) fn transport(e: &reqwest::Error) -> ProviderError {
     }
 }
 
+/// Whether the error `e` is Anthropic's for a prompt larger than the model's window. It has no code of its own: the
+/// docs give it as a 400 `invalid_request_error` with these words, on every model.
+fn prompt_too_long(status: u16, e: &Value) -> bool {
+    status == 400
+        && e["type"].as_str() == Some("invalid_request_error")
+        && e["message"]
+            .as_str()
+            .is_some_and(|m| m.to_ascii_lowercase().contains("prompt is too long"))
+}
+
 /// Turn a non-success response into a failure, using the structured error
 /// code when the body has one, else the status.
 pub(crate) async fn http_failure(resp: Response) -> Failure {
@@ -66,7 +76,8 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
     let coded = e["code"]
         .as_str()
         .or_else(|| e["type"].as_str())
-        .and_then(ErrorKind::from_api_code);
+        .and_then(ErrorKind::from_api_code)
+        .or_else(|| prompt_too_long(status, e).then_some(ErrorKind::ContextTooLong));
     let mut err = ProviderError::http(
         coded.unwrap_or_else(|| ErrorKind::from_status(status)),
         status,
@@ -74,9 +85,7 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
     // OpenAI puts {"error":{"message":…}}; xAI puts {"code":…,"error":"…"} with the words as the string itself
     let message = e["message"].as_str().or_else(|| e.as_str());
     if let Some(said) = message.map(str::trim).filter(|m| !m.is_empty()) {
-        let said: String = said.chars().take(300).collect();
-        err.message =
-            anybot_core::coded("provider_said", &[("what", &err.message), ("said", &said)]);
+        err.message = said_by_service(&err.message, said);
     }
     let names_reasoning = matches!(status, 400 | 422)
         && (e["param"].as_str() == Some("reasoning_effort")
@@ -120,6 +129,12 @@ pub(crate) async fn send_ok(rb: RequestBuilder, wait: Duration) -> Result<Respon
         return Err(http_failure(resp).await);
     }
     Ok(resp)
+}
+
+/// The message `what` with the start of what the service itself said.
+pub(crate) fn said_by_service(what: &str, said: &str) -> String {
+    let said: String = said.trim().chars().take(300).collect();
+    anybot_core::coded("provider_said", &[("what", what), ("said", &said)])
 }
 
 /// The next piece of the body within `wait`; `None` when the body has ended.

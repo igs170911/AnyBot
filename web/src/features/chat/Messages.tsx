@@ -90,6 +90,8 @@ export function Messages(props: {
   /** Messages waiting for the running turn to end: faint bubbles at the end. */
   queue?: QueuedMessage[];
   onRetry: (clientId: string) => void;
+  /** 「刪除」 on a message that did not go out. */
+  onDiscard?: (clientId: string) => void;
   /** Absent for history that cannot be acted on (the part a fork inherited). */
   ops?: MessageOps;
   /** The members of a group chat, to label who answered. */
@@ -103,6 +105,7 @@ export function Messages(props: {
 }) {
   useT();
   const { items, pending, queue = [], onRetry, ops, members = [] } = props;
+  const { onDiscard } = props;
   const tags = speakerTags(items);
   const last = lastReal(items);
   return (
@@ -172,9 +175,22 @@ export function Messages(props: {
             <BubbleText text={p.text} />
             <Files files={p.files} />
             {p.failed ? (
-              <RowButton className="retry" onClick={() => onRetry(p.clientId)}>
-                {t("chat.msg.retry")}
-              </RowButton>
+              <>
+                <RowButton
+                  className="retry"
+                  onClick={() => onRetry(p.clientId)}
+                >
+                  {t("chat.msg.retry")}
+                </RowButton>
+                {onDiscard ? (
+                  <RowButton
+                    className="retry"
+                    onClick={() => onDiscard(p.clientId)}
+                  >
+                    {t("chat.msg.discard")}
+                  </RowButton>
+                ) : null}
+              </>
             ) : null}
           </div>
           <p className="bubble-state">{pendingStatus(p)}</p>

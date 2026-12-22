@@ -50,6 +50,7 @@ describe("MarginNotes", () => {
   // FR-mem-27
   it("undoing_a_change_writes_the_earlier_version_back", async () => {
     vi.spyOn(memoryApi, "note").mockResolvedValue({
+      note: { revision: 7 },
       versions: [
         { id: 5, body: "電話 0912" },
         { id: 4, body: "電話 0988" },
@@ -57,7 +58,26 @@ describe("MarginNotes", () => {
     } as never);
     const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
     await undoNote(note());
-    expect(update).toHaveBeenCalledWith(3, { body: "電話 0988" });
+    expect(update).toHaveBeenCalledWith(3, {
+      body: "電話 0988",
+      expected_revision: 7,
+    });
+  });
+
+  it("undoing_never_goes_over_what_was_written_after_it", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue({
+      note: { revision: 8 },
+      versions: [
+        { id: 9, body: "電話 0933，下午才接" },
+        { id: 5, body: "電話 0912" },
+        { id: 4, body: "電話 0988" },
+      ],
+    } as never);
+    const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
+    await expect(undoNote(note())).rejects.toThrow(
+      t("memory.margin.changedSince"),
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 
   // FR-mem-27

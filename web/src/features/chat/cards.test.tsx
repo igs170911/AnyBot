@@ -84,6 +84,23 @@ describe("ChatTitle", () => {
     expect(api.called("GET /threads/:id")).toHaveLength(2);
   });
 
+  it("a slow answer for the conversation before never becomes this one's title", async () => {
+    let slow = (_: unknown) => {};
+    fakeApi({
+      "GET /threads/:id": (_b: unknown, p: Record<string, string>) =>
+        p.id === "3"
+          ? new Promise((done) => {
+              slow = done;
+            })
+          : { id: 4, title: "Fourth" },
+    });
+    const { rerender } = render(<ChatTitle threadId={3} />);
+    rerender(<ChatTitle threadId={4} />);
+    await screen.findByText("Fourth");
+    await act(async () => slow({ id: 3, title: "Third" }));
+    expect(screen.queryByText("Third")).toBeNull();
+  });
+
   it("falls_back_to_new_chat_and_lets_a_switcher_draw_it", () => {
     fakeApi({});
     render(

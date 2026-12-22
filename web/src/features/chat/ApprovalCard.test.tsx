@@ -6,10 +6,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { t } from "../../i18n";
+import { type Key, t } from "../../i18n";
 import type { ApprovalCardData } from "../../lib/chatTypes";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { ApprovalCard } from "./ApprovalCard";
+import { TurnCard } from "./LoopCards";
 
 afterEach(cleanup);
 
@@ -170,5 +171,43 @@ describe("ApprovalCard", () => {
       screen.getByText("shop", { selector: "code.gate-shown" }),
     ).not.toBeNull();
     expect(screen.getByText('"pay now"')).not.toBeNull();
+  });
+
+  // the next card can take the last one's place with nothing drawn between them
+  it("the card after an answered one can be answered, and shows its own rule", async () => {
+    const api = fakeApi({ "POST /gate/answer": { ok: true } });
+    const shown = (id: string, target: string) => (
+      <TurnCard
+        card={card({
+          id,
+          shown: target,
+          drafts: [
+            { category: "shell", action: "run", target, machine: "this" },
+          ],
+        })}
+        turnId={1}
+        botName="Bot"
+        onDecide={() => {}}
+      />
+    );
+    const press = (key: Key) =>
+      fireEvent.click(screen.getByRole("button", { name: t(key) }));
+    const { rerender } = render(shown("a1", "rm -rf build"));
+    press("gate.card.denyOnce");
+    await waitFor(() =>
+      expect(api.called("POST /gate/answer")).toHaveLength(1),
+    );
+    rerender(shown("a2", "ls"));
+    press("gate.card.allowAlways");
+    expect(
+      (screen.getByLabelText(t("gate.card.target")) as HTMLInputElement).value,
+    ).toBe("ls");
+    press("gate.card.saveAllow");
+    await waitFor(() =>
+      expect(api.called("POST /gate/answer")[1]?.body).toMatchObject({
+        call_id: "a2",
+        rules: [{ target: "ls" }],
+      }),
+    );
   });
 });

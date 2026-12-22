@@ -170,6 +170,9 @@ describe("MapCanvas", () => {
 
   it("the_keyboard_goes_from_note_to_note", () => {
     const m = mount();
+    // an Enter that confirms an input method's word is not one for the map
+    fireEvent.keyDown(m.c, { key: "Enter", keyCode: 229 });
+    expect(m.onSelect).not.toHaveBeenCalled();
     fireEvent.keyDown(m.c, { key: "Enter" });
     expect(m.onSelect).toHaveBeenCalledTimes(1);
     expect(m.onSelect.mock.calls[0]?.[0]).toBeGreaterThanOrEqual(0);

@@ -2,6 +2,7 @@ import { Download, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { humanBytes } from "../../lib/activityState";
+import { isEscape } from "../../lib/ime";
 import { Button } from "../Button";
 import { CodeBlock } from "../markdown/CodeBlock";
 import { Diagram } from "../markdown/diagram/Diagram";
@@ -125,7 +126,7 @@ export function FilePreview({
 }) {
   const t = useT();
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => isEscape(e) && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);

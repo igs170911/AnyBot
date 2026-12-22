@@ -17,7 +17,7 @@ import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
 import { MENU, MenuItem, MenuSep, MenuSub } from "../../ui/Menu";
-import { saving } from "../../ui/toastStore";
+import { reasonOf, saving, toast } from "../../ui/toastStore";
 import { botPack } from "../../ui/useBotPack";
 
 export type NewGroup = (then: (g: Group) => void) => void;
@@ -46,10 +46,11 @@ export function BotMenu({
   const pack = botPack(changed);
   const patch = (p: Parameters<typeof api.updateBot>[1]) => {
     close();
-    api
-      .updateBot(bot.id, p)
-      .then(changed)
-      .catch(() => {});
+    const send = () =>
+      void api.updateBot(bot.id, p).then(changed, (e: unknown) => {
+        toast.failed(reasonOf(e), send);
+      });
+    send();
   };
   const isBot = bot.kind === "bot";
   return (

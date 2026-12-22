@@ -47,6 +47,28 @@ async fn the_step_limit_pauses_and_continue_gives_another_round() {
     );
 }
 
+// FR-loop-8: what the person writes while the step limit's card waits is read by the round that follows, once.
+#[tokio::test]
+async fn words_written_at_the_step_limit_are_read_when_it_goes_on() {
+    let rule = |r: &Request| match results_in(r) {
+        n @ 0..3 => Reply::calls(&[("c", "look", json!({ "n": n }))]),
+        _ => Reply::text("好"),
+    };
+    let l = lp("pause-limit-said", vec![Probe::ok("look")], None, rule).await;
+    l.set("bot.max_steps", json!(2)).await;
+    l.say("c1", "做").await;
+    l.wait("loop.paused", 1).await;
+    l.say("c2", "改用藍色").await;
+    l.wait("turn.ended", 1).await;
+    l.idle().await;
+    let read = |r: &Request| all_text(r, Role::User).matches("改用藍色").count();
+    let steps = l.gw.steps();
+    assert_eq!(read(&steps[2]), 1, "{:?}", steps[2].messages.last());
+    l.say("c3", "謝謝").await;
+    l.wait("turn.ended", 2).await;
+    assert_eq!(read(l.gw.steps().last().unwrap()), 1);
+}
+
 /// The same call every time; the model answers the stuck question with methods.
 fn circling(r: &Request) -> Reply {
     if is_aside(r) {

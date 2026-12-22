@@ -1,5 +1,5 @@
 import { MessageSquare } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
@@ -14,8 +14,9 @@ import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { TextArea } from "../../../ui/TextArea";
-import { saving } from "../../../ui/toastStore";
+import { reasonOf, saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
+import { useEditable } from "../../../ui/useEditable";
 import { RulesPanel } from "../gate/RulesPanel";
 import { AdvancedCard } from "./AdvancedCard";
 import { BotHeader, DefaultHeader } from "./BotHeader";
@@ -31,7 +32,7 @@ function Instructions({
   save: (text: string) => void;
 }) {
   useT();
-  const [text, setText] = useState(value);
+  const { text, type, sent } = useEditable(value);
   return (
     <Section title={t("bots.instructions")}>
       <TextArea
@@ -39,8 +40,12 @@ function Instructions({
         aria-label={t("bots.instructions")}
         value={text}
         rows={4}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== value && save(text)}
+        onChange={(e) => type(e.target.value)}
+        onBlur={() => {
+          if (text === value) return;
+          sent(text);
+          save(text);
+        }}
       />
     </Section>
   );
@@ -82,12 +87,16 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
 /** What only a group chat has: who is in it. */
 function GroupBody({ chat }: { chat: BotDetail }) {
   const [bots, setBots] = useState<Bot[] | null>(null);
-  useEffect(() => {
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
     api
       .bots()
       .then(setBots)
-      .catch(() => setBots([]));
+      .catch((e: unknown) => setError(reasonOf(e)));
   }, []);
+  useEffect(load, [load]);
+  if (error) return <ErrorNote text={error} retry={load} />;
   if (!bots) return null;
   return <GroupMembers chat={chat.id} bots={bots} initial={chat.members} />;
 }
@@ -121,10 +130,17 @@ export function BotPage({ who }: { who: string }) {
 
   useEffect(loadBot, [loadBot]);
 
-  async function save(patch: BotPatch) {
+  // one save after another: the newest answer is the one that stays
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  function save(patch: BotPatch) {
     if (!bot) return;
-    const next = await saving(() => api.updateBot(bot.id, patch));
-    if (next) setBot(next);
+    queue.current = queue.current.then(() =>
+      saving(async () => {
+        const next = await api.updateBot(bot.id, patch);
+        setBot(next);
+        return next;
+      }),
+    );
   }
 
   return (
@@ -144,12 +160,11 @@ export function BotPage({ who }: { who: string }) {
         {isDefault && <DefaultHeader />}
         {bot && (
           <BotHeader
-            key={`${bot.name}\n${bot.description}`}
             bot={bot}
-            rename={(name) => void save({ name })}
-            setDescription={(description) => void save({ description })}
+            rename={(name) => save({ name })}
+            setDescription={(description) => save({ description })}
             editFace={() => setFace(true)}
-            togglePin={() => void save({ pinned: !bot.pinned })}
+            togglePin={() => save({ pinned: !bot.pinned })}
             copy={() => void pack.copy(bot)}
             exportFile={() => void pack.exportFile(bot)}
             remove={() => del.ask(bot)}
@@ -160,9 +175,8 @@ export function BotPage({ who }: { who: string }) {
         {bot?.kind === "group" && <GroupBody chat={bot} />}
         {bot && bot.kind !== "group" && (
           <Instructions
-            key={bot.instructions}
             value={bot.instructions}
-            save={(instructions) => void save({ instructions })}
+            save={(instructions) => save({ instructions })}
           />
         )}
         {bot && bot.kind !== "group" && (
@@ -190,7 +204,7 @@ export function BotPage({ who }: { who: string }) {
             close={() => setFace(false)}
             save={(f) => {
               setFace(false);
-              void save({ face: f });
+              save({ face: f });
             }}
           />
         )}

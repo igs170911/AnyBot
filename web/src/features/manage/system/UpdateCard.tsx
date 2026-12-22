@@ -12,7 +12,7 @@ import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import { StatusPill } from "../../../ui/StatusPill";
 import { Toggle } from "../../../ui/Toggle";
-import { reasonOf, saving, toast } from "../../../ui/toastStore";
+import { reasonOf, savingShown, toast } from "../../../ui/toastStore";
 import { restartAndReturn } from "./restart";
 import "./update.css";
 
@@ -159,9 +159,11 @@ export function UpdateCard() {
             label={t("update.auto")}
             on={s.auto_check}
             onChange={(v) => {
-              setS({ ...s, auto_check: v });
-              void saving(
+              const show = (auto_check: boolean) =>
+                setS((now) => now && { ...now, auto_check });
+              void savingShown(
                 () => api.putSetting("update.auto_check", v),
+                { show: () => show(v), back: () => show(!v) },
                 t("update.autoSaved"),
               );
             }}

@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import type { BotModelRef, Provider } from "../lib/api";
 import { localityLabel } from "../lib/destination";
+import { composing, isEnter, isEscape } from "../lib/ime";
 import { BrandLogo } from "./BrandLogo";
 import { usePlacement } from "./usePlacement";
 import "./picker.css";
-import { isEnter } from "../lib/ime";
 
 type Choice =
   | { kind: "model"; p: Provider; model: string }
@@ -74,7 +74,8 @@ export function ModelPicker({
   }
 
   function key(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
+    if (composing(e)) return;
+    if (isEscape(e)) {
       // only the list closes, not a panel around it
       e.stopPropagation();
       setOpen(false);

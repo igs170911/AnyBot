@@ -22,15 +22,22 @@ export function ChatTitle({
   useEffect(() => {
     setTitle("");
     if (threadId === undefined) return;
+    let here = true;
     const load = () =>
       api
         .threadById(threadId)
-        .then((t) => setTitle(t.title))
+        .then((t) => {
+          if (here) setTitle(t.title);
+        })
         .catch(() => {});
     void load();
-    return onServerEvent((ev) => {
+    const off = onServerEvent((ev) => {
       if (ev.thread_id === threadId && RENAMES.has(ev.kind)) void load();
     });
+    return () => {
+      here = false;
+      off();
+    };
   }, [threadId]);
   return (
     <>

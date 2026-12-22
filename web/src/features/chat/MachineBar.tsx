@@ -2,6 +2,7 @@ import { Check, ChevronDown, HardDrive } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import { onServerEvent } from "../../lib/eventStream";
+import { isEscape } from "../../lib/ime";
 import {
   type Machine,
   machinesApi,
@@ -56,7 +57,7 @@ export function MachineBar({ threadId }: { threadId: number }) {
       if (!pop.current?.contains(n) && !anchor.current?.contains(n))
         setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => isEscape(e) && setOpen(false);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {

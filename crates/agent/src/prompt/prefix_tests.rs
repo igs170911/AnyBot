@@ -90,7 +90,7 @@ fn resent(before: &[Message], after: &[Message]) -> u64 {
         .sum()
 }
 
-// INV-ctx-5
+// INV-ctx-9
 #[test]
 fn the_turn_after_a_summary_does_not_send_the_turn_before_it_again() {
     let mut l = Log::default();
@@ -131,7 +131,7 @@ fn turns() -> impl Strategy<Value = Vec<Turn>> {
 }
 
 proptest! {
-    // INV-ctx-5
+    // INV-ctx-9
     #[test]
     fn once_a_summary_stands_the_messages_only_grow_at_the_end(
         turns in turns(), at in 0usize..12, back in 0u64..8,

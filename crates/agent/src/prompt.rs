@@ -252,7 +252,7 @@ fn build(
     let mut calls = steps::Calls::default();
     let mut date = String::new();
     let mut screens = screens::Screens::default();
-    let turn_notes = steps::turn_notes(events);
+    let turn_notes = steps::turn_notes(events, &replaced);
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;

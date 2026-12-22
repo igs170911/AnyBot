@@ -2,6 +2,7 @@ import { Search as SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
+import { isEscape } from "../../lib/ime";
 import { go, useRoute } from "../../lib/router";
 import { Segmented } from "../../ui/Segmented";
 import { usePlacement } from "../../ui/usePlacement";
@@ -73,7 +74,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
             value={q}
             onChange={setQ}
             onKeyDown={(e) => {
-              if (e.key === "Escape") shut();
+              if (isEscape(e)) shut();
             }}
           />
           {here !== undefined ? (
