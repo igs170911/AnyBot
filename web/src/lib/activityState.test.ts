@@ -2,7 +2,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { DayUse, TaskStep } from "./activityApi";
 import {
-  badgeCount,
   cacheHitRate,
   cacheHitText,
   dayLabel,
@@ -46,11 +45,6 @@ describe("activity numbers", () => {
     expect(usd(0)).toBe("$0");
     expect(usd(0.0105)).toBe("$0.0105");
     expect(usd(3.456)).toBe("$3.46");
-  });
-
-  // FR-act-12
-  it("badge_is_waiting_plus_running", () => {
-    expect(badgeCount({ waiting: 2, running: 3 })).toBe(5);
   });
 
   // FR-act-8

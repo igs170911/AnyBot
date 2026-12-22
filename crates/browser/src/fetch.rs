@@ -3,12 +3,14 @@
 //! are never read, and the size, time and number of redirects are limited.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anybot_tools::{BoxFuture, Gate, GateCall, Tool, ToolContext, ToolOutput, Verdict};
+use anybot_tools::{
+    BoxFuture, Gate, GateCall, Tool, ToolContext, ToolOutput, Verdict, internal_ip,
+};
 use serde_json::{Value, json};
 
 use crate::guard::hard_block;
@@ -45,32 +47,6 @@ impl From<String> for Miss {
         Self {
             why,
             browser_may_help: false,
-        }
-    }
-}
-
-/// Whether `ip` is this machine or an internal network.
-pub fn internal_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let o = v4.octets();
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_multicast()
-                || (o[0] == 100 && (64..128).contains(&o[1]))
-        }
-        IpAddr::V6(v6) => {
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (v6.segments()[0] & 0xfe00) == 0xfc00
-                || (v6.segments()[0] & 0xffc0) == 0xfe80
-                || v6
-                    .to_ipv4_mapped()
-                    .is_some_and(|v4| internal_ip(IpAddr::V4(v4)))
         }
     }
 }

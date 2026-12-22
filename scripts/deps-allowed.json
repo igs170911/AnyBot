@@ -16,7 +16,6 @@
   "anybot-mcp": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-agent": ["anybot-core", "anybot-store", "anybot-tools", "anybot-provider"],
   "anybot-update": [],
-  "anybot-legacy": ["anybot-store"],
   "anybot-embed": ["anybot-tools", "anybot-update"],
   "anybot-server": [
     "anybot-core",
@@ -36,7 +35,6 @@
     "anybot-flows",
     "anybot-mcp",
     "anybot-update",
-    "anybot-legacy",
     "anybot-embed"
   ],
   "anybot-app": ["anybot-core", "anybot-store", "anybot-server"]

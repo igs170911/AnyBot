@@ -11,7 +11,6 @@ export const skills = {
     on: "{name} on",
     off: "{name} off",
     mode: "{label} set to {value}",
-    empty: "The skill library is empty",
   },
   list: {
     joined: "Added ({n})",
@@ -33,7 +32,6 @@ export const skills = {
     unused: "Never used",
     manual: "Only when you type /",
     scripts: "{n} scripts",
-    restored: "Restored {name}",
   },
   sources: {
     builtin: "Built-in",
@@ -51,7 +49,6 @@ export const skills = {
     on: "On",
     onHint: "When off, no Bot uses it",
     from: "Source",
-    version: "Current version",
     bots: "Bots that know it",
     noBots: "No Bot knows this skill",
     mdTitle: "SKILL.md",
@@ -63,7 +60,6 @@ export const skills = {
     versions: "Versions",
     current: "Current",
     diff: "See changes",
-    restore: "Restore",
     restoreTo: "Restore version {n}",
     restored: "Restored version {n}",
     noDiff: "The two versions are the same",
@@ -94,13 +90,10 @@ export const skills = {
     hint: "Once trusted, every Bot can run this skill's scripts from its folder without asking.",
     again: "The scripts changed: {n} not trusted yet, press again",
     button: "Trust scripts",
-    done: "Added {n} allow rules",
-    already: "The rules are already there",
     tools: "Commands it lists (allowed-tools)",
     toolsHint:
       "Shown only; the button turns them into allow rules for every Bot.",
     addRules: "Add rules like this",
-    skipped: "{n} entries name no command and are only shown",
   },
   market: {
     pdf: "Read, fill and make PDF files",

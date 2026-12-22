@@ -160,7 +160,7 @@ describe("TaskList", () => {
       await screen.findByText(new RegExp(t("tasks.loadFailed"))),
     ).toBeTruthy();
     fail = false;
-    fireEvent.click(screen.getByRole("button", { name: t("tasks.retry") }));
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
     expect(await screen.findByText("do thing 1")).toBeTruthy();
   });
 

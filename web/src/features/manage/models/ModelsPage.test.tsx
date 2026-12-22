@@ -100,7 +100,7 @@ describe("ServiceRow actions", () => {
       ...PANEL_ROUTES,
     });
     render(<ModelsPage sub="1" />);
-    fireEvent.click(await screen.findByLabelText(t("models.row.more")));
+    fireEvent.click(await screen.findByLabelText(t("common.more")));
     fireEvent.click(screen.getByRole("menuitem"));
     await waitFor(() =>
       expect(api.called("DELETE /providers/:id")[0]?.path).toBe("/providers/1"),
@@ -118,7 +118,7 @@ describe("ServiceRow actions", () => {
       ...PANEL_ROUTES,
     });
     render(<ModelsPage sub="1" />);
-    fireEvent.click(await screen.findByLabelText(t("models.row.more")));
+    fireEvent.click(await screen.findByLabelText(t("common.more")));
     fireEvent.click(screen.getByRole("menuitem"));
     await waitFor(() => expect(currentToasts()[0]?.text).toContain("in use"));
   });
@@ -126,7 +126,7 @@ describe("ServiceRow actions", () => {
   it("the_menu_closes_on_escape_and_on_outside_click", async () => {
     fakeApi({ "GET /providers": list(API_SVC), ...PANEL_ROUTES });
     render(<ModelsPage sub="1" />);
-    const more = await screen.findByLabelText(t("models.row.more"));
+    const more = await screen.findByLabelText(t("common.more"));
     fireEvent.click(more);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();

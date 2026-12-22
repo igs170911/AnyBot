@@ -201,10 +201,6 @@ pub static CUT_SETTINGS: &[&str] = &[
     "provider.idle_timeout_s",
 ];
 
-fn catalog_text(lang: Lang, key: &str, field: &str) -> &'static str {
-    crate::catalog::lookup(lang, &format!("settings.{key}.{field}")).unwrap_or("")
-}
-
 /// Look a setting up by key.
 pub fn find(key: &str) -> Option<&'static SettingDef> {
     SETTINGS.iter().find(|d| d.key == key)
@@ -213,12 +209,7 @@ pub fn find(key: &str) -> Option<&'static SettingDef> {
 impl SettingDef {
     /// Short name shown to the user.
     pub fn label(&self, lang: Lang) -> &'static str {
-        catalog_text(lang, self.key, "label")
-    }
-
-    /// One-line explanation shown to the user.
-    pub fn help(&self, lang: Lang) -> &'static str {
-        catalog_text(lang, self.key, "help")
+        crate::catalog::lookup(lang, &format!("settings.{}.label", self.key)).unwrap_or("")
     }
 
     /// The value used when nothing is set.

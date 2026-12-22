@@ -293,8 +293,8 @@ async fn the_totals_and_suggestions_follow_the_scope() {
 
 // INV-note-2
 #[tokio::test]
-async fn note_update_enforces_expected_revision_and_exports_portable_markdown() {
-    let mut c = login("memory_rev_export").await;
+async fn note_update_enforces_expected_revision() {
+    let mut c = login("memory_rev").await;
     let created = c
         .post(
             "/api/memory",
@@ -323,18 +323,10 @@ async fn note_update_enforces_expected_revision_and_exports_portable_markdown() 
     )
     .await;
     assert_eq!(ok.status, StatusCode::OK);
-
-    // Portable Markdown export contains YAML frontmatter and summary
-    let exported = c.get(&format!("/api/memory/{id}/export")).await;
-    assert_eq!(exported.status, StatusCode::OK);
-    let md = exported.json["markdown"].as_str().unwrap();
-    assert!(md.starts_with("---\n"));
-    assert!(md.contains("schema_version: 1"));
-    assert!(md.contains("# Summary\nUpdated decision"));
 }
 
 #[tokio::test]
-async fn save_as_note_from_chat_links_source_and_supports_search_update_export() {
+async fn save_as_note_from_chat_links_source_and_supports_search_and_update() {
     let mut c = login("memory_w4_e2e").await;
     // 1. Save as note with chat provenance (source_thread_id + source_event_seq)
     let created = c
@@ -366,7 +358,7 @@ async fn save_as_note_from_chat_links_source_and_supports_search_update_export()
     assert_eq!(detail.json["chunks"][0]["sources"][0]["thread_id"], 42);
     assert_eq!(detail.json["chunks"][0]["sources"][0]["seq"], 108);
 
-    // 4. Optimistic update advances revision and exports portable Markdown
+    // 4. Optimistic update advances the revision
     let updated = put(
         &mut c,
         &format!("/api/memory/{id}"),
@@ -377,9 +369,6 @@ async fn save_as_note_from_chat_links_source_and_supports_search_update_export()
     )
     .await;
     assert_eq!(updated.status, StatusCode::OK);
-    let exported = c.get(&format!("/api/memory/{id}/export")).await;
-    assert_eq!(exported.status, StatusCode::OK);
-    let md = exported.json["markdown"].as_str().unwrap();
-    assert!(md.contains("smoke tests"));
-    assert!(md.contains(r#"source_refs: ["event:108"]"#), "{md}");
+    let detail = c.get(&format!("/api/memory/{id}")).await;
+    assert_eq!(detail.json["note"]["revision"].as_u64(), Some(2));
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ServerEvent } from "../../lib/api";
 import type { BotItem } from "../../lib/chatTypes";
 import { applyEvent, emptyChat } from "./chatState";
-import { waitingForYou } from "./stepState";
+import { waitingCard } from "./stepState";
 
 let seq = 100;
 const ev = (kind: string, body: unknown, turn: number | null = 1) =>
@@ -54,7 +54,7 @@ describe("approval card events", () => {
     expect(card?.kind === "approve" && card.drafts[0]?.target).toBe(
       "make test",
     );
-    expect(waitingForYou(open.items)).toBe(true);
+    expect(waitingCard(open.items)).toBe("decide");
     expect(bot(open).steps?.[0]?.state).toBe("waiting");
 
     const done = [

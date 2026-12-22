@@ -31,7 +31,6 @@ pub(super) fn routes() -> Router<AppState> {
             post(from_folder).layer(DefaultBodyLimit::max(MAX_FOLDER)),
         )
         .route("/skills/pending/github", post(from_remote))
-        .route("/skills/pending/url", post(from_remote))
         .route("/skills/pending/market", post(from_market))
         .route("/skills/pending/{id}", get(card).delete(cancel))
         .route("/skills/pending/{id}/file", get(file))

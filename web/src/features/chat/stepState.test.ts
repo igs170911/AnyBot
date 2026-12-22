@@ -5,12 +5,10 @@ import {
   limitTitle,
   methodLetter,
   resumeLine,
-  runningTool,
   stateLabel,
   stateStatus,
   stepsLabel,
   waitingCard,
-  waitingForYou,
 } from "./stepState";
 
 const bot = (over: Partial<BotItem>): BotItem => ({
@@ -79,28 +77,9 @@ describe("steps", () => {
     expect(stepsLabel(3, true)).toBe("收起步驟");
   });
 
-  it("finds the tool running now only in a running turn", () => {
-    const step = (state: "running" | "done") => ({
-      id: "a",
-      name: "shell",
-      args: {},
-      state,
-      result: null,
-      duration_ms: null,
-      seq: 1,
-    });
-    expect(runningTool([bot({ steps: [step("running")] })])).toBe("shell");
-    expect(runningTool([bot({ steps: [step("done")] })])).toBeNull();
-    expect(
-      runningTool([bot({ status: "done", steps: [step("running")] })]),
-    ).toBeNull();
-  });
-
   it("knows when the turn waits for a decision", () => {
     const card = { kind: "limit", steps: 2, limit: 2 } as const;
-    expect(waitingForYou([bot({ card })])).toBe(true);
-    expect(waitingForYou([bot({ card: null })])).toBe(false);
-    expect(waitingForYou([bot({ status: "done", card })])).toBe(false);
+    expect(waitingCard([bot({ status: "done", card })])).toBeNull();
     expect(waitingCard([bot({ card })])).toBe("decide");
     const ask = {
       kind: "ask" as const,
@@ -133,7 +112,6 @@ describe("steps", () => {
       asked_by: null,
     };
     expect(waitingCard([bot({ card: ask }), user])).toBeNull();
-    expect(waitingForYou([bot({ card: ask }), user])).toBe(false);
   });
 
   it("words the cards", () => {

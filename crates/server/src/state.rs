@@ -71,7 +71,6 @@ pub struct AppState {
     skill_remote: anybot_skills::Remote,
     hub: Hub,
     run: crate::runtime::Run,
-    imports: crate::import::Imports,
     manage: crate::manage::ManageTool,
     mcp: anybot_mcp::Mcp,
 }
@@ -166,7 +165,6 @@ impl AppState {
             skill_remote: anybot_skills::Remote::default(),
             hub,
             run: crate::runtime::Run::default(),
-            imports: crate::import::Imports::default(),
             manage,
             mcp,
         }
@@ -370,11 +368,6 @@ impl AppState {
     /// The tool a Bot changes AnyBot with.
     pub(crate) fn manage(&self) -> &crate::manage::ManageTool {
         &self.manage
-    }
-
-    /// The importer of old data (wiki 22).
-    pub(crate) fn imports(&self) -> &crate::import::Imports {
-        &self.imports
     }
 
     /// The login lockout counter.

@@ -230,7 +230,6 @@ export const system: Messages["system"] = {
     title: "File space",
     used: "files/ uses {size} ({n} files)",
     biggest: "Biggest files",
-    none: "No files yet",
     max: "Largest file (MB)",
     maxHelp:
       "The biggest file a Bot may hand over; a folder counts as its zip.",

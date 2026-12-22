@@ -13,7 +13,7 @@ pub(super) fn check(raw: &str) -> Option<String> {
     let path = clean_path(&lower);
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let first = parts.first().copied().unwrap_or("");
-    let blocked = ["auth", "devices", "setup", "events", "live", "import"]
+    let blocked = ["auth", "devices", "setup", "events", "live"]
         .iter()
         .any(|b| first.starts_with(b))
         || matches!(
@@ -49,7 +49,6 @@ mod tests {
             "/events",
             "/events/stream?x=1",
             "/live/1",
-            "/import/run",
             "/bots/../auth/login",
             "/%61uth/login",
         ] {

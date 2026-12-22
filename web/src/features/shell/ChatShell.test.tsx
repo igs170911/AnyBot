@@ -56,7 +56,6 @@ function routes(bots: Bot[] = BOTS, extra: Record<string, unknown> = {}) {
     "GET /groups": { groups: [] },
     "GET /settings/:key": { value: 0, source: "default" },
     "PUT /settings/:key": {},
-    "GET /tasks/counts": { waiting: 0, running: 0 },
     ...extra,
   });
 }

@@ -39,7 +39,6 @@ const BOTS = [
 
 function setup(bots = BOTS, routes: Record<string, unknown> = {}) {
   const api = fakeApi({
-    "GET /tasks/counts": { waiting: 0, running: 0 },
     ...routes,
   });
   const changed = vi.fn();

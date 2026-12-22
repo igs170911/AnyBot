@@ -59,7 +59,6 @@ export const models: Messages["models"] = {
     addAndTest: "Add and test",
   },
   row: {
-    more: "More",
     delete: "Delete",
     subscription: "Subscription",
     level: "level {level}",

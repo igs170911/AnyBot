@@ -7,5 +7,4 @@ export const manage = {
   security: "安全",
   system: "系統",
   chat: "聊天",
-  empty: "這裡還是空的",
 };

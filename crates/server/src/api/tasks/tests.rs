@@ -55,14 +55,6 @@ async fn tasks_list_in_order_and_show_what_they_did() {
     assert_eq!(tasks[0]["text"], "now waiting");
     assert_eq!(tasks[0]["status"], "waiting");
     assert_eq!(tasks[1]["status"], "done");
-    let counts = c.get("/api/tasks/counts").await;
-    assert_eq!(
-        (
-            counts.json["waiting"].as_i64(),
-            counts.json["running"].as_i64()
-        ),
-        (Some(1), Some(0))
-    );
     let id = tasks[0]["id"].as_i64().unwrap();
     let d = c.get(&format!("/api/tasks/{id}")).await;
     assert_eq!(d.json["steps"][0]["target"], "x.txt");

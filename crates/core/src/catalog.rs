@@ -4,12 +4,10 @@
 //! the errors it translates from `code`.
 
 mod en;
-mod en_import;
 mod en_mcp;
 mod en_more;
 mod en_system;
 mod zh_tw;
-mod zh_tw_import;
 mod zh_tw_mcp;
 mod zh_tw_more;
 mod zh_tw_system;
@@ -42,16 +40,9 @@ fn find_in(lang: Lang, key: &str) -> Option<&'static str> {
             zh_tw::TABLE,
             zh_tw_more::TABLE,
             zh_tw_system::TABLE,
-            zh_tw_import::TABLE,
             zh_tw_mcp::TABLE,
         ],
-        Lang::En => [
-            en::TABLE,
-            en_more::TABLE,
-            en_system::TABLE,
-            en_import::TABLE,
-            en_mcp::TABLE,
-        ],
+        Lang::En => [en::TABLE, en_more::TABLE, en_system::TABLE, en_mcp::TABLE],
     };
     tables.iter().find_map(|t| find(t, key))
 }
@@ -109,9 +100,6 @@ mod tests {
         let zh: Vec<_> = zh_tw_mcp::TABLE.iter().map(|(k, _)| *k).collect();
         let en: Vec<_> = en_mcp::TABLE.iter().map(|(k, _)| *k).collect();
         assert_eq!(zh, en);
-        let zh: Vec<_> = zh_tw_import::TABLE.iter().map(|(k, _)| *k).collect();
-        let en: Vec<_> = en_import::TABLE.iter().map(|(k, _)| *k).collect();
-        assert_eq!(zh, en);
     }
 
     #[test]
@@ -148,7 +136,6 @@ mod tests {
             (zh_tw::TABLE, en::TABLE),
             (zh_tw_more::TABLE, en_more::TABLE),
             (zh_tw_system::TABLE, en_system::TABLE),
-            (zh_tw_import::TABLE, en_import::TABLE),
             (zh_tw_mcp::TABLE, en_mcp::TABLE),
         ];
         let holes = |v: &str| {

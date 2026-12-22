@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::{BoxFuture, Tool, ToolContext, ToolOutput};
+use crate::{BoxFuture, Tool, ToolContext, ToolOutput, Wraps};
 
 /// One thing worth knowing about a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,36 +46,14 @@ struct Shown {
     text: String,
 }
 
-impl Tool for Shown {
-    fn name(&self) -> &str {
-        self.tool.name()
+impl Wraps for Shown {
+    fn inner(&self) -> &dyn Tool {
+        self.tool.as_ref()
     }
-    fn description(&self) -> &str {
-        &self.text
+    fn text(&self) -> Option<&str> {
+        Some(&self.text)
     }
-    // already written into the description
-    fn notes(&self) -> &[Note] {
-        &[]
-    }
-    fn schema(&self) -> Value {
-        self.tool.schema()
-    }
-    fn category(&self) -> Option<&str> {
-        self.tool.category()
-    }
-    fn kind(&self) -> Option<&'static str> {
-        self.tool.kind()
-    }
-    fn ready(&self) -> bool {
-        self.tool.ready()
-    }
-    fn one_at_a_time(&self) -> bool {
-        self.tool.one_at_a_time()
-    }
-    fn items_field(&self, args: &Value) -> Option<&'static str> {
-        self.tool.items_field(args)
-    }
-    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+    fn run_wrapped(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         self.tool.run(args, ctx)
     }
 }

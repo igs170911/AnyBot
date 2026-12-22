@@ -166,7 +166,7 @@ crates/
     migrations/NNNN_名稱.sql   四位數編號，一版一檔，只往前；已經 commit 的不准改；`db/migrate.rs` 的清單照「合進 main 的先後」只往後加（不照編號插隊，資料庫版本是清單的第幾個）
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers、groups…
-  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
+  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Wraps（包在別的工具外面的工具都實作它，方法只轉交一次）、internal_ip（連外前擋內部位址）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）
@@ -177,7 +177,6 @@ crates/
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
   mcp/       外接 MCP 伺服器（MCP 用戶端）：用官方 Rust SDK `rmcp` 連使用者接上的伺服器（子行程 stdio 或 streamable HTTP），每個伺服器一條連線（第一次要用才連、斷了重連、工具清單跟著 `tools/list_changed` 更新）、`mcp__<伺服器>__<工具>` 工具、秘密連線時才經 `Secrets` 打開（金鑰庫在 server）；是 tools 的 `ToolSource`；MCP Apps（`io.modelcontextprotocol/ui`）：讀工具的 `_meta.ui`、只給畫面叫的工具不給 Bot、畫面要的頁面和工具呼叫（網頁在 `web/src/ui/mcpApp/`）；只依賴 tools／store／core，由 server 接起來
   flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；workflow 工具（Bot 做、看、改、跑、刪工作流，改到的卡片寫進 flow.changed）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
-  legacy/    舊資料匯入（wiki 22）：只讀舊版資料夾（state.json、聊天三處、skills/、vault.bin、頁面、MCP），用舊金鑰解開 `enc:v1:`，產生純資料和預覽；舊的 memory.db 由 store 從複本讀；只依賴 store，套用在 server/src/import/
   update/    更新：發行清單（latest.json＋Ed25519 簽章，公鑰編進程式）、版本比較、從更新來源下載並核對 sha256、驗過才試跑、換掉執行檔、更新中／失敗的標記、sign-release 工具；不依賴其他 crate，server 用它（主機和手腳），screen、stream 用它的下載核對（`fetch_pinned`）
   embed/     記憶的內建嵌入模型：Embedder 介面的本機實作（tract 跑 ONNX、tokenizers），模型第一次用到時用 update 的下載核對（`fetch_pinned`）抓（釘版本＋sha256）；只依賴 tools／update
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
@@ -202,7 +201,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream`、`browser` 也用 `update` 的 `Stage`／`fetch_pinned`（釘好的螢幕底層、編碼器和 Chromium 的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）和 `embed`（→ `tools`、`update`）；`screen`、`stream`、`browser` 也用 `update` 的 `Stage`／`fetch_pinned`（釘好的螢幕底層、編碼器和 Chromium 的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。

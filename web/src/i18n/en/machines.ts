@@ -108,7 +108,4 @@ export const machines: Messages["machines"] = {
     default: "Default machine",
     may: "May use {name}",
   },
-  card: {
-    machine: "On {name}",
-  },
 };

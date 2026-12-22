@@ -233,19 +233,6 @@ impl Db {
         .await
     }
 
-    /// How many tasks wait for you and how many are running.
-    pub async fn task_counts(&self) -> Result<(i64, i64)> {
-        self.read(|conn| {
-            let n = |rank: i64| -> rusqlite::Result<i64> {
-                conn.query_row("SELECT COUNT(*) FROM tasks WHERE rank = ?1", [rank], |r| {
-                    r.get(0)
-                })
-            };
-            Ok((n(0)?, n(1)?))
-        })
-        .await
-    }
-
     /// The Bots with a task waiting for you (an approval or a question card
     /// open): the yellow dot on the rail (FR-bot-1).
     pub async fn bots_waiting(&self) -> Result<Vec<i64>> {

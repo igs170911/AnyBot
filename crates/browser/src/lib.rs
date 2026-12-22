@@ -33,7 +33,7 @@ mod words;
 pub use cdp::{Cdp, Event};
 pub use chrome::{Pin, pin_for};
 pub use error::{Error, Result};
-pub use fetch::{WebFetch, internal_ip};
+pub use fetch::WebFetch;
 pub use find::find_browser;
 pub use follow::LiveEvent;
 pub use guard::hard_block;

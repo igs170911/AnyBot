@@ -169,7 +169,6 @@ crates/
   machine/   多機：主機和手腳、配對、心跳、遠端執行器、use_machine
   mcp/       外接 MCP 伺服器：Bot 用使用者接上的 MCP 工具（stdio 或 HTTP）
   flows/     工作流：卡片和連線、執行引擎（分支同時跑、匯合、中斷後接著跑）
-  legacy/    舊資料匯入：只讀舊版資料夾，產生預覽
   update/    更新：簽過的發行清單、下載核對、換掉執行檔（主機和手腳）
   embed/     記憶的內建嵌入模型：第一次用到時下載、本機跑（tract）
   memory/    記憶：筆記、全文搜尋、recall／remember／update_note／forget

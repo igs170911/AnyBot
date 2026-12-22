@@ -58,11 +58,6 @@ function canonical(lang: string): string | undefined {
   return LOADERS[name] ? name : undefined;
 }
 
-/** True when the language is one of the supported ones (or an alias). */
-export function knownLanguage(lang: string): boolean {
-  return canonical(lang) !== undefined;
-}
-
 /** True when the language's grammar is already loaded. */
 export function languageReady(lang: string): boolean {
   const name = canonical(lang);

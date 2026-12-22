@@ -3,8 +3,6 @@
 
 use std::path::Path;
 
-use serde_json::{Value, json};
-
 /// Paths a command may neither read nor write, as glob patterns with `~` and
 /// the work folder filled in.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -13,13 +11,6 @@ pub struct SandboxRules {
     pub deny_read: Vec<String>,
     /// Patterns the sandbox keeps unwritable (write and delete rules).
     pub deny_write: Vec<String>,
-}
-
-impl SandboxRules {
-    /// As the API sends it.
-    pub fn to_json(&self) -> Value {
-        json!({ "deny_read": self.deny_read, "deny_write": self.deny_write })
-    }
 }
 
 /// A rule's pattern with `{workdir}` and a leading `~` filled in.

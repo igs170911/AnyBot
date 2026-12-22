@@ -9,5 +9,4 @@ export const manage: Messages["manage"] = {
   security: "Security",
   system: "System",
   chat: "Chat",
-  empty: "Nothing here yet",
 };

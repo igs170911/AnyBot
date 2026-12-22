@@ -4,7 +4,6 @@ export const memory = {
   edit: "編輯",
   delete: "刪除",
   save: "儲存",
-  open: "打開記憶頁",
   editTitle: "編輯「{title}」",
   why: {
     place: "第 {n} 名",
@@ -102,7 +101,6 @@ export const memory = {
     testOk: "通了：向量 {dim} 維，一次約 {ms} 毫秒",
     testFailed: "不通：{why}",
     save: "改用這個模型",
-    saved: "意思搜尋改用 {name}",
     rebuild: "換了模型，舊的向量會在背景重做；重做時只用文字找",
     using: "目前用：{name}",
     made: "已有向量：{list}",
@@ -141,7 +139,6 @@ export const memory = {
     similar: "意思相近",
     version: "第 {n} 版",
     author: { user: "你改的", bot: "Bot 改的", curate: "背景整理" },
-    diff: "看差異",
     noChange: "沒有變動",
     source: "出處",
     stale: "（以前）",
@@ -168,7 +165,5 @@ export const memory = {
     changedSince: "沒有撤銷：這篇後來又改過。要回到以前，請打開它的「版本」。",
     edit: "改",
     sum: "記下了 {n} 件事",
-    open: "展開",
-    close: "收起",
   },
 };

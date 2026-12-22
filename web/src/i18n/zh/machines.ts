@@ -102,7 +102,4 @@ export const machines = {
     default: "預設機器",
     may: "可以用 {name}",
   },
-  card: {
-    machine: "在 {name} 上",
-  },
 };

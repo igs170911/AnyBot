@@ -134,3 +134,38 @@ async fn offered(
     }
     Ok((tools, bots))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::lp::lp;
+    use crate::test_support::scripted::{Probe, Reply};
+
+    #[tokio::test]
+    async fn a_bot_starts_with_its_tools_and_a_group_member_with_words_only() {
+        let look = Probe::new("look", |_| anybot_tools::ToolOutput::ok("ok"));
+        let l = lp("start-base", vec![look], None, |_| Reply::text("ok")).await;
+        let (tools, _) = offered(&l.agent, l.bot, false).await.unwrap();
+        assert!(tools.iter().any(|t| t.name() == "look"));
+        let (tools, bots) = offered(&l.agent, l.bot, true).await.unwrap();
+        assert!(tools.is_empty() && bots.is_empty());
+
+        let thread = l.db.get_thread(l.thread).await.unwrap().unwrap();
+        let member = l.db.get_bot(l.bot).await.unwrap().unwrap();
+        let own = base_of(&l.agent, &thread, None, true).await.unwrap();
+        assert!(matches!(own, Base::Bot(text, true) if text == member.instructions));
+        let voice = Voice {
+            names: vec![(member.id, member.name.clone())],
+            member,
+            group_name: "team".into(),
+            nth: 1,
+            total: 1,
+        };
+        let group = base_of(&l.agent, &thread, Some(&voice), false)
+            .await
+            .unwrap();
+        assert!(
+            matches!(group, Base::Group { instructions, me, .. } if me == l.bot && instructions.contains("team"))
+        );
+    }
+}

@@ -17,7 +17,6 @@ export const pages: Messages["pages"] = {
   version: "v{v}",
   versionsLabel: "Version",
   restore: "Restore this version",
-  restored: "Restored as new version",
   viewPreview: "Preview",
   viewSource: "Source",
   copyCode: "Copy source",
@@ -30,13 +29,11 @@ export const pages: Messages["pages"] = {
   backToChat: "Open chat",
   pin: "Pin",
   unpin: "Unpin",
-  rename: "Rename",
   delete: "Delete",
   deleteTitle: "Delete page",
   deleteBody:
     'Delete "{title}"? Every version will be removed and cannot be undone.',
   deleteConfirm: "Delete",
-  deleted: "Page deleted",
   pickPage: "Select page",
   notFound: "Page not found",
 };

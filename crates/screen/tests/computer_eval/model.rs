@@ -18,7 +18,7 @@ use anybot_provider::{Backoff, ErrorKind, Event, OpenAi, ProviderError, Request,
 use anybot_screen::{Act, Backend, Native};
 use anybot_store::{BotModel, NewProvider};
 use anybot_tools::test_support::AllowAll;
-use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput, Toolbox};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput, Toolbox, Wraps};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
@@ -123,43 +123,11 @@ struct Watched {
     questions: anybot_tools::Questions,
 }
 
-impl Tool for Watched {
-    fn name(&self) -> &str {
-        self.inner.name()
+impl Wraps for Watched {
+    fn inner(&self) -> &dyn Tool {
+        self.inner.as_ref()
     }
-
-    fn description(&self) -> &str {
-        self.inner.description()
-    }
-
-    fn notes(&self) -> &[anybot_tools::Note] {
-        self.inner.notes()
-    }
-
-    fn schema(&self) -> Value {
-        self.inner.schema()
-    }
-
-    fn category(&self) -> Option<&str> {
-        self.inner.category()
-    }
-
-    fn kind(&self) -> Option<&'static str> {
-        self.inner.kind()
-    }
-
-    fn ready(&self) -> bool {
-        self.inner.ready()
-    }
-
-    fn one_at_a_time(&self) -> bool {
-        self.inner.one_at_a_time()
-    }
-    fn items_field(&self, args: &Value) -> Option<&'static str> {
-        self.inner.items_field(args)
-    }
-
-    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+    fn run_wrapped(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let t = Instant::now();
             let action = args["action"].as_str().unwrap_or("");

@@ -56,7 +56,6 @@ function setup(
   over: Partial<Parameters<typeof Rail>[0]> = {},
 ) {
   const api = fakeApi({
-    "GET /tasks/counts": { waiting: 0, running: 0 },
     "PUT /bots/:id": {},
     "POST /groups": { id: 9, name: "New", sort: 3 },
     "PUT /groups/:id": {},

@@ -1,6 +1,5 @@
 /** Eye and mouth styles. Art is drawn for the left eye; the right one is its mirror. */
 import { type Grid, key } from "./grid";
-import { eyeLabel, mouthLabel } from "./names";
 
 type EyeArt = {
   /** Rows of the left eye, and its left column (cells from the body's left edge). */
@@ -43,9 +42,6 @@ export const MOUTH_ART: Record<string, string[]> = {
   o: [".kk.", "k..k", ".kk."],
 };
 
-export function labelOf(kind: "eyes" | "mouth", id: string): string {
-  return kind === "eyes" ? eyeLabel(id) : mouthLabel(id);
-}
 const INK: Record<string, string> = {
   w: "#ffffff",
   y: "#ffd23f",

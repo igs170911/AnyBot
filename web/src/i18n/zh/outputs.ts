@@ -58,8 +58,6 @@ export const outputs = {
   },
   work: {
     noBots: "還沒有 Bot",
-    machine: "機器",
-    host: "這台主機",
     path: "目前的資料夾",
     root: "工作資料夾",
     empty: "這個資料夾是空的",
@@ -79,7 +77,6 @@ export const outputs = {
     dropHint: "放開滑鼠即可上傳到目前的資料夾",
     title: "資料夾的內容",
     pick: "選取 {name}",
-    delete: "刪除 {name}",
     selected: "已選 {n} 個",
     selectAll: "全選這一層",
     clear: "取消選取",

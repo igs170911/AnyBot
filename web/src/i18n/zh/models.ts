@@ -56,7 +56,6 @@ export const models = {
     addAndTest: "加入並測試",
   },
   row: {
-    more: "更多",
     delete: "刪除",
     subscription: "訂閱",
     level: "{level} 級",
