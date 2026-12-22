@@ -45,6 +45,8 @@ async function newThread(page: Page) {
   await box.getByRole("button", { name: "新對話" }).click();
   await expect(page).not.toHaveURL(before);
   await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
+  // the list closes by itself a moment after the address changes
+  await expect(switcher(page)).toHaveCount(0);
 }
 
 async function menu(page: Page, row: number, item: string) {
