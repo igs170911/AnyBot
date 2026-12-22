@@ -44,8 +44,8 @@ export const models: Messages["models"] = {
     url: "Address",
     urlHint: "http://host:11434/v1",
     keyHint: "Leave empty if no key is needed",
-    testConn: "Test connection",
-    connected: "Connected, found {n} models",
+    trying: "Connecting…",
+    anyway: "Add anyway",
     submit: "Add",
   },
   agent: {

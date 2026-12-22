@@ -2,7 +2,7 @@ import type { Messages } from "../zh-TW";
 
 export const setup: Messages["setup"] = {
   testFailed: "Test failed",
-  testConnection: "Test connection",
+  trying: "Connecting…",
   connected: "Connected, found {n} models",
   stepOf: "Step {step} of 3",
   step1Title: "Set a password",

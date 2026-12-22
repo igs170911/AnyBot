@@ -8,15 +8,20 @@ import {
   api,
   type Provider,
   type ProviderTemplate,
-  type TestResult,
 } from "../../lib/api";
 import { AgentCardGrid } from "../../ui/AgentCards";
 import { RowButton } from "../../ui/RowButton";
 import { Segmented } from "../../ui/Segmented";
 import { TextField } from "../../ui/TextField";
-import { TestLine } from "./AddressRow";
+import { CheckLine } from "./AddressRow";
 import { SetupNav } from "./SetupFrame";
-import { CLOUD_NAMES, canNext, hostOf, type Way } from "./setupState";
+import {
+  type Check,
+  CLOUD_NAMES,
+  canNext,
+  hostOf,
+  type Way,
+} from "./setupState";
 
 type Scan =
   | { state: "scanning" }
@@ -61,16 +66,16 @@ function Row({
   );
 }
 
-/** Step 2: connect one model service; it is saved when "下一步" is pressed. */
+/** Step 2: connect one model service; "下一步" tries it, then saves it. */
 export function StepModel({ next }: { next: () => void }) {
   const t = useT();
   const [saved, setSaved] = useState<Provider[] | null>(null);
   const [way, setWay] = useState<Way | null>(null);
   const [open, setOpen] = useState<Way | null>(null);
-  const [passed, setPassed] = useState<Partial<Record<Way, boolean>>>({});
+  const [checks, setChecks] = useState<Partial<Record<Way, Check>>>({});
+  const [agentPassed, setAgentPassed] = useState(false);
   const [scan, setScan] = useState<Scan>({ state: "scanning" });
   const [ollamaUrl, setOllamaUrl] = useState("");
-  const [found, setFound] = useState<TestResult | null>(null);
   const [templates, setTemplates] = useState<ProviderTemplate[]>([]);
   const [cloud, setCloud] = useState("OpenAI");
   const [key, setKey] = useState("");
@@ -84,7 +89,7 @@ export function StepModel({ next }: { next: () => void }) {
   const [error, setError] = useState("");
 
   const mark = useCallback(
-    (w: Way, ok: boolean) => setPassed((p) => ({ ...p, [w]: ok })),
+    (w: Way, check?: Check) => setChecks((all) => ({ ...all, [w]: check })),
     [],
   );
 
@@ -111,8 +116,7 @@ export function StepModel({ next }: { next: () => void }) {
         setScan({ state: "found", url });
         setOllamaUrl(url);
         const r = await api.testAddress(url, "openai").catch(() => null);
-        setFound(r);
-        mark("ollama", r?.ok === true);
+        mark("ollama", r ?? undefined);
         if (r?.ok) setWay((w) => w ?? "ollama");
       })
       .catch(() => setScan({ state: "none" }));
@@ -122,7 +126,7 @@ export function StepModel({ next }: { next: () => void }) {
     setBusy(true);
     setError("");
     setAgentPick(a.kind);
-    mark("agent", false);
+    setAgentPassed(false);
     try {
       if (agentSaved !== null) await api.deleteProvider(agentSaved);
       setAgentSaved(null);
@@ -131,7 +135,7 @@ export function StepModel({ next }: { next: () => void }) {
       setResults((all) => ({ ...all, [a.kind]: r }));
       if (r.state === "ok") setAgentSaved(p.id);
       else await api.deleteProvider(p.id);
-      mark("agent", r.state === "ok");
+      setAgentPassed(r.state === "ok");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("setup.testFailed"));
     } finally {
@@ -139,33 +143,33 @@ export function StepModel({ next }: { next: () => void }) {
     }
   }
 
-  async function saveAddress(
-    name: string,
-    protocol: string,
-    url: string,
-    k?: string,
-  ) {
+  /** Tries the chosen address and saves it; false when it does not answer. */
+  async function connect(w: "ollama" | "cloud") {
+    const { name, protocol, url, key: k } = { key: undefined, ...address[w] };
+    if (!passes(w)) {
+      mark(w, "trying");
+      setOpen(w);
+      try {
+        const r = await api.testAddress(url, protocol, k);
+        mark(w, r);
+        if (!r.ok) return false;
+      } catch (e) {
+        mark(w);
+        throw e;
+      }
+    }
     const p = await api.addProvider({ name, protocol, base_url: url, key: k });
     await api.testProvider(p.id);
+    return true;
   }
 
   async function goNext() {
     setBusy(true);
     setError("");
     try {
-      const ready = way !== null && passed[way] === true;
-      if (ready && way === "ollama")
-        await saveAddress("Ollama", "openai", ollamaUrl, undefined);
-      if (ready && way === "cloud") {
-        const tpl = templates.find((x) => x.name === cloud);
-        await saveAddress(
-          cloud,
-          tpl?.protocol ?? "openai",
-          cloudUrl ?? tpl?.base_url ?? "",
-          key,
-        );
-      }
-      next();
+      const w = way !== "agent" && way !== null && ready[way] ? way : null;
+      if (w === null || (await connect(w))) next();
+      else setBusy(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("setup.saveFailed"));
       setBusy(false);
@@ -174,10 +178,30 @@ export function StepModel({ next }: { next: () => void }) {
 
   const existing = (saved?.length ?? 0) > 0;
   const toggle = (w: Way) => {
-    setOpen(open === w ? null : w);
-    setWay(w);
+    const closing = open === w;
+    setOpen(closing ? null : w);
+    // with a service already there, a closed row is one the user gave up on
+    setWay(closing && existing ? null : w);
   };
   const tpl = templates.find((x) => x.name === cloud);
+  const address = {
+    ollama: { name: "Ollama", protocol: "openai", url: ollamaUrl.trim() },
+    cloud: {
+      name: cloud,
+      protocol: tpl?.protocol ?? "openai",
+      url: (cloudUrl ?? tpl?.base_url ?? "").trim(),
+      key,
+    },
+  };
+  const ready = {
+    ollama: address.ollama.url !== "",
+    cloud: address.cloud.url !== "" && key.trim() !== "",
+    agent: agentPassed,
+  };
+  const passes = (w: "ollama" | "cloud") => {
+    const c = checks[w];
+    return c !== undefined && c !== "trying" && c.ok;
+  };
   const ollamaHint =
     scan.state === "scanning"
       ? t("setup.scanning")
@@ -199,7 +223,7 @@ export function StepModel({ next }: { next: () => void }) {
           title={t("setup.ollamaTitle")}
           hint={ollamaHint}
           open={open === "ollama"}
-          passed={passed.ollama === true}
+          passed={passes("ollama")}
           toggle={() => toggle("ollama")}
         >
           <div className="field">
@@ -211,25 +235,18 @@ export function StepModel({ next }: { next: () => void }) {
               placeholder={t("setup.hostPlaceholder")}
               onChange={(e) => {
                 setOllamaUrl(e.target.value);
-                mark("ollama", false);
-                setFound(null);
+                mark("ollama");
               }}
             />
           </div>
-          <TestLine
-            key={ollamaUrl}
-            url={ollamaUrl}
-            protocol="openai"
-            autoResult={found}
-            onPassed={(ok) => mark("ollama", ok)}
-          />
+          <CheckLine check={checks.ollama} />
         </Row>
         <Row
           icon={<CloudCog size={20} />}
           title={t("setup.cloudTitle")}
           hint={t("setup.cloudHint")}
           open={open === "cloud"}
-          passed={passed.cloud === true}
+          passed={passes("cloud")}
           toggle={() => toggle("cloud")}
         >
           <Segmented
@@ -239,7 +256,7 @@ export function StepModel({ next }: { next: () => void }) {
             onChange={(v) => {
               setCloud(v);
               setCloudUrl(null);
-              mark("cloud", false);
+              mark("cloud");
             }}
           />
           <div className="field">
@@ -251,7 +268,7 @@ export function StepModel({ next }: { next: () => void }) {
               value={key}
               onChange={(e) => {
                 setKey(e.target.value);
-                mark("cloud", false);
+                mark("cloud");
               }}
             />
           </div>
@@ -263,24 +280,18 @@ export function StepModel({ next }: { next: () => void }) {
               value={cloudUrl ?? tpl?.base_url ?? ""}
               onChange={(e) => {
                 setCloudUrl(e.target.value);
-                mark("cloud", false);
+                mark("cloud");
               }}
             />
           </div>
-          <TestLine
-            key={`${cloud}-${key}-${cloudUrl}`}
-            url={cloudUrl ?? tpl?.base_url ?? ""}
-            protocol={tpl?.protocol ?? "openai"}
-            keyText={key}
-            onPassed={(ok) => mark("cloud", ok)}
-          />
+          <CheckLine check={checks.cloud} />
         </Row>
         <Row
           icon={<Terminal size={20} />}
           title="Claude Code / Codex"
           hint={t("setup.agentHint")}
           open={open === "agent"}
-          passed={passed.agent === true}
+          passed={agentPassed}
           toggle={() => toggle("agent")}
         >
           <AgentCardGrid
@@ -295,7 +306,7 @@ export function StepModel({ next }: { next: () => void }) {
       {error && <p className="msg bad">{error}</p>}
       <SetupNav
         onBack={null}
-        nextDisabled={busy || !canNext({ existing, way, passed })}
+        nextDisabled={busy || !canNext({ existing, way, ready })}
         onNext={goNext}
       />
     </>
