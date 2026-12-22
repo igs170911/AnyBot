@@ -24,6 +24,40 @@ export type FlowDoc = {
 };
 
 /**
+ * One stay on one workflow's canvas. Everything a save or an answer needs is
+ * here, so what belongs to one workflow never reaches another one opened after
+ * it.
+ */
+type Stay = {
+  id: number | null;
+  /** False once another workflow (or page) is open. */
+  open: boolean;
+  /** As the server has it. */
+  saved: Flow | null;
+  /** The name and picture on the screen. */
+  name: string;
+  graph: Graph | null;
+  /** They differ from what was last sent. */
+  waiting: boolean;
+  /** The saves going on, ended when nothing waits any more. */
+  saving: Promise<void> | null;
+  changed: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+  idle?: ReturnType<typeof setTimeout>;
+};
+
+const stayOn = (id: number | null): Stay => ({
+  id,
+  open: true,
+  saved: null,
+  name: "",
+  graph: null,
+  waiting: false,
+  saving: null,
+  changed: false,
+});
+
+/**
  * One workflow being edited: its picture saved shortly after each change (the
  * server checks the rules and a refused change is taken back with its reason,
  * FR-wf-11), read again when another tab changes it, and a version kept when
@@ -32,117 +66,136 @@ export type FlowDoc = {
 export function useFlowDoc(id: number | null): FlowDoc {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [graph, setGraph] = useState<Graph | null>(null);
-  const saved = useRef<Flow | null>(null);
-  const pending = useRef<{ name: string; graph: Graph } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const busy = useRef(false);
-  const changed = useRef(false);
+  const stay = useRef(stayOn(null));
 
-  const show = useCallback((f: Flow) => {
-    saved.current = f;
+  const put = useCallback((s: Stay, f: Flow) => {
+    s.saved = f;
+    s.name = f.name;
+    s.graph = f.graph;
+    if (!s.open) return;
     setFlow(f);
     setGraph(f.graph);
   }, []);
 
-  const load = useCallback(() => {
-    if (id === null) return;
-    flowsApi
-      .flow(id)
-      .then((f) => {
-        if (pending.current || busy.current) return;
-        // our own save comes back as an event too: nothing new in it
-        if (saved.current && f.updated_ms <= saved.current.updated_ms) return;
-        saved.current = f;
-        setFlow(f);
-        setGraph(f.graph);
-      })
-      .catch(() => {});
-  }, [id]);
+  const save = useCallback(
+    async (s: Stay) => {
+      while (s.waiting && s.id !== null && s.graph) {
+        s.waiting = false;
+        try {
+          const f = await flowsApi.saveFlow(s.id, s.name, s.graph);
+          s.changed = true;
+          // a restore that came meanwhile is newer than this save
+          if (s.saved && f.updated_ms < s.saved.updated_ms) continue;
+          s.saved = f;
+          if (s.open) setFlow({ ...f, name: s.waiting ? s.name : f.name });
+        } catch (e) {
+          toast.failed(reasonOf(e));
+          // take the refused change back, unless another one came meanwhile
+          if (!s.waiting && s.saved) put(s, s.saved);
+        }
+      }
+    },
+    [put],
+  );
+
+  /** Send what waits; ends when it and every save before it has ended. */
+  const send = useCallback(
+    (s: Stay) => {
+      clearTimeout(s.timer);
+      s.saving ??= save(s).finally(() => {
+        s.saving = null;
+        if (!s.open || !s.changed || s.id === null) return;
+        const { id } = s;
+        clearTimeout(s.idle);
+        s.idle = setTimeout(() => {
+          void flowsApi.keepFlowVersion(id, "idle").catch(() => {});
+        }, IDLE_MS);
+      });
+      return s.saving;
+    },
+    [save],
+  );
 
   const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    const want = pending.current;
-    if (id === null || !want || busy.current) return;
-    pending.current = null;
-    busy.current = true;
-    try {
-      const f = await flowsApi.saveFlow(id, want.name, want.graph);
-      saved.current = f;
-      setFlow(f);
-      changed.current = true;
-      clearTimeout(idle.current);
-      idle.current = setTimeout(() => {
-        void flowsApi.keepFlowVersion(id, "idle").catch(() => {});
-      }, IDLE_MS);
-    } catch (e) {
-      toast.failed(reasonOf(e));
-      // take the refused change back, unless another one came meanwhile
-      if (!pending.current && saved.current) {
-        setFlow(saved.current);
-        setGraph(saved.current.graph);
-      }
-    } finally {
-      busy.current = false;
-      if (pending.current) void flush();
-    }
-  }, [id]);
+    const s = stay.current;
+    if (s.waiting || s.saving) await send(s);
+  }, [send]);
 
   const queue = useCallback(
-    (name: string, g: Graph) => {
-      pending.current = { name, graph: g };
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), SAVE_MS);
+    (s: Stay) => {
+      s.waiting = true;
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => void send(s), SAVE_MS);
     },
-    [flush],
+    [send],
   );
 
   const edit = useCallback(
     (g: Graph, opts?: { save?: boolean }) => {
+      const s = stay.current;
       setGraph(g);
-      const name = pending.current?.name ?? saved.current?.name;
-      if (opts?.save !== false && name !== undefined) queue(name, g);
+      if (!s.saved) return;
+      s.graph = g;
+      if (opts?.save !== false) queue(s);
     },
     [queue],
   );
 
   const rename = useCallback(
     (name: string) => {
-      const g = pending.current?.graph ?? saved.current?.graph;
-      if (!g) return;
+      const s = stay.current;
+      if (!s.saved) return;
+      s.name = name;
       setFlow((f) => (f ? { ...f, name } : f));
-      queue(name, g);
+      queue(s);
     },
     [queue],
+  );
+
+  const show = useCallback(
+    (f: Flow) => {
+      const s = stay.current;
+      clearTimeout(s.timer);
+      s.waiting = false;
+      put(s, f);
+    },
+    [put],
   );
 
   useEffect(() => {
     setFlow(null);
     setGraph(null);
-    saved.current = null;
-    changed.current = false;
-    load();
+    const s = stayOn(id);
+    stay.current = s;
+    if (id === null) return;
+    const load = () =>
+      flowsApi
+        .flow(id)
+        .then((f) => {
+          if (!s.open || s.waiting || s.saving) return;
+          // our own save comes back as an event too: nothing new in it
+          if (s.saved && f.updated_ms <= s.saved.updated_ms) return;
+          put(s, f);
+        })
+        .catch(() => {});
+    void load();
     const off = onServerEvent((ev) => {
       if (ev.kind !== "flow.changed") return;
       const b = ev.body as { flow_id?: number; deleted?: boolean };
-      if (b.flow_id === id && !b.deleted) load();
+      if (b.flow_id === id && !b.deleted) void load();
     });
     return () => {
       off();
-      clearTimeout(idle.current);
+      s.open = false;
+      clearTimeout(s.idle);
       // leaving the canvas: save what is left, then keep a version
-      const left = pending.current;
-      pending.current = null;
-      clearTimeout(timer.current);
-      if (id === null) return;
-      const save = left
-        ? flowsApi.saveFlow(id, left.name, left.graph).then(() => true)
-        : Promise.resolve(changed.current);
-      void save
-        .then((any) => (any ? flowsApi.keepFlowVersion(id, "closed") : null))
+      void send(s)
+        .then(() =>
+          s.changed ? flowsApi.keepFlowVersion(id, "closed") : undefined,
+        )
         .catch(() => {});
     };
-  }, [id, load]);
+  }, [id, put, send]);
 
   return { flow, graph, edit, rename, show, flush };
 }
