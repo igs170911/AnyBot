@@ -156,10 +156,6 @@ export type BackupDoneBody = { name: string; bytes: number; files: number; ms: n
 export type BackupFailedBody = { dir: string; why: string; auto: boolean };
 /** `backup.restore` (v1): a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24) */
 export type BackupRestoreBody = { at_ms: number; with_key: boolean };
-/** `import.done` (v1): old data was imported (wiki 22 FR-mig-5, 8): the batch, its state (`done`, or `failed` when it was taken back because something went wrong) and how many of each */
-export type ImportDoneBody = { batch: number; state: string; counts: Record<string, unknown>; why?: string | null };
-/** `import.undone` (v1): an import was taken back (FR-mig-7) */
-export type ImportUndoneBody = { batch: number; removed: number };
 /** `update.checked` (v1): the update source was asked for the latest release (FR-set-26): its version, date and what changed, or why it could not be asked */
 export type UpdateCheckedBody = { latest?: string | null; date?: string | null; notes?: Record<string, string> | null; error?: string | null; detail?: string | null; auto: boolean };
 /** `update.done` (v1): AnyBot started as the new version after an update (FR-set-26) */
@@ -277,8 +273,6 @@ export type EventBodies = {
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
-  "import.done": ImportDoneBody;
-  "import.undone": ImportUndoneBody;
   "update.checked": UpdateCheckedBody;
   "update.done": UpdateDoneBody;
   "update.failed": UpdateFailedBody;
@@ -381,8 +375,6 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,
-  "import.done": 1,
-  "import.undone": 1,
   "update.checked": 1,
   "update.done": 1,
   "update.failed": 1,

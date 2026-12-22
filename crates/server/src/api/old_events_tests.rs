@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use crate::test_support::Client;
 
-/// Kinds that were removed, with a body as they were written: those of the native UI surface.
+/// Kinds that were removed, with a body as they were written: those of the native UI surface
+/// and of the import of the old version's data.
 fn removed_kinds() -> Vec<(&'static str, Value)> {
     let spec = json!({ "schema_version": 1, "surface_id": "s", "revision": 1, "root": "r",
         "fallback_text": "A 120", "nodes": [{ "id": "r", "type": "text" }] });
@@ -38,6 +39,11 @@ fn removed_kinds() -> Vec<(&'static str, Value)> {
                 "kind": "persist_state", "revision": 1, "payload": { "value": "A" } }),
         ),
         ("ui.surface.removed", json!({ "surface_id": "s" })),
+        (
+            "import.done",
+            json!({ "batch": 1, "state": "done", "report": { "bots": 1 } }),
+        ),
+        ("import.undone", json!({ "batch": 1 })),
     ]
 }
 
@@ -100,4 +106,39 @@ async fn an_old_conversation_with_events_of_removed_kinds_still_opens() {
         c.get(&format!("/api/tasks/{id}")).await.status,
         StatusCode::OK
     );
+}
+
+// A conversation an earlier version brought from the old one keeps showing, and is still found.
+#[tokio::test]
+async fn an_imported_conversation_still_shows_and_is_found() {
+    let mut c = Client::fresh("old-imported");
+    c.post("/api/auth/setup", json!({ "password": "longenough" }))
+        .await;
+    let bot = c.post("/api/bots", json!({ "name": "old" })).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let thread = c.get(&format!("/api/bots/{bot}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    for body in [
+        json!({ "role": "user", "text": "pack for Hokkaido", "at": 1_700_000_000_000_i64 }),
+        json!({ "role": "bot", "text": "take a coat", "at": 1_700_000_001_000_i64,
+            "tools": ["browser: open weather"] }),
+    ] {
+        let mut e = event("chat.imported", (bot, thread, None), &body);
+        e.actor = "import".into();
+        c.db.append(e).await.unwrap();
+    }
+
+    let mut c = c.restarted();
+    let r = c.get(&format!("/api/threads/{thread}/messages")).await;
+    let items = r.json["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "{items:?}");
+    assert_eq!(items[0]["text"], "pack for Hokkaido");
+    assert_eq!(items[1]["text"], "take a coat");
+    assert!(items[1].to_string().contains("browser: open weather"));
+    let last = c.db.bot_activity().await.unwrap();
+    assert_eq!(last[0].line, "take a coat");
+    let hits = c.db.search_messages("Hokkaido", None, 10).await.unwrap();
+    assert_eq!(hits.len(), 1);
 }

@@ -1,10 +1,13 @@
-//! Which Bots get a waiting skill ticked once it is installed (the old-data import).
+//! Which Bots get a waiting skill ticked once it is installed: written by the old-data import
+//! an earlier version had, read when the person installs such a skill.
 
 use crate::Db;
 use crate::error::Result;
 
 impl Db {
-    /// Remember that `bot_ids` are to get the waiting skill `pending_id` ticked on install.
+    /// Remember that `bot_ids` are to get the waiting skill `pending_id` ticked on install, as the
+    /// import did (tests only: nothing writes it any more).
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn pending_add_bots(&self, pending_id: i64, bot_ids: Vec<i64>) -> Result<()> {
         self.write(move |c| {
             for bot in bot_ids {

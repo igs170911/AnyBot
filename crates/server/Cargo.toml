@@ -18,7 +18,6 @@ anybot-tools = { version = "0.1.0", path = "../tools" }
 anybot-agent = { version = "0.1.0", path = "../agent" }
 anybot-browser = { version = "0.1.0", path = "../browser" }
 anybot-files = { version = "0.1.0", path = "../files" }
-anybot-legacy = { path = "../legacy" }
 anybot-update = { path = "../update" }
 anybot-mcp = { path = "../mcp" }
 anybot-flows = { version = "0.1.0", path = "../flows" }
@@ -74,6 +73,5 @@ anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-suppo
 anybot-stream = { version = "0.1.0", path = "../stream", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 anybot-update = { path = "../update", features = ["test-support"] }
-anybot-legacy = { path = "../legacy", features = ["test-support"] }
 # a real WebSocket client for the live view's socket (already in the build through the browser and machine crates)
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake"] }

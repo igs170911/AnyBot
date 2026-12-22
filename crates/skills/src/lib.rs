@@ -27,6 +27,8 @@ pub mod library;
 pub mod market;
 pub mod pack;
 pub mod pending;
+#[cfg(test)]
+mod pending_bots_tests;
 pub mod remote;
 mod save;
 mod tool;
