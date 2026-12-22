@@ -159,12 +159,22 @@ pub async fn setup(name: &str, g: &Graph) -> (Db, Flows, Fake, i64) {
 
 /// Wait (at most 60 s) until the run has ended for good or waits.
 pub async fn settled(db: &Db, run: i64) -> anybot_store::FlowRun {
+    until(db, run, &["done", "failed", "stopped", "waiting"]).await
+}
+
+/// Wait (at most 60 s) until the run has ended for good. For after a go-on or a stop: the run still
+/// says it waits until its driver has woken up.
+pub async fn finished(db: &Db, run: i64) -> anybot_store::FlowRun {
+    until(db, run, &["done", "failed", "stopped"]).await
+}
+
+async fn until(db: &Db, run: i64, states: &[&str]) -> anybot_store::FlowRun {
     for _ in 0..WAIT_STEPS {
         let r = db.flow_run(run).await.unwrap().unwrap();
-        if matches!(r.state.as_str(), "done" | "failed" | "stopped" | "waiting") {
+        if states.contains(&r.state.as_str()) {
             return r;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    unreachable!("run {run} did not settle")
+    unreachable!("run {run} did not reach any of {states:?}")
 }

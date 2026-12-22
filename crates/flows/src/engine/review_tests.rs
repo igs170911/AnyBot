@@ -5,7 +5,7 @@ use super::tests::{bot, card, graph};
 use super::*;
 use crate::graph::{Judge, Kind, Port};
 use crate::hands::BotAsk;
-use crate::test_support::{Fake, settled, setup};
+use crate::test_support::{Fake, finished, settled, setup};
 
 const WRITER: i64 = 10;
 const REVIEWER: i64 = 20;
@@ -152,7 +152,7 @@ async fn a_yes_waits_for_the_person_and_the_post_gets_the_draft_after_it() {
     assert_eq!(settled(&db, run).await.state, "waiting");
     assert!(ask_of(&fake, POSTER).is_none(), "not before the approval");
     flows.go_on(run, None).await.unwrap();
-    assert_eq!(settled(&db, run).await.state, "done");
+    assert_eq!(finished(&db, run).await.state, "done");
     let p = ask_of(&fake, POSTER).unwrap();
     assert!(p.text.contains("DRAFT line one\nline two"));
     let m = ask_of(&fake, REMEMBER).unwrap();
@@ -169,7 +169,7 @@ async fn a_yes_with_a_reason_does_not_put_the_reason_into_what_the_post_gets() {
     let (db, flows, fake, _f, run) = start("review-yes-why", true, "是：符合人設").await;
     assert_eq!(settled(&db, run).await.state, "waiting");
     flows.go_on(run, None).await.unwrap();
-    assert_eq!(settled(&db, run).await.state, "done");
+    assert_eq!(finished(&db, run).await.state, "done");
     let p = ask_of(&fake, POSTER).unwrap();
     assert!(
         !p.text.contains("符合人設"),
@@ -202,7 +202,7 @@ async fn a_yes_said_while_the_driver_is_leaving_still_goes_on() {
     leaving(&flows, run).await;
     flows.go_on(run, None).await.unwrap();
     flows.ended(run, flow).await;
-    assert_eq!(settled(&db, run).await.state, "done");
+    assert_eq!(finished(&db, run).await.state, "done");
     assert!(ask_of(&fake, POSTER).is_some());
 }
 
@@ -214,6 +214,6 @@ async fn a_stop_said_while_the_driver_is_leaving_still_stops() {
     leaving(&flows, run).await;
     flows.stop(run).await.unwrap();
     flows.ended(run, flow).await;
-    assert_eq!(settled(&db, run).await.state, "stopped");
+    assert_eq!(finished(&db, run).await.state, "stopped");
     assert!(ask_of(&fake, POSTER).is_none());
 }

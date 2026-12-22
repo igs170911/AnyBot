@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::graph::{Judge, Kind, Node, Port};
-use crate::test_support::{settled, setup};
+use crate::test_support::{finished, settled, setup};
 
 pub(super) fn card(id: NodeId, kind: Kind) -> Node {
     Node {
@@ -233,7 +233,7 @@ async fn a_run_waits_for_the_person_then_goes_on_or_stops() {
         Err(Error::AlreadyRunning)
     ));
     flows.go_on(run, None).await.unwrap();
-    assert_eq!(settled(&db, run).await.state, "done");
+    assert_eq!(finished(&db, run).await.state, "done");
     let asks = fake.with(|s| s.asks.clone());
     assert!(
         asks[1].text.contains("answer from 10"),
@@ -242,7 +242,7 @@ async fn a_run_waits_for_the_person_then_goes_on_or_stops() {
     let again = flows.run(flow, By::Manual, "").await.unwrap();
     assert_eq!(settled(&db, again).await.state, "waiting");
     flows.stop(again).await.unwrap();
-    let r = db.flow_run(again).await.unwrap().unwrap();
+    let r = finished(&db, again).await;
     assert!(r.state == "stopped" && r.why.contains("flow_stopped"));
     assert_eq!(db.flow_steps(again).await.unwrap()[2].state, "stopped");
     assert!(matches!(
