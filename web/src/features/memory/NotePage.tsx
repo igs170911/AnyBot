@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import { whenText } from "../../lib/activityState";
+import { ApiError } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import {
   memoryApi,
@@ -88,15 +89,18 @@ function Chunks({ d }: { d: NoteDetail }) {
 export function NotePage({ id }: { id: number }) {
   const t = useT();
   const [d, setD] = useState<NoteDetail | null>(null);
-  const [gone, setGone] = useState(false);
+  const [problem, setProblem] = useState<"gone" | "failed" | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const load = useCallback(() => {
     memoryApi.note(id).then(
       (n) => {
         setD(n);
-        setGone(false);
+        setProblem(null);
       },
-      () => setGone(true),
+      (e: unknown) =>
+        setProblem(
+          e instanceof ApiError && e.status === 404 ? "gone" : "failed",
+        ),
     );
   }, [id]);
   useEffect(load, [load]);
@@ -114,10 +118,17 @@ export function NotePage({ id }: { id: number }) {
   });
   const now = Date.now();
   const back = { label: t("memory.note.back"), href: "#/memory" };
-  if (gone)
+  const trouble =
+    problem === "gone" ? (
+      <ErrorNote text={t("memory.note.gone")} />
+    ) : problem ? (
+      <ErrorNote text={t("memory.note.loadFailed")} retry={load} />
+    ) : null;
+  // words being typed stay on screen whatever happens to the note
+  if (trouble && (!d || (problem === "gone" && editing === null)))
     return (
       <Page kind="settings" back={back}>
-        <ErrorNote text={t("memory.note.gone")} />
+        {trouble}
       </Page>
     );
   if (!d)
@@ -154,6 +165,7 @@ export function NotePage({ id }: { id: number }) {
         />
       }
     >
+      {trouble}
       <Section
         title={t("memory.note.body")}
         action={

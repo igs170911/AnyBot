@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useT } from "../../i18n";
 import { whenText } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
@@ -12,9 +12,12 @@ import type { Graph } from "../../lib/api/flows";
 import { codedText } from "../../lib/codedText";
 import { onServerEvent } from "../../lib/eventStream";
 import { flowChatHref } from "../../lib/flowBeside";
+import { useInfinite } from "../../lib/useInfinite";
 import { Button } from "../../ui/Button";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
+import { Skeleton } from "../../ui/Skeleton";
 import { type Status, StatusPill } from "../../ui/StatusPill";
 import { cardText, KIND_ICON } from "./cardText";
 import { byText, stepChat, tookText } from "./runView";
@@ -98,39 +101,27 @@ export function RunLog({
   close: () => void;
 }) {
   const t = useT();
-  const [runs, setRuns] = useState<FlowRun[] | null>(null);
-  const [more, setMore] = useState(false);
-  const load = useCallback(() => {
-    flowRunsApi
-      .flowRuns(flowId, undefined, PAGE)
-      .then((rs) => {
-        setRuns(rs);
-        setMore(rs.length === PAGE);
-      })
-      .catch(() => setRuns([]));
-  }, [flowId]);
-  useEffect(() => {
-    load();
-    return onServerEvent((ev) => {
-      if (ev.kind === "flow.run" || ev.kind === "flow.step") load();
-    });
-  }, [load]);
-  const next = () => {
-    const last = runs?.at(-1);
-    if (!last) return;
-    flowRunsApi.flowRuns(flowId, last.id, PAGE).then((rs) => {
-      setRuns((old) => [...(old ?? []), ...rs]);
-      setMore(rs.length === PAGE);
-    });
-  };
+  const log = useInfinite<FlowRun, number>(String(flowId), async (before) => {
+    const items = await flowRunsApi.flowRuns(flowId, before ?? undefined, PAGE);
+    const last = items.at(-1);
+    return { items, next: last && items.length === PAGE ? last.id : null };
+  });
+  const { reload } = log;
+  useEffect(
+    () =>
+      onServerEvent((ev) => {
+        if (ev.kind === "flow.run" || ev.kind === "flow.step") reload();
+      }),
+    [reload],
+  );
   const now = Date.now();
   return (
     <Drawer title={t("flows.runs")} onClose={close}>
-      {runs?.length === 0 ? (
+      {log.items.length === 0 && log.done ? (
         <EmptyState icon={KIND_ICON.trigger} text={t("flows.noRuns")} />
       ) : null}
       <ol className="fl-runs">
-        {(runs ?? []).map((r) => (
+        {log.items.map((r) => (
           <li key={r.id} className="fl-run">
             <div className="fl-run-head">
               <b>{whenText(r.started_ms ?? r.created_ms, now)}</b>
@@ -155,7 +146,13 @@ export function RunLog({
           </li>
         ))}
       </ol>
-      {more ? <Button onClick={next}>{t("flows.more")}</Button> : null}
+      {log.failed ? (
+        <ErrorNote text={t("flows.runsFailed")} retry={reload} />
+      ) : null}
+      {log.loading ? <Skeleton rows={2} /> : null}
+      {log.items.length > 0 && !log.done && !log.failed && !log.loading ? (
+        <Button onClick={log.more}>{t("flows.more")}</Button>
+      ) : null}
     </Drawer>
   );
 }

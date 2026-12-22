@@ -83,27 +83,24 @@ export function isMultiStepSchedule(g: Graph): boolean {
   return stepCount(g) > 1 || g.nodes.length > 2;
 }
 
+/** Whether a workflow has a Bot card, so 「誰」 and 「做什麼」 have a place to go. */
+export function hasBotCard(g: Graph): boolean {
+  return g.nodes.some((n) => n.type === "bot");
+}
+
 /**
- * Apply edited schedule fields onto an existing workflow graph, preserving all
- * extra nodes, edges, and canvas notes for multi-step workflows.
+ * Apply edited schedule fields onto an existing workflow graph: the trigger
+ * and the first Bot card, if there is one. Every other card, line and note
+ * stays as it is.
  */
 export function applyFormToGraph(g: Graph, f: Form): Graph {
-  let updatedTrigger = false;
-  let updatedBot = false;
-  const nextRule = ruleOf(f);
-  const botId = Number(f.bot);
-  const task = f.task.trim();
+  const first = g.nodes.find((n) => n.type === "bot");
   const nodes = g.nodes.map((n) => {
-    if (!updatedTrigger && n.type === "trigger") {
-      updatedTrigger = true;
-      return { ...n, on: "schedule" as const, rule: nextRule };
-    }
-    if (!updatedBot && n.type === "bot") {
-      updatedBot = true;
-      return { ...n, bot: botId, task };
-    }
+    if (n.type === "trigger")
+      return { ...n, on: "schedule" as const, rule: ruleOf(f) };
+    if (n.type === "bot" && n === first)
+      return { ...n, bot: Number(f.bot), task: f.task.trim() };
     return n;
   });
-  if (!updatedTrigger || !updatedBot) return graphOf(f);
   return { ...g, nodes };
 }

@@ -1,6 +1,6 @@
 import type { ServerEvent } from "../../lib/api";
 import type { AskedBy, MarginNote } from "../../lib/chatTypes";
-import { type ChatState, dropPending } from "./chatModel";
+import type { ChatState } from "./chatModel";
 import { applyLoopEvent } from "./loopState";
 import { reactTo } from "./reactionState";
 import {
@@ -17,13 +17,7 @@ import {
 } from "./turnEvents";
 
 /** Apply one live event of this thread; events already included are skipped. */
-export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
-  const ev = input;
-  const confirmed =
-    ev.client_id !== null &&
-    (ev.kind === "chat.user" || ev.kind === "interject.queued");
-  if (confirmed && state.pending.some((p) => p.clientId === ev.client_id))
-    state = dropPending(state, ev.client_id ?? "");
+export function applyEvent(state: ChatState, ev: ServerEvent): ChatState {
   if (ev.seq <= state.lastSeq) return state;
   const b = (ev.body ?? {}) as Body;
   const next = { ...state, lastSeq: ev.seq };

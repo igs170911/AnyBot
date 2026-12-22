@@ -98,6 +98,7 @@ export const mkPage = (over: Partial<MessagesPage> = {}): MessagesPage => ({
   inherited: [],
   forked_from: null,
   read_seq: 0,
+  work_notes: null,
   ...over,
 });
 

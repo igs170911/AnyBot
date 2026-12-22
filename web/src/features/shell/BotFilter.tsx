@@ -1,4 +1,5 @@
 import { useT } from "../../i18n";
+import { isEscape } from "../../lib/ime";
 import { SearchField } from "../../ui/SearchField";
 
 /** The box above the Bot list (shown once there are more than eight Bots). */
@@ -16,7 +17,7 @@ export function BotFilter({
       value={value}
       onChange={onChange}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onChange("");
+        if (isEscape(e)) onChange("");
       }}
     />
   );

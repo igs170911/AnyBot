@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem, ServerEvent } from "../../lib/api";
 import {
-  addPending,
   applyEvent,
   emptyChat,
   itemFor,
   lastUserText,
-  markSent,
   pendingStatus,
   queuedStatus,
-  setPendingFailed,
 } from "./chatState";
 import { keyAction, sendMode } from "./keys";
 
@@ -99,12 +96,9 @@ describe("message states", () => {
       mode: "queue" as const,
       failed: false,
     };
-    let s = addPending(emptyChat, m);
-    expect(pendingStatus(s.pending[0] ?? m)).toBe("傳送中…");
-    s = markSent(s, "c");
-    expect(pendingStatus(s.pending[0] ?? m)).toBe("已送出");
-    s = setPendingFailed(s, "c", true);
-    expect(pendingStatus(s.pending[0] ?? m)).toBe("沒送出去");
+    expect(pendingStatus(m)).toBe("傳送中…");
+    expect(pendingStatus({ ...m, sent: true })).toBe("已送出");
+    expect(pendingStatus({ ...m, failed: true })).toBe("沒送出去");
     const q = { seq: 1, at_ms: 0, text: "x", now: false, attachments: [] };
     expect(queuedStatus(q)).toBe("排隊中，這輪做完再處理");
     expect(queuedStatus({ ...q, now: true })).toBe("已插話，下一步會看到");

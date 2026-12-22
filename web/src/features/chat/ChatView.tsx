@@ -1,5 +1,5 @@
 import { ArrowDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
@@ -13,7 +13,7 @@ import { activityText, runningStep } from "./activity";
 import { BtwPanel } from "./BtwPanel";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
-import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
+import { lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { GoalPlanBar } from "./GoalPlanBar";
 import { MachineBar } from "./MachineBar";
@@ -30,6 +30,7 @@ import { useErrorEnv } from "./useErrorEnv";
 import { useLiveLine } from "./useLiveLine";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
+import { useOlder } from "./useOlder";
 import { useProviderNames } from "./useProviderNames";
 import { useVoiceChat } from "./useVoiceChat";
 import { VoiceBar } from "./VoiceBar";
@@ -38,6 +39,7 @@ import "./messages.css";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
@@ -46,9 +48,6 @@ const FOLLOW_PX = 160;
 const NEAR_PX = 8;
 /** Screens above the bottom before 「到最新」 shows up. */
 const FAR_SCREENS = 1;
-
-/** Seconds the jumped-to message stays marked. */
-const MARK_MS = 2500;
 
 export function ChatView({
   bot,
@@ -100,7 +99,6 @@ export function ChatView({
   // scrolled a while up: a button takes the person back to the newest
   const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const jumped = useRef<number | null>(null);
   const marked = useRef(0);
   const [selecting, setSelecting] = useState<string | null>(null);
   const [quote, setQuote] = useState<
@@ -117,56 +115,7 @@ export function ChatView({
     api.markRead(chat.threadId, lastSeq).catch(() => {});
   }, [settled, lastSeq, chat.threadId]);
 
-  // Coming from a search result: load back to the message and scroll to it.
-  const first = state.items[0]?.seq ?? 0;
-  const { hasMore, items } = state;
-  const { loadOlder } = chat;
-  const top = useRef<HTMLDivElement>(null);
-  const anchor = useRef<{ height: number; top: number } | null>(null);
-
-  // Scrolled to the top: load the messages before, and keep looking at the
-  // same message (the new ones grow the page above it).
-  useEffect(() => {
-    const el = top.current;
-    const box = scroller.current;
-    if (!el || !box || !hasMore || !chat.ready) return;
-    const watch = new IntersectionObserver(
-      (seen) => {
-        if (!seen.some((e) => e.isIntersecting)) return;
-        anchor.current = { height: box.scrollHeight, top: box.scrollTop };
-        loadOlder();
-      },
-      { root: box },
-    );
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [hasMore, chat.ready, loadOlder]);
-  useLayoutEffect(() => {
-    const box = scroller.current;
-    const was = anchor.current;
-    if (!box || !was || first === 0) return;
-    anchor.current = null;
-    box.scrollTop = was.top + (box.scrollHeight - was.height);
-  }, [first]);
-  useEffect(() => {
-    if (seq === undefined || !chat.ready || jumped.current === seq) return;
-    if (first > seq && hasMore) {
-      loadOlder();
-      return;
-    }
-    const target = itemFor(items, seq) ?? itemFor(state.inherited, seq);
-    jumped.current = seq;
-    following.current = false;
-    const el = target
-      ? scroller.current?.querySelector<HTMLElement>(
-          `[data-seq="${target.seq}"]`,
-        )
-      : null;
-    if (!el) return;
-    el.scrollIntoView({ block: "center" });
-    el.classList.add("marked");
-    setTimeout(() => el.classList.remove("marked"), MARK_MS);
-  }, [seq, chat.ready, first, hasMore, items, state.inherited, loadOlder]);
+  const top = useOlder({ chat, seq, scroller, following });
 
   // Opening a thread with answers that arrived while away: go to the 「以下為未讀」 line.
   const toldUnread = useRef<number | null>(null);
@@ -277,7 +226,14 @@ export function ChatView({
         <div className="chat-col">
           {state.hasMore ? (
             <div ref={top} className="older">
-              {t("chat.msg.older")}
+              {chat.olderError ? (
+                <ErrorNote
+                  text={t("chat.err.older", { why: chat.olderError })}
+                  retry={chat.loadOlder}
+                />
+              ) : (
+                t("chat.msg.older")
+              )}
             </div>
           ) : null}
           {state.forkedFrom ? (
@@ -301,6 +257,12 @@ export function ChatView({
               </a>
             </>
           ) : null}
+          {chat.loadError ? (
+            <ErrorNote
+              text={t("chat.err.load", { why: chat.loadError })}
+              retry={chat.reload}
+            />
+          ) : null}
           {chat.ready &&
           state.items.length === 0 &&
           state.pending.length === 0 &&
@@ -316,6 +278,7 @@ export function ChatView({
               pending={state.pending}
               queue={state.queue}
               onRetry={(id) => chat.retry(id)}
+              onDiscard={chat.discard}
               ops={ops}
               unreadSeq={state.unreadSeq}
               botName={bot.name}

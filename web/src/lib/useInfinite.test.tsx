@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useInfinite } from "./useInfinite";
 
@@ -97,5 +98,60 @@ describe("useInfinite", () => {
     await waitFor(() => expect(result.current.items).toEqual(["new"]));
     await act(async () => release({ items: ["old"], next: null }));
     expect(result.current.items).toEqual(["new"]);
+  });
+
+  it("whatever happens while you look, what is shown never disappears and ends up current", async () => {
+    stubObserver();
+    const step = fc.constantFrom("add", "reload", "more", "answer", "break");
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 14 }), async (steps) => {
+        // newest first, two a page; the cursor is the last number seen
+        let rows = [3, 2, 1];
+        let broken = false;
+        const waiting: (() => void)[] = [];
+        const answer = async () => {
+          await act(async () => waiting.shift()?.());
+        };
+        const f = async (after: number | null) => {
+          await new Promise<void>((done) => waiting.push(done));
+          if (broken) throw new Error("x");
+          const rest = rows.filter((n) => after === null || n < after);
+          const items = rest.slice(0, 2);
+          return { items, next: rest.length > 2 ? items[1] : null };
+        };
+        const h = renderHook(() => useInfinite("k", f));
+        act(() => h.result.current.sentinel(document.createElement("div")));
+        await answer();
+        let most = h.result.current.items.length;
+        expect(most).toBe(2);
+        const settle = async () => {
+          while (waiting.length > 0) await answer();
+        };
+        for (const s of steps) {
+          if (s === "add") rows = [rows[0] + 1, ...rows];
+          else if (s === "reload") act(() => h.result.current.reload());
+          else if (s === "break") {
+            broken = !broken;
+          } else if (s === "answer") await answer();
+          else {
+            const o = observers.filter((x) => !x.off).at(-1);
+            await act(async () => o?.cb([{ isIntersecting: true }]));
+          }
+          const n = h.result.current.items.length;
+          expect(n).toBeGreaterThanOrEqual(most);
+          most = n;
+        }
+        broken = false;
+        await settle();
+        act(() => h.result.current.reload());
+        await settle();
+        const { items, failed, loading } = h.result.current;
+        expect(items).toEqual(rows.slice(0, items.length));
+        expect(items.length).toBeGreaterThanOrEqual(most);
+        expect([failed, loading]).toEqual([false, false]);
+        h.unmount();
+      }),
+      { numRuns: 60 },
+    );
   });
 });

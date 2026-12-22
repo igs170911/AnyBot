@@ -50,7 +50,7 @@ function When({
       <Segmented<Basic>
         label={t("schedule.form.freqLabel")}
         value={f.basic}
-        onChange={(basic) => set({ basic, adv: "none" })}
+        onChange={(basic) => set({ basic, adv: "none", every: 1 })}
         options={(["once", "days", "weeks", "months"] as const).map((v) => ({
           value: v,
           label: t(`schedule.form.freq.${v}`),
@@ -165,13 +165,17 @@ function Advanced({
           value: v,
           label: t(`schedule.form.advFreq.${v}`),
         }))}
-        onChange={(adv) =>
-          set({ adv, every: adv === "minutes" ? 30 : f.every })
-        }
+        onChange={(adv) => {
+          // the number is hidden without an advanced frequency, but a monthly rule still sends it
+          if (adv !== f.adv) set({ adv, every: START_AT[adv] ?? f.every });
+        }}
       />
     </div>
   );
 }
+
+/** What 「每幾個」 becomes when a frequency is picked; the others keep the number shown. */
+const START_AT: Partial<Record<Adv, number>> = { none: 1, minutes: 30 };
 
 const WEEKS = ["1", "2", "3", "4", "-1"] as const;
 

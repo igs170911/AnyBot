@@ -67,6 +67,9 @@ export const toast = {
       { kind: "error", text: t("ui.toast.failed", { reason }), retry },
       ERROR_MS,
     ),
+  /** Something that is not a save went wrong: the text as it is. */
+  problem: (text: string, retry?: () => void) =>
+    show({ kind: "error", text, retry }, ERROR_MS),
   /** Something done that is not a save: 「已刪除 2 個」. */
   done: (text: string) => show({ kind: "saved", text }, SAVED_MS),
   /** Something done that can be taken back: 「已刪除 Ann　復原」. */

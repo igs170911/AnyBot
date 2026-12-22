@@ -1,6 +1,7 @@
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useT } from "../i18n";
+import { isEscape } from "../lib/ime";
 import { IconButton } from "./IconButton";
 import { Splitter, useSideSplit } from "./Splitter";
 import "./drawer.css";
@@ -35,7 +36,7 @@ export function Drawer({
   const split = useSideSplit(size === "wide" ? "wide" : "drawer");
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!isEscape(e)) return;
       if (document.querySelector(".overlay, [role=listbox], [role=menu]"))
         return;
       onClose();

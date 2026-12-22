@@ -1,6 +1,7 @@
 import { Ellipsis, type LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { isEscape } from "../lib/ime";
 import { IconButton } from "./IconButton";
 import { MENU, MenuItem, MenuSep } from "./Menu";
 import { usePlacement } from "./usePlacement";
@@ -37,7 +38,7 @@ export function RowActions({
       if (!(e.target instanceof Node && box.current?.contains(e.target)))
         setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => isEscape(e) && setOpen(false);
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => {

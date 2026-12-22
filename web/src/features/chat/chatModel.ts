@@ -32,21 +32,10 @@ export function queuedStatus(q: QueuedMessage): string {
   return q.now ? t("chat.status.queuedNow") : t("chat.status.queued");
 }
 
-/** The POST went through: the bubble now says 已送出 until its event arrives. */
-export function markSent(state: ChatState, clientId: string): ChatState {
-  return {
-    ...state,
-    pending: state.pending.map((p) =>
-      p.clientId === clientId ? { ...p, sent: true } : p,
-    ),
-  };
-}
-
 /** What the chat view shows, kept up to date from the event stream. */
 export type ChatState = {
   items: ChatItem[];
   queue: QueuedMessage[];
-  pending: PendingMessage[];
   running: boolean;
   /** Waiting for a free slot of the Bot. */
   queued: boolean;
@@ -65,7 +54,6 @@ export type ChatState = {
 export const emptyChat: ChatState = {
   items: [],
   queue: [],
-  pending: [],
   running: false,
   queued: false,
   inherited: [],
@@ -81,7 +69,6 @@ export function fromPage(p: MessagesPage): ChatState {
   return {
     items: p.items,
     queue: p.queue,
-    pending: [],
     running: p.running,
     queued: p.queued,
     inherited: p.inherited,
@@ -90,35 +77,7 @@ export function fromPage(p: MessagesPage): ChatState {
     hasMore: p.has_more,
     nextBefore: p.next_before,
     unreadSeq: firstUnread(p.items, p.read_seq),
-    workNotes: "",
-  };
-}
-
-/** Show a message at once, before the server has confirmed it. */
-export function addPending(state: ChatState, m: PendingMessage): ChatState {
-  const rest = state.pending.filter((p) => p.clientId !== m.clientId);
-  return { ...state, pending: [...rest, m] };
-}
-
-/** The POST failed (`failed`) or is being tried again (`!failed`). */
-export function setPendingFailed(
-  state: ChatState,
-  clientId: string,
-  failed: boolean,
-): ChatState {
-  return {
-    ...state,
-    pending: state.pending.map((p) =>
-      p.clientId === clientId ? { ...p, failed } : p,
-    ),
-  };
-}
-
-/** The POST succeeded; the event will normally have removed it already. */
-export function dropPending(state: ChatState, clientId: string): ChatState {
-  return {
-    ...state,
-    pending: state.pending.filter((p) => p.clientId !== clientId),
+    workNotes: p.work_notes ?? "",
   };
 }
 

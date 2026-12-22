@@ -66,6 +66,7 @@ export const chat = {
     resend: "重新傳送",
     unread: "以下為未讀",
     retry: "重送",
+    discard: "刪除",
     moreOptions: "更多選項",
     older: "載入更早的訊息…",
     forkedFrom: "從「{title}」開的新對話",
@@ -242,6 +243,8 @@ export const chat = {
     models: "去設定",
     bot: "設定模型",
     generic: "發生錯誤",
+    load: "這段對話讀不到：{why}",
+    older: "更早的訊息讀不到：{why}",
     withModel: "{label}（{model}）",
   },
   goalPlan: {

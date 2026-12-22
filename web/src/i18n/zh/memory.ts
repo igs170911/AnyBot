@@ -138,6 +138,7 @@ export const memory = {
     stale: "（以前）",
     cancel: "取消",
     gone: "找不到這篇筆記",
+    loadFailed: "這篇筆記讀不到",
   },
   margin: {
     added: "記下了「{title}」",

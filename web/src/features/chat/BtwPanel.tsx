@@ -1,7 +1,7 @@
 import { MessageCircleQuestion, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
-import { composing, isEnter } from "../../lib/ime";
+import { isEnter, isEscape } from "../../lib/ime";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
@@ -92,7 +92,7 @@ export function BtwPanel(props: {
       className="btw"
       aria-label={t("chat.btw.title")}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !composing(e)) close();
+        if (isEscape(e)) close();
       }}
     >
       <header className="btw-head">

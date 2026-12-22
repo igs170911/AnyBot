@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isEscape } from "../lib/ime";
 import type { Align, Side } from "./usePlacement";
 import { usePlacement } from "./usePlacement";
 
@@ -39,7 +40,7 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>(
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (isEscape(e)) setOpen(false);
     };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
