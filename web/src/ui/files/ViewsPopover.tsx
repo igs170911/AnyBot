@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type FileView } from "../../lib/activityApi";
 import { whenText } from "../../lib/activityState";
+import { isEscape } from "../../lib/ime";
 import { usePlacement } from "../usePlacement";
 import { Ticks } from "./fileBits";
 
@@ -37,7 +38,7 @@ export function TickButton({ id, viewed }: { id: string; viewed: boolean }) {
       )
         setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => isEscape(e) && setOpen(false);
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => {

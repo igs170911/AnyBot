@@ -48,6 +48,8 @@ pub enum Decision {
     Teach(String),
     /// The user's answer to the Bot's question card (`ask_user`).
     Answer(String),
+    /// Go on; what the user wrote while the card waited, already stored as their message.
+    Said(String),
 }
 
 pub(crate) struct Inner {
@@ -81,6 +83,8 @@ pub(crate) struct Inner {
     pub(crate) views: crate::projection::Views,
     /// The last prompt each conversation logged, for the next turn's first step to build on.
     pub(crate) prompts: Mutex<HashMap<i64, crate::turn::Logged>>,
+    /// The summaries still being written when the turn that began them ended, by conversation: the next turn takes it.
+    pub(crate) summaries: Mutex<HashMap<i64, crate::turn::Coming>>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -144,6 +148,7 @@ impl Agent {
                 described: Mutex::new(HashMap::new()),
                 views: crate::projection::Views::default(),
                 prompts: Mutex::new(HashMap::new()),
+                summaries: Mutex::new(HashMap::new()),
             }),
         }
     }
@@ -299,6 +304,18 @@ impl Agent {
     /// line. `false` if nothing was running.
     pub fn stop(&self, thread_id: i64) -> bool {
         if self.unqueue(thread_id) {
+            let agent = self.clone();
+            if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                handle.spawn(async move {
+                    let l = agent.lock_of(thread_id);
+                    let _g = l.lock().await;
+                    if let Ok(thread) = agent.thread(thread_id).await
+                        && let Err(e) = agent.take_back_unread(&thread).await
+                    {
+                        eprintln!("could not write that a waiting message was stopped: {e}");
+                    }
+                });
+            }
             return true;
         }
         match self.active(thread_id) {

@@ -142,6 +142,9 @@ export const schedule: Messages["schedule"] = {
     needBot: "Pick a Bot first",
     needTask: "Say what to do",
     noBots: "No Bots yet",
+    loadFailed: "Couldn't load this schedule",
+    noBotCard:
+      "This workflow has no Bot card, so only the time can be changed here",
   },
   phone: {
     dayHead: "{w}, {m}/{d}",

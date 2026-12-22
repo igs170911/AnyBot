@@ -194,6 +194,19 @@ describe("Composer group mentions", () => {
     expect(box().value).toContain("Bea");
   });
 
+  it("sending_with_the_button_closes_the_name_list_so_the_next_enter_picks_nobody", () => {
+    const { onSend } = setup({ group: group() });
+    type("@Bob");
+    expect(screen.getByLabelText(t("chat.composer.members"))).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("chat.composer.send") }),
+    );
+    expect(onSend).toHaveBeenCalledWith("@Bob", "queue", []);
+    expect(screen.queryByLabelText(t("chat.composer.members"))).toBeNull();
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).not.toContain("@Bob ");
+  });
+
   it("plus_menu_names_the_members_and_links_to_settings", () => {
     setup({ group: group() });
     fireEvent.click(screen.getByLabelText(t("chat.composer.more")));

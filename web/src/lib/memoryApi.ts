@@ -151,7 +151,8 @@ export type NoteVersion = {
 };
 
 export type NoteDetail = {
-  note: NoteSummary & { body: string };
+  /** `revision` counts the versions of the text: it goes up when the text changes. */
+  note: NoteSummary & { body: string; revision: number };
   chunks: NoteChunk[];
   versions: NoteVersion[];
   links: { title: string; target: number | null }[];
@@ -174,6 +175,8 @@ export type NoteEdit = {
   scope?: string;
   pinned?: boolean;
   body?: string;
+  /** The `revision` this edit started from: 409 when the text has changed since. */
+  expected_revision?: number;
 };
 
 /** Which notes the page shows: one Bot's own, or the shared ones (「關於你」). */

@@ -22,9 +22,14 @@ impl Agent {
     /// Wait until no turn of the thread runs and say how the last one ended.
     /// A turn a restart cut off is gone on with first (FR-loop recovery).
     pub async fn turn_end(&self, thread_id: i64) -> Result<TurnEnd> {
+        let mut begun = false;
         loop {
             if let Some(a) = self.active(thread_id) {
                 let _ = a.ended.subscribe().wait_for(|over| *over).await;
+                continue;
+            }
+            // a restart before the turn began left only the message; tried once, in case it cannot begin
+            if !std::mem::replace(&mut begun, true) && self.begin_unread(thread_id).await? {
                 continue;
             }
             let found = self

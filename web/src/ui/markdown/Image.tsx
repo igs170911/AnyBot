@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useT } from "../../i18n";
+import { isEscape } from "../../lib/ime";
 
 /** Lets an image ask the surrounding reply to open the lightbox. */
 export const GalleryContext = createContext<(src: string) => void>(() => {});
@@ -85,7 +86,7 @@ export function Lightbox(props: {
   const n = srcs.length;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (isEscape(e)) onClose();
       else if (e.key === "ArrowLeft" && n > 1) onIndex((index + n - 1) % n);
       else if (e.key === "ArrowRight" && n > 1) onIndex((index + 1) % n);
     };

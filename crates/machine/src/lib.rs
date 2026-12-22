@@ -13,6 +13,7 @@ mod error;
 mod hand;
 mod hand_file;
 mod hub;
+mod job_cursor;
 mod join;
 mod link;
 mod live;

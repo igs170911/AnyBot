@@ -235,6 +235,23 @@ async fn anthropic_billing_error_is_quota() {
     assert_eq!(error_kind(&events), Some(ErrorKind::QuotaExceeded));
 }
 
+// The service's own words for it, as its docs give them (platform.claude.com, "Context window overflow behavior").
+#[tokio::test]
+async fn anthropic_400_prompt_is_too_long_is_context_too_long() {
+    let kind_of = |said: &'static str| async move {
+        let fake = Fake::start(vec![Reply::status(400, said)]).await;
+        error_kind(&collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await)
+    };
+    assert_eq!(
+        kind_of(r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 208310 tokens > 200000 maximum"}}"#).await,
+        Some(ErrorKind::ContextTooLong)
+    );
+    assert_eq!(
+        kind_of(r#"{"type":"error","error":{"type":"invalid_request_error","message":"messages: text content blocks must be non-empty"}}"#).await,
+        Some(ErrorKind::Other)
+    );
+}
+
 #[tokio::test]
 async fn anthropic_error_event_in_stream() {
     let sse = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"x\"}}\n\n";

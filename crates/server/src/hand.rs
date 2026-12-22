@@ -140,6 +140,10 @@ pub async fn join(
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> Result<bool, String> {
     let db = Db::open(dir).map_err(|e| format!("cannot open the database: {e}"))?;
+    let left = crate::end_leftover_commands(&db).await;
+    if left > 0 {
+        eprintln!("ended {left} command(s) left running by the last run");
+    }
     let vault = Vault::for_data_dir(dir);
     let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
     let screen = crate::screen_here::backend_in(dir);

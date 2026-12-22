@@ -164,6 +164,19 @@ describe("VoiceBar + useVoiceChat", () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["not-allowed", "audio-capture"])(
+    "a microphone that cannot be used (%s) is said, and it no longer claims to listen",
+    (error) => {
+      setupSpeech();
+      vi.spyOn(eventStream, "onServerEvent").mockImplementation(() => () => {});
+      render(<Harness running={false} />);
+      fireEvent.click(screen.getByText("toggle-voice"));
+      act(() => FakeRecognition.last?.onerror?.({ error }));
+      expect(screen.getByText(t("chat.voice.micDenied"))).toBeTruthy();
+      expect(screen.queryByText(t("chat.voice.listening"))).toBeNull();
+    },
+  );
+
   it("shows HTTPS guidance link on insecure LAN origins while keeping TTS active", () => {
     setupSpeech();
     Object.defineProperty(window, "isSecureContext", {
@@ -228,4 +241,71 @@ describe("VoiceBar + useVoiceChat", () => {
     });
     expect(cancel).toHaveBeenCalled();
   });
+
+  const event = (kind: string, turn: number, text = ""): ServerEvent => ({
+    seq: 1,
+    at_ms: 1,
+    kind,
+    actor: "bot",
+    client_id: null,
+    thread_id: 42,
+    turn_id: turn,
+    bot_id: 1,
+    body: { text, final: text, interrupted: false },
+  });
+  const say = (transcript: string) =>
+    act(() =>
+      FakeRecognition.last?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: { isFinal: false, length: 1, 0: { transcript } },
+        },
+      }),
+    );
+
+  it("talking over the Bot silences the rest of that answer, not the next one", () => {
+    const { spoken } = setupSpeech();
+    let emit = (_: ServerEvent) => {};
+    vi.spyOn(eventStream, "onServerEvent").mockImplementation((fn) => {
+      emit = fn;
+      return () => {};
+    });
+    render(<Harness running={true} />);
+    fireEvent.click(screen.getByText("toggle-voice"));
+    fireEvent.click(
+      screen.getByRole("switch", { name: t("chat.voice.bargeIn") }),
+    );
+    const tell = (...e: Parameters<typeof event>) =>
+      act(() => emit(event(...e)));
+    tell("turn.started", 1);
+    tell("text.delta", 1, "第一句。");
+    say("等等");
+    tell("text.delta", 1, "第二句。");
+    tell("text.done", 1, "第一句。第二句。");
+    tell("turn.ended", 1);
+    expect(spoken.map((u) => u.text)).toEqual(["第一句。"]);
+    tell("turn.started", 2);
+    tell("text.delta", 2, "新的回答。");
+    expect(spoken.map((u) => u.text)).toEqual(["第一句。", "新的回答。"]);
+  });
+
+  for (const way of [
+    [42, null, 43],
+    [42, 43],
+  ])
+    it(`the microphone listens again after going to another conversation (${way.join(" → ")})`, () => {
+      setupSpeech();
+      vi.spyOn(eventStream, "onServerEvent").mockImplementation(() => () => {});
+      const { rerender } = render(<Harness threadId={way[0]} />);
+      fireEvent.click(screen.getByText("toggle-voice"));
+      const first = FakeRecognition.last;
+      expect(first?.started).toBe(1);
+      for (const id of way.slice(1)) rerender(<Harness threadId={id} />);
+      expect(screen.getByText(t("chat.voice.listening"))).toBeTruthy();
+      expect(first?.aborted).toBe(1);
+      expect(FakeRecognition.last).not.toBe(first);
+      say("你好");
+      expect(screen.getByText("你好")).toBeTruthy();
+    });
 });

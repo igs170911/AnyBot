@@ -7,7 +7,6 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import type { BotDetail } from "../../../lib/api";
@@ -15,6 +14,7 @@ import { isEnter } from "../../../lib/ime";
 import { Button } from "../../../ui/Button";
 import { type RowAction, RowActions } from "../../../ui/RowActions";
 import { TextField } from "../../../ui/TextField";
+import { useEditable } from "../../../ui/useEditable";
 
 /** Same limit the server enforces (`DESCRIPTION_MAX`). */
 export const DESCRIPTION_MAX = 200;
@@ -53,15 +53,23 @@ export function BotHeader({
   remove: () => void;
 }) {
   useT();
-  const [name, setName] = useState(bot.name);
+  const name = useEditable(bot.name);
   const commit = () => {
-    const next = name.trim();
-    if (next === "" || next === bot.name) setName(bot.name);
-    else rename(next);
+    const next = name.text.trim();
+    if (next === "" || next === bot.name) name.type(bot.name);
+    else {
+      name.sent(next);
+      rename(next);
+    }
   };
-  const [desc, setDesc] = useState(bot.description);
+  const desc = useEditable(bot.description);
   const commitDesc = () => {
-    if (desc !== bot.description) setDescription(desc.trim());
+    const next = desc.text.trim();
+    if (next === bot.description) desc.type(next);
+    else {
+      desc.sent(next);
+      setDescription(next);
+    }
   };
   const items: RowAction[] = [
     {
@@ -83,18 +91,18 @@ export function BotHeader({
       <div className="head-text">
         <TextField
           aria-label={t("bots.name")}
-          value={name}
+          value={name.text}
           maxLength={60}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => name.type(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />
         <TextField
           aria-label={t("bots.description")}
           placeholder={t("bots.descriptionHint")}
-          value={desc}
+          value={desc.text}
           maxLength={DESCRIPTION_MAX}
-          onChange={(e) => setDesc(e.target.value)}
+          onChange={(e) => desc.type(e.target.value)}
           onBlur={commitDesc}
           onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />

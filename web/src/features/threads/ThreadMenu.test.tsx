@@ -17,6 +17,8 @@ import {
   useThreadFilesOpen,
 } from "../../lib/threadFilesStore";
 
+import { currentToasts, resetToasts } from "../../ui/toastStore";
+
 vi.mock(
   "../../lib/eventStream",
   async () => (await import("../../lib/events.testutil")).eventStreamMock,
@@ -38,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   closeThreadFiles();
+  resetToasts();
   vi.unstubAllGlobals();
 });
 
@@ -62,6 +65,68 @@ describe("ThreadMenu", () => {
     item("threads.live.open");
     expect(screen.getByTestId("live").textContent).toContain('"open":true');
     closeLive();
+  });
+
+  it("after going to another conversation it never acts on the one before", async () => {
+    let answer = (_: unknown) => {};
+    const api = fakeApi({
+      "GET /threads/:id": (_b: unknown, p: Record<string, string>) =>
+        p.id === "5"
+          ? thread(5, 1, { title: "Five" })
+          : new Promise((done) => {
+              answer = done;
+            }),
+      "PUT /threads/:id": thread(6, 1),
+    });
+    const { rerender } = render(<ThreadMenu threadId={5} />);
+    fireEvent.click(await opts());
+    item("threads.deleteBtn");
+    rerender(<ThreadMenu threadId={6} />);
+    // the question about conversation 5 is gone, and so is its menu
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("threads.item.options") }),
+    ).toBeNull();
+    await act(async () => answer(thread(6, 1, { title: "Six" })));
+    fireEvent.click(await opts());
+    item("threads.item.archive");
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id").map((c) => c.path)).toEqual([
+        "/threads/6",
+      ]),
+    );
+  });
+
+  it("an archive that fails says why and can be tried again", async () => {
+    let broken = true;
+    const api = fakeApi({
+      "GET /threads/:id": thread(5, 1),
+      "PUT /threads/:id": () =>
+        broken ? reply(500, { error: "disk is busy" }) : thread(5, 1),
+    });
+    render(<ThreadMenu threadId={5} />);
+    fireEvent.click(await opts());
+    item("threads.item.archive");
+    await waitFor(() =>
+      expect(currentToasts()[0]?.text).toContain("disk is busy"),
+    );
+    expect(window.location.hash).toBe("#/chat/1/5");
+    broken = false;
+    act(() => currentToasts()[0]?.retry?.());
+    await waitFor(() => expect(window.location.hash).toBe("#/chat/1"));
+    expect(api.called("PUT /threads/:id")).toHaveLength(2);
+  });
+
+  it("a menu that could not be loaded is asked for again when it is pressed", async () => {
+    const api = fakeApi({ "GET /threads/:id": () => reply(500, {}) });
+    render(<ThreadMenu threadId={5} />);
+    fireEvent.click(await opts());
+    await waitFor(() =>
+      expect(currentToasts()[0]?.text).toBe(t("threads.loadFailed")),
+    );
+    api.on("GET /threads/:id", thread(5, 1));
+    fireEvent.click(await opts());
+    await screen.findByRole("menuitem", { name: t("threads.item.archive") });
   });
 
   it("renders nothing until the thread is loaded", () => {

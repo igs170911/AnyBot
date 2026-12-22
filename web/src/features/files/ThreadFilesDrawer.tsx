@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import { activityApi, type FileInfo, fileUrl } from "../../lib/activityApi";
 import type { Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { isEscape } from "../../lib/ime";
 import { go } from "../../lib/router";
 import {
   closeThreadFiles,
@@ -16,8 +17,10 @@ import { useFocusTrap } from "../../ui/useFocusTrap";
 import { FileItem } from "./FileItem";
 import "./files.css";
 import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
+import { Skeleton } from "../../ui/Skeleton";
 import { Splitter, useSideSplit } from "../../ui/Splitter";
 
 function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
@@ -50,7 +53,7 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
   useEffect(() => closeThreadFiles, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!isEscape(e)) return;
       if (document.querySelector(".overlay, [role=listbox]")) return;
       closeThreadFiles();
     };
@@ -103,6 +106,10 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
               ))}
             </ul>
           )}
+          {list.failed ? (
+            <ErrorNote text={t("tasks.loadFailed")} retry={list.reload} />
+          ) : null}
+          {list.loading ? <Skeleton rows={2} /> : null}
           <div className="pg-end" ref={list.sentinel} />
         </div>
         <footer className="drawer-foot">

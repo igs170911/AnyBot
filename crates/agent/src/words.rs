@@ -278,6 +278,12 @@ pub fn job_ended(id: u64, code: i64, secs: u64, command: &str, tail: &str) -> St
         format!("{head}\n最後輸出：\n{tail}")
     }
 }
+/// A background command that ended with the program that ran it (a restart of AnyBot here or on a hand).
+pub fn job_lost(id: u64, command: &str) -> String {
+    format!(
+        "背景指令 #{id} 沒有做完：執行它的 AnyBot 重新啟動，它跟著停了：{command}。先確認它做到哪裡、留下了什麼，不要當成做完；還需要的話再重新開。"
+    )
+}
 pub fn job_stopped_by_user(id: u64, command: &str) -> String {
     format!("背景指令 #{id} 是使用者停掉的，不要再開：{command}")
 }

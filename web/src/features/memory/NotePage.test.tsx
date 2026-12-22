@@ -1,7 +1,22 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import { ApiError } from "../../lib/api";
+import { emit } from "../../lib/events.testutil";
 import { memoryApi, type NoteDetail } from "../../lib/memoryApi";
 import "../../ui/select.testutil";
+
+vi.mock(
+  "../../lib/eventStream",
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
+);
+
 import { NotePage } from "./NotePage";
 
 afterEach(() => {
@@ -26,6 +41,7 @@ const detail: NoteDetail = {
     chunks: 1,
     preview: "",
     body: "電話 0912",
+    revision: 2,
   },
   chunks: [
     {
@@ -121,13 +137,89 @@ describe("NotePage", () => {
     });
     fireEvent.click(screen.getByText("儲存"));
     await vi.waitFor(() =>
-      expect(update).toHaveBeenCalledWith(7, { body: "電話 0933" }),
+      expect(update).toHaveBeenCalledWith(7, {
+        body: "電話 0933",
+        expected_revision: 2,
+      }),
     );
   });
 
+  it("a_note_changed_while_it_is_edited_is_not_covered_even_when_the_page_read_it_again", async () => {
+    const theirs = {
+      ...detail,
+      note: { ...detail.note, body: "theirs", revision: 3 },
+    };
+    const read = vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi
+      .spyOn(memoryApi, "update")
+      .mockImplementation(async (_id, p) => {
+        if (p.expected_revision !== 3) throw new ApiError(409, "conflict");
+        return {} as never;
+      });
+    render(<NotePage id={7} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("memory.edit") }),
+    );
+    const box = () => screen.getByLabelText(t("memory.note.body"));
+    fireEvent.change(box(), { target: { value: "mine" } });
+    read.mockResolvedValue(theirs);
+    await act(async () => emit("memory.changed", {}));
+    fireEvent.click(screen.getByRole("button", { name: t("memory.save") }));
+    await screen.findByText(t("memory.conflict.changed"));
+    expect(box()).toHaveProperty("value", "mine");
+    fireEvent.click(screen.getByText(t("memory.conflict.look")));
+    expect(screen.getByLabelText(t("memory.conflict.latest"))).toHaveProperty(
+      "value",
+      "theirs",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("memory.conflict.mine") }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByLabelText(t("memory.note.body"))).toBeNull(),
+    );
+    expect(update).toHaveBeenLastCalledWith(7, {
+      body: "mine",
+      expected_revision: 3,
+    });
+  });
+
   it("a_missing_note_says_so", async () => {
-    vi.spyOn(memoryApi, "note").mockRejectedValue(new Error("no"));
+    vi.spyOn(memoryApi, "note").mockRejectedValue(
+      new ApiError(404, "no", "not_found_note"),
+    );
     render(<NotePage id={7} />);
     expect(await screen.findByText("找不到這篇筆記")).toBeTruthy();
   });
+
+  it("a_note_that_cannot_be_read_now_is_not_called_missing_and_opens_after_retry", async () => {
+    const read = vi
+      .spyOn(memoryApi, "note")
+      .mockRejectedValueOnce(new ApiError(500, "busy"))
+      .mockResolvedValue(detail);
+    render(<NotePage id={7} />);
+    await screen.findByText(t("memory.note.loadFailed"));
+    expect(screen.queryByText(t("memory.note.gone"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    await screen.findByText("聯絡");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  for (const status of [500, 404])
+    it(`words_being_typed_stay_when_reading_the_note_again_fails_(${status})`, async () => {
+      const read = vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+      render(<NotePage id={7} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: t("memory.edit") }),
+      );
+      const box = screen.getByLabelText(
+        t("memory.note.body"),
+      ) as HTMLTextAreaElement;
+      fireEvent.change(box, { target: { value: "half a sentence" } });
+      read.mockRejectedValue(new ApiError(status, "x"));
+      act(() => emit("memory.changed"));
+      await screen.findByRole("alert");
+      expect(document.contains(box)).toBe(true);
+      expect(box.value).toBe("half a sentence");
+    });
 });

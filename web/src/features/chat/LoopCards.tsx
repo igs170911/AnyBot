@@ -273,13 +273,19 @@ export function TurnCard(props: {
   const { card, onDecide } = props;
   if (card.kind === "approve")
     return (
-      <ApprovalCard card={card} turnId={props.turnId} botName={props.botName} />
+      <ApprovalCard
+        key={card.id}
+        card={card}
+        turnId={props.turnId}
+        botName={props.botName}
+      />
     );
   if (card.kind === "limit")
     return <LimitCard card={card} onDecide={onDecide} />;
   if (card.kind === "ask")
     return (
       <AskCard
+        key={card.id}
         card={card}
         botName={props.botName}
         threadId={props.threadId}

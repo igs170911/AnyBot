@@ -1,4 +1,6 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { FlowNode } from "../../lib/api/flows";
 import { fieldsOf, ruleOf } from "../../lib/scheduleRule";
 import { NOW, sched } from "./fixtures.testutil";
 import {
@@ -134,5 +136,29 @@ describe("the 「＋ 排程」 form", () => {
     expect(edited.edges).toHaveLength(2);
     expect(edited.nodes[1]).toMatchObject({ bot: 3, task: "更新後的任務" });
     expect(edited.nodes[2]).toMatchObject({ id: 3, type: "output" });
+  });
+
+  // an edit changes the trigger and the first Bot card, whatever else is on the canvas
+  it("never adds, drops or renumbers a card of an edited workflow", () => {
+    const kinds = fc.constantFrom("bot", "model", "prompt", "output", "check");
+    fc.assert(
+      fc.property(fc.array(kinds, { maxLength: 6 }), (list) => {
+        const nodes = ["trigger", ...list].map((type, i) => ({
+          id: i + 1,
+          x: i,
+          y: 0,
+          type,
+        })) as FlowNode[];
+        const g = { nodes, edges: [], notes: [] };
+        const got = applyFormToGraph(g, newForm(NOW, "3", "新任務"));
+        expect(got.nodes.map((n) => [n.id, n.type])).toEqual(
+          nodes.map((n) => [n.id, n.type]),
+        );
+        const at = list.indexOf("bot") + 1;
+        got.nodes.forEach((n, i) => {
+          if (i > 0 && i !== at) expect(n).toEqual(nodes[i]);
+        });
+      }),
+    );
   });
 });

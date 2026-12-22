@@ -138,7 +138,7 @@ flowchart TD
 
 ## 七、迴圈核心的大小（NFR-loop-7：≤ 500 行，一個明確的狀態機）
 
-迴圈核心＝狀態機 `crates/agent/src/turn/machine.rs`（`Phase`：Prepare → Model → Tools → Review → Prepare…，Paused／End）加上它操作的一輪狀態 `crates/agent/src/turn.rs`（`Turn`）。背景指令的通知和叫醒在 `crates/agent/src/jobs.rs`（`files` 寫 `job.started`／`job.ended` 事件，`agent` 讀）。其他是狀態機叫的零件，不算核心。
+迴圈核心＝狀態機 `crates/agent/src/turn/machine.rs`（`Phase`：Prepare → Model → Tools → Review → Prepare…，Paused／End）加上它操作的一輪狀態 `crates/agent/src/turn.rs`（`Turn`）。背景指令的通知和叫醒在 `crates/agent/src/jobs.rs`（`files` 寫 `job.started`／`job.ended` 事件，`agent` 讀；手腳上的由 `crates/machine/src/progress.rs` 送回主機，送到哪裡記在手腳資料夾的 `hand-jobs.json`，INV-job-2）。其他是狀態機叫的零件，不算核心。
 
 | 檔案 | 行數（含註解） | 程式行（不含空行、註解） | 管什麼 |
 |---|---|---|---|

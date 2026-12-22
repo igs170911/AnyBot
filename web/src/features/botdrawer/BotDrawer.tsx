@@ -9,6 +9,7 @@ import {
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot, type BotDetail } from "../../lib/api";
+import { isEscape } from "../../lib/ime";
 import { ToolToggles } from "../../ui/AbilityCards";
 import { useBotSettings } from "../../ui/botSettings";
 import { ErrorNote } from "../../ui/ErrorNote";
@@ -112,7 +113,7 @@ function Panel({
   useEffect(loadDetail, [loadDetail]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!isEscape(e)) return;
       // a dialog or an open list on top takes the key first
       if (document.querySelector(".overlay, [role=listbox]")) return;
       closeBotDrawer();

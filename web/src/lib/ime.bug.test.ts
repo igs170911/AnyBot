@@ -1,6 +1,8 @@
 //! Property tests for the fixed IME-Enter bug (#689).
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import fc from "fast-check";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { composing, isEnter } from "./ime";
 
 const key = fc.constantFrom(
@@ -35,5 +37,32 @@ describe("ime properties", () => {
         );
       }),
     );
+  });
+
+  // Escape while a word is being chosen drops the word; it is not for the page either
+  it("no source file reads Enter or Escape by itself: isEnter and isEscape know about input methods", () => {
+    const own = [
+      "src/lib/ime.ts",
+      // gets `composing()` from its caller
+      "src/features/chat/keys.ts",
+      // stops every Enter on a button on purpose (FR-gate-13)
+      "src/features/chat/ApprovalCard.tsx",
+      // runs inside the widget's frame, on cells and choices nobody types in
+      "src/ui/markdown/widget/kit/interactive.ts",
+      "src/ui/markdown/widget/kit/parts.ts",
+    ];
+    const sources = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return sources(path);
+        return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)
+          ? [path]
+          : [];
+      });
+    const raw = /key\s*(===|!==)\s*"(Enter|Escape)"/;
+    const bad = sources("src").filter(
+      (f) => !own.includes(f) && raw.test(readFileSync(f, "utf8")),
+    );
+    expect(bad).toEqual([]);
   });
 });

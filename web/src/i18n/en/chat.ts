@@ -43,6 +43,7 @@ export const chat: Messages["chat"] = {
     resend: "Send again",
     unread: "Unread below",
     retry: "Resend",
+    discard: "Delete",
     moreOptions: "More options",
     older: "Loading earlier messages…",
     forkedFrom: 'New chat started from "{title}"',
@@ -220,6 +221,8 @@ export const chat: Messages["chat"] = {
     models: "Go to settings",
     bot: "Set a model",
     generic: "Something went wrong",
+    load: "Couldn't load this chat: {why}",
+    older: "Earlier messages could not be loaded: {why}",
     withModel: "{label} ({model})",
   },
   context: {
@@ -304,7 +307,7 @@ export const chat: Messages["chat"] = {
     unsupported:
       "This browser lacks native speech recognition; you can still type and hear replies.",
     micDenied:
-      "Microphone permission denied. Allow access in your browser and try again.",
+      "The microphone cannot be used. Check that one is connected and allowed in the browser, then try again.",
     noTts: "Speech output is not supported in this browser",
   },
 };

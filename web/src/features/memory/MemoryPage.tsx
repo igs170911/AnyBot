@@ -152,14 +152,18 @@ function NoteRow({
 export function MemoryPage({ bot: wanted }: { bot?: number }) {
   const t = useT();
   const [side, setSide] = useState<"own" | "shared">("own");
-  const [bots, setBots] = useState<Bot[]>([]);
+  const [known, setBots] = useState<Bot[] | null>(null);
+  const [botsFailed, setBotsFailed] = useState(false);
+  const bots = known ?? [];
   const [picked, setPicked] = useState<number | undefined>(wanted);
-  useEffect(() => {
+  const loadBots = useCallback(() => {
+    setBotsFailed(false);
     api
       .bots()
       .then((all) => setBots(all.filter((b) => b.kind === "bot")))
-      .catch(() => {});
+      .catch(() => setBotsFailed(true));
   }, []);
+  useEffect(loadBots, [loadBots]);
   useEffect(() => {
     if (wanted !== undefined) {
       setPicked(wanted);
@@ -334,9 +338,11 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
       {filter.show !== "deleted" && where ? (
         <Suggestions changed={load} where={where} />
       ) : null}
-      {failed ? (
+      {where === null && botsFailed ? (
+        <ErrorNote text={t("bots.loadFailed")} retry={loadBots} />
+      ) : failed ? (
         <ErrorNote text={t("memory.list.loadFailed")} retry={load} />
-      ) : data === null ? (
+      ) : data === null || (where === null && known === null) ? (
         <Skeleton rows={4} />
       ) : notes.length === 0 ? (
         <EmptyState

@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
-import { fakeApi } from "../../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { SkillDetailPage } from "./SkillDetailPage";
 import { detail } from "./skills.testutil";
@@ -77,6 +77,15 @@ describe("SkillDetailPage", () => {
     expect(api.called("PUT /skills/:id/md")[0]?.body).toEqual({
       text: `${MD}\nmore`,
     });
+  });
+
+  it("a_diff_that_cannot_be_read_says_so_instead_of_looking_the_same", async () => {
+    routes({ "GET /skills/:id/diff": () => reply(500, {}) });
+    render(<SkillDetailPage id={7} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("skills.detail.diff") }),
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
   // FR-skill-4, FR-skill-22

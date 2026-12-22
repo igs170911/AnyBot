@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import {
   ApiError,
@@ -7,21 +7,27 @@ import {
   type ServerEvent,
 } from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
-import { canvasBeside } from "../../lib/flowBeside";
 import { gateError } from "../../lib/gateText";
 import { type Decision, loopApi } from "../../lib/loopApi";
 import { replace } from "../../lib/router";
 import {
-  addPending,
   applyEvent,
   type ChatState,
   emptyChat,
   fromPage,
-  markSent,
-  type PendingMessage,
   prepend,
-  setPendingFailed,
 } from "./chatState";
+import {
+  discard,
+  enter,
+  failWaiting,
+  keep,
+  leave,
+  post,
+  postWaiting,
+  useOutbox,
+  waitAgain,
+} from "./outbox";
 
 function message(e: unknown): string {
   return e instanceof Error ? gateError(e.message) : t("chat.err.generic");
@@ -35,21 +41,24 @@ export function useChat(botId: number, threadId?: number) {
   const [thread, setThread] = useState<{ id: number } | null>(null);
   const [state, setState] = useState<ChatState>(emptyChat);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [olderError, setOlderError] = useState("");
+  const pending = useOutbox(botId, threadId);
   const current = useRef<number | null>(null);
-  const loadingOlder = useRef(false);
-  const early = useRef<PendingMessage[]>([]);
+  const loadingOlder = useRef<{ id: number } | null>(null);
+  const again = useRef(() => {});
   const opened = useRef<{ botId: number; threadId?: number } | null>(null);
 
   useEffect(() => {
     // Opening the Bot first looks up its latest thread and then puts it in the
     // address; what was sent during that lookup belongs to that thread.
     const was = opened.current;
-    const carry = was?.botId === botId && was.threadId === undefined;
+    enter(botId, threadId, was?.botId === botId && was.threadId === undefined);
     opened.current = { botId, threadId };
     setThread(null);
-    if (!carry) early.current = [];
-    setState(carry ? (s) => ({ ...emptyChat, pending: s.pending }) : emptyChat);
+    setState(emptyChat);
     setError("");
+    setOlderError("");
     current.current = null;
     let alive = true;
     let ready = false;
@@ -60,7 +69,7 @@ export function useChat(botId: number, threadId?: number) {
       else if (ev.thread_id === current.current)
         setState((s) => applyEvent(s, ev));
     });
-    (async () => {
+    const read = async () => {
       // The stream's start point is fixed before the history is read, so the
       // history is never older than the first event the stream delivers.
       await eventsStarted();
@@ -78,20 +87,45 @@ export function useChat(botId: number, threadId?: number) {
       ready = true;
       setThread(t);
       setState(s);
+      postWaiting(botId, t.id);
       // This device opens this thread again next time (FR-thr-2).
       api.viewed(t.id).catch(() => {});
-    })().catch((e) => {
-      if (!alive) return;
-      // A thread that is gone (deleted): show the Bot's latest one instead.
-      if (e instanceof ApiError && e.status === 404 && threadId !== undefined)
-        replace(`#/chat/${botId}`);
-      else setError(message(e));
-    });
+    };
+    let reading = false;
+    const start = () => {
+      if (reading || ready) return;
+      reading = true;
+      setLoadError("");
+      read()
+        .catch((e) => {
+          if (!alive) return;
+          // A thread that is gone (deleted): show the Bot's latest one instead.
+          if (
+            e instanceof ApiError &&
+            e.status === 404 &&
+            threadId !== undefined
+          )
+            replace(`#/chat/${botId}`);
+          else {
+            setLoadError(message(e));
+            failWaiting(botId, threadId);
+          }
+        })
+        .finally(() => {
+          reading = false;
+        });
+    };
+    again.current = start;
+    start();
     return () => {
       alive = false;
       off();
+      if (!ready && threadId !== undefined) leave(threadId);
     };
   }, [botId, threadId]);
+
+  /** Read the conversation again after it could not be read. */
+  const reload = useCallback(() => again.current(), []);
 
   const guard = useCallback(async (f: () => Promise<unknown>) => {
     setError("");
@@ -102,57 +136,31 @@ export function useChat(botId: number, threadId?: number) {
     }
   }, []);
 
-  const post = async (id: number, m: PendingMessage) => {
-    setState((s) => setPendingFailed(s, m.clientId, false));
-    try {
-      // Stays shown until its event arrives, so there is no gap or flicker.
-      await api.sendMessage(
-        id,
-        m.clientId,
-        m.text,
-        m.mode,
-        (m.files ?? []).map((f) => f.id),
-        canvasBeside(),
-        Boolean(m.voice),
-      );
-      setState((s) => markSent(s, m.clientId));
-    } catch {
-      setState((s) => setPendingFailed(s, m.clientId, true));
-    }
-  };
   const send = (
     text: string,
     mode: "queue" | "now",
     files: AttachmentInfo[] = [],
     voice = false,
   ) => {
-    const m: PendingMessage = {
-      clientId: freshId(),
+    const clientId = freshId();
+    keep(botId, threadId, {
+      clientId,
       text,
       mode,
       failed: false,
       files,
       voice,
-    };
-    setState((s) => addPending(s, m));
+    });
+    if (thread) return post(thread.id, clientId);
     // Sent while the thread is still loading: it goes out as soon as it is ready.
-    if (!thread) {
-      early.current.push(m);
-      return Promise.resolve();
-    }
-    return post(thread.id, m);
+    reload();
+    return Promise.resolve();
   };
-  useEffect(() => {
-    if (!thread) return;
-    const waiting = early.current.splice(0);
-    for (const m of waiting) {
-      setState((s) => addPending(s, m));
-      void post(thread.id, m);
-    }
-  });
   const retry = (clientId: string) => {
-    const m = state.pending.find((p) => p.clientId === clientId);
-    return thread && m ? post(thread.id, m) : Promise.resolve();
+    if (thread) return post(thread.id, clientId);
+    waitAgain(clientId);
+    reload();
+    return Promise.resolve();
   };
   /** Stop the turn; the messages it had not read come back as text. */
   const stop = async (): Promise<string[]> => {
@@ -180,27 +188,40 @@ export function useChat(botId: number, threadId?: number) {
     thread ? guard(() => loopApi.decide(thread.id, d)) : null;
   /** 「繼續」 an interrupted turn. */
   const resume = () => (thread ? guard(() => loopApi.resume(thread.id)) : null);
-  const loadOlder = () => {
-    const before = state.nextBefore;
-    if (!thread || before === null || loadingOlder.current) return;
-    loadingOlder.current = true;
-    guard(async () => {
-      try {
-        const page = await api.messages(thread.id, before);
-        setState((s) => prepend(s, page));
-      } finally {
-        loadingOlder.current = false;
-      }
-    });
-  };
+  const { nextBefore } = state;
+  /** Read the page before the oldest message shown; it says so when that fails. */
+  const loadOlder = useCallback(() => {
+    if (!thread || nextBefore === null || loadingOlder.current === thread)
+      return;
+    loadingOlder.current = thread;
+    setOlderError("");
+    const here = () => current.current === thread.id;
+    api
+      .messages(thread.id, nextBefore)
+      .then((page) => {
+        if (here()) setState((s) => prepend(s, page));
+      })
+      .catch((e) => {
+        if (here()) setOlderError(message(e));
+      })
+      .finally(() => {
+        if (loadingOlder.current === thread) loadingOlder.current = null;
+      });
+  }, [thread, nextBefore]);
+
+  const shown = useMemo(() => ({ ...state, pending }), [state, pending]);
 
   return {
-    state,
+    state: shown,
     error,
+    loadError,
+    olderError,
+    reload,
     ready: thread !== null,
     threadId: thread?.id ?? null,
     send,
     retry,
+    discard,
     stop,
     cancel,
     promote,

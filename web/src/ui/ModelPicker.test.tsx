@@ -156,4 +156,18 @@ describe("ModelPicker", () => {
       screen.getByText(t("ui.picker.foot")).closest("a")?.getAttribute("href"),
     ).toBe("#/manage/models");
   });
+
+  it("keys of an input method stay with the words being typed in the search", () => {
+    setup();
+    fireEvent.click(button());
+    const active = () =>
+      screen
+        .getAllByRole("option")
+        .findIndex((o) => o.getAttribute("aria-selected") === "true");
+    const was = active();
+    for (const key of ["ArrowDown", "Enter", "Escape"])
+      fireEvent.keyDown(search(), { key, isComposing: true });
+    expect(options().length).toBeGreaterThan(0);
+    expect(active()).toBe(was);
+  });
 });

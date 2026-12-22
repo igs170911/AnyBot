@@ -132,6 +132,8 @@ export const schedule = {
     needBot: "先選一個 Bot",
     needTask: "要寫做什麼",
     noBots: "還沒有 Bot",
+    loadFailed: "這個排程讀不到",
+    noBotCard: "這個工作流沒有 Bot 卡片，這裡只改時間",
   },
   phone: {
     dayHead: "{m} 月 {d} 日（{w}）",

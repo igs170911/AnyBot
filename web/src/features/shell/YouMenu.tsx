@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
+import { isEnter } from "../../lib/ime";
 import { stateLabel } from "../../lib/notifyCore";
 import { useNotify } from "../../lib/useNotify";
 import { Dialog } from "../../ui/Dialog";
@@ -137,7 +138,7 @@ export function YouMenu({
                 onChange={(e) => setDraftName(e.target.value)}
                 placeholder={t("shell.you.renamePlaceholder")}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (isEnter(e)) {
                     e.preventDefault();
                     saveName();
                   }

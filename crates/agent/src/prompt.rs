@@ -248,7 +248,9 @@ fn build(
     let mut calls = steps::Calls::default();
     let mut date = String::new();
     let mut screens = screens::Screens::default();
-    let this_turn = summary.is_some().then(|| steps::this_turn_tools(events));
+    let this_turn = summary
+        .is_some()
+        .then(|| steps::this_turn_tools(events, &replaced));
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;

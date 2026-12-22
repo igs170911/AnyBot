@@ -4,8 +4,9 @@ use proptest::prelude::*;
 use rusqlite::params;
 use serde_json::json;
 
-use super::list::MATCH_ANY;
+use super::list::{MATCH_ANY, in_json};
 use crate::test_support::temp_dir;
+use crate::threads::like_pattern;
 use crate::{Db, NewEvent, TaskFilter};
 
 #[derive(Debug, Clone)]
@@ -115,14 +116,14 @@ async fn apply(db: &Db, op: Op) {
 
 /// The tasks whose message or events hold `q`, every body read (as before the index).
 async fn scanned(db: &Db, q: &str) -> Vec<i64> {
-    let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
+    let (text, body) = (like_pattern(q), in_json(q));
     db.read(move |c| {
         let sql = format!(
             "SELECT t.id FROM tasks t WHERE {} ORDER BY t.rank, t.id DESC",
-            MATCH_ANY.replace('?', "?1")
+            MATCH_ANY.replace("?L", "?1").replace("?B", "?2")
         );
         let mut st = c.prepare(&sql)?;
-        let rows = st.query_map([like], |r| r.get(0))?;
+        let rows = st.query_map([text, body], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
     })
     .await
@@ -153,5 +154,34 @@ fn the_index_finds_the_same_tasks_as_reading_every_body() {
                 assert_eq!(got, scanned(&db, q).await, "query {q:?}");
             }
         });
+    });
+}
+
+// A search is for the text itself: a path with backslashes, a quote, a wildcard are found where they
+// are written, in the message and inside a tool's arguments, and nothing else is.
+#[test]
+fn any_text_is_found_where_it_is_written_and_nowhere_else() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let list = |db: &Db, q: &str| {
+        let f = TaskFilter {
+            query: Some(q.to_owned()),
+            ..TaskFilter::default()
+        };
+        rt.block_on(db.list_tasks(f, 10)).unwrap()
+    };
+    proptest!(ProptestConfig::with_cases(48), |(w in "[ab7\\\\\"%_]{1,6}")| {
+        let db = Db::open(&temp_dir("task-search-literal")).unwrap();
+        rt.block_on(async {
+            apply(&db, Op::Start(10, format!("see 〈{w}〉"))).await;
+            apply(&db, Op::Start(11, "see".to_owned())).await;
+            apply(&db, Op::Call(11, format!("cat 〈{w}〉"))).await;
+            apply(&db, Op::Start(12, "see 〈zz〉".to_owned())).await;
+        });
+        let mut found: Vec<i64> = list(&db, &format!("〈{w}〉")).iter().map(|r| r.thread_id).collect();
+        found.sort_unstable();
+        prop_assert_eq!(found, vec![10, 11], "query {:?}", w);
     });
 }

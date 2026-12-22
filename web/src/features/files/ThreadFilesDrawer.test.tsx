@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { emit } from "../../lib/events.testutil";
-import { fakeApi } from "../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { closeThreadFiles, openThreadFiles } from "../../lib/threadFilesStore";
 
@@ -63,6 +63,16 @@ afterEach(() => {
 });
 
 describe("ThreadFilesDrawer", () => {
+  it("files that cannot be read are said, with retry", async () => {
+    const api = fakeApi({ "GET /files": () => reply(500, {}) });
+    render(<ThreadFilesDrawer bot={B} threadId={5} />);
+    act(() => openThreadFiles());
+    await screen.findByText(t("tasks.loadFailed"));
+    api.on("GET /files", { files: [f("a")], next: null });
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    await screen.findByText("a.txt");
+  });
+
   // FR-out-11
   it("renders nothing until opened, then lists this conversation's files", async () => {
     const api = fakeApi({ "GET /files": { files: [f("a")], next: null } });
