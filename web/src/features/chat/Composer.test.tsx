@@ -348,3 +348,38 @@ describe("Composer 「/」 menu", () => {
     expect(onSend).toHaveBeenCalledWith("/xlsx 把這份轉成表格", "queue", []);
   });
 });
+
+describe("Composer /btw", () => {
+  const enter = () => fireEvent.keyDown(box(), { key: "Enter" });
+
+  it("asks_beside_the_chat_and_sends_no_message", () => {
+    const onAside = vi.fn(() => true);
+    const { onSend, clearDraft } = setup({ onAside, running: true });
+    type("/btw 做到哪了？");
+    enter();
+    expect(onAside).toHaveBeenCalledWith("做到哪了？");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps_the_text_without_a_question_or_when_it_cannot_ask_yet", () => {
+    const onAside = vi.fn(() => false);
+    const { onSend, clearDraft } = setup({ onAside });
+    type("/btw");
+    enter();
+    expect(onAside).not.toHaveBeenCalled();
+    type("/btw 在嗎");
+    enter();
+    expect(onAside).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(clearDraft).not.toHaveBeenCalled();
+  });
+
+  it("takes_the_quoted_message_along", () => {
+    const onAside = vi.fn(() => true);
+    setup({ onAside, quote: { text: "首頁改好了", who: "Ada" } });
+    type("/btw 什麼意思？");
+    enter();
+    expect(onAside).toHaveBeenCalledWith("什麼意思？\n\n> 首頁改好了");
+  });
+});

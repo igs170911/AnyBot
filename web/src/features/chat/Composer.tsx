@@ -15,11 +15,18 @@ import {
   matchMembers,
   mentionQuery,
 } from "./mention";
-import { asQuote } from "./quote";
 import { ReplyBar } from "./ReplyQuote";
 import { SendButtons } from "./SendButtons";
 import { SlashList } from "./SlashList";
-import { applySlash, matchSkills, type SlashQuery, slashQuery } from "./slash";
+import {
+  applySlash,
+  btwQuestion,
+  matchSkills,
+  type SlashQuery,
+  slashQuery,
+  withCommands,
+  withQuote,
+} from "./slash";
 import { useBotSkills } from "./useBotSkills";
 
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter sends the other way. */
@@ -47,6 +54,8 @@ export function Composer(props: {
     files: AttachmentInfo[],
   ) => void;
   onStop: () => void;
+  /** `/btw …` asks beside the chat (the server says why a group cannot). `false` when it cannot be asked yet. */
+  onAside?: (question: string) => boolean;
   /** Live voice chat toggle button beside send (1:1 chats). */
   voiceActive?: boolean;
   onToggleVoice?: () => void;
@@ -64,7 +73,9 @@ export function Composer(props: {
   const matches = at ? matchMembers(names, at.query) : [];
   const [slash, setSlash] = useState<SlashQuery | null>(null);
   const skills = useBotSkills(props.botId, slash !== null);
-  const slashMatches = slash ? matchSkills(skills, slash.query) : [];
+  const slashMatches = slash
+    ? matchSkills(withCommands(skills), slash.query)
+    : [];
   const picking = matches.length > 0 || slashMatches.length > 0;
 
   const [replying, setReplying] = useState<{
@@ -109,14 +120,17 @@ export function Composer(props: {
   const submit = (mode: "queue" | "now") => {
     if (!has || att.busy) return;
     const typed = text.trim();
-    props.onSend(
-      replying ? asQuote(replying.text) + typed : typed,
-      mode,
-      att.files,
-    );
+    const whole = replying ? withQuote(typed, replying.text) : typed;
+    const aside = props.onAside ? btwQuestion(whole) : null;
+    if (aside !== null) {
+      // files stay: a side question takes none along
+      if (btwQuestion(typed) === "" || !props.onAside?.(aside)) return;
+    } else {
+      props.onSend(whole, mode, att.files);
+      att.clear();
+    }
     setReplying(null);
     props.clearDraft();
-    att.clear();
   };
 
   // The box follows its text; CSS stops it at 40% of the window height.
