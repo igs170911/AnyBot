@@ -173,6 +173,8 @@ export const memory: Messages["memory"] = {
     stale: '"{title}" marked as old',
     undo: "Undo",
     undone: "Undone",
+    changedSince:
+      "Not undone: this note was changed since. To go back, open its versions.",
     edit: "Edit",
     sum: "Noted {n} things",
     open: "Show",

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { currentToasts, resetToasts } from "../../../ui/toastStore";
+import { BotPage } from "./BotPage";
 import { BotsPage } from "./BotsPage";
 import { ANN, BEN, detail, PAGE_ROUTES } from "./bots.testutil";
 
@@ -352,6 +353,16 @@ describe("Group chat page", () => {
       "PUT /bots/:id/members": { members: [] },
     });
   }
+
+  it("members_that_cannot_be_read_are_not_shown_as_an_empty_group", async () => {
+    setup({
+      "GET /bots/:id": () => detail(GROUP, { members: [2, 1] }),
+      "GET /bots": () => reply(500, {}),
+    });
+    render(<BotPage who="5" />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(t("bots.groupMembers"))).toBeNull();
+  });
 
   it("lists_members_first_in_order_and_hides_instructions", async () => {
     group();

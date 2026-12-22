@@ -164,6 +164,19 @@ describe("VoiceBar + useVoiceChat", () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["not-allowed", "audio-capture"])(
+    "a microphone that cannot be used (%s) is said, and it no longer claims to listen",
+    (error) => {
+      setupSpeech();
+      vi.spyOn(eventStream, "onServerEvent").mockImplementation(() => () => {});
+      render(<Harness running={false} />);
+      fireEvent.click(screen.getByText("toggle-voice"));
+      act(() => FakeRecognition.last?.onerror?.({ error }));
+      expect(screen.getByText(t("chat.voice.micDenied"))).toBeTruthy();
+      expect(screen.queryByText(t("chat.voice.listening"))).toBeNull();
+    },
+  );
+
   it("shows HTTPS guidance link on insecure LAN origins while keeping TTS active", () => {
     setupSpeech();
     Object.defineProperty(window, "isSecureContext", {

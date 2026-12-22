@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { fakeApi } from "../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
 
@@ -144,6 +144,22 @@ describe("Rail", () => {
     await waitFor(() => expect(props.changed).toHaveBeenCalled());
     expect(api.called("PUT /bots/:id")[0].path).toBe("/bots/3");
     expect(api.called("PUT /bots/:id")[0].body).toEqual({ pinned: true });
+  });
+
+  it("a pin that was refused says why and can be tried again", async () => {
+    let ok = false;
+    const { props } = setup(undefined, {
+      routes: { "PUT /bots/:id": () => (ok ? {} : reply(500, {})) },
+    } as never);
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.pin") }),
+    );
+    await waitFor(() => expect(currentToasts()[0]?.kind).toBe("error"));
+    expect(props.changed).not.toHaveBeenCalled();
+    ok = true;
+    currentToasts()[0]?.retry?.();
+    await waitFor(() => expect(props.changed).toHaveBeenCalled());
   });
 
   // FR-bot-13
