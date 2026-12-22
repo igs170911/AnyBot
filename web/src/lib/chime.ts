@@ -26,11 +26,6 @@ export function primeChime(): void {
   if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => {});
 }
 
-/** Whether a gesture has already readied the sound. */
-export function chimeReady(): boolean {
-  return ctx !== null && ctx.state !== "closed";
-}
-
 const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
 
 /** Ready the sound at the first click, key press or touch. Returns the way to stop. */

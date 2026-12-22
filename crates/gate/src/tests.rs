@@ -9,6 +9,7 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use super::*;
+use anybot_tools::Closed;
 use anybot_tools::test_support::setup;
 
 fn call(
@@ -366,7 +367,8 @@ async fn a_tool_with_a_block_everything_rule_is_hidden() {
 #[tokio::test]
 async fn the_sandbox_list_comes_from_the_block_rules() {
     let (g, s) = gate_for("gate-sandbox").await;
-    let r = g.sandbox_rules(s.bot, "host").await.unwrap();
+    g.refresh(s.bot).await;
+    let r = g.closed(s.bot);
     assert!(r.deny_read.contains(&"/h/u/.ssh/**".to_owned()));
     assert!(r.deny_write.contains(&"/h/u/.ssh/**".to_owned()));
     s.db.set_setting(
@@ -378,7 +380,8 @@ async fn the_sandbox_list_comes_from_the_block_rules() {
     .await
     .unwrap();
     let own = format!("{}/**", anybot_tools::paths::data_dir(&s.db).display());
-    let open = g.sandbox_rules(s.bot, "host").await.unwrap();
+    g.refresh(s.bot).await;
+    let open = g.closed(s.bot);
     assert_eq!(
         (open.deny_read, open.deny_write),
         (vec![own.clone()], vec![own])

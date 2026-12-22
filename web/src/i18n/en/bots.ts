@@ -6,11 +6,9 @@ export const bots: Messages["bots"] = {
   description: "Description",
   descriptionHint: "One line on what this Bot does (200 characters max)",
   face: "Edit face",
-  more: "More",
   unpin: "Unpin",
   pin: "Pin to sidebar",
   delete: "Delete",
-  cancel: "Cancel",
   instructions: "Instructions",
   deleteAsk: "Delete {name}?",
   deleteBody:

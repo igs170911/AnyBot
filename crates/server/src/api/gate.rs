@@ -1,5 +1,5 @@
 //! `/api/gate`: the permission rules of each Bot (and the template new Bots
-//! copy), the 「試試看」 box, answers to approval cards, and the sandbox list.
+//! copy), the 「試試看」 box, answers to approval cards, and whether there is a sandbox.
 //!
 //! Errors are codes after `gate:` (for example `gate:bad_target`); the web
 //! turns them into words.
@@ -31,7 +31,6 @@ pub fn routes() -> Router<AppState> {
         .route("/gate/open", get(open_bots))
         .route("/gate/try", post(try_it))
         .route("/gate/answer", post(answer))
-        .route("/gate/sandbox", get(sandbox))
         .route("/gate/sandbox/status", get(sandbox_status))
         .merge(review::routes())
 }
@@ -69,7 +68,6 @@ async fn check_bot(state: &AppState, id: i64) -> Result<(), ApiError> {
 #[derive(Deserialize)]
 struct BotQuery {
     bot: i64,
-    machine: Option<String>,
 }
 
 async fn list(
@@ -291,21 +289,6 @@ async fn open_bots(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         }
     }
     Ok(Json(json!({ "bots": out })))
-}
-
-/// What the sandbox must keep closed for a Bot (read by #115).
-async fn sandbox(
-    State(state): State<AppState>,
-    Query(q): Query<BotQuery>,
-) -> Result<Json<Value>, ApiError> {
-    check_bot(&state, q.bot).await?;
-    let machine = q.machine.unwrap_or_else(|| "host".into());
-    let rules = state
-        .gate()
-        .sandbox_rules(q.bot, &machine)
-        .await
-        .map_err(map)?;
-    Ok(Json(rules.to_json()))
 }
 
 /// Whether commands run in a sandbox on this machine and which one (管理 › 系統

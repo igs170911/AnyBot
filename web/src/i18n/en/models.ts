@@ -64,7 +64,6 @@ export const models: Messages["models"] = {
     deleteBody: "You can undo it right after.",
     deleted: "Deleted “{name}”",
     restoreFailed: "Could not restore it",
-    more: "More",
     delete: "Delete",
     subscription: "Subscription",
     level: "level {level}",

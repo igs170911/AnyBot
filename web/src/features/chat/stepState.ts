@@ -44,22 +44,6 @@ export function stepsLabel(n: number, open: boolean): string {
   return open ? t("chat.steps.hide") : t("chat.steps.show", { n });
 }
 
-/** The tool the last turn is running now, for the line above the box (FR-chat-13). */
-export function runningTool(items: ChatItem[]): string | null {
-  for (let n = items.length - 1; n >= 0; n--) {
-    const i = items[n];
-    if (i?.kind !== "bot") continue;
-    if (i.status !== "running") return null;
-    return (i.steps ?? []).find((s) => s.state === "running")?.name ?? null;
-  }
-  return null;
-}
-
-/** Whether the running turn waits at a card for the user's decision. */
-export function waitingForYou(items: ChatItem[]): boolean {
-  return waitingCard(items) !== null;
-}
-
 /** What the running turn waits at, for the words by the face. */
 export function waitingCard(items: ChatItem[]): "ask" | "decide" | null {
   let at = items.length - 1;

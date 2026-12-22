@@ -61,7 +61,6 @@ export const models = {
     deleteBody: "刪掉後可以馬上復原。",
     deleted: "已刪除「{name}」",
     restoreFailed: "復原不了",
-    more: "更多",
     delete: "刪除",
     subscription: "訂閱",
     level: "{level} 級",

@@ -61,8 +61,6 @@ export const outputs: Messages["outputs"] = {
   },
   work: {
     noBots: "No Bots yet",
-    machine: "Machine",
-    host: "This host",
     path: "Current folder",
     root: "Work folder",
     empty: "This folder is empty",
@@ -82,7 +80,6 @@ export const outputs: Messages["outputs"] = {
     dropHint: "Drop files to upload into this folder",
     title: "Folder contents",
     pick: "Select {name}",
-    delete: "Delete {name}",
     selected: "{n} selected",
     selectAll: "Select this level",
     clear: "Clear selection",

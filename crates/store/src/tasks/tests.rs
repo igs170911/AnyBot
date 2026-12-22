@@ -45,7 +45,6 @@ async fn waiting_first_then_running_then_newest() {
     assert_eq!(ids, [c, b, d, a]);
     let status: Vec<&str> = rows.iter().map(|r| r.status.as_str()).collect();
     assert_eq!(status, ["waiting", "running", "failed", "done"]);
-    assert_eq!(db.task_counts().await.unwrap(), (1, 1));
     // the yellow dot: only Bot 2 has a card open
     assert_eq!(db.bots_waiting().await.unwrap(), [2]);
     // 「等你」 in the thread list: only that thread of Bot 2 (FR-thr-5)

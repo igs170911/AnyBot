@@ -2,8 +2,9 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Bot } from "../lib/api";
 import { ChatFace } from "./ChatFace";
-import { drawMouth, labelOf } from "./expressions";
+import { drawMouth } from "./expressions";
 import { FaceGallery } from "./FaceGallery";
+import { eyeLabel, mouthLabel } from "./names";
 import { mix, patternFill } from "./patterns";
 
 afterEach(cleanup);
@@ -138,9 +139,9 @@ describe("patterns", () => {
 });
 
 describe("expressions", () => {
-  it("labelOf_translates_eyes_and_mouths", () => {
-    expect(labelOf("eyes", "dot")).toBeTruthy();
-    expect(labelOf("mouth", "smile")).toBeTruthy();
+  it("the_labels_of_eyes_and_mouths_are_translated", () => {
+    expect(eyeLabel("dot")).toBeTruthy();
+    expect(mouthLabel("smile")).toBeTruthy();
     expect(typeof drawMouth).toBe("function");
   });
 });

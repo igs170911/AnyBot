@@ -111,7 +111,7 @@ describe("ThreadMenu", () => {
     expect(
       screen.getByText(t("threads.delete.title", { title: "Doomed" })),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("threads.cancel") }));
+    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.item.options") }),
