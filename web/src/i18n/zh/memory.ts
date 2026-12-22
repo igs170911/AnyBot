@@ -6,10 +6,6 @@ export const memory = {
   save: "儲存",
   open: "打開記憶頁",
   editTitle: "編輯「{title}」",
-  deleteAsk: "刪除「{title}」？",
-  deleteBody: "30 天內可以在「最近刪除」還原。",
-  deleted: "已刪除「{title}」",
-  restoreFailed: "沒有還原：已經有同名的筆記",
   why: {
     place: "第 {n} 名",
     text: "字詞排第 {n}",
@@ -34,9 +30,8 @@ export const memory = {
   scope: { bot: "這個 Bot", all: "全部 Bot" },
   by: { user: "你", bot: "Bot" },
   list: {
-    stats:
-      "{notes} 篇・{chunks} 段・要每輪都帶的約 {tokens} token（上限 {budget}）",
-    overBudget: "・超過了：標「放不下」的不會每輪帶，提到時才找出來",
+    stats: "{notes} 篇",
+    overBudget: "釘選的太多，標「放不下」的不會每次都帶，提到時才找出來",
     addLabel: "新增一條要記得的事",
     addPlaceholder: "新增一條要記得的事",
     add: "記住",
@@ -50,7 +45,6 @@ export const memory = {
     empty: "還沒有記憶",
     emptyFiltered: "沒有符合的筆記",
     leftOut: "放不下",
-    neverUsed: "還沒被帶入過",
     used: "帶過 {n} 次",
     pinned: "釘選",
     pin: "釘選",
@@ -58,6 +52,7 @@ export const memory = {
     restore: "還原",
     loadFailed: "記憶讀不到",
   },
+  advanced: "進階",
   meaning: {
     waiting: "意思搜尋：有筆記後會下載模型",
     fetching: "意思搜尋：下載模型中",
@@ -133,6 +128,7 @@ export const memory = {
     idle: "半年沒帶過",
   },
   note: {
+    autoSave: "點別的地方就會存；按 Esc 放棄這次的修改。",
     back: "記憶",
     body: "內文",
     settings: "設定",
@@ -155,6 +151,7 @@ export const memory = {
     loadFailed: "這篇筆記讀不到",
   },
   conflict: {
+    left: "有人先改了這篇筆記，你打的字還沒存",
     changed:
       "你在編輯的時候，這篇筆記被改過了。你打的字還在，還沒有存。存你的之後，別人改的那一版還留在「版本」裡。",
     look: "看最新版本",

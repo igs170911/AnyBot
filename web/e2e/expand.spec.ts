@@ -63,18 +63,13 @@ async function chatCases(page: Page, tag: string) {
   await sw.getByRole("button", { name: "返回對話" }).click();
   await dismiss(page, sw);
 
-  // the header's own ⋯ menu and the delete dialog it leads to
+  // the header's own ⋯ menu
   const head = page.locator(".top").getByRole("button", { name: "對話選項" });
   await head.click();
   await expand(page, `${tag}-thread-menu`, menu(page), head);
   await page.getByRole("menuitem", { name: "這段對話的檔案" }).click();
   await filesDrawerCases(page, tag);
-  await liveCases(page, tag, head);
-  await head.click();
-  await page.getByRole("menuitem", { name: "刪除" }).click();
-  const del = page.getByRole("dialog", { name: "對話", exact: true });
-  await expand(page, `${tag}-delete-dialog`, del);
-  await del.getByRole("button", { name: "取消" }).click();
+  await liveCases(page, tag);
 
   // a message's ⋯ menu and the reaction picker
   await page.locator(".reply .text").hover();
@@ -245,7 +240,7 @@ async function manageCases(page: Page, tag: string, mainId: number) {
   const add = page.getByRole("button", { name: "新 Bot" });
   await expand(page, `${tag}-manage-new-bot-button`, add);
   await add.click();
-  const dlg = page.getByRole("dialog", { name: "新 Bot" });
+  const dlg = page.getByRole("dialog", { name: "新增" });
   await expand(page, `${tag}-new-bot-dialog`, dlg);
   await page.keyboard.press("Escape");
   if (await dlg.isVisible())

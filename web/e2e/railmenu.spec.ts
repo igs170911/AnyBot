@@ -92,14 +92,9 @@ test("rail_bot_menu_deletes_with_the_manage_dialog_and_undoes", async ({
     await expect(menu.getByRole("menuitem").last()).toHaveText("刪除");
     await page.screenshot({ path: `${SCREENS}/railmenu-bot-menu.png` });
     await menu.getByRole("menuitem", { name: "刪除" }).click();
-    const dlg = page.getByRole("dialog", { name: "刪除" });
-    await expect(dlg).toContainText("刪除 寫作？");
-    await expect(dlg).toContainText("0 段對話");
-    await page.screenshot({ path: `${SCREENS}/railmenu-delete-dialog.png` });
-    await dlg.getByRole("button", { name: "刪除" }).click();
     await expect(row).toHaveCount(0);
     const toast = page.locator(".toast");
-    await expect(toast).toContainText("已刪除 寫作");
+    await expect(toast).toContainText("已刪除「寫作」");
     await page.screenshot({ path: `${SCREENS}/railmenu-deleted-toast.png` });
     await toast.getByRole("button", { name: "復原" }).click();
     await expect(row).toHaveCount(1);
@@ -109,7 +104,7 @@ test("rail_bot_menu_deletes_with_the_manage_dialog_and_undoes", async ({
   }
 });
 
-test("phone_manage_delete_dialog", async ({ browser }) => {
+test("phone_manage_delete_and_undo", async ({ browser }) => {
   const { server, ctx } = await start(browser);
   try {
     const id = await bot(ctx, "寫作", false);
@@ -121,15 +116,7 @@ test("phone_manage_delete_dialog", async ({ browser }) => {
       .first()
       .click();
     await page.getByRole("menuitem", { name: "刪除" }).click();
-    await expect(page.getByRole("dialog", { name: "刪除" })).toBeVisible();
-    await page.screenshot({
-      path: `${SCREENS}/railmenu-phone-delete-dialog.png`,
-    });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "刪除" })
-      .click();
-    await expect(page.locator(".toast")).toContainText("已刪除 寫作");
+    await expect(page.locator(".toast")).toContainText("已刪除「寫作」");
     await page.locator(".toast").getByRole("button", { name: "復原" }).click();
     await expect(page).toHaveURL(new RegExp(`#/manage/bot/${id}$`));
   } finally {

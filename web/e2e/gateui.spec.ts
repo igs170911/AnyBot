@@ -119,18 +119,10 @@ test("stop this Bot ends its running turn; delete says how many conversations", 
     await page.getByRole("menuitem", { name: "停止這個 Bot" }).click();
     await expect.poll(state).toBe(false);
     await expect(page.getByText("Bot 已停止")).toBeVisible();
-    // delete: the confirm says how many conversations go with it
+    // delete: at once, and it can come back
     await page.goto(`/#/manage/bot/${bot}`);
     await page.getByRole("button", { name: "更多" }).first().click();
     await page.getByRole("menuitem", { name: "刪除" }).click();
-    await expect(page.getByRole("dialog", { name: "刪除" })).toContainText(
-      "1 段對話",
-    );
-    await page.screenshot({ path: `${SCREENS}/bot-delete-confirm-1440.png` });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "刪除" })
-      .click();
     await expect(page).toHaveURL(/#\/manage\/bot$/);
     // the list's 「已刪除 停止甲　復原」 line (the toast says the same)
     const gone = page.locator(".ui-list-row", { hasText: "已刪除 停止甲" });

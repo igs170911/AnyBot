@@ -60,7 +60,9 @@ export function ThreadSwitcher({
     const away = (e: MouseEvent) => {
       const at = e.target as Node;
       if (button.current?.contains(at)) return;
-      if (document.querySelector(".ts-pop, .ts-sheet")?.contains(at)) return;
+      // 復原 in the line at the bottom: the row is to be seen coming back
+      if (at instanceof Element && at.closest(".ts-pop, .ts-sheet, .toasts"))
+        return;
       setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {

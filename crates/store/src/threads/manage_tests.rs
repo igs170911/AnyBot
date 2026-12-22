@@ -207,6 +207,26 @@ async fn archiving_and_restoring_toggle_the_mark_and_are_logged() {
     );
 }
 
+#[tokio::test]
+async fn a_deletion_can_be_taken_back_once_while_the_bot_is_there() {
+    let db = Db::open(&temp_dir("manage-undelete")).unwrap();
+    let b = bot(&db, "甲").await;
+    let t = db.create_thread(b).await.unwrap().unwrap().id;
+    say(&db, t, b, "kept").await;
+    assert!(db.undelete_thread(t).await.unwrap().is_none(), "not gone");
+    db.set_archived(t, true).await.unwrap();
+    db.delete_thread(t).await.unwrap();
+    let before = db.tail_seq().await.unwrap();
+    let back = db.undelete_thread(t).await.unwrap().unwrap();
+    assert!(back.deleted_ms.is_none());
+    assert!(back.archived_ms.is_some(), "it is where it was");
+    assert!(db.undelete_thread(t).await.unwrap().is_none(), "only once");
+    assert_eq!(kinds_after(&db, before).await, ["thread.restored"]);
+    db.delete_thread(t).await.unwrap();
+    db.delete_bot(b).await.unwrap();
+    assert!(db.undelete_thread(t).await.unwrap().is_none(), "no Bot");
+}
+
 // FR-act-1, FR-act-5
 #[tokio::test]
 async fn deleting_marks_the_thread_but_keeps_its_events_and_wakes_listeners() {

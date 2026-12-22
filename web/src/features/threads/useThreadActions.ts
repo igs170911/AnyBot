@@ -2,7 +2,9 @@ import { useState } from "react";
 import { t } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { go } from "../../lib/router";
+import { deleteThread } from "../../ui/undoDelete";
 import type { ThreadActions } from "./ThreadItem";
+import { titleOf } from "./threadState";
 
 /** Make a new conversation for the Bot and open it. */
 export async function startThread(botId: number) {
@@ -19,7 +21,6 @@ export function useThreadActions(
   current: number | undefined,
   refresh: () => Promise<unknown>,
 ) {
-  const [confirm, setConfirm] = useState<ChatThread | null>(null);
   const [problem, setProblem] = useState("");
   const leave = (t: ChatThread) => {
     if (t.id === current) go(`#/chat/${botId}`);
@@ -42,16 +43,20 @@ export function useThreadActions(
       }),
     restore: (t) =>
       void attempt(() => api.updateThread(t.id, { archived: false })),
-    remove: setConfirm,
+    remove: (t) =>
+      void deleteThread(
+        { id: t.id, title: titleOf(t) },
+        {
+          gone: () => {
+            leave(t);
+            void refresh();
+          },
+          back: () => {
+            if (t.id === current) go(`#/chat/${botId}/${t.id}`);
+            void refresh();
+          },
+        },
+      ),
   };
-  const removeConfirmed = () => {
-    const t = confirm;
-    setConfirm(null);
-    if (!t) return;
-    void attempt(async () => {
-      await api.deleteThread(t.id);
-      leave(t);
-    });
-  };
-  return { actions, attempt, confirm, setConfirm, removeConfirmed, problem };
+  return { actions, attempt, problem };
 }

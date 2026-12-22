@@ -1,6 +1,6 @@
 export const setup = {
   testFailed: "測試失敗",
-  testConnection: "測試連線",
+  trying: "正在連…",
   connected: "連上了，找到 {n} 個模型",
   stepOf: "第 {step} 步，共 3 步",
   step1Title: "設定密碼",

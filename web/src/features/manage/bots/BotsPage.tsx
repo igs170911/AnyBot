@@ -1,5 +1,5 @@
 import { Plus, SlidersHorizontal, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ChatFace } from "../../../avatar/ChatFace";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot } from "../../../lib/api";
@@ -8,7 +8,6 @@ import { isEscape } from "../../../lib/ime";
 import { go } from "../../../lib/router";
 import { BotPage } from "./BotPage";
 import { daysLeft } from "./daysLeft";
-import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 import { Button } from "../../../ui/Button";
 import { ErrorNote } from "../../../ui/ErrorNote";
@@ -19,11 +18,20 @@ import { SearchField } from "../../../ui/SearchField";
 import { Skeleton } from "../../../ui/Skeleton";
 import { TileCard } from "../../../ui/TileCard";
 
+/** The rail's 新增 dialog, put in by the app: there is only one way to make a Bot. */
+export type NewBotSlot = (p: {
+  bots: Bot[];
+  close: () => void;
+  changed: () => void;
+}) => ReactNode;
+
 function Grid({
+  newBot,
   openNew,
   q,
   setQ,
 }: {
+  newBot: NewBotSlot;
   openNew: boolean;
   q: string;
   setQ: (q: string) => void;
@@ -120,21 +128,29 @@ function Grid({
           ))}
         </div>
       )}
-      {adding && (
-        <NewBotDialog
-          close={() => {
+      {adding &&
+        newBot({
+          bots: bots ?? [],
+          close: () => {
             setAdding(false);
             if (openNew) go("#/manage/bot");
-          }}
-          created={(id) => go(`#/manage/bot/${id}`)}
-        />
-      )}
+          },
+          changed: () => void reload(),
+        })}
     </Page>
   );
 }
 
-export function BotsPage({ sub }: { sub?: string }) {
+export function BotsPage({
+  sub,
+  newBot,
+}: {
+  sub?: string;
+  newBot: NewBotSlot;
+}) {
   const [q, setQ] = useState("");
   if (sub && sub !== "new") return <BotPage key={sub} who={sub} />;
-  return <Grid q={q} setQ={setQ} key={sub} openNew={sub === "new"} />;
+  return (
+    <Grid newBot={newBot} q={q} setQ={setQ} key={sub} openNew={sub === "new"} />
+  );
 }

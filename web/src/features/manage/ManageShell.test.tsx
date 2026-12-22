@@ -4,6 +4,8 @@ import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { ManageShell } from "./ManageShell";
 
+const noNew = () => null;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -26,7 +28,7 @@ const ROUTES = {
 describe("ManageShell", () => {
   it("the_rail_links_every_section_and_marks_the_current_one", () => {
     fakeApi(ROUTES);
-    render(<ManageShell item="models" />);
+    render(<ManageShell newBot={noNew} item="models" />);
     const nav = screen.getByRole("navigation", { name: t("manage.nav") });
     const links = Array.from(
       nav.querySelectorAll<HTMLAnchorElement>(".entries a"),
@@ -47,14 +49,14 @@ describe("ManageShell", () => {
 
   it("each_item_shows_its_page_under_its_heading", async () => {
     fakeApi(ROUTES);
-    const { rerender } = render(<ManageShell item="security" />);
+    const { rerender } = render(<ManageShell newBot={noNew} item="security" />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       t("manage.security"),
     );
     expect(await screen.findByText(t("security.recovery.title"))).toBeTruthy();
-    rerender(<ManageShell item="models" />);
+    rerender(<ManageShell newBot={noNew} item="models" />);
     expect(await screen.findByText(t("models.empty"))).toBeTruthy();
-    rerender(<ManageShell item="bot" />);
+    rerender(<ManageShell newBot={noNew} item="bot" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Bot");
   });
@@ -65,9 +67,9 @@ describe("ManageShell", () => {
       "GET /machines": { machines: [], host_version: "0.1.0" },
       "GET /devices": { devices: [] },
     });
-    const { rerender } = render(<ManageShell item="machines" />);
+    const { rerender } = render(<ManageShell newBot={noNew} item="machines" />);
     expect(await screen.findByText(t("machines.empty"))).toBeTruthy();
-    rerender(<ManageShell item="nonsense" />);
+    rerender(<ManageShell newBot={noNew} item="nonsense" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();
   });
 
@@ -84,7 +86,7 @@ describe("ManageShell", () => {
         last: null,
       },
     });
-    render(<ManageShell item="models" />);
+    render(<ManageShell newBot={noNew} item="models" />);
     const dot = await screen.findByRole("img", { name: t("update.dot") });
     expect(dot.closest("a")?.getAttribute("href")).toBe("#/manage/system");
   });

@@ -42,8 +42,8 @@ export const models = {
     url: "網址",
     urlHint: "http://主機:11434/v1",
     keyHint: "不需要金鑰就留空",
-    testConn: "測試連線",
-    connected: "連上了，找到 {n} 個模型",
+    trying: "正在連…",
+    anyway: "還是加入",
     submit: "加入",
   },
   agent: {
@@ -56,11 +56,6 @@ export const models = {
     addAndTest: "加入並測試",
   },
   row: {
-    confirmDelete: "刪除「{name}」？",
-    deleteFailed: "刪不掉",
-    deleteBody: "刪掉後可以馬上復原。",
-    deleted: "已刪除「{name}」",
-    restoreFailed: "復原不了",
     more: "更多",
     delete: "刪除",
     subscription: "訂閱",

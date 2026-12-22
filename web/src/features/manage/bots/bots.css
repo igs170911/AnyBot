@@ -6,18 +6,10 @@
   gap: var(--s2);
 }
 
-.bot-grid.small {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .bot-grid .ui-tile {
   width: 100%;
   min-height: 130px;
   justify-content: center;
-}
-
-.bot-grid.small .ui-tile {
-  min-height: 84px;
 }
 
 .bot-page {
@@ -30,6 +22,25 @@
   display: flex;
   align-items: center;
   gap: var(--s3);
+}
+
+/* the face opens its editor: the wand shows that */
+.head-face {
+  position: relative;
+  display: flex;
+  padding: var(--s1);
+  border-radius: var(--r2);
+  color: var(--sub);
+}
+
+.head-face svg.lucide {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.bot-head .btn {
+  align-self: center;
 }
 
 .head-icon {
@@ -131,4 +142,14 @@
 
 .sends-to {
   margin: 0 0 var(--s1);
+}
+
+@media (max-width: 640px) {
+  .bot-head {
+    gap: var(--s1);
+  }
+
+  .head-word {
+    display: none;
+  }
 }

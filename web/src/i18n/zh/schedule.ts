@@ -15,6 +15,8 @@ export const schedule = {
   colHead: "{w} {m}/{d}",
   add: "排程",
   upcoming: "即將執行",
+  none: "還沒有排程。讓 Bot 在固定的時間自己做事。",
+  firstOne: "加一個排程",
   upcomingNone: "接下來 14 天沒有排程",
   dayNone: "這一天沒有排定的事",
   more: "還有 {n} 個",
@@ -77,16 +79,6 @@ export const schedule = {
     delete: "刪除排程",
     addHere: "在此時間新增排程",
   },
-  deleteDialog: {
-    title: "刪除「{name}」？",
-    multiBody:
-      "這個排程對應的工作流包含 {n} 個步驟，刪除會連同整個工作流一起移到回收站（8 秒內可復原）。",
-    body: "確定要刪除這個排程嗎？刪除後 8 秒內可復原。",
-    confirm: "刪除",
-  },
-  deleted: "已刪除排程「{name}」",
-  deleteFailed: "排程沒刪掉",
-  restoreFailed: "排程沒復原回來",
   form: {
     title: "新排程",
     editTitle: "編輯排程",
@@ -136,6 +128,7 @@ export const schedule = {
     noBotCard: "這個工作流沒有 Bot 卡片，這裡只改時間",
   },
   phone: {
+    later: "再看後面的日子",
     dayHead: "{m} 月 {d} 日（{w}）",
     todayHead: "今天・{m} 月 {d} 日（{w}）",
   },

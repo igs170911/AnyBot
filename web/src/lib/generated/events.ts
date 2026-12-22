@@ -130,7 +130,7 @@ export type ThreadRenamedBody = { title: string | null };
 export type ThreadTitledBody = { title: string };
 /** `thread.archived` (v1): a thread was archived */
 export type ThreadArchivedBody = Record<string, never>;
-/** `thread.restored` (v1): a thread came back from the archive */
+/** `thread.restored` (v1): a thread came back from the archive or was undeleted */
 export type ThreadRestoredBody = Record<string, never>;
 /** `thread.deleted` (v1): a thread was deleted */
 export type ThreadDeletedBody = Record<string, never>;

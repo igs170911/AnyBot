@@ -88,7 +88,7 @@
   padding: 0 var(--s4) var(--s3);
 }
 
-.setup-test {
+.setup-check {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

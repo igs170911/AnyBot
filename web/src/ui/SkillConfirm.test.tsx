@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import type { InstallCard } from "../lib/api";
 import { fakeApi } from "../lib/fakeApi.testutil";
 import { SkillConfirm } from "./SkillConfirm";
-import { resetToasts } from "./toastStore";
+import { currentToasts, resetToasts } from "./toastStore";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -112,6 +112,46 @@ describe("SkillConfirm", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(api.called("PUT /skills/pending/:id/md")).toHaveLength(0);
   });
+
+  it.each([
+    { update: null, undo: "DELETE /skills/:id", body: undefined },
+    {
+      update: { skill_id: 9, from: 3, to: 4, changes: [] },
+      undo: "POST /skills/:id/restore",
+      body: { version: 3 },
+    },
+  ])(
+    "undo_takes_back_only_what_was_done ($undo)",
+    async ({ update, undo, body }) => {
+      const api = fakeApi({
+        "POST /skills/pending/:id/install": {
+          id: 9,
+          name: "weekly",
+          version: update ? 4 : 1,
+          updated: update !== null,
+        },
+        "DELETE /skills/:id": { id: 9 },
+        "POST /skills/:id/restore": { id: 9, version: 5 },
+      });
+      render(
+        <SkillConfirm
+          card={{ ...card, update }}
+          close={() => undefined}
+          installed={() => undefined}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: t(update ? "skills.card.update" : "skills.card.install"),
+        }),
+      );
+      await waitFor(() => expect(currentToasts()[0]?.undo).toBeTruthy());
+      currentToasts()[0]?.undo?.();
+      await waitFor(() => expect(api.called(undo)[0]?.path).toContain("/9"));
+      expect(api.calls).toHaveLength(2);
+      if (body) expect(api.called(undo)[0]?.body).toEqual(body);
+    },
+  );
 
   it("the_plain_card_has_no_editor", () => {
     fakeApi({});

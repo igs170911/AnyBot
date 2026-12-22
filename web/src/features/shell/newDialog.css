@@ -91,6 +91,10 @@
   font-size: var(--fs-body);
 }
 
+.new-field .ui-field {
+  flex: 1;
+}
+
 .new-field input,
 .new-field select {
   flex: 1;

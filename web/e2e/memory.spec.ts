@@ -44,13 +44,13 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   await expect(page.locator(".ui-list-row")).toHaveCount(1);
   await expect(page.locator(".ui-list-row")).toContainText("起步的筆記");
   // the totals follow the side: one note of its own
-  await expect(page.getByText(/1 篇・/)).toBeVisible();
+  await expect(page.getByText(/^1 篇/)).toBeVisible();
   await page.screenshot({ path: `${DIR}/own-1440.png` });
   await page.getByText("關於你（所有 Bot 共用）").click();
   await expect(page.locator(".ui-list-row")).toHaveCount(3);
   // the totals change with the side: the 3 shared notes, not all 4
-  await expect(page.getByText(/3 篇・/)).toBeVisible();
-  await expect(page.getByText(/1 篇・/)).toHaveCount(0);
+  await expect(page.getByText(/^3 篇/)).toBeVisible();
+  await expect(page.getByText(/^1 篇/)).toHaveCount(0);
   await page.screenshot({ path: `${DIR}/list-1440.png` });
 
   // a Select filter, opened
@@ -103,6 +103,20 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   await expect(page.locator(".ui-diff .del").first()).toContainText("0988");
   await page.screenshot({ path: `${DIR}/note-1440.png`, fullPage: true });
 
+  // editing needs no save button: Esc drops the change, clicking elsewhere keeps it
+  const edit = page.getByRole("button", { name: "編輯", exact: true });
+  const box = page.getByLabel("內文", { exact: true });
+  await edit.click();
+  await box.fill("打錯了");
+  await box.press("Escape");
+  await expect(page.locator(".mem-chunk")).toContainText("0912-333-444");
+  await edit.click();
+  await box.fill("A 公司負責合約，電話 0933-555-666");
+  await page.screenshot({ path: `${DIR}/note-edit-1440.png` });
+  await page.getByRole("heading", { name: "設定" }).click();
+  await expect(page.locator(".mem-chunk")).toContainText("0933-555-666");
+  await expect(page.getByText("已儲存")).toBeVisible();
+
   // phone width
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${DIR}/note-390.png`, fullPage: true });
@@ -146,7 +160,7 @@ test("pinned notes past what a Bot always has with it are marked and stay findab
   await page.goto(`/#/memory/bot/${bot}`);
   await expect(page.locator(".ui-list-row")).toHaveCount(5);
   await expect(page.getByText("放不下", { exact: true })).toHaveCount(2);
-  await expect(page.getByText(/標「放不下」的不會每輪帶/)).toBeVisible();
+  await expect(page.getByText(/標「放不下」的不會每次都帶/)).toBeVisible();
   await page.screenshot({ path: `${DIR}/left-out-1440.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText("放不下", { exact: true })).toHaveCount(2);

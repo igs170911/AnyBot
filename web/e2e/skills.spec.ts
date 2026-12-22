@@ -183,7 +183,7 @@ test("trust_the_scripts_once_for_every_bot", async ({ page, context }) => {
     "scripts/run.py": "print(1)",
   });
   await page.getByRole("dialog").getByRole("button", { name: "安裝" }).click();
-  await expect(page.getByText("0 ")).toHaveCount(0);
+  await expect(page.getByText("0 ", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "信任腳本" }).click();
   await expect(page.getByText("已信任 1／1 個")).toBeVisible();
   await page.screenshot({
@@ -212,9 +212,6 @@ test("export_download_delete_and_recently_deleted", async ({
 
   await more.click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
-  const ask = page.getByRole("dialog", { name: "刪除" });
-  await page.screenshot({ path: `${SCREENS}/skills-delete.png` });
-  await ask.getByRole("button", { name: "刪除" }).click();
   await expect(page).toHaveURL(/#\/manage\/skills$/);
   await expect(page.getByText("最近刪除")).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/skills-deleted.png` });

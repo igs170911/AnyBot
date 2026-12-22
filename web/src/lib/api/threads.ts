@@ -107,6 +107,8 @@ export const threadsApi = {
     request<ChatThread>("PUT", `/threads/${id}`, patch),
   deleteThread: (id: number) =>
     request<{ ok: boolean }>("DELETE", `/threads/${id}`),
+  undeleteThread: (id: number) =>
+    request<ChatThread>("POST", `/threads/${id}/restore`),
   forkThread: (id: number, seq: number) =>
     request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
   draft: (id: number) =>

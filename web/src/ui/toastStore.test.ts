@@ -34,6 +34,18 @@ describe("toast store", () => {
     });
   });
 
+  // INV-undo-1
+  it("a 復原 stays when something else is said; the newest is first, three at most", () => {
+    toast.undoable("a", () => undefined);
+    toast.undoable("b", () => undefined);
+    toast.saved();
+    toast.failed("x");
+    expect(currentToasts().map((x) => x.text)).toEqual(["沒存上：x", "b", "a"]);
+    toast.undoable("c", () => undefined);
+    toast.undoable("d", () => undefined);
+    expect(currentToasts().map((x) => x.text)).toEqual(["d", "c", "b"]);
+  });
+
   it("keeps one toast: the newest replaces the old", () => {
     toast.saved();
     toast.failed("連不到主機");

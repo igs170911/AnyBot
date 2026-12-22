@@ -2,8 +2,8 @@ import {
   Archive,
   ArchiveRestore,
   FolderOpen,
+  LayoutTemplate,
   MessageSquare,
-  MonitorPlay,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -62,14 +62,14 @@ export function ThreadPop(props: {
   edit: () => void;
   /** Opens the drawer of this conversation's files (the chat header's menu only). */
   files?: () => void;
-  /** Opens the drawer of the Bot's pictures (the chat header's menu only). */
-  live?: () => void;
+  /** Opens the drawer of the Bot's pages (the chat header's menu only). */
+  pages?: () => void;
   close: () => void;
   /** The row (or button) the menu hangs from. */
   anchor: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const { t: th, actions, edit, files, live, close, anchor } = props;
+  const { t: th, actions, edit, files, pages, close, anchor } = props;
   const ref = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
   // Close on Escape or a click outside the row (or header) that owns the menu.
   useEffect(() => {
@@ -106,11 +106,11 @@ export function ThreadPop(props: {
           onSelect={run(files)}
         />
       ) : null}
-      {live ? (
+      {pages ? (
         <MenuItem
-          icon={MonitorPlay}
-          label={t("threads.live.open")}
-          onSelect={run(live)}
+          icon={LayoutTemplate}
+          label={t("pages.openDrawer")}
+          onSelect={run(pages)}
         />
       ) : null}
       <MenuItem

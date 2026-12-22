@@ -113,7 +113,10 @@ export function ContextChip(props: {
         onClick={() => setOpen(!open)}
       >
         <Ring percent={info.percent} />
-        <span className="ctx-pct">{info.percent}%</span>
+        <span className="ctx-pct">
+          <span className="ctx-word">{t("chat.context.short")} </span>
+          {info.percent}%
+        </span>
       </RowButton>
       {open ? (
         <div ref={pop} className="ctx-pop" role="dialog" aria-label={label}>

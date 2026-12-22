@@ -1,6 +1,6 @@
 //! Making, renaming, archiving and deleting threads.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde_json::{Value, json};
 
 use super::{THREAD_COLUMNS, Thread, thread_row};
@@ -58,11 +58,22 @@ fn changed(
         return Ok(None);
     };
     tx.execute(change, args)?;
+    logged(tx, notify, &t, kind, body)
+}
+
+/// Log `kind` for the thread, commit, and give it as it is now.
+fn logged(
+    tx: Transaction<'_>,
+    notify: &tokio::sync::broadcast::Sender<u64>,
+    t: &Thread,
+    kind: &str,
+    body: &Value,
+) -> Result<Option<Thread>> {
     let mut e = NewEvent::new(kind, "user", body.to_string());
     e.bot_id = Some(t.bot_id);
-    e.thread_id = Some(id);
+    e.thread_id = Some(t.id);
     let (seq, _) = insert_in(&tx, &e)?;
-    let out = load(&tx, id)?;
+    let out = load(&tx, t.id)?;
     tx.commit()?;
     let _ = notify.send(seq);
     Ok(out)
@@ -263,6 +274,25 @@ impl Db {
                 &[&id, &at],
             )?;
             Ok(done.is_some())
+        })
+        .await
+    }
+
+    /// Take a deletion back. `None` if there is no such deleted thread, or
+    /// its Bot is gone.
+    pub async fn undelete_thread(&self, id: i64) -> Result<Option<Thread>> {
+        let notify = self.inner.notify.clone();
+        self.write(move |conn| {
+            let tx = conn.transaction()?;
+            let back = tx.execute(
+                "UPDATE threads SET deleted_ms = NULL WHERE id = ?1 AND deleted_ms IS NOT NULL
+                 AND EXISTS(SELECT 1 FROM bots b WHERE b.id = bot_id AND b.deleted_ms IS NULL)",
+                [id],
+            )?;
+            match load(&tx, id)? {
+                Some(t) if back == 1 => logged(tx, &notify, &t, "thread.restored", &json!({})),
+                _ => Ok(None),
+            }
         })
         .await
     }

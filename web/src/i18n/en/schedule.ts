@@ -25,6 +25,8 @@ export const schedule: Messages["schedule"] = {
   colHead: "{w} {m}/{d}",
   add: "Schedule",
   upcoming: "Coming up",
+  none: "No schedules yet. Let a Bot do things at set times.",
+  firstOne: "Add a schedule",
   upcomingNone: "Nothing scheduled in the next 14 days",
   dayNone: "Nothing planned for this day",
   more: "{n} more",
@@ -87,16 +89,6 @@ export const schedule: Messages["schedule"] = {
     delete: "Delete schedule",
     addHere: "Add schedule here",
   },
-  deleteDialog: {
-    title: "Delete “{name}”?",
-    multiBody:
-      "This schedule belongs to a workflow with {n} steps. Deleting it moves the whole workflow to trash (undoable for 8 seconds).",
-    body: "Delete this schedule? You can undo for 8 seconds.",
-    confirm: "Delete",
-  },
-  deleted: "Deleted schedule “{name}”",
-  deleteFailed: "Couldn't delete the schedule",
-  restoreFailed: "Couldn't restore the schedule",
   form: {
     title: "New schedule",
     editTitle: "Edit schedule",
@@ -147,6 +139,7 @@ export const schedule: Messages["schedule"] = {
       "This workflow has no Bot card, so only the time can be changed here",
   },
   phone: {
+    later: "Show later days",
     dayHead: "{w}, {m}/{d}",
     todayHead: "Today, {w} {m}/{d}",
   },

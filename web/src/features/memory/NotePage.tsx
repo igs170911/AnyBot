@@ -18,7 +18,6 @@ import { FieldRow } from "../../ui/FieldRow";
 import { ListRow } from "../../ui/ListRow";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { NoteEditor } from "../../ui/NoteEditor";
-import { useNoteDelete } from "../../ui/noteDelete";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { Section } from "../../ui/Section";
@@ -27,6 +26,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
 import { Toggle } from "../../ui/Toggle";
 import { saving } from "../../ui/toastStore";
+import { deleteNote } from "../../ui/undoDelete";
 import { useNoteEdit } from "../../ui/useNoteEdit";
 import "./memory.css";
 
@@ -104,7 +104,7 @@ export function NotePage({ id }: { id: number }) {
     );
   }, [id]);
   useEffect(load, [load]);
-  const edit = useNoteEdit(id, load);
+  const edit = useNoteEdit(id, load, { auto: true });
   const again = useRef(load);
   again.current = load;
   useEffect(
@@ -114,9 +114,6 @@ export function NotePage({ id }: { id: number }) {
       }),
     [],
   );
-  const del = useNoteDelete({
-    changed: () => (d?.note.deleted_ms === null ? go("#/memory") : load()),
-  });
   const now = Date.now();
   const back = { label: t("memory.note.back"), href: "#/memory" };
   const trouble =
@@ -153,7 +150,13 @@ export function NotePage({ id }: { id: number }) {
               icon: Trash2,
               label: t("memory.delete"),
               danger: true,
-              onSelect: () => del.ask({ id, title: note.title }),
+              onSelect: () => {
+                edit.stop();
+                void deleteNote(note, {
+                  gone: () => go("#/memory"),
+                  back: () => go(`#/memory/${id}`),
+                });
+              },
             },
           ]}
         />
@@ -174,19 +177,26 @@ export function NotePage({ id }: { id: number }) {
           <Chunks d={d} />
         ) : (
           <>
-            <NoteEditor edit={edit} rows={10} />
-            <div className="mem-actions">
-              <Button onClick={edit.stop}>{t("memory.note.cancel")}</Button>
-              <Button
-                variant="primary"
-                onClick={() => void edit.save()}
-                disabled={edit.busy}
-              >
-                {t(
-                  edit.latest === null ? "memory.save" : "memory.conflict.mine",
-                )}
-              </Button>
-            </div>
+            <NoteEditor
+              edit={edit}
+              rows={10}
+              onLeave={edit.leave}
+              onGiveUp={edit.stop}
+            />
+            {edit.latest === null ? (
+              <p className="sub">{t("memory.note.autoSave")}</p>
+            ) : (
+              <div className="mem-actions">
+                <Button onClick={edit.stop}>{t("memory.note.cancel")}</Button>
+                <Button
+                  variant="primary"
+                  onClick={() => void edit.save()}
+                  disabled={edit.busy}
+                >
+                  {t("memory.conflict.mine")}
+                </Button>
+              </div>
+            )}
           </>
         )}
       </Section>
@@ -246,7 +256,6 @@ export function NotePage({ id }: { id: number }) {
         </Section>
       ) : null}
       <Versions versions={d.versions} now={now} />
-      {del.dialog}
     </Page>
   );
 }

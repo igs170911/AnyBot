@@ -7,6 +7,7 @@ mod fake {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
+    use std::time::{Duration, Instant};
 
     fn source(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -137,6 +138,15 @@ mod fake {
         text(&o)
     }
 
+    fn login_with(c: &Computer, shell: &Path) {
+        let getent = std::fs::read_to_string(c.bin.join("getent")).unwrap();
+        std::fs::write(
+            c.bin.join("getent"),
+            getent.replace("SHELL_HERE", &shell.display().to_string()),
+        )
+        .unwrap();
+    }
+
     fn plant_programs(c: &Computer) {
         write_program(&c.home.join(".local/bin/claude"), "");
         write_program(&c.home.join(".nvm/versions/node/v9.11.0/bin/node"), "");
@@ -153,12 +163,7 @@ mod fake {
             &shell,
             "PATH=\"$HOME/login-bin:$PATH\"; echo 'welcome banner'; exec /bin/sh -c \"$2\"",
         );
-        let getent = std::fs::read_to_string(c.bin.join("getent")).unwrap();
-        std::fs::write(
-            c.bin.join("getent"),
-            getent.replace("SHELL_HERE", &shell.display().to_string()),
-        )
-        .unwrap();
+        login_with(&c, &shell);
         plant_programs(&c);
         let out = launch(&c);
         let home = c.home.display();
@@ -178,6 +183,26 @@ mod fake {
         );
         assert!(out.contains(&format!("PATH={home}/login-bin:")), "{out}");
         assert!(out.contains("args=--data /d"), "{out}");
+    }
+
+    // what an interactive shell does when the person's ~/.bashrc hangs
+    #[test]
+    fn a_login_shell_that_hangs_and_ignores_term_does_not_keep_anybot_from_starting() {
+        let c = Computer::new("run-hang", "SHELL_HERE");
+        let shell = c.dir.join("login-shell");
+        write_program(
+            &shell,
+            "trap '' TERM; n=0; while [ $n -lt 30 ]; do sleep 1; n=$((n+1)); done",
+        );
+        login_with(&c, &shell);
+        plant_programs(&c);
+        let began = Instant::now();
+        let out = launch(&c);
+        assert!(began.elapsed() < Duration::from_secs(15), "{out}");
+        assert!(
+            out.contains(&format!("claude={}/.local/bin/claude", c.home.display())),
+            "{out}"
+        );
     }
 
     #[test]

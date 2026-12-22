@@ -12,11 +12,7 @@ export const bots: Messages["bots"] = {
   delete: "Delete",
   cancel: "Cancel",
   instructions: "Instructions",
-  deleteAsk: "Delete {name}?",
-  deleteBody:
-    "Its {n} conversations are deleted with it, and anything running is stopped first. You can restore it in Manage › Bot.",
   notFound: "That Bot was not found",
-  deleteFailed: "Could not delete it",
   loadFailed: "Could not load the Bot list",
   restoreFailed: "Could not restore it",
   newBot: "New Bot",
@@ -24,9 +20,6 @@ export const bots: Messages["bots"] = {
   deleted: "Deleted {name}",
   daysLeft: "{n} days until it is removed for good",
   restore: "Restore",
-  templatesFailed: "Could not load the templates",
-  createFailed: "Could not create it",
-  create: "Create",
   groupMembers: "Group members",
   groupHint:
     "Checked Bots answer in turn, in the order below; drag to change the order.",

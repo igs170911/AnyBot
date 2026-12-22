@@ -10,8 +10,8 @@ import {
   memoryApi,
 } from "../../lib/memoryApi";
 import { Button } from "../../ui/Button";
-import { Disclosure } from "../../ui/Disclosure";
 import { FieldRow } from "../../ui/FieldRow";
+import { Section } from "../../ui/Section";
 import { Select } from "../../ui/Select";
 import { StatusPill } from "../../ui/StatusPill";
 import { TextField } from "../../ui/TextField";
@@ -83,7 +83,7 @@ export function EmbedSection() {
   };
   const made = state.vectors.map((v) => `${v.model} (${v.count})`).join("、");
   return (
-    <Disclosure title={t("memory.embed.title")}>
+    <Section title={t("memory.embed.title")}>
       <FieldRow label={t("memory.embed.source")}>
         <Select<EmbedSource>
           label={t("memory.embed.source")}
@@ -153,6 +153,6 @@ export function EmbedSection() {
           total: state.meaning.total ?? 0,
         })}`}
       </p>
-    </Disclosure>
+    </Section>
   );
 }

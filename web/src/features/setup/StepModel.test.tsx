@@ -104,8 +104,8 @@ describe("StepModel", () => {
     expect(api.called("POST /providers")).toHaveLength(0);
   });
 
-  it("cloud: only the known templates are offered, a failed test shows its message", async () => {
-    const { api } = setup({
+  it("cloud: only the known templates are offered, a failed try shows its message and saves nothing", async () => {
+    const { api, next } = setup({
       "POST /providers/test": {
         ok: false,
         error: { kind: "auth", message: "bad key" },
@@ -117,19 +117,41 @@ describe("StepModel", () => {
     fireEvent.click(await screen.findByText("Claude"));
     const [key] = document.querySelectorAll('input[type="password"]');
     fireEvent.change(key, { target: { value: "sk-1" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("setup.testConnection") }),
-    );
+    fireEvent.click(nextBtn());
     await screen.findByText("bad key");
     expect(api.called("POST /providers/test")[0].body).toEqual({
       base_url: "https://api.anthropic.com",
       protocol: "anthropic",
       key: "sk-1",
     });
-    expect(nextBtn().disabled).toBe(true);
+    expect(next).not.toHaveBeenCalled();
+    expect(api.called("POST /providers")).toHaveLength(0);
+    // a new key clears the answer and can be tried again
+    fireEvent.change(key, { target: { value: "sk-2" } });
+    expect(screen.queryByText("bad key")).toBeNull();
+    expect(nextBtn().disabled).toBe(false);
   });
 
-  it("cloud: a passed test is saved with the key and an edited address", async () => {
+  it("a server's coded reason is said in words", async () => {
+    setup({
+      "POST /providers/test": {
+        ok: false,
+        error: {
+          kind: "unreachable",
+          message: '@i18n:{"code":"kind_unreachable","params":{}}',
+        },
+      },
+    });
+    await screen.findByText(t("setup.notFound"));
+    openRow(t("setup.ollamaTitle"));
+    fireEvent.change(screen.getByLabelText(t("setup.address")), {
+      target: { value: "http://x/v1" },
+    });
+    fireEvent.click(nextBtn());
+    expect(await screen.findByText(t("err.kind_unreachable"))).toBeTruthy();
+  });
+
+  it("cloud: next tries it, then saves it with the key and an edited address", async () => {
     const { api, next } = setup({
       "POST /providers/test": { ok: true, models: ["m"] },
       "POST /providers": { id: 3 },
@@ -137,15 +159,12 @@ describe("StepModel", () => {
     });
     await screen.findByText(t("setup.notFound"));
     openRow(t("setup.cloudTitle"));
+    expect(nextBtn().disabled).toBe(true);
     const [key] = document.querySelectorAll('input[type="password"]');
     fireEvent.change(key, { target: { value: "k" } });
     const url = screen.getAllByRole("textbox").at(-1) as HTMLInputElement;
     expect(url.value).toBe("https://api.openai.com/v1");
     fireEvent.change(url, { target: { value: "http://proxy/v1" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("setup.testConnection") }),
-    );
-    await screen.findByText(t("setup.connected", { n: 1 }));
     fireEvent.click(nextBtn());
     await waitFor(() => expect(next).toHaveBeenCalled());
     expect(api.called("POST /providers")[0].body).toEqual({
@@ -163,13 +182,52 @@ describe("StepModel", () => {
     });
     await screen.findByText(t("setup.notFound"));
     openRow(t("setup.cloudTitle"));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("setup.testConnection") }),
-    );
-    await screen.findByText(t("setup.connected", { n: 0 }));
+    const [key] = document.querySelectorAll('input[type="password"]');
+    fireEvent.change(key, { target: { value: "k" } });
     fireEvent.click(nextBtn());
     await screen.findByText(/name taken/);
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("a try that cannot reach the host says so and can be repeated", async () => {
+    const { next } = setup({ "POST /providers/test": () => reply(500, {}) });
+    await screen.findByText(t("setup.notFound"));
+    openRow(t("setup.ollamaTitle"));
+    fireEvent.change(screen.getByLabelText(t("setup.address")), {
+      target: { value: "http://x/v1" },
+    });
+    fireEvent.click(nextBtn());
+    await waitFor(() =>
+      expect(document.querySelector(".msg.bad")).toBeTruthy(),
+    );
+    expect(next).not.toHaveBeenCalled();
+    expect(nextBtn().disabled).toBe(false);
+  });
+
+  it("with a service already there, closing a row that failed gives up on it", async () => {
+    const { next } = setup({
+      "GET /providers": {
+        providers: [{ id: 1, name: "Mine", models: [] }],
+      },
+      "POST /providers/test": {
+        ok: false,
+        error: { kind: "auth", message: "bad key" },
+      },
+    });
+    await screen.findByText(t("setup.haveService", { name: "Mine" }));
+    openRow(t("setup.cloudTitle"));
+    const [key] = document.querySelectorAll('input[type="password"]');
+    fireEvent.change(key, { target: { value: "k" } });
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(t("setup.address")) as HTMLInputElement).value,
+      ).not.toBe(""),
+    );
+    fireEvent.click(nextBtn());
+    await screen.findByText("bad key");
+    openRow(t("setup.cloudTitle"));
+    fireEvent.click(nextBtn());
+    await waitFor(() => expect(next).toHaveBeenCalled());
   });
 
   it("agent: a passing agent is added, tested and marked passed", async () => {

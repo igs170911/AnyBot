@@ -10,6 +10,8 @@ const TEXT: Record<TipId, { title: Key; body: Key; n: number }> = {
 };
 
 const ANSWER = ".msg-row:not(.user)";
+/** What a tip stands beside: the whole row or box its anchor is in. */
+const COLUMN = `${ANSWER}, .composer`;
 
 function anchorOf(id: TipId): HTMLElement | null {
   if (id === "reply")
@@ -86,12 +88,7 @@ function Tip(props: {
   const tr = useT();
   const { id, anchor, done, gone } = props;
   const box = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{
-    left: number;
-    top: number;
-    arrow: number;
-    below: boolean;
-  } | null>(null);
+  const [at, setAt] = useState<ReturnType<typeof placeTip> | null>(null);
 
   useLayoutEffect(() => {
     const move = () => {
@@ -103,6 +100,7 @@ function Tip(props: {
           anchor.getBoundingClientRect(),
           { w: el.offsetWidth, h: el.offsetHeight },
           { w: window.innerWidth, h: window.innerHeight },
+          anchor.closest(COLUMN)?.getBoundingClientRect() ?? null,
         ),
       );
     };
@@ -129,7 +127,7 @@ function Tip(props: {
   return (
     <div
       ref={box}
-      className={`tip${at?.below === false ? " above" : ""}`}
+      className={`tip ${at?.side ?? "below"}`}
       role="status"
       data-tip={id}
       style={

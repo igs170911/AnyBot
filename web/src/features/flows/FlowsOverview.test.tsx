@@ -162,7 +162,6 @@ describe("FlowsOverview", () => {
     // Delete with undo from row menu
     fireEvent.click(screen.getAllByRole("button", { name: "更多" })[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "刪除工作流" }));
-    fireEvent.click(screen.getByRole("button", { name: "刪除" }));
     await waitFor(() =>
       expect(api.called("DELETE /flows/:id")).toHaveLength(1),
     );

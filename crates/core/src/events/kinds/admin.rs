@@ -124,7 +124,7 @@ pub(super) const ADMIN: [EventDef; 59] = [
     ev("thread.archived", "a thread was archived", &[]),
     ev(
         "thread.restored",
-        "a thread came back from the archive",
+        "a thread came back from the archive or was undeleted",
         &[],
     ),
     ev("thread.deleted", "a thread was deleted", &[]),

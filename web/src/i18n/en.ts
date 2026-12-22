@@ -87,7 +87,7 @@ export const en: Messages = {
       "React, reply, and more (copy, regenerate…). On a phone, press and hold.",
     interjectTitle: "You can cut in while the Bot answers",
     interjectBody:
-      "While the Bot works, send (or Enter) cuts in at once: it reads you at its next step. To wait until this turn ends, use the small arrow next to send and choose “Send after this turn”; on a phone, press and hold send.",
+      "Just send: it reads you at its next step. To wait until it is done, use the small arrow next to send; on a phone, press and hold send.",
     step: "{n} of {total}",
   },
   facePresets: {

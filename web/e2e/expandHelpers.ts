@@ -28,7 +28,10 @@ export async function expand(
   expect(box.x, where).toBeGreaterThanOrEqual(MARGIN);
   expect(box.y, where).toBeGreaterThanOrEqual(MARGIN);
   expect(box.x + box.width, where).toBeLessThanOrEqual(view.width - MARGIN);
-  expect(box.y + box.height, where).toBeLessThanOrEqual(view.height - MARGIN);
+  // a sheet as tall as its text can end a thousandth of a pixel lower
+  expect(Math.floor(box.y + box.height), where).toBeLessThanOrEqual(
+    view.height - MARGIN,
+  );
   for (const o of [...(opener ? [opener] : []), ...also]) {
     const ob = await o.first().boundingBox();
     if (ob)

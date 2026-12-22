@@ -1,4 +1,5 @@
 import { useT } from "../i18n";
+import { isEscape } from "../lib/ime";
 import { Disclosure } from "./Disclosure";
 import { Note } from "./Note";
 import { TextArea } from "./TextArea";
@@ -12,9 +13,15 @@ import type { NoteEditing } from "./useNoteEdit";
 export function NoteEditor({
   edit,
   rows,
+  onLeave,
+  onGiveUp,
 }: {
   edit: Pick<NoteEditing, "text" | "latest" | "busy" | "type">;
   rows: number;
+  /** The cursor left the box (not when the whole window lost the focus). */
+  onLeave?: () => void;
+  /** Esc in the box. */
+  onGiveUp?: () => void;
 }) {
   const t = useT();
   return (
@@ -39,7 +46,10 @@ export function NoteEditor({
         value={edit.text ?? ""}
         disabled={edit.text === null}
         readOnly={edit.busy}
+        autoFocus={onLeave !== undefined}
         onChange={(e) => edit.type(e.target.value)}
+        onBlur={() => document.hasFocus() && onLeave?.()}
+        onKeyDown={(e) => isEscape(e) && onGiveUp?.()}
       />
     </>
   );

@@ -52,7 +52,7 @@ describe("placeTip", () => {
       view,
     );
     expect(p.left).toBe(1000 - 240 - 12);
-    expect(p.below).toBe(true);
+    expect(p.side).toBe("below");
     expect(p.arrow).toBeLessThanOrEqual(224);
     const q = placeTip(
       { left: 0, right: 20, top: 100, bottom: 120 },
@@ -67,7 +67,16 @@ describe("placeTip", () => {
       size,
       view,
     );
-    expect(p.below).toBe(false);
+    expect(p.side).toBe("above");
     expect(p.top).toBe(740 - 10 - 100);
+  });
+  it("stands in the empty space beside the column when it fits there", () => {
+    const column = { left: 100, right: 700, top: 700, bottom: 790 };
+    const anchor = { left: 660, right: 690, top: 750, bottom: 780 };
+    const p = placeTip(anchor, size, view, column);
+    expect(p).toMatchObject({ side: "right", left: 710, top: 688 });
+    expect(p.top + (p.arrow ?? 0)).toBe(765);
+    const narrow = { ...column, right: 760 };
+    expect(placeTip(anchor, size, view, narrow).side).toBe("above");
   });
 });

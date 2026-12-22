@@ -29,7 +29,8 @@ import { Segmented } from "../../ui/Segmented";
 import { Select } from "../../ui/Select";
 import { type Status, StatusPill } from "../../ui/StatusPill";
 import { reasonOf, saving, toast } from "../../ui/toastStore";
-import { DeleteDialog, RenameDialog } from "./FlowDialogs";
+import { deleteFlow } from "../../ui/undoDelete";
+import { RenameDialog } from "./FlowDialogs";
 import { FlowPager } from "./FlowPager";
 import { FlowsFrame } from "./FlowsFrame";
 import {
@@ -75,7 +76,6 @@ export function FlowsOverview({
   const [view, setView] = useState<ViewMode>("grouped");
   const [page, setPage] = useState(1);
   const [renaming, setRenaming] = useState<Flow | null>(null);
-  const [deleting, setDeleting] = useState<Flow | null>(null);
 
   const { data, failed, reload } = useFlowsOverview({
     bot_id: botFilter,
@@ -159,22 +159,6 @@ export function FlowsOverview({
     if (ok) reload();
   };
 
-  const confirmDelete = (f: Flow) => {
-    setDeleting(null);
-    flowsApi
-      .deleteFlow(f.id)
-      .then(() => {
-        reload();
-        toast.undoable(t("flows.deleted", { name: f.name }), () => {
-          flowsApi
-            .restoreFlow(f.id)
-            .then(() => reload())
-            .catch(() => toast.failed(t("flows.restoreFailed")));
-        });
-      })
-      .catch(() => toast.failed(t("flows.deleteFailed")));
-  };
-
   const renderRow = (f: Flow) => {
     const ids = botIdsOf(f);
     const primary = ids.length ? botById.get(ids[0]) : undefined;
@@ -236,7 +220,8 @@ export function FlowsOverview({
                 icon: Trash2,
                 label: t("flows.delete"),
                 danger: true,
-                onSelect: () => setDeleting(f),
+                onSelect: () =>
+                  void deleteFlow(f, { gone: reload, back: reload }),
               },
             ]}
           />
@@ -384,13 +369,6 @@ export function FlowsOverview({
           name={renaming.name}
           close={() => setRenaming(null)}
           save={(name) => void saveRename(renaming, name)}
-        />
-      ) : null}
-      {deleting ? (
-        <DeleteDialog
-          name={deleting.name}
-          close={() => setDeleting(null)}
-          confirm={() => confirmDelete(deleting)}
         />
       ) : null}
     </Page>

@@ -124,7 +124,6 @@ export function SearchKeyCard() {
               onChange={(e) => setValue(e.target.value)}
             />
             <Button
-              variant="primary"
               disabled={!value.trim()}
               onClick={() => save({ value: value.trim() })}
             >

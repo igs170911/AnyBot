@@ -3,32 +3,25 @@ import { type MouseEvent, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { flowRunsApi } from "../../lib/api/flowRuns";
-import { flowsApi } from "../../lib/api/flows";
 import { type Schedule, scheduleApi } from "../../lib/api/schedule";
 import { go } from "../../lib/router";
 import { takeScheduleDraft } from "../../lib/scheduleDraft";
 import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
-import { Dialog } from "../../ui/Dialog";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
 import { Page } from "../../ui/Page";
 import { Segmented } from "../../ui/Segmented";
 import { Skeleton } from "../../ui/Skeleton";
 import { reasonOf, saving, toast } from "../../ui/toastStore";
+import { deleteFlow } from "../../ui/undoDelete";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { addDays, span, step, type View } from "./dates";
-import {
-  type Form,
-  formAtSlot,
-  formFromSchedule,
-  isMultiStepSchedule,
-  newForm,
-  stepCount,
-} from "./formRule";
+import { type Form, formAtSlot, formFromSchedule, newForm } from "./formRule";
 import { Grid } from "./Grid";
 import { MonthGrid } from "./MonthGrid";
-import { type Entry, entries, upcoming } from "./model";
+import { type Entry, entries, nothingYet, upcoming } from "./model";
+import { NoSchedules } from "./NoSchedules";
 import { PhoneList } from "./PhoneList";
 import { rangeText } from "./rangeText";
 import { ScheduleCard } from "./ScheduleCard";
@@ -43,8 +36,6 @@ type Open =
   | { schedule: Schedule; entry?: Entry }
   | { form: Form; editing?: Schedule }
   | null;
-
-type ConfirmDelete = { schedule: Schedule; steps?: number } | null;
 
 /**
  * 自動化 › 日程 (wiki 17): the week (default), day or month calendar of every
@@ -62,8 +53,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
     return d ? { form: newForm(now, String(d.bot), d.task) } : null;
   });
   const [ctx, setCtx] = useState<ContextTarget | null>(null);
-  const [confirmDel, setConfirmDel] = useState<ConfirmDelete>(null);
 
+  const add = () => setOpen({ form: newForm(Date.now()) });
   const bump = () => setRevision((r) => r + 1);
   const pick = (e: Entry) => {
     if (e.run?.thread_id && e.bot !== null)
@@ -91,33 +82,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   const editSchedule = (s: Schedule) => {
     setOpen({ form: formFromSchedule(s, Date.now()), editing: s });
   };
-  const performDelete = async (s: Schedule) => {
-    setConfirmDel(null);
-    try {
-      await flowsApi.deleteFlow(s.id);
-      bump();
-      toast.undoable(t("schedule.deleted", { name: s.name }), () => {
-        flowsApi
-          .restoreFlow(s.id)
-          .then(bump)
-          .catch(() => toast.failed(t("schedule.restoreFailed")));
-      });
-    } catch {
-      toast.failed(t("schedule.deleteFailed"));
-    }
-  };
-  const requestDelete = async (s: Schedule) => {
-    try {
-      const flow = await flowsApi.flow(s.id);
-      if (isMultiStepSchedule(flow.graph)) {
-        setConfirmDel({ schedule: s, steps: stepCount(flow.graph) });
-        return;
-      }
-      await performDelete(s);
-    } catch {
-      setConfirmDel({ schedule: s });
-    }
-  };
+  const remove = (s: Schedule) =>
+    void deleteFlow(s, { gone: bump, back: bump });
   const onEntryMenu = (ev: MouseEvent, entry: Entry) => {
     if (!entry.schedule) return;
     setCtx({
@@ -146,7 +112,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
       title={t("schedule.title")}
       tabs={<AutomationTabs value="schedule" />}
       actions={
-        <Button onClick={() => setOpen({ form: newForm(Date.now()) })}>
+        <Button onClick={add}>
           <Plus size={16} />
           {t("schedule.add")}
         </Button>
@@ -158,6 +124,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           bots={bots}
           pick={pick}
           open={(s) => setOpen({ schedule: s })}
+          add={add}
         />
       ) : (
         <Desk
@@ -171,6 +138,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           pick={pick}
           openDay={openDay}
           openSchedule={(s) => setOpen({ schedule: s })}
+          add={add}
           onEntryMenu={onEntryMenu}
           onScheduleMenu={onScheduleMenu}
           onSlotMenu={onSlotMenu}
@@ -186,7 +154,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           onEdit={editSchedule}
           onOpenChat={(botId, threadId) => go(`#/chat/${botId}/${threadId}`)}
           onOpenCanvas={(flowId) => go(`#/automation/${flowId}`)}
-          onDelete={(s) => void requestDelete(s)}
+          onDelete={remove}
           onAddAt={(slotAt) => setOpen({ form: formAtSlot(slotAt) })}
         />
       ) : null}
@@ -207,35 +175,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           now={now}
           onClose={() => setOpen(null)}
           onEdit={editSchedule}
-          onDelete={(s) => void requestDelete(s)}
+          onDelete={remove}
         />
-      ) : null}
-      {confirmDel ? (
-        <Dialog
-          title={t("schedule.deleteDialog.title", {
-            name: confirmDel.schedule.name,
-          })}
-          onClose={() => setConfirmDel(null)}
-          footer={
-            <>
-              <Button onClick={() => setConfirmDel(null)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => void performDelete(confirmDel.schedule)}
-              >
-                {t("schedule.deleteDialog.confirm")}
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {confirmDel.steps !== undefined
-              ? t("schedule.deleteDialog.multiBody", { n: confirmDel.steps })
-              : t("schedule.deleteDialog.body")}
-          </p>
-        </Dialog>
       ) : null}
     </Page>
   );
@@ -252,6 +193,7 @@ function Desk({
   pick,
   openDay,
   openSchedule,
+  add,
   onEntryMenu,
   onScheduleMenu,
   onSlotMenu,
@@ -266,6 +208,7 @@ function Desk({
   pick: (e: Entry) => void;
   openDay: (d: number) => void;
   openSchedule: (s: Schedule) => void;
+  add: () => void;
   onEntryMenu: (e: MouseEvent, entry: Entry) => void;
   onScheduleMenu: (e: MouseEvent, s: Schedule) => void;
   onSlotMenu: (pos: { x: number; y: number }, at: number) => void;
@@ -278,6 +221,7 @@ function Desk({
     revision,
   );
   const list = cal ? entries(cal, t) : [];
+  if (cal && !error && nothingYet(cal)) return <NoSchedules add={add} />;
   return (
     <>
       <div className="sch-bar">
