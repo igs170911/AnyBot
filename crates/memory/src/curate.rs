@@ -29,6 +29,9 @@ const PIECE_CHARS: usize = 1500;
 const CONVERSATION_CHARS: usize = 12_000;
 /// How many related chunks the model is shown.
 const RELATED: usize = 8;
+/// Fewer words than this from the person, with nothing done (「好」「謝謝」, "go on"), are not worth
+/// a call of their own: they wait and are read with what is said next.
+const WORTH_WORDS: usize = 4;
 /// The setting that turns the tidying off (FR-mem-28).
 pub const SETTING: &str = "bot.memory.curate";
 
@@ -66,6 +69,16 @@ fn text_of(e: &Event) -> Option<String> {
     let v: Value = serde_json::from_str(&e.data.body).ok()?;
     let t = v.get("text")?.as_str()?.trim();
     (!t.is_empty()).then(|| t.chars().take(PIECE_CHARS).collect())
+}
+
+/// Whether the person said too little in `events` to ask a model about it.
+fn too_little(events: &[Event]) -> bool {
+    let said = events.iter().filter(|e| e.data.kind == "chat.user");
+    let words: usize = said
+        .filter_map(text_of)
+        .map(|t| crate::text::words(&t))
+        .sum();
+    words < WORTH_WORDS
 }
 
 /// What the person and the Bot said in `events`, as lines for the model (the newest kept when long).
@@ -175,6 +188,16 @@ impl Curation {
     /// Tidy one thread now: what it said since the last time goes through the model
     /// and the worth-keeping part into notes. Returns how many notes changed.
     pub async fn curate_thread(&self, thread: i64) -> crate::notes::Result<usize> {
+        self.curate(thread, false).await
+    }
+
+    /// Tidy a thread that has gone quiet or was left. When next to nothing was said since the last
+    /// time, it stays unread and goes with what comes next (INV-curate-3).
+    pub async fn curate_if_worth(&self, thread: i64) -> crate::notes::Result<usize> {
+        self.curate(thread, true).await
+    }
+
+    async fn curate(&self, thread: i64, may_wait: bool) -> crate::notes::Result<usize> {
         let gate = lock(&self.inner.running).entry(thread).or_default().clone();
         let _one_at_a_time = gate.lock().await;
         let db = &self.inner.db;
@@ -203,6 +226,9 @@ impl Curation {
             .cloned()
             .collect();
         let evidence = evidence::extract(&batch_events, evidence::EVIDENCE_CHARS);
+        if may_wait && batch_last == last && evidence.is_empty() && too_little(&batch_events) {
+            return Ok(0);
+        }
         let talk = words::curate_with_evidence(&talk, &evidence);
         let related = self.related(bot, &batch_events).await;
         let input = words::curate_input(&talk, &related);
@@ -285,7 +311,7 @@ impl Curator for Curation {
             if lock(&me.inner.turns).get(&thread) != Some(&n) {
                 return;
             }
-            if let Err(e) = me.curate_thread(thread).await {
+            if let Err(e) = me.curate_if_worth(thread).await {
                 eprintln!("tidying the memory of thread {thread} failed: {e}");
             }
         });

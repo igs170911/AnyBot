@@ -14,6 +14,7 @@ use crate::Memory;
 
 mod evidence;
 mod rule;
+mod worth;
 
 /// A model that answers from a list, remembers what it was asked, and can be slow.
 #[derive(Default)]
