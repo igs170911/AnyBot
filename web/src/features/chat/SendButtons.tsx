@@ -1,6 +1,7 @@
 import { ArrowUp, ChevronDown, Clock, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
+import { isEscape } from "../../lib/ime";
 import { MENU, MenuItem } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
@@ -36,7 +37,7 @@ export function SendButtons(props: {
     const away = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => isEscape(e) && setOpen(false);
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => {

@@ -1,11 +1,11 @@
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { composing, isEnter, isEscape } from "../lib/ime";
 import { MENU } from "./Menu";
 import { SearchField } from "./SearchField";
 import { usePlacement } from "./usePlacement";
 import "./form.css";
-import { isEnter } from "../lib/ime";
 
 export type SelectOption<T extends string> = {
   value: T;
@@ -95,7 +95,8 @@ export function Select<T extends string>({
     if (at >= 0) setActive(at);
   };
   const key = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+    if (composing(e)) return;
+    if (isEscape(e)) {
       e.stopPropagation();
       close();
     } else if (e.key === "ArrowDown")

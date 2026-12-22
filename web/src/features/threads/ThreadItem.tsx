@@ -11,7 +11,7 @@ import {
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { ChatThread } from "../../lib/api";
-import { isEnter } from "../../lib/ime";
+import { isEnter, isEscape } from "../../lib/ime";
 import { MENU, MenuItem, MenuNote, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
@@ -78,7 +78,7 @@ export function ThreadPop(props: {
       if (!owner?.contains(e.target as Node)) close();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (isEscape(e)) close();
     };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
@@ -170,7 +170,7 @@ export function ThreadItem(props: {
           onBlur={commit}
           onKeyDown={(e) => {
             if (isEnter(e)) commit();
-            if (e.key === "Escape") setEditing(false);
+            if (isEscape(e)) setEditing(false);
           }}
         />
       ) : (

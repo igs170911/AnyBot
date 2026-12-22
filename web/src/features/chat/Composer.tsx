@@ -2,7 +2,7 @@ import { Mic } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
-import { composing } from "../../lib/ime";
+import { composing, isEnter, isEscape } from "../../lib/ime";
 import { IconButton } from "../../ui/IconButton";
 import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
@@ -220,20 +220,20 @@ export function Composer(props: {
                 setActive((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
                 return;
               }
-              if ((e.key === "Enter" || e.key === "Tab") && (bot || skill)) {
+              if ((isEnter(e) || e.key === "Tab") && (bot || skill)) {
                 e.preventDefault();
                 if (bot) pick(bot);
                 else if (skill) pickSkill(skill);
                 return;
               }
-              if (e.key === "Escape") {
+              if (isEscape(e)) {
                 e.preventDefault();
                 setAt(null);
                 setSlash(null);
                 return;
               }
             }
-            if (e.key === "Escape" && replying) {
+            if (isEscape(e) && replying) {
               e.preventDefault();
               setReplying(null);
               return;

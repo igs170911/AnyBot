@@ -63,6 +63,12 @@ describe("YouMenu", () => {
       screen.getByRole("menuitem", { name: t("shell.you.rename") }),
     );
     const input = screen.getByPlaceholderText(t("shell.you.renamePlaceholder"));
+    // the Enter that picks a word of an input method does not save half a name
+    fireEvent.change(input, { target: { value: "ㄉㄢ" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(localStorage.getItem("anybot.user.name")).toBeNull();
+    expect(document.contains(input)).toBe(true);
     fireEvent.change(input, { target: { value: "Daniel" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(localStorage.getItem("anybot.user.name")).toBe("Daniel");

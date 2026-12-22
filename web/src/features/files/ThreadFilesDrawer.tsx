@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import { activityApi, type FileInfo, fileUrl } from "../../lib/activityApi";
 import type { Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { isEscape } from "../../lib/ime";
 import { go } from "../../lib/router";
 import {
   closeThreadFiles,
@@ -50,7 +51,7 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
   useEffect(() => closeThreadFiles, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!isEscape(e)) return;
       if (document.querySelector(".overlay, [role=listbox]")) return;
       closeThreadFiles();
     };

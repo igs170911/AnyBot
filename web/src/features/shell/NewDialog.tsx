@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { isEscape } from "../../lib/ime";
 import { go } from "../../lib/router";
 import { useFocusTrap } from "../../ui/useFocusTrap";
 import { NewBotTab } from "./NewBotTab";
@@ -29,7 +30,7 @@ export function NewDialog({
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, true);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const esc = (e: KeyboardEvent) => isEscape(e) && close();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [close]);

@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { CardType, Graph, NodeId } from "../../lib/api/flows";
+import { isEscape } from "../../lib/ime";
 import { Board, type NoteState, type Tool } from "./Board";
 import { CARD_H, CARD_W, graphBounds } from "./geometry";
 import {
@@ -156,7 +157,7 @@ export function Canvas({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (typing(e.target)) return;
-      if (e.key === "Escape") setSel(null);
+      if (isEscape(e)) setSel(null);
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       const next = removeSelected(graph, sel);
       if (!next) return;
