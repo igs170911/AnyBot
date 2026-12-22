@@ -61,8 +61,8 @@ enum Target {
 impl Turn<'_> {
     /// Go on, or end the turn.
     pub(super) async fn go_on_or_end(&mut self) -> Result<Phase> {
-        // a plan is the answer itself: it waits for the person, it does not go on
-        if self.mode == Mode::Plan {
+        // a plan is the answer itself: it waits for the person, it does not go on; nor does a plan or a goal given up
+        if matches!(self.mode, Mode::Plan | Mode::Abandoned | Mode::Dropped) {
             return Ok(Phase::End(End::Done));
         }
         let notes = self.agent.work_notes(self.thread.id).await?;
