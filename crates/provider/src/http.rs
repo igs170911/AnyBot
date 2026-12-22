@@ -74,9 +74,7 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
     // OpenAI puts {"error":{"message":…}}; xAI puts {"code":…,"error":"…"} with the words as the string itself
     let message = e["message"].as_str().or_else(|| e.as_str());
     if let Some(said) = message.map(str::trim).filter(|m| !m.is_empty()) {
-        let said: String = said.chars().take(300).collect();
-        err.message =
-            anybot_core::coded("provider_said", &[("what", &err.message), ("said", &said)]);
+        err.message = said_by_service(&err.message, said);
     }
     let names_reasoning = matches!(status, 400 | 422)
         && (e["param"].as_str() == Some("reasoning_effort")
@@ -120,6 +118,12 @@ pub(crate) async fn send_ok(rb: RequestBuilder, wait: Duration) -> Result<Respon
         return Err(http_failure(resp).await);
     }
     Ok(resp)
+}
+
+/// The message `what` with the start of what the service itself said.
+pub(crate) fn said_by_service(what: &str, said: &str) -> String {
+    let said: String = said.trim().chars().take(300).collect();
+    anybot_core::coded("provider_said", &[("what", what), ("said", &said)])
 }
 
 /// The next piece of the body within `wait`; `None` when the body has ended.

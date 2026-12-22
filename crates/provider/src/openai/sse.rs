@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use crate::error::{ErrorKind, ProviderError};
+use crate::http::said_by_service;
 use crate::types::{DoneReason, Event, Usage};
 
 /// What one payload means.
@@ -62,13 +63,26 @@ fn usage_of(u: &Value) -> Usage {
     }
 }
 
-/// The error a stream chunk carries in an `error` object, by its code.
-fn in_stream_error(e: &Value) -> ProviderError {
-    let code = e["code"].as_str().or_else(|| e["type"].as_str());
-    ProviderError::new(
-        code.and_then(ErrorKind::from_api_code)
-            .unwrap_or(ErrorKind::Other),
-    )
+/// The error a stream chunk carries: an object with a code, or just the words. `None` when it carries none.
+fn in_stream_error(chunk: &Value) -> Option<ProviderError> {
+    let e = &chunk["error"];
+    let words = e.as_str().map(str::trim);
+    if !e.is_object() && words.is_none_or(str::is_empty) {
+        return None;
+    }
+    let code = e["code"]
+        .as_str()
+        .or_else(|| e["type"].as_str())
+        .or_else(|| chunk["code"].as_str())
+        .or(words);
+    let kind = code
+        .and_then(ErrorKind::from_api_code)
+        .unwrap_or(ErrorKind::Other);
+    let mut err = ProviderError::new(kind);
+    if let Some(said) = words.or_else(|| e["message"].as_str()) {
+        err.message = said_by_service(&err.message, said);
+    }
+    Some(err)
 }
 
 impl Parser {
@@ -81,8 +95,8 @@ impl Parser {
         let Ok(v) = serde_json::from_str::<Value>(data) else {
             return Ok(Step::Events(Vec::new()));
         };
-        if v["error"].is_object() {
-            return Err(in_stream_error(&v["error"]));
+        if let Some(e) = in_stream_error(&v) {
+            return Err(e);
         }
         let mut out = Vec::new();
         if v["usage"].is_object() {
