@@ -65,6 +65,8 @@ http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }
 
 [dev-dependencies]
+# a card's half hour goes by without waiting for it (paused clock)
+tokio = { version = "1.54.1", features = ["test-util"] }
 proptest = "=1.11.0"
 anybot-provider = { path = "../provider", features = ["test-support"] }
 anybot-store = { path = "../store", features = ["test-support"] }

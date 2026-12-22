@@ -459,7 +459,7 @@ mod tests {
         assert_eq!(c.to_json()["bots"][0]["name"], "甲");
     }
 
-    // FR-skill-18
+    // FR-skill-18, FR-skill-20
     #[tokio::test]
     async fn editing_the_card_makes_the_card_again_and_a_bot_save_ticks_the_bot() {
         let db = db("pending-replace");

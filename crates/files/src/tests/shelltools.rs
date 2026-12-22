@@ -87,22 +87,30 @@ async fn a_slow_command_moves_to_the_background_and_can_be_followed() {
     let o = r
         .call(
             "shell",
-            json!({ "command": "echo first; sleep 2; echo done", "timeout": 1 }),
+            json!({ "command": "echo first; while [ ! -e go ]; do sleep 0.05; done; echo done", "timeout": 1 }),
         )
         .await;
     assert!(!o.is_error, "{}", o.text);
     assert!(o.text.contains(&words::moved_to_background(1, 1)) && o.text.contains("first"));
     let o = r.call("terminal", json!({ "id": 1 })).await;
     assert!(o.text.contains("first") && o.text.contains(&words::still_running(1)));
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    let o = r.call("terminal", json!({ "id": 1 })).await;
+    // the command goes on until this file is there
+    r.write("go", "");
+    let mut o = r.call("terminal", json!({ "id": 1 })).await;
+    for _ in 0..400 {
+        if !o.text.contains(&words::still_running(1)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        o = r.call("terminal", json!({ "id": 1 })).await;
+    }
     assert!(
         o.text.contains("done") && o.text.contains(&words::finished_with(1, 0)),
         "{}",
         o.text
     );
     let l = r.call("terminal", json!({ "action": "list" })).await;
-    assert!(l.text.contains("#1") && l.text.contains("sleep 2"));
+    assert!(l.text.contains("#1") && l.text.contains("echo first"));
     assert_eq!(
         r.call("terminal", json!({ "id": 9 })).await.text,
         words::no_job(9)

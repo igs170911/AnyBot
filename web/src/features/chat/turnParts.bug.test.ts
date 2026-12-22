@@ -39,6 +39,8 @@ const bag = (s: string) => [...squash(s)].sort().join("");
 
 describe("turnParts properties", () => {
   // bug: 58ecf6a8
+  // The same words may come twice in what the Bot wrote, so an answer that ends like the live line says
+  // nothing; that no word is lost or repeated does: the live line is not in the answer as well.
   it("never loses or repeats a word, and never shows the live line as the answer", () => {
     fc.assert(
       fc.property(turn, (t) => {
@@ -48,10 +50,13 @@ describe("turnParts properties", () => {
         const back = bag([...said, p.answer, p.live].join(""));
         return (
           back === bag(item.text) &&
-          !(p.live !== "" && p.answer.endsWith(p.live)) &&
+          item.text.trim().endsWith(p.live.trim()) &&
           p.said === said.length
         );
       }),
+      {
+        examples: [[{ text: "我先讀\n\n好了好了", cuts: [7], running: true }]],
+      },
     );
   });
 
@@ -62,16 +67,23 @@ describe("turnParts properties", () => {
         const item = build({ ...t, running: true });
         if (item.steps.length === 0) return true;
         const p = turnParts(item);
-        const after = item.text
-          .slice(item.steps[item.steps.length - 1]?.at ?? 0)
-          .trim();
+        const at = item.steps[item.steps.length - 1]?.at ?? 0;
+        const after = item.text.slice(at).trim();
         const short =
           after.length <= LIVE_MAX &&
           !after.includes("\n\n") &&
           !after.includes("```");
         if (!short) return p.live === "";
-        return p.live === after && !(after !== "" && p.answer.endsWith(after));
+        // the answer and the trail hold what was written before it, and nothing of it
+        const said = p.trail.map((x) => (x.kind === "say" ? x.text : ""));
+        return (
+          p.live === after &&
+          bag([...said, p.answer].join("")) === bag(item.text.slice(0, at))
+        );
       }),
+      {
+        examples: [[{ text: "我先讀\n\n好了好了", cuts: [7], running: true }]],
+      },
     );
   });
 

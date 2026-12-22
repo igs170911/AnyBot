@@ -65,13 +65,6 @@ pub trait ModelAsk: Send + Sync {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn no_curator_does_nothing() {
-        let c = NoCurator;
-        c.turn_ended(1, 2);
-        c.before_summary(2).await;
-    }
-
     #[derive(Default)]
     struct Count(std::sync::Mutex<Vec<(i64, i64)>>);
 

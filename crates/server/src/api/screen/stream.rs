@@ -152,7 +152,7 @@ mod tests {
         );
         let tailscale = IpAddr::from([100, 64, 0, 5]);
         assert_eq!(
-            addresses_with(&with("host.invalid:7700"), || vec![tailscale, lan]).await,
+            addresses_with(&with("no..name:7700"), || vec![tailscale, lan]).await,
             vec![tailscale, lan]
         );
     }

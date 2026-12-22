@@ -35,7 +35,11 @@ test("offline_then_online_catches_up", async ({ browser }) => {
 
     // Keep the page from reconnecting until the event is written, so the
     // only way it can get the event is the replay after reconnecting.
-    await page.route("**/api/events*", (route) => route.abort());
+    let tries = 0;
+    await page.route("**/api/events*", (route) => {
+      tries++;
+      return route.abort();
+    });
     await server.stop();
     await expect(page.getByText("重新連線中…")).toBeVisible({
       timeout: 20_000,
@@ -48,7 +52,9 @@ test("offline_then_online_catches_up", async ({ browser }) => {
     });
     expect(sent.ok()).toBe(true);
     const list = page.getByRole("list", { name: "最近事件" });
-    await page.waitForTimeout(3000);
+    // it tries again with the server back up, and still gets nothing
+    const before = tries;
+    await expect.poll(() => tries, { timeout: 30_000 }).toBeGreaterThan(before);
     await expect(list).not.toContainText(text);
 
     await page.unroute("**/api/events*");

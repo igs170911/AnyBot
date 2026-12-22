@@ -7,9 +7,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Flow } from "../../lib/api/flows";
-import { fakeApi } from "../../lib/fakeApi.testutil";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
-import { stubBrowser } from "../../ui/browser.testutil";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
 import { FlowsOverview } from "./FlowsOverview";
 
@@ -170,5 +170,75 @@ describe("FlowsOverview", () => {
     await waitFor(() =>
       expect(api.called("POST /flows/:id/restore")).toHaveLength(1),
     );
+  });
+
+  const few = [
+    makeFlow(1, "每日晨報", 2, "schedule"),
+    makeFlow(2, "每週摘要", 5, "manual"),
+  ];
+  const item = async (row: number, name: string) => {
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "更多" }))[row],
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  };
+  const show = (extra: Record<string, unknown> = {}) => {
+    const api = fakeApi({ "GET /flows": { flows: few }, ...extra });
+    const onCopy = vi.fn();
+    render(<FlowsOverview bots={BOTS} onCreate={vi.fn()} onCopy={onCopy} />);
+    return { api, onCopy };
+  };
+
+  it("renames, copies and opens a workflow from its row", async () => {
+    const { api, onCopy } = show({
+      "PUT /flows/:id": (b: unknown) => {
+        few[1] = { ...few[1], ...(b as object) };
+        return few[1];
+      },
+    });
+    await item(1, "重新命名");
+    const name = screen.getByRole("textbox", { name: "名稱" });
+    expect((name as HTMLInputElement).value).toBe("每週摘要");
+    fireEvent.change(name, { target: { value: "月報" } });
+    fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+    expect(await screen.findByRole("link", { name: /月報/ })).toBeTruthy();
+    const [put] = api.called("PUT /flows/:id");
+    expect(put.path).toBe("/flows/2");
+    expect(put.body).toEqual({ name: "月報", graph: few[1].graph });
+    await item(0, "建立副本");
+    expect(onCopy).toHaveBeenCalledWith(few[0]);
+    await item(0, "打開畫布");
+    expect(window.location.hash).toBe("#/automation/1");
+  });
+
+  it("filters by how a workflow starts, and shows one list instead of groups", async () => {
+    show();
+    const titles = () =>
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    await screen.findByRole("link", { name: /每日晨報/ });
+    expect(titles()).toEqual(["研究助理", "寫作夥伴"]);
+    fireEvent.click(screen.getByRole("radio", { name: "清單" }));
+    expect(titles()).toEqual(["工作流"]);
+    pickOption("觸發方式", "定時");
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(1));
+    expect(screen.getByRole("link", { name: /每日晨報/ })).toBeTruthy();
+  });
+
+  it("says why a run or a delete was refused, and keeps the workflow", async () => {
+    show({
+      "POST /flows/:id/run": () =>
+        reply(400, { error: "x", code: "flow_no_steps" }),
+      "DELETE /flows/:id": () => reply(500, {}),
+    });
+    await screen.findByRole("link", { name: /每日晨報/ });
+    fireEvent.click(screen.getAllByRole("button", { name: "執行" })[0]);
+    await waitFor(() =>
+      expect(currentToasts()[0]?.text).toContain("這個工作流還沒有步驟"),
+    );
+    resetToasts();
+    await item(0, "刪除工作流");
+    await waitFor(() => expect(currentToasts()).toHaveLength(1));
+    expect(currentToasts()[0].undo).toBeUndefined();
+    expect(screen.getByRole("link", { name: /每日晨報/ })).toBeTruthy();
   });
 });
