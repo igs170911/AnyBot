@@ -35,6 +35,8 @@ mod video;
 mod test_push;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod upkeep_tests;
 
 use std::future::Future;
 
