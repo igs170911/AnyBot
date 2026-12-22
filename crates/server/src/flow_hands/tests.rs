@@ -201,10 +201,11 @@ mod hand_screen {
     #[tokio::test]
     async fn the_persons_input_is_done_on_the_screen_and_a_non_input_is_refused() {
         let fake = Arc::new(FakeScreen::demo());
-        let screen = HandScreen(
-            fake.clone(),
-            Arc::new(Encoders::new(std::path::Path::new("."))),
-        );
+        let screen = HandScreen {
+            screen: fake.clone(),
+            encoders: Arc::new(Encoders::new(std::path::Path::new("."))),
+            person: anybot_screen::Person::default(),
+        };
         screen
             .input(json!({"type": "move", "x": 0.5, "y": 0.5, "w": 100, "h": 100}))
             .await

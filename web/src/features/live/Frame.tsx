@@ -22,7 +22,7 @@ export function Frame({
 }) {
   if (standalone) {
     return (
-      <Page kind="full" title={title}>
+      <Page kind="full" title={title} actions={tools}>
         {children}
         {foot ? <div className="live-foot">{foot}</div> : null}
       </Page>

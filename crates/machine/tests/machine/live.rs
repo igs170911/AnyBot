@@ -47,6 +47,8 @@ impl LiveScreen for Pane {
 
     fn input(&self, input: Value) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
+            let slow = input["slow"].as_u64().unwrap_or(0);
+            tokio::time::sleep(Duration::from_millis(slow)).await;
             self.inputs
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -110,6 +112,30 @@ async fn a_page_that_joins_starts_the_video_over_from_a_key_picture_and_the_firs
     assert_eq!(c.rig.hub.viewers(c.machine), 1);
     assert!(unit(&mut b).await.is_some());
     assert_eq!(pane.running.load(Ordering::SeqCst), 1);
+}
+
+// FR-scr-15
+#[tokio::test]
+async fn a_slow_input_is_done_before_the_ones_after_it() {
+    let pane = Arc::new(Pane::default());
+    let c = connected_live("live-order", pane.clone()).await;
+    // the press takes the desktop a while; the release after it does not
+    let all: Vec<Value> = [80, 0, 40, 0, 0, 20, 0]
+        .iter()
+        .enumerate()
+        .map(|(n, slow)| json!({"type": "down", "n": n, "slow": slow}))
+        .collect();
+    for v in &all {
+        let sent = c.rig.hub.live_input(c.machine, None, v.clone()).await;
+        sent.unwrap();
+    }
+    for _ in 0..50 {
+        if pane.inputs.lock().unwrap().len() == all.len() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(*pane.inputs.lock().unwrap(), all);
 }
 
 // FR-scr-15

@@ -3,6 +3,7 @@
 //! Down: `state` (which screen it is, whether it is ready, who has it and whether the person drives it) as
 //! text. Up: the person's input. The picture is not on this socket: it is the WebRTC video of `stream`.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anybot_machine::Caps;
@@ -16,6 +17,7 @@ use axum::routing::get;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use super::input::Driver;
 use crate::api::live_ws::{Down, serve};
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -36,13 +38,15 @@ async fn live(
     let m = super::machine(&state, id).await?;
     Ok(upgrade.on_upgrade(move |socket| {
         let input = state.clone();
+        let driver = Arc::new(Driver::new(state.db().clone(), id, viewer.thread));
         serve(
             socket,
             move |tx, _poke| pump(state, m, viewer.thread, tx),
             move |body| {
-                let state = input.clone();
+                let (state, driver) = (input.clone(), driver.clone());
                 async move {
-                    super::apply_input(&state, id, viewer.thread, body)
+                    driver
+                        .input(&state, &body)
                         .await
                         .map_err(|e| e.code().to_owned())
                 }

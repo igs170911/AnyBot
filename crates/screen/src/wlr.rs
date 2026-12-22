@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use wayland_client::globals::registry_queue_init;
-use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
+use wayland_client::protocol::wl_pointer::{Axis, ButtonState};
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::{Connection, EventQueue};
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
@@ -25,12 +25,13 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
 };
 
 use crate::backend::{App, Error, Result};
-use crate::input::{Button, Input};
+use crate::input::{Button, Input, Turn};
 use crate::keys::{ALT, SHIFT, keysym_of_char};
 use crate::xkb::{Layout, chunks, layout, standard_syms};
 
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
+const BTN_MIDDLE: u32 = 0x112;
 /// The gap between the events of one gesture, so the program sees them as separate.
 const STEP: Duration = Duration::from_millis(12);
 /// How long the compositor is given to move the pointer into a window before the wheel turns.
@@ -44,6 +45,7 @@ const TYPE_GAP: Duration = Duration::from_millis(5);
 /// After this many typed characters the connection is flushed, so the queue never gets long.
 const TYPE_BATCH: usize = 24;
 
+mod live;
 mod state;
 use state::State;
 
@@ -69,6 +71,8 @@ struct Session {
     /// Which key (evdev code) the shared keyboard has for a keysym.
     codes: HashMap<u32, u32>,
     start: Instant,
+    /// The modifier keys the person holds down.
+    held: u32,
 }
 
 /// The virtual pointer and keyboard of one wlroots desktop.
@@ -137,6 +141,7 @@ fn probe_on(conn: Connection, env: Vec<(String, String)>) -> Probe {
         shared,
         codes: std_layout.code_of,
         start: Instant::now(),
+        held: 0,
     };
     // the programs must have the layout before the first key, and nothing is held
     if session.flush().is_err() {
@@ -208,8 +213,8 @@ impl Session {
         kb.key(self.now(), code, 1);
         std::thread::sleep(hold);
         kb.key(self.now(), code, 0);
-        // the end of every batch: nothing stays held
-        kb.modifiers(0, 0, 0, 0);
+        // the end of every batch: only what the person holds stays held
+        kb.modifiers(self.held, 0, 0, 0);
     }
 
     /// Bring the window after (or, going back, before) the one in front to the front; `false` when there is no other.
@@ -293,22 +298,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 impl Wlr {
     fn screen(&self) -> (i32, i32) {
         *lock(&self.screen)
-    }
-
-    fn scroll_axis(&self, at: (i32, i32), axis: Axis, lines: i32) -> Result<()> {
-        let screen = self.screen();
-        let mut s = lock(&self.session);
-        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it
-        s.move_to((at.0 - 2, at.1), screen);
-        std::thread::sleep(STEP);
-        s.move_to(at, screen);
-        s.flush()?;
-        std::thread::sleep(ENTER);
-        s.pointer.axis_source(AxisSource::Wheel);
-        s.pointer
-            .axis_discrete(s.now(), axis, f64::from(lines) * 10.0, lines);
-        s.pointer.frame();
-        s.flush()
     }
 }
 
@@ -410,20 +399,32 @@ impl Input for Wlr {
         let mut s = lock(&self.session);
         s.move_to(at, screen);
         if let Some((button, down)) = press {
-            let code = if button == Button::Right {
-                BTN_RIGHT
-            } else {
-                BTN_LEFT
+            let code = match button {
+                Button::Left => BTN_LEFT,
+                Button::Middle => BTN_MIDDLE,
+                Button::Right => BTN_RIGHT,
             };
             if mods != 0 {
                 s.shared.modifiers(mods, 0, 0, 0);
             }
             s.button(code, down);
             if mods != 0 {
-                s.shared.modifiers(0, 0, 0, 0);
+                s.shared.modifiers(s.held, 0, 0, 0);
             }
         }
         s.flush()
+    }
+
+    fn wheel(&self, at: (i32, i32), turn: Turn, _mods: u32) -> Result<()> {
+        self.turn(at, turn)
+    }
+
+    fn holds(&self, keysym: u32) -> bool {
+        self.can_hold(keysym)
+    }
+
+    fn hold(&self, keysym: u32, down: bool) -> Result<()> {
+        self.hold_key(keysym, down)
     }
 
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {

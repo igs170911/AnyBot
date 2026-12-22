@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anybot_machine::{Caps, LiveScreen, Rechecker, ScreenState};
-use anybot_screen::{Backend, NotReady, Prepared, Provision, Status};
+use anybot_screen::{Backend, NotReady, Person, Prepared, Provision, Status};
 use anybot_tools::BoxFuture;
 use anybot_tools::needs::State;
 use serde_json::Value;
@@ -181,19 +181,23 @@ fn with_state(mut caps: Caps, status: Status) -> Caps {
 }
 
 /// The screen of a hand as the host's live view sees it: its video is sent when the host asks, and it is given the person's input.
-pub(crate) struct HandScreen(pub Arc<dyn Backend>, pub Arc<crate::video::Encoders>);
+pub(crate) struct HandScreen {
+    pub screen: Arc<dyn Backend>,
+    pub encoders: Arc<crate::video::Encoders>,
+    /// The person at the host: one at a time has the screen in their hands.
+    pub person: Person,
+}
 
 impl LiveScreen for HandScreen {
     fn video(&self, out: tokio::sync::mpsc::Sender<Vec<u8>>) -> BoxFuture<'_, ()> {
-        let video = crate::video::HandVideo::new(self.0.clone(), self.1.clone());
+        let video = crate::video::HandVideo::new(self.screen.clone(), self.encoders.clone());
         Box::pin(async move { video.send(out).await })
     }
 
     fn input(&self, input: Value) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
-            anybot_screen::person_input(self.0.as_ref(), &input)
-                .await
-                .map_err(|e| e.to_string())
+            let done = self.person.input(&self.screen, &input).await;
+            done.map_err(|e| e.to_string())
         })
     }
 }

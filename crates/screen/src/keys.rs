@@ -69,6 +69,28 @@ pub fn keysym_of_name(name: &str) -> Option<u32> {
     }
 }
 
+/// The keysym of a key to hold down: a modifier (`ctrl`) by its left key, or any key [`keysym_of_name`] knows.
+pub fn keysym_to_hold(name: &str) -> Option<u32> {
+    match modifier_of(name) {
+        Some(SHIFT) => Some(0xffe1),
+        Some(CTRL) => Some(0xffe3),
+        Some(ALT) => Some(0xffe9),
+        Some(_) => Some(0xffeb),
+        None => keysym_of_name(name),
+    }
+}
+
+/// The modifier bit of a keysym [`keysym_to_hold`] gives for a modifier; 0 for any other key.
+pub fn mod_of_keysym(keysym: u32) -> u32 {
+    match keysym {
+        0xffe1 => SHIFT,
+        0xffe3 => CTRL,
+        0xffe9 => ALT,
+        0xffeb => SUPER,
+        _ => 0,
+    }
+}
+
 fn modifier_of(word: &str) -> Option<u32> {
     match word.to_ascii_lowercase().as_str() {
         "shift" => Some(SHIFT),
@@ -158,6 +180,22 @@ mod tests {
     fn modifier_names_make_a_mask() {
         let m = ["ctrl".to_owned(), "alt".to_owned(), "x".to_owned()];
         assert_eq!(mods_of(&m), CTRL | ALT);
+    }
+
+    #[test]
+    fn a_key_to_hold_is_a_modifier_by_its_left_key_or_a_named_key() {
+        for (name, mask) in [
+            ("shift", SHIFT),
+            ("ctrl", CTRL),
+            ("alt", ALT),
+            ("meta", SUPER),
+        ] {
+            let sym = keysym_to_hold(name).unwrap_or_default();
+            assert_eq!(mod_of_keysym(sym), mask, "{name}");
+        }
+        assert_eq!(keysym_to_hold("ArrowLeft"), Some(0xff51));
+        assert_eq!(mod_of_keysym(0xff51), 0);
+        assert_eq!(keysym_to_hold("nokey"), None);
     }
 
     #[test]

@@ -237,6 +237,13 @@ impl Backend for Prepared {
         })
     }
 
+    fn holds(&self, key: &str) -> bool {
+        let Ok(state) = self.state.try_lock() else {
+            return false;
+        };
+        matches!(state.as_ref(), Some(Slot::Ready(b)) if b.holds(key))
+    }
+
     fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
         let name = name.to_owned();
         Box::pin(async move {

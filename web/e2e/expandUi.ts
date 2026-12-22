@@ -86,14 +86,20 @@ export async function wideDrawerCases(page: Page, tag: string) {
   await page.screenshot({
     path: `${SCREENS}/expand-${tag}-ui-wide-drawer.png`,
   });
-  await drawer.getByRole("button", { name: "放大" }).click();
-  const full = await drawer.boundingBox();
-  expect(full?.width ?? 0, "made bigger").toBeGreaterThanOrEqual(
-    view.width - 1,
-  );
-  await page.screenshot({
-    path: `${SCREENS}/expand-${tag}-ui-wide-drawer-full.png`,
-  });
+  const bigger = drawer.getByRole("button", { name: "放大" });
+  if (view.width > 1100) {
+    await bigger.click();
+    const full = await drawer.boundingBox();
+    expect(full?.width ?? 0, "made bigger").toBeGreaterThanOrEqual(
+      view.width - 1,
+    );
+    await page.screenshot({
+      path: `${SCREENS}/expand-${tag}-ui-wide-drawer-full.png`,
+    });
+  } else {
+    // it already covers the window: nothing to make bigger
+    await expect(bigger).toBeHidden();
+  }
   await drawer.getByRole("button", { name: "關閉" }).click();
   await expect(drawer).toHaveCount(0);
 }

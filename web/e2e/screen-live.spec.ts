@@ -103,6 +103,22 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await expect(drawer.getByText("你在操作")).toBeVisible();
     await expect(page.locator(".mood")).toContainText("Bot 已暫停");
     await shot(page, "screen-live-taken");
+    // Esc is the screen's now, not the drawer's
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeVisible();
+    // in full screen the whole picture is seen, as large as it goes, with the way back at the top
+    await drawer.getByRole("button", { name: "全螢幕", exact: true }).click();
+    const stage = page.locator(".live-stage:fullscreen");
+    await expect(
+      stage.getByRole("button", { name: "交還給 Bot" }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => (await img.boundingBox())?.width)
+      .toBeGreaterThan(1430);
+    await shot(page, "screen-live-full");
+    await page.mouse.move(720, 4);
+    await stage.getByRole("button", { name: "離開全螢幕" }).click();
+    await expect(stage).toHaveCount(0);
     // it is video that plays (WebRTC, H.264), not a picture swapped in
     await expect
       .poll(

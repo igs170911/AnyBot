@@ -310,7 +310,7 @@ async fn the_persons_own_hand_is_not_waited_for_and_presses_and_moves_reach_the_
         vec![(10, 10), (80, 40), (150, 70), (220, 100)];
     let press = |down| Act::Press {
         at: (5, 6),
-        right: true,
+        button: Button::Right,
         down,
         mods: vec!["ctrl".into()],
     };
@@ -342,7 +342,7 @@ async fn where_the_driver_does_it_a_press_and_release_is_one_click_and_a_move_is
     assert!(n.act_by_person(Act::Move { at: (1, 2) }).await.is_ok());
     let press = |down| Act::Press {
         at: (7, 8),
-        right: false,
+        button: Button::Left,
         down,
         mods: vec![],
     };

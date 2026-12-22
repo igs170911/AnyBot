@@ -11,7 +11,7 @@ use crate::engine::tests::{card, diamond, graph};
 use crate::engine::{By, Flows};
 use crate::error::Error;
 use crate::graph::{Graph, Kind};
-use crate::test_support::{Fake, WAIT_STEPS, settled};
+use crate::test_support::{Fake, WAIT_STEPS, finished, settled};
 
 /// Start a run in a runtime of its own, wait until `ready` holds, then kill
 /// that runtime as a crash would. Returns the run's id.
@@ -50,22 +50,43 @@ fn crash_during(
     .unwrap()
 }
 
-fn state_of(db: &Db, run: i64, node: i64) -> String {
-    let db = db.clone();
+/// Ask the database from inside a runtime that is already going.
+fn ask<T: Send + 'static>(f: impl Future<Output = T> + Send + 'static) -> T {
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
-        rt.block_on(db.flow_steps(run))
-            .unwrap()
-            .into_iter()
-            .find(|s| s.node == node)
-            .map(|s| s.state)
-            .unwrap_or_default()
+        rt.block_on(f)
     })
     .join()
     .unwrap()
+}
+
+fn state_of(db: &Db, run: i64, node: i64) -> String {
+    let db = db.clone();
+    ask(async move { db.flow_steps(run).await })
+        .unwrap()
+        .into_iter()
+        .find(|s| s.node == node)
+        .map(|s| s.state)
+        .unwrap_or_default()
+}
+
+/// Card `node` runs and its conversation is on record: written just after it starts.
+fn talks(db: &Db, run: i64, node: i64) -> bool {
+    let db = db.clone();
+    ask(async move { db.flow_steps(run).await })
+        .unwrap()
+        .iter()
+        .any(|s| s.node == node && s.state == "running" && s.thread_id.is_some())
+}
+
+/// The run itself waits: written just after its card does.
+fn waits(db: &Db, run: i64) -> bool {
+    let db = db.clone();
+    let r = ask(async move { db.flow_run(run).await }).unwrap();
+    r.is_some_and(|r| r.state == "waiting")
 }
 
 // FR-wf-17, NFR-wf-3
@@ -75,7 +96,7 @@ async fn a_run_cut_off_is_marked_interrupted_and_goes_on_without_redoing_cards()
     let fake = Fake::default();
     fake.with(|s| s.held = vec![11]);
     let (flow, run) = crash_during(dir.clone(), diamond(), fake.clone(), false, |db, run| {
-        state_of(db, run, 4) == "done" && state_of(db, run, 3) == "running"
+        state_of(db, run, 4) == "done" && talks(db, run, 3)
     });
     let db = Db::open(&dir).unwrap();
     let flows = Flows::new(db.clone(), Arc::new(fake.clone()));
@@ -90,17 +111,21 @@ async fn a_run_cut_off_is_marked_interrupted_and_goes_on_without_redoing_cards()
         steps.iter().map(|s| s.state.as_str()).collect::<Vec<_>>(),
         ["done", "done", "interrupted", "done"]
     );
-    assert_eq!(steps[2].thread_id, Some(1001), "where it stopped is kept");
+    let talk = steps[2].thread_id;
+    assert!(talk.is_some(), "where it stopped is kept");
     assert!(matches!(flows.go_on(run, None).await, Err(Error::Wrong(_))));
     fake.let_go();
     flows.resume(run).await.unwrap();
     assert_eq!(settled(&db, run).await.state, "done");
-    let bots: Vec<i64> = fake.with(|s| s.asks.iter().map(|a| a.bot).collect());
+    let mut bots: Vec<i64> = fake.with(|s| s.asks.iter().map(|a| a.bot).collect());
+    bots.sort_unstable();
     assert_eq!(
         bots,
         [10, 11, 12, 13],
         "no card was done twice; 11 went on in its own conversation"
     );
+    let steps = db.flow_steps(run).await.unwrap();
+    assert_eq!(steps[2].thread_id, talk, "the same conversation");
     assert!(matches!(flows.resume(run).await, Err(Error::Wrong(_))));
     assert_eq!(flow, r.flow_id);
 }
@@ -121,14 +146,14 @@ async fn a_run_waiting_for_the_person_still_waits_after_a_restart() {
     );
     let fake = Fake::default();
     let (_, run) = crash_during(dir.clone(), g, fake.clone(), false, |db, run| {
-        state_of(db, run, 2) == "waiting"
+        waits(db, run) && state_of(db, run, 2) == "waiting"
     });
     let db = Db::open(&dir).unwrap();
     let flows = Flows::new(db.clone(), Arc::new(fake.clone()));
     flows.boot().await.unwrap();
     assert_eq!(db.flow_run(run).await.unwrap().unwrap().state, "waiting");
     flows.go_on(run, Some(2)).await.unwrap();
-    assert_eq!(settled(&db, run).await.state, "done");
+    assert_eq!(finished(&db, run).await.state, "done");
     assert!(fake.with(|s| s.asks[0].text.contains("go")));
 }
 
@@ -140,7 +165,7 @@ async fn the_next_run_in_line_starts_after_a_restart_and_the_cut_one_waits_its_t
     let fake = Fake::default();
     fake.with(|s| s.held = vec![10]);
     let (flow, run) = crash_during(dir.clone(), g, fake.clone(), true, |db, run| {
-        state_of(db, run, 2) == "running"
+        talks(db, run, 2)
     });
     let db = Db::open(&dir).unwrap();
     let flows = Flows::new(db.clone(), Arc::new(fake.clone()));

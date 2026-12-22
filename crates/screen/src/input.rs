@@ -1,13 +1,48 @@
 //! What puts the pointer and keys on a desktop as the real mouse and keyboard would (Linux: cua-driver's own
 //! input is refused without a compositor plugin; a Mac: the driver's presses go into one app only).
 
-use crate::backend::{App, Result};
+use crate::backend::{App, Error, Result};
 
 /// A mouse button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
     Left,
+    Middle,
     Right,
+}
+
+impl Button {
+    /// The button a page or a tool names (`middle`, `right`; anything else is the left one).
+    pub fn named(name: Option<&str>) -> Self {
+        match name {
+            Some("middle") => Self::Middle,
+            Some("right") => Self::Right,
+            _ => Self::Left,
+        }
+    }
+}
+
+/// What a notch of a wheel is in a [`Turn`].
+pub const NOTCH: i32 = 100;
+
+/// A turn of the person's wheel, in pixels to the right and down; `fine` when it comes from a touchpad, which goes
+/// by pixels and not by notches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Turn {
+    pub dx: i32,
+    pub dy: i32,
+    pub fine: bool,
+}
+
+/// A notch in the units of a Wayland pointer: programs scroll `10` of them as far as one notch, a touchpad's too.
+pub const WIRE_NOTCH: f64 = 10.0;
+
+impl Turn {
+    /// The turn in the units of a Wayland pointer, to the right and down.
+    pub fn on_the_wire(self) -> (f64, f64) {
+        let units = |by: i32| f64::from(by) / f64::from(NOTCH) * WIRE_NOTCH;
+        (units(self.dx), units(self.dy))
+    }
 }
 
 /// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.
@@ -29,6 +64,26 @@ pub trait Input: Send + Sync {
     fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let _ = (at, lines);
         Ok(())
+    }
+    /// Turn the wheel at a point as the person does in the live view: at once, as far as `turn` says. `mods` are the
+    /// modifier keys of a desktop that does not hold them ([`Input::holds`]).
+    fn wheel(&self, at: (i32, i32), turn: Turn, mods: u32) -> Result<()> {
+        let _ = mods;
+        if turn.dy / NOTCH != 0 {
+            self.scroll(at, turn.dy / NOTCH)?;
+        }
+        if turn.dx / NOTCH != 0 {
+            self.scroll_horizontal(at, turn.dx / NOTCH)?;
+        }
+        Ok(())
+    }
+    /// Whether [`Input::hold`] can hold this key down.
+    fn holds(&self, _keysym: u32) -> bool {
+        false
+    }
+    /// A key goes down and stays down (the desktop repeats it), or comes up.
+    fn hold(&self, keysym: u32, _down: bool) -> Result<()> {
+        Err(Error::Failed(format!("cannot hold keysym {keysym:#x}")))
     }
     /// Put the pointer at a point; with `press`, a button goes down (`true`) or comes up there (`false`) while
     /// the modifier keys `mods` are held. A button held across calls is a drag.
@@ -52,5 +107,18 @@ pub trait Input: Send + Sync {
     /// used to correct Chromium's double-applied X11 web-content accessibility offset.
     fn gtk_frame_extents(&self, _window_id: i64) -> Option<(i32, i32)> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-scr-15: measured in Chromium on Sway, where 10 units scroll 120 pixels whatever the pointer says it is
+    #[test]
+    fn a_touchpad_goes_as_far_as_a_wheel_that_turned_as_much() {
+        let turn = |dx, dy, fine| Turn { dx, dy, fine }.on_the_wire();
+        assert_eq!(turn(0, NOTCH, false), (0.0, WIRE_NOTCH));
+        assert_eq!(turn(-50, 200, true), (-5.0, 20.0));
     }
 }

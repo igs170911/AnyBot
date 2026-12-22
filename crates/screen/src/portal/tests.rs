@@ -75,3 +75,15 @@ fn buttons_are_the_linux_button_codes() {
     assert_eq!(button_code(Button::Left), 0x110);
     assert_eq!(button_code(Button::Right), 0x111);
 }
+
+// FR-scr-15
+#[test]
+fn a_mouse_turns_by_notches_both_ways_and_a_touchpad_as_far_in_the_desktops_units() {
+    let to = Op::Move(1.0, 2.0);
+    let turn = |dx, dy, fine| turn_ops(to, Turn { dx, dy, fine });
+    assert_eq!(
+        turn(-NOTCH, 2 * NOTCH, false),
+        [to, Op::Scroll(2), Op::ScrollHorizontal(-1)]
+    );
+    assert_eq!(turn(0, 50, true), [to, Op::Pan(0.0, 5.0)]);
+}

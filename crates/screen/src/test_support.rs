@@ -399,12 +399,25 @@ impl State {
                     None => Err(Error::Failed(format!("no app {name}"))),
                 }
             }
-            Act::Key { .. } | Act::Drag { .. } | Act::Move { .. } | Act::Press { .. } => Ok(()),
+            Act::Wheel { turn, .. } => {
+                self.scroll = (self.scroll + turn.dy / crate::input::NOTCH).clamp(0, 9);
+                Ok(())
+            }
+            Act::Key { .. }
+            | Act::Hold { .. }
+            | Act::Drag { .. }
+            | Act::Move { .. }
+            | Act::Press { .. } => Ok(()),
         }
     }
 }
 
 impl Backend for FakeScreen {
+    /// As a Linux desktop: the keys that make no character.
+    fn holds(&self, key: &str) -> bool {
+        crate::keys::keysym_to_hold(key).is_some_and(|s| s >= 0xff00)
+    }
+
     fn user_activity(&self) -> Option<Arc<Activity>> {
         self.with(|s| s.person.clone())
     }

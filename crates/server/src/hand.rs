@@ -180,10 +180,11 @@ pub async fn join(
         (check, asker, rules),
         Timing::default(),
     )
-    .with_live(Arc::new(crate::screen_here::HandScreen(
-        screen.clone(),
-        Arc::new(crate::video::Encoders::new(dir)),
-    )))
+    .with_live(Arc::new(crate::screen_here::HandScreen {
+        screen: screen.clone(),
+        encoders: Arc::new(crate::video::Encoders::new(dir)),
+        person: anybot_screen::Person::default(),
+    }))
     .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
         engine_ready,
         screen,

@@ -4,11 +4,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::backend::{Act, Error, NotReady, Result};
 use crate::input::{Button, Input};
-use crate::keys::{mods_of, parse_combo};
+use crate::keys::{keysym_to_hold, mods_of, parse_combo};
 use crate::native::Native;
 
 /// How far the pointer may be from where it was a moment ago before it counts as someone moving it.
@@ -31,10 +31,13 @@ fn pointer_after(act: &Act) -> Option<(i32, i32)> {
         | Act::Scroll { at, .. }
         | Act::ScrollHorizontal { at, .. }
         | Act::Move { at }
-        | Act::Press { at, .. } => Some(*at),
+        | Act::Press { at, .. }
+        | Act::Wheel { at, .. } => Some(*at),
         Act::Drag { to, .. } => Some(*to),
         Act::Type { into: Some(el), .. } => Some(el.rect.center()),
-        Act::Type { into: None, .. } | Act::Key { .. } | Act::OpenApp { .. } => None,
+        Act::Type { into: None, .. } | Act::Key { .. } | Act::Hold { .. } | Act::OpenApp { .. } => {
+            None
+        }
     }
 }
 
@@ -183,7 +186,10 @@ impl Native {
     /// What the person does in the live view: it is the person who moves the pointer, so nobody is waited for.
     pub(crate) async fn do_act_now(&self, act: Act) -> Result<()> {
         let rests = pointer_after(&act);
-        let refocuses = matches!(act, Act::Key { .. } | Act::OpenApp { .. });
+        let refocuses = matches!(
+            act,
+            Act::Key { .. } | Act::Hold { .. } | Act::OpenApp { .. }
+        );
         let done = match self.input.clone() {
             Some(input) => self.act_own(&input, act).await,
             None => self.act_driver(act).await,
@@ -227,13 +233,21 @@ impl Native {
             Act::Move { at } => on_input(input, move |i| i.pointer(at, None, 0)).await,
             Act::Press {
                 at,
-                right,
+                button,
                 down,
                 mods,
             } => {
-                let button = if right { Button::Right } else { Button::Left };
                 let held = mods_of(&mods);
                 on_input(input, move |i| i.pointer(at, Some((button, down)), held)).await
+            }
+            Act::Wheel { at, turn, mods } => {
+                let held = mods_of(&mods);
+                on_input(input, move |i| i.wheel(at, turn, held)).await
+            }
+            Act::Hold { key, down } => {
+                let sym = keysym_to_hold(&key)
+                    .ok_or_else(|| Error::Failed(format!("unknown key: {key}")))?;
+                on_input(input, move |i| i.hold(sym, down)).await
             }
             Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }
@@ -371,101 +385,9 @@ impl Native {
             Err(e) => Err(e),
         }
     }
-
-    async fn call_act(&self, tool: &str, args: Value) -> Result<()> {
-        let out = self.cua.call(tool, args).await?;
-        // the driver answers a refused action with a normal result that says so
-        if out.data.get("effect").and_then(Value::as_str) == Some("refused") {
-            return Err(Error::Failed(format!("the driver refused {tool}")));
-        }
-        Ok(())
-    }
-
-    /// Windows: the driver does it all, in the screen's pixels.
-    async fn act_driver(&self, act: Act) -> Result<()> {
-        match act {
-            Act::Click {
-                at,
-                right,
-                double,
-                mods,
-                ..
-            } => {
-                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
-                    "button": if right { "right" } else { "left" },
-                    "count": if double { 2 } else { 1 }, "modifier": mods});
-                self.call_act("click", args).await
-            }
-            Act::Type {
-                text,
-                into,
-                replace,
-            } => {
-                if replace {
-                    // the field is clicked by the typing below; its text is selected first so the typing replaces it
-                    if let Some(e) = &into {
-                        let (x, y) = e.rect.center();
-                        let click = json!({"scope": "desktop", "x": x, "y": y, "button": "left", "count": 1});
-                        self.call_act("click", click).await?;
-                    }
-                    let held = if cfg!(target_os = "macos") {
-                        "cmd"
-                    } else {
-                        "ctrl"
-                    };
-                    let all = json!({"scope": "desktop", "key": "a", "modifiers": [held]});
-                    self.call_act("press_key", all).await?;
-                }
-                let (x, y) = into.map_or((None, None), |e| {
-                    let c = e.rect.center();
-                    (Some(c.0), Some(c.1))
-                });
-                let mut args = json!({"scope": "desktop", "text": text});
-                if let (Some(x), Some(y)) = (x, y) {
-                    args["x"] = json!(x);
-                    args["y"] = json!(y);
-                }
-                self.call_act("type_text", args).await
-            }
-            Act::Key { combo } => {
-                let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
-                let Some((key, mods)) = parts.split_last() else {
-                    return Err(Error::Failed(format!("unknown key: {combo}")));
-                };
-                let args = json!({"scope": "desktop", "key": key, "modifiers": mods});
-                self.call_act("press_key", args).await
-            }
-            Act::Scroll { at, lines } => {
-                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
-                    "direction": if lines < 0 { "up" } else { "down" },
-                    "amount": lines.unsigned_abs().clamp(1, 50)});
-                self.call_act("scroll", args).await
-            }
-            Act::ScrollHorizontal { at, lines } => {
-                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
-                    "direction": if lines < 0 { "left" } else { "right" },
-                    "amount": lines.unsigned_abs().clamp(1, 50)});
-                self.call_act("scroll", args).await
-            }
-            Act::Drag { from, to } => {
-                let args = json!({"scope": "desktop", "from_x": from.0, "from_y": from.1,
-                    "to_x": to.0, "to_y": to.1});
-                self.call_act("drag", args).await
-            }
-            // the driver has no pointer that stays: moving is nothing, and a press and release is one click
-            // (so the live view clicks but cannot drag on Windows)
-            Act::Move { .. } | Act::Press { down: true, .. } => Ok(()),
-            Act::Press {
-                at, right, mods, ..
-            } => {
-                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
-                    "button": if right { "right" } else { "left" }, "count": 1, "modifier": mods});
-                self.call_act("click", args).await
-            }
-            Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
-        }
-    }
 }
+
+mod driver;
 
 #[cfg(test)]
 mod tests {

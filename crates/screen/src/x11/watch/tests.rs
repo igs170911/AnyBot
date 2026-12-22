@@ -1,10 +1,15 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use x11rb::protocol::xproto::ConnectionExt as _;
+use x11rb::protocol::Event;
+use x11rb::protocol::xproto::{
+    ConnectionExt as _, CreateWindowAux, EventMask, InputFocus, WindowClass,
+};
+use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as _;
 
 use super::*;
-use crate::input::Input;
+use crate::input::{Input, Turn};
 
 fn devices() -> HashMap<u16, String> {
     [
@@ -166,4 +171,64 @@ fn real_xvfb_the_wheel_stops_between_notches_when_a_person_moves_in() {
     let r = x.scroll((50, 50), 600);
     let done = stopped_at(&r);
     assert!((1..600).contains(&done), "stopped after {done} of 600");
+}
+
+/// A window over the whole of the server `name` that has the keyboard, on a connection of its own.
+fn window_on(name: &str) -> RustConnection {
+    let (conn, _) = RustConnection::connect(Some(name)).expect("a second connection");
+    let root = conn.setup().roots[0].root;
+    let win = conn.generate_id().expect("an id");
+    let mask = EventMask::KEY_PRESS | EventMask::KEY_RELEASE | EventMask::BUTTON_PRESS;
+    let aux = CreateWindowAux::new().override_redirect(1).event_mask(mask);
+    let kind = WindowClass::INPUT_OUTPUT;
+    conn.create_window(0, win, root, 0, 0, 640, 480, 0, kind, 0, &aux)
+        .expect("a window");
+    conn.map_window(win).expect("shown");
+    conn.sync().expect("on the server");
+    conn.set_input_focus(InputFocus::PARENT, win, 0u32)
+        .expect("focus");
+    conn.sync().expect("done");
+    conn
+}
+
+/// What the window was told, short: `+` and `-` a key with its state, `b5` a button with its state.
+fn told(conn: &RustConnection) -> Vec<String> {
+    std::iter::from_fn(|| conn.poll_for_event().ok().flatten())
+        .filter_map(|e| match e {
+            Event::KeyPress(k) => Some(format!("+{}", u16::from(k.state))),
+            Event::KeyRelease(k) => Some(format!("-{}", u16::from(k.state))),
+            Event::ButtonPress(b) => Some(format!("b{} {}", b.detail, u16::from(b.state))),
+            _ => None,
+        })
+        .collect()
+}
+
+// INV-live-9, FR-scr-15
+#[test]
+#[ignore = "starts its own Xvfb; make check-all"]
+fn real_xvfb_a_held_key_repeats_until_it_is_let_go_and_the_wheel_turns_both_ways_with_ctrl() {
+    let (_server, x) = own_server(97);
+    let win = window_on(":97");
+    let (left, ctrl) = (0xff51, 0xffe3);
+    assert!(x.holds(left) && x.holds(ctrl) && !x.holds(u32::from('a')));
+    x.hold(left, true).expect("down");
+    std::thread::sleep(Duration::from_millis(1100));
+    x.hold(left, false).expect("up");
+    std::thread::sleep(Duration::from_millis(100));
+    let pressed = told(&win).iter().filter(|e| *e == "+0").count();
+    // the server repeats it by itself after 660 ms, 25 times a second
+    assert!((5..20).contains(&pressed), "{pressed} presses");
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(told(&win), Vec::<String>::new());
+
+    x.hold(ctrl, true).expect("ctrl down");
+    let turn = Turn {
+        dx: -100,
+        dy: 250,
+        fine: false,
+    };
+    Input::wheel(&x, (50, 50), turn, 0).expect("turned");
+    x.hold(ctrl, false).expect("ctrl up");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(told(&win), ["+0", "b5 4", "b5 4", "b6 4", "-4"]);
 }

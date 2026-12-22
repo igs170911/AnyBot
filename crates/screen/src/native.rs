@@ -396,6 +396,14 @@ impl Backend for Native {
         Box::pin(self.do_act_now(act))
     }
 
+    fn holds(&self, key: &str) -> bool {
+        let sym = crate::keys::keysym_to_hold(key);
+        self.input
+            .as_ref()
+            .zip(sym)
+            .is_some_and(|(i, s)| i.holds(s))
+    }
+
     fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
         let name = name.to_owned();
         Box::pin(async move { self.find_named(&name).await })

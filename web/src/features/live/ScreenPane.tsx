@@ -1,5 +1,17 @@
-import { Monitor, RotateCw, ShieldCheck } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  Fullscreen,
+  Minimize2,
+  Monitor,
+  RotateCw,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useT } from "../../i18n";
 import { machinesApi } from "../../lib/machinesApi";
 import {
@@ -9,9 +21,11 @@ import {
 } from "../../lib/screenLive";
 import { useScreenVideo } from "../../lib/screenVideo/useScreenVideo";
 import { screenWhy } from "../../lib/screenWhy";
+import { useFullscreen } from "../../lib/useFullscreen";
 import { useLiveView } from "../../lib/useLiveView";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
+import { IconButton } from "../../ui/IconButton";
 import { StatusPill } from "../../ui/StatusPill";
 import { saving } from "../../ui/toastStore";
 import { Frame } from "./Frame";
@@ -67,6 +81,14 @@ export function ScreenPane({
     BACK_WITHIN_MS,
   );
   const video = useScreenVideo(machine, usable, thread);
+  const stage = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(stage);
+  // the keys are the picture's at once, not the button's that was pressed
+  const typeThere = () => stage.current?.querySelector("textarea")?.focus();
+  const hands =
+    usable && taken ? (
+      <Takeover take={(on) => screenLiveApi.take(machine, on)} />
+    ) : undefined;
   /** What is seen is the last picture, not the screen now: the line is being made again, or the desktop is away. */
   const stale =
     video.size !== null && !(video.live && state?.screen && state.ready);
@@ -118,10 +140,29 @@ export function ScreenPane({
           />
         )}
         <div
-          className={video.size ? undefined : "live-video-pending"}
+          ref={stage}
+          className={video.size ? "live-stage" : "live-video-pending"}
+          style={
+            video.size
+              ? ({
+                  "--live-ratio": video.size.w / video.size.h,
+                } as CSSProperties)
+              : undefined
+          }
           aria-hidden={!video.size}
         >
+          {full.on ? (
+            <div className="live-full-bar">
+              {hands}
+              <IconButton
+                icon={Minimize2}
+                label={t("threads.live.leaveFull")}
+                onClick={full.leave}
+              />
+            </div>
+          ) : null}
           <Shot
+            whole
             size={video.size ?? { w: 0, h: 0 }}
             taken={taken}
             driveLabel={t("threads.live.screenDrive", { machine: shown })}
@@ -166,13 +207,20 @@ export function ScreenPane({
   return (
     <Frame
       title={title ?? t("threads.live.screenTitle", { machine: shown })}
-      tools={switcher}
-      standalone={standalone}
-      foot={
-        usable && taken ? (
-          <Takeover take={(on) => screenLiveApi.take(machine, on)} />
-        ) : undefined
+      tools={
+        <>
+          {switcher}
+          {full.can && video.size && usable ? (
+            <IconButton
+              icon={Fullscreen}
+              label={t("threads.live.full")}
+              onClick={() => void full.enter().then(typeThere)}
+            />
+          ) : null}
+        </>
       }
+      standalone={standalone}
+      foot={hands}
     >
       {body}
     </Frame>

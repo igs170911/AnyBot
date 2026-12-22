@@ -107,6 +107,8 @@ export const threads: Messages["threads"] = {
     reconnecting: "Reconnecting",
     reconnectingWhy: ": {why}",
     screenDrive: "Click here to drive the screen of {machine}",
+    full: "Full screen",
+    leaveFull: "Leave full screen",
     bar: {
       back: "Back",
       forward: "Forward",
