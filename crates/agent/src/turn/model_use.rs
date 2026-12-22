@@ -23,15 +23,19 @@ pub(super) fn thinking_of(s: &str) -> Thinking {
     }
 }
 
-/// Resolve the effective `Thinking` effort for a step: an explicit user choice
-/// (`fast` / `balanced` / `deep`) is always respected; when set to `auto`, the
-/// engine steps effort up dynamically for planning, stuck/pivot recovery, and
-/// multi-step tool chains instead of relying on forceful prompt wording.
+/// Resolve the effective `Thinking` effort for a call: an explicit user choice
+/// (`fast` / `balanced` / `deep`) is always respected; `auto` goes by what the
+/// turn is for, and by `escalating` once it was told to try another way.
+///
+/// It never goes by the step: Claude drops the whole conversation from its prompt
+/// cache when the level changes, and `OpenAI` may, so a level that moved within a
+/// turn (and back at the next one) had everything read again at full price.
+/// A voice turn answers in one call and must start speaking soon: no extra thinking.
 pub(super) fn effective_thinking(
     configured: &str,
     mode: Mode,
     escalating: bool,
-    step: u32,
+    voice: bool,
 ) -> Thinking {
     let explicit = thinking_of(configured);
     if explicit != Thinking::Auto {
@@ -39,10 +43,10 @@ pub(super) fn effective_thinking(
     }
     if mode == Mode::Plan || escalating {
         Thinking::Deep
-    } else if matches!(mode, Mode::Goal | Mode::Check) || step >= 2 {
-        Thinking::Balanced
-    } else {
+    } else if voice {
         Thinking::Auto
+    } else {
+        Thinking::Balanced
     }
 }
 
@@ -100,38 +104,15 @@ mod tests {
     }
 
     #[test]
-    fn effective_thinking_respects_explicit_choice_and_scales_auto_effort() {
-        assert_eq!(
-            effective_thinking("fast", Mode::Plan, true, 5),
-            Thinking::Fast
-        );
-        assert_eq!(
-            effective_thinking("deep", Mode::Plain, false, 1),
-            Thinking::Deep
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Plain, false, 1),
-            Thinking::Auto
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Plain, false, 2),
-            Thinking::Balanced
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Goal, false, 1),
-            Thinking::Balanced
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Check, false, 1),
-            Thinking::Balanced
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Plan, false, 1),
-            Thinking::Deep
-        );
-        assert_eq!(
-            effective_thinking("auto", Mode::Plain, true, 1),
-            Thinking::Deep
-        );
+    fn effective_thinking_respects_explicit_choice_and_goes_by_the_turn_not_the_step() {
+        let level = effective_thinking;
+        assert_eq!(level("fast", Mode::Plan, true, false), Thinking::Fast);
+        assert_eq!(level("deep", Mode::Plain, false, true), Thinking::Deep);
+        for mode in [Mode::Plain, Mode::Goal, Mode::Check] {
+            assert_eq!(level("auto", mode, false, false), Thinking::Balanced);
+        }
+        assert_eq!(level("auto", Mode::Plan, false, false), Thinking::Deep);
+        assert_eq!(level("auto", Mode::Plain, true, false), Thinking::Deep);
+        assert_eq!(level("auto", Mode::Plain, false, true), Thinking::Auto);
     }
 }

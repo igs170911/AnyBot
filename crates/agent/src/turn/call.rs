@@ -194,8 +194,8 @@ impl Turn<'_> {
             thinking: effective_thinking(
                 &m.thinking,
                 self.mode,
-                self.goal.change || self.goal.bail_pivots > 0,
-                self.step,
+                self.goal.bail_pivots > 0,
+                matches!(self.base, super::Base::Bot(_, true)),
             ),
             // No limit here on purpose (#686): the OpenAI-compatible and Claude
             // adapters cap every call themselves (`OUTPUT_CAP`) and the turn

@@ -51,6 +51,29 @@ async fn a_tool_call_runs_and_its_result_goes_back() {
     );
 }
 
+// INV-ctx-7: a level that moves throws the cached conversation away
+#[tokio::test]
+async fn the_thinking_level_is_the_same_at_every_step_and_in_the_next_turn() {
+    let l = lp(
+        "loop-think",
+        vec![Probe::ok("look")],
+        None,
+        |r| match results_in(r) {
+            n if n < 3 => Reply::calls(&[("c", "look", json!({ "n": n }))]),
+            _ => Reply::text("做完了"),
+        },
+    )
+    .await;
+    for (i, said) in ["看一下", "謝謝"].iter().enumerate() {
+        l.say(&format!("m{i}"), said).await;
+        l.wait("turn.ended", i + 1).await;
+        l.idle().await;
+    }
+    let levels: Vec<_> = l.gw.steps().iter().map(|r| r.thinking).collect();
+    assert!(levels.len() >= 5, "{levels:?}");
+    assert!(levels.iter().all(|t| *t == levels[0]), "{levels:?}");
+}
+
 // FR-loop-1
 #[tokio::test]
 async fn the_prompt_has_instructions_then_conversation_with_the_date_then_tools() {
