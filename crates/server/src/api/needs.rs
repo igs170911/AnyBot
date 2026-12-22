@@ -8,9 +8,7 @@ use serde_json::{Value, json};
 
 use crate::error::ApiError;
 use crate::hand::has_screen;
-use crate::needs_here::{
-    Root, Target, as_root, can_ask_password, data_dir, install as run_installer, root_line,
-};
+use crate::needs_here::{Target, can_ask_password, data_dir, install as run_installer};
 use crate::state::AppState;
 
 /// One install at a time.
@@ -99,22 +97,14 @@ async fn install(
         };
         outcome = run_installer(&target).await;
     }
-    let line = outcome
-        .command
-        .as_deref()
-        .and_then(root_line)
-        .map(str::to_owned);
-    if let (Some(line), Some(password)) = (line.as_deref(), password.as_deref()) {
-        match as_root(line, password).await {
-            Root::Done => outcome.command = None,
-            Root::WrongPassword => return Err(ApiError::bad("wrong_computer_password")),
-            Root::Failed(why) => outcome.failed = Some(why),
-        }
+    let sudo = std::path::Path::new("sudo");
+    if !outcome.finish_as_root(sudo, password.as_deref()).await {
+        return Err(ApiError::bad("wrong_computer_password"));
     }
     let after = report(&state).await;
     Ok(Json(json!({
         "ok": outcome.failed.is_none() && after.lacking().is_empty(),
-        "needs_password": outcome.command.is_some() && line.is_some(),
+        "needs_password": outcome.root_line().is_some(),
         "command": outcome.command,
         "failed": outcome.failed,
         "needs": after,
@@ -152,5 +142,22 @@ mod tests {
             r.json["chromium_mb"].is_number(),
             anybot_browser::pin_for(std::env::consts::OS, std::env::consts::ARCH).is_some()
         );
+    }
+
+    // FR-set-33: two pages pressing 「安裝」 do not run two package managers at once
+    #[tokio::test]
+    async fn a_second_install_is_refused_while_one_runs() {
+        let mut c = Client::fresh("needs-busy");
+        c.post("/api/auth/setup", json!({"password": "longenough"}))
+            .await;
+        let _one = super::BUSY.lock().await;
+        for what in ["install", "chromium"] {
+            let url = format!("/api/system/needs/{what}");
+            let r = c.post(&url, json!({})).await;
+            assert_eq!(
+                (r.status, r.json["code"].as_str()),
+                (StatusCode::CONFLICT, Some("needs_busy"))
+            );
+        }
     }
 }

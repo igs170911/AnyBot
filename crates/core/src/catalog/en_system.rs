@@ -3,10 +3,6 @@
 pub(super) static TABLE: &[(&str, &str)] = &[
     ("settings.system.timezone.label", "Time zone"),
     (
-        "settings.system.timezone.help",
-        "The Bot's today, the journal, schedules and backups follow this time zone",
-    ),
-    (
         "err.setting_bad_timezone",
         "No such time zone; pick one from the list",
     ),
@@ -37,20 +33,8 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Write the whole path of the folder (starting with /)",
     ),
     ("settings.backup.auto.label", "Back up every day"),
-    (
-        "settings.backup.auto.help",
-        "Back everything up at the time below",
-    ),
     ("settings.backup.time.label", "Time"),
-    (
-        "settings.backup.time.help",
-        "When to back up each day, 24-hour clock",
-    ),
     ("settings.backup.dir.label", "Folder"),
-    (
-        "settings.backup.dir.help",
-        "Empty keeps them in backups/ of the data folder; an external disk or NAS works too",
-    ),
     (
         "err.backup_time_bad",
         "Write the time like 04:00 (24-hour clock)",
@@ -60,15 +44,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "The backup was not made; the reason is under the last backup",
     ),
     ("settings.update.auto_check.label", "Check every day"),
-    (
-        "settings.update.auto_check.help",
-        "A yellow dot appears by Manage when there is a new version; it installs only when you press Update",
-    ),
     ("settings.update.source.label", "Update source"),
-    (
-        "settings.update.source.help",
-        "The address that publishes latest.json",
-    ),
     (
         "err.update_source_bad",
         "The update source must start with http:// or https://",
@@ -124,22 +100,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Memory embedding source",
     ),
     (
-        "settings.memory.embed.source.help",
-        "Built-in, Ollama on your network, or OpenAI-compatible embeddings; changed on the memory page",
-    ),
-    (
         "settings.memory.embed.provider.label",
         "Service of the embedding model",
     ),
-    (
-        "settings.memory.embed.provider.help",
-        "Uses a service already set up on the Models page (address and key are kept there)",
-    ),
     ("settings.memory.embed.model.label", "Embedding model name"),
-    (
-        "settings.memory.embed.model.help",
-        "For example bge-m3, nomic-embed-text",
-    ),
     (
         "err.embed_model_bad",
         "The model name must be short and have no control characters",

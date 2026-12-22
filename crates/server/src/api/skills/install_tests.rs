@@ -165,7 +165,7 @@ async fn one_skill_md_address_waits_for_the_card() {
     let mut c = login("skills_url", Some(&fake)).await;
     let url = format!("{}/o/r/main/skills/xlsx/SKILL.md", fake.base);
     let r = c
-        .post("/api/skills/pending/url", json!({"source": url}))
+        .post("/api/skills/pending/github", json!({"source": url}))
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
     card_then_install(&mut c, r.json, "xlsx").await;
@@ -189,7 +189,7 @@ async fn a_rate_limit_and_a_strange_source_are_said_in_words() {
     assert_eq!(r.json["code"], "skill_github_limited");
     assert!(r.json["error"].as_str().unwrap().contains("GitHub"));
     let r = c
-        .post("/api/skills/pending/url", json!({"source": "hello"}))
+        .post("/api/skills/pending/github", json!({"source": "hello"}))
         .await;
     assert_eq!(r.json["code"], "skill_source_unknown");
     assert!(library(&mut c).await.is_empty());

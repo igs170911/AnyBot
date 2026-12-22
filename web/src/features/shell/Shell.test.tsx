@@ -62,7 +62,6 @@ const base = () => ({
       ? { value: "dark", source: "x" }
       : { value: 0, source: "x" },
   "PUT /settings/:key": {},
-  "GET /tasks/counts": { waiting: 0, running: 0 },
   "GET /gate/open": { bots: [] },
   "PUT /push/presence": {},
 });

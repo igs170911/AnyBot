@@ -220,7 +220,9 @@ async fn killing_a_job_ends_its_process_group() {
 
 #[test]
 fn a_job_without_a_process_group_is_not_killed() {
+    // group 0 means "my own group": without the guard this very test run is killed here
     let (j, _tx) = job(1, 5);
+    assert_eq!(j.pgid(), 0);
     j.kill();
 }
 

@@ -213,7 +213,6 @@ export const system = {
     title: "檔案空間",
     used: "files/ 用了 {size}（{n} 個檔案）",
     biggest: "最大的檔案",
-    none: "還沒有檔案",
     max: "單一檔案上限（MB）",
     maxHelp: "Bot 交給你的檔案最大多少；資料夾壓成 zip 後算。",
     tempKeep: "暫存截圖保留（小時）",

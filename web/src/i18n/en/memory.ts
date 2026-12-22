@@ -6,7 +6,6 @@ export const memory: Messages["memory"] = {
   edit: "Edit",
   delete: "Delete",
   save: "Save",
-  open: "Open memory",
   editTitle: 'Edit "{title}"',
   why: {
     place: "No. {n}",
@@ -82,7 +81,6 @@ export const memory: Messages["memory"] = {
       bot: "Changed by the Bot",
       curate: "Background tidying",
     },
-    diff: "See changes",
     noChange: "No change",
     source: "Source",
     stale: "(old)",
@@ -142,7 +140,6 @@ export const memory: Messages["memory"] = {
     testOk: "It works: {dim} numbers per vector, about {ms} ms for one",
     testFailed: "Not working: {why}",
     save: "Use this model",
-    saved: "Search by meaning now uses {name}",
     rebuild:
       "After a change the old vectors are made again in the background; until then only words are used",
     using: "In use: {name}",
@@ -179,7 +176,5 @@ export const memory: Messages["memory"] = {
       "Not undone: this note was changed since. To go back, open its versions.",
     edit: "Edit",
     sum: "Noted {n} things",
-    open: "Show",
-    close: "Hide",
   },
 };

@@ -27,7 +27,6 @@ export const threads: Messages["threads"] = {
     button: "Search",
     label: "Search chats",
     placeholder: "Search",
-    clear: "Clear search",
     scope: "Search scope",
     thisBot: "This Bot",
     allBots: "All Bots",
@@ -49,7 +48,6 @@ export const threads: Messages["threads"] = {
     scheduledCount: "Scheduled ({count})",
     archivedCount: "Archived ({count})",
   },
-  cancel: "Cancel",
   status: {
     running: "In progress",
     queued: "Queued",
@@ -72,7 +70,6 @@ export const threads: Messages["threads"] = {
     ok: "OK",
   },
   sw: {
-    bot: "{name} settings",
     button: "{name}, {title}, switch chat",
     label: "Switch chat",
     close: "Close",

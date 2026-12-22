@@ -88,7 +88,6 @@ function routes(over: Record<string, unknown> = {}) {
     "GET /groups": { groups: [] },
     "GET /settings/:key": { value: 0, source: "x" },
     "PUT /settings/:key": {},
-    "GET /tasks/counts": { waiting: 0, running: 0 },
     "GET /gate/open": { bots: [] },
     "PUT /push/presence": {},
     "GET /threads/:id": thread(7, 1, { title: "Plan" }),

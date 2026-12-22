@@ -95,8 +95,7 @@ async fn task_page_is_fast_with_ten_million_events() {
     let (d, t5) = timed("task detail", db.task_detail(mid)).await;
     assert!(!d.unwrap().unwrap().steps.is_empty());
     let (_, t6) = timed("chat page", db.thread_page(5_000, u64::MAX, 50)).await;
-    let (_, t7) = timed("counts", db.task_counts()).await;
-    for t in [t1, t2, t3, t4, t5, t6, t7] {
+    for t in [t1, t2, t3, t4, t5, t6] {
         assert!(t < LIMIT, "{t:?} is over {LIMIT:?}");
     }
 }

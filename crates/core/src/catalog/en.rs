@@ -284,126 +284,46 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "You are a coding assistant. Read the existing code before changing it, keep changes small, and say how to verify them when done.",
     ),
     ("settings.server.port.label", "Port"),
-    (
-        "settings.server.port.help",
-        "The port the server listens on. Restart for a change to take effect.",
-    ),
     ("settings.server.bind.label", "Listen address"),
-    (
-        "settings.server.bind.help",
-        "0.0.0.0 lets devices on your network connect; 127.0.0.1 allows only this computer.",
-    ),
     ("settings.server.https.label", "https"),
-    (
-        "settings.server.https.help",
-        "When on, the same port also serves https; when off, only http.",
-    ),
     ("settings.appearance.theme.label", "Appearance"),
-    (
-        "settings.appearance.theme.help",
-        "Light, dark, or follow the device.",
-    ),
     ("settings.appearance.accent.label", "Accent"),
-    (
-        "settings.appearance.accent.help",
-        "The colour of buttons, selected things and links.",
-    ),
     ("settings.appearance.density.label", "Density"),
-    (
-        "settings.appearance.density.help",
-        "Roomy or compact: compact has less space between things.",
-    ),
     ("settings.appearance.chat.label", "Chat colour"),
-    (
-        "settings.appearance.chat.help",
-        "Your message bubbles: the Bot's colour, or quiet grey.",
-    ),
     ("settings.device.last_bot.label", "Last opened Bot"),
-    (
-        "settings.device.last_bot.help",
-        "The Bot this device opened last; it comes back to it. 0 means none yet.",
-    ),
     (
         "settings.gate.ask_timeout_min.label",
         "Approval wait (minutes)",
     ),
-    (
-        "settings.gate.ask_timeout_min.help",
-        "How long an approval card waits for an answer before it counts as a refusal.",
-    ),
     ("settings.bot.machines.label", "Machines it may use"),
-    (
-        "settings.bot.machines.help",
-        "The machines this Bot may use (the host always); one outside the list is asked about first.",
-    ),
     ("settings.bot.machine_default.label", "Default machine"),
-    (
-        "settings.bot.machine_default.help",
-        "Where each new conversation starts working; it can be switched in the chat.",
-    ),
     ("settings.bot.work_dir.label", "Work folder"),
-    (
-        "settings.bot.work_dir.help",
-        "Where the Bot reads, writes and runs commands; empty means ~/AnyBot/<Bot name>.",
-    ),
     (
         "settings.files.env_strip.label",
         "Environment names removed for commands",
     ),
     (
-        "settings.files.env_strip.help",
-        "Environment variables whose name contains one of these (comma separated) are removed before a command runs.",
-    ),
-    (
         "settings.browser.open_wait_s.label",
         "Seconds to wait for a page",
     ),
-    (
-        "settings.browser.open_wait_s.help",
-        "After a Bot opens an address it waits this long for the page to load, then reports how things stand.",
-    ),
     ("settings.browser.max_tabs.label", "Tabs per run"),
-    (
-        "settings.browser.max_tabs.help",
-        "The most tabs a Bot keeps open in one run; the one unused longest is closed first.",
-    ),
     (
         "settings.screen.mask_sensitive.label",
         "Cover card numbers and codes",
-    ),
-    (
-        "settings.screen.mask_sensitive.help",
-        "When a Bot looks at the screen, card numbers and one-time codes are blacked out of the picture and the element list before the model gets them.",
     ),
     (
         "settings.browser.close_when_done.label",
         "Close the browser when done",
     ),
     (
-        "settings.browser.close_when_done.help",
-        "When a run ends and nothing else uses the browser, quit it (logins are kept).",
-    ),
-    (
         "settings.browser.confirm_s.label",
         "Seconds to confirm a post",
-    ),
-    (
-        "settings.browser.confirm_s.help",
-        "After a Bot sends something it re-reads the page for this long to see that it went out.",
     ),
     (
         "settings.browser.post_keep_days.label",
         "Days to keep the post log",
     ),
-    (
-        "settings.browser.post_keep_days.help",
-        "A profile answers the same article only once within this many days.",
-    ),
     ("settings.browser.source.label", "When there is no browser"),
-    (
-        "settings.browser.source.help",
-        "When this computer has no Chrome-style browser: ask asks once, download fetches Chromium.",
-    ),
     (
         "err.bad_browser_profile",
         "A profile name must be 1 to 60 characters",
@@ -412,85 +332,29 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.files.office_command.label",
         "Program that turns Office files into PDF",
     ),
-    (
-        "settings.files.office_command.help",
-        "Empty looks for LibreOffice in the usual places; off never converts and only lists the text.",
-    ),
     ("settings.files.max_mb.label", "Largest file (MB)"),
-    (
-        "settings.files.max_mb.help",
-        "The biggest file a Bot may hand over with send_file; a folder counts as its zip.",
-    ),
     (
         "settings.files.temp_keep_hours.label",
         "Keep temporary screenshots (hours)",
     ),
-    (
-        "settings.files.temp_keep_hours.help",
-        "How long intermediate screen or browser screenshots stay; 0 removes them as soon as the turn ends. Screenshots shown to you or sent with send_file are kept.",
-    ),
     ("settings.appearance.language.label", "Interface language"),
-    (
-        "settings.appearance.language.help",
-        "The language of the text on screen. The language a Bot answers in belongs in the Bot's instructions.",
-    ),
     ("settings.bot.max_steps.label", "Max steps per run"),
-    (
-        "settings.bot.max_steps.help",
-        "The most steps a Bot takes in one go before it stops.",
-    ),
     ("settings.bot.tools.files.label", "Files"),
-    (
-        "settings.bot.tools.files.help",
-        "Let the Bot read and write files on this computer.",
-    ),
     ("settings.bot.tools.browser.label", "Browser"),
-    (
-        "settings.bot.tools.browser.help",
-        "Let the Bot open web pages and look things up.",
-    ),
     ("settings.bot.tools.screen.label", "Screen"),
-    (
-        "settings.bot.tools.screen.help",
-        "Let the Bot see the screen and use the mouse and keyboard.",
-    ),
     ("settings.bot.tools.manage.label", "Manage AnyBot"),
-    (
-        "settings.bot.tools.manage.help",
-        "Let the Bot change AnyBot's settings, Bots and rules. Anything that widens permissions still asks you first.",
-    ),
     ("settings.bot.permission_mode.label", "Permissions"),
-    (
-        "settings.bot.permission_mode.help",
-        "Ask for everything, follow the rules, or allow everything.",
-    ),
     ("settings.bot.skills.mode.label", "Skills"),
-    (
-        "settings.bot.skills.mode.help",
-        "Know every skill, or only the ticked ones.",
-    ),
     (
         "settings.bot.browser.post_check.label",
         "Check before posting",
-    ),
-    (
-        "settings.bot.browser.post_check.help",
-        "A model reads the words before they are sent; they stay back if it says no.",
     ),
     (
         "settings.bot.browser.post_rules.label",
         "Rules for the check",
     ),
     (
-        "settings.bot.browser.post_rules.help",
-        "The rules a post must follow, such as tone or what not to mention.",
-    ),
-    (
         "settings.bot.memory.curate.label",
         "Tidy memory in the background",
-    ),
-    (
-        "settings.bot.memory.curate.help",
-        "After a conversation goes quiet, write what is worth keeping into memory; off keeps only what you say outright.",
     ),
 ];

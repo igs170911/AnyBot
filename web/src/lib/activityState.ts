@@ -172,8 +172,3 @@ export function whenText(ms: number, now: number): string {
   const same = new Date(now).toDateString() === d.toDateString();
   return same ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
-
-/** The sidebar number: tasks waiting for you plus tasks running. */
-export function badgeCount(c: { waiting: number; running: number }): number {
-  return c.waiting + c.running;
-}

@@ -218,11 +218,18 @@ fn five_hundred_rules_are_judged_fast() {
         &serde_json::json!({"path": "/data/7/x/secret"}),
         &at(),
     );
-    let began = std::time::Instant::now();
-    for _ in 0..100 {
-        judge(&rules, &e.actions[0], "host", &base());
-    }
-    assert!(began.elapsed() < std::time::Duration::from_millis(100));
+    // the best of a few tries: a computer busy with something else slows some of them, not all
+    let best = (0..10)
+        .map(|_| {
+            let began = std::time::Instant::now();
+            for _ in 0..100 {
+                judge(&rules, &e.actions[0], "host", &base());
+            }
+            began.elapsed()
+        })
+        .min()
+        .unwrap();
+    assert!(best < std::time::Duration::from_millis(100), "{best:?}");
 }
 
 #[test]

@@ -21,7 +21,9 @@ async function fakePush() {
   const server = createServer((req, res) => {
     req.resume();
     req.on("end", () => {
-      hits.push({ path: req.url ?? "", headers: req.headers });
+      // other programs on this machine may knock on a new port: only a push counts
+      if (req.method === "POST")
+        hits.push({ path: req.url ?? "", headers: req.headers });
       res.statusCode = 201;
       res.end();
     });

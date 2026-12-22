@@ -112,20 +112,8 @@
   background: var(--paper);
 }
 
-.actions.spread .grow {
-  flex: 1;
-}
-
 .mono {
   font-family: var(--mono);
-}
-
-.actions.spread {
-  flex-wrap: nowrap;
-}
-
-.actions.spread .btn {
-  white-space: nowrap;
 }
 
 .member-list {

@@ -25,7 +25,6 @@ export const threads = {
     button: "搜尋",
     label: "搜尋對話",
     placeholder: "搜尋",
-    clear: "清除搜尋",
     scope: "搜尋範圍",
     thisBot: "這個 Bot",
     allBots: "全部 Bot",
@@ -47,7 +46,6 @@ export const threads = {
     scheduledCount: "排程的對話（{count}）",
     archivedCount: "已封存（{count}）",
   },
-  cancel: "取消",
   status: {
     running: "進行中",
     queued: "排隊中",
@@ -70,7 +68,6 @@ export const threads = {
     ok: "好",
   },
   sw: {
-    bot: "{name} 設定",
     button: "{name}，{title}，切換對話",
     label: "切換對話",
     close: "關閉",

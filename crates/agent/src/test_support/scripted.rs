@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anybot_provider::{DoneReason, ErrorKind, Event, Part, ProviderError, Request, Role};
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 
 use crate::Gateway;
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
@@ -20,6 +20,8 @@ pub struct Reply {
     pub events: Vec<Event>,
     /// Wait this long before the first event.
     pub delay: Duration,
+    /// Wait for this before the first event (the test says when the model goes on).
+    pub hold: Option<Arc<Notify>>,
     /// Send the events, then never end.
     pub hang: bool,
     /// What an external agent asks of the loop before the events are sent.
@@ -105,6 +107,13 @@ impl Reply {
     #[must_use]
     pub fn asking(mut self, host: Vec<Ask>) -> Self {
         self.host = host;
+        self
+    }
+
+    /// Answer only once the test says so (`notify_one`).
+    #[must_use]
+    pub fn held(mut self, go: &Arc<Notify>) -> Self {
+        self.hold = Some(go.clone());
         self
     }
 
@@ -228,6 +237,9 @@ impl Gateway for Scripted {
             let (tx, rx) = mpsc::channel(16);
             tokio::spawn(async move {
                 tokio::time::sleep(reply.delay).await;
+                if let Some(go) = reply.hold {
+                    go.notified().await;
+                }
                 if let Some(link) = host {
                     for ask in reply.host {
                         let said = ask_host(&link, ask).await;
@@ -270,11 +282,12 @@ pub struct Probe {
 }
 
 impl Probe {
-    pub fn new(
+    /// A tool that answers at once with `answer`; the makers below change one thing of it.
+    fn plain(
         name: &'static str,
         answer: impl Fn(&Value) -> ToolOutput + Send + Sync + 'static,
-    ) -> Arc<Self> {
-        Arc::new(Self {
+    ) -> Self {
+        Self {
             name,
             category: None,
             runs: Arc::default(),
@@ -286,7 +299,14 @@ impl Probe {
             schema: json!({ "type": "object" }),
             kind: None,
             waits_for: None,
-        })
+        }
+    }
+
+    pub fn new(
+        name: &'static str,
+        answer: impl Fn(&Value) -> ToolOutput + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        Arc::new(Self::plain(name, answer))
     }
 
     /// A tool that declares `schema` for its arguments and answers with `answer`.
@@ -296,17 +316,8 @@ impl Probe {
         answer: impl Fn(&Value) -> ToolOutput + Send + Sync + 'static,
     ) -> Arc<Self> {
         Arc::new(Self {
-            name,
-            category: None,
-            runs: Arc::default(),
-            args_seen: Arc::default(),
-            answer: Box::new(answer),
-            takes: Duration::ZERO,
-            dropped: Arc::default(),
-            one: false,
             schema,
-            kind: None,
-            waits_for: None,
+            ..Self::plain(name, answer)
         })
     }
 
@@ -325,33 +336,23 @@ impl Probe {
 
     pub fn slow(name: &'static str, takes: Duration) -> Arc<Self> {
         Arc::new(Self {
-            name,
-            category: None,
-            runs: Arc::default(),
-            args_seen: Arc::default(),
-            answer: Box::new(|_| ToolOutput::ok("慢慢做完了")),
             takes,
-            dropped: Arc::default(),
-            one: false,
-            schema: json!({ "type": "object" }),
-            kind: None,
-            waits_for: None,
+            ..Self::plain(name, |_| ToolOutput::ok("慢慢做完了"))
         })
     }
 
     pub fn in_category(name: &'static str, cat: &'static str) -> Arc<Self> {
         Arc::new(Self {
-            name,
             category: Some(cat),
-            runs: Arc::default(),
-            args_seen: Arc::default(),
-            answer: Box::new(|_| ToolOutput::ok("結果")),
-            takes: Duration::ZERO,
-            dropped: Arc::default(),
-            one: false,
-            schema: json!({ "type": "object" }),
-            kind: None,
-            waits_for: None,
+            ..Self::plain(name, |_| ToolOutput::ok("結果"))
+        })
+    }
+
+    /// A tool whose runs end only after `other` has been called: no wall-clock race.
+    pub fn after(name: &'static str, other: &Arc<Self>) -> Arc<Self> {
+        Arc::new(Self {
+            waits_for: Some(other.clone()),
+            ..Self::plain(name, |_| ToolOutput::ok("慢慢做完了"))
         })
     }
 

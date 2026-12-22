@@ -43,6 +43,27 @@ pub(crate) struct Outcome {
     pub failed: Option<String>,
 }
 
+impl Outcome {
+    /// The command for the system packages, when it is one that `sudo` can be given.
+    pub fn root_line(&self) -> Option<&str> {
+        self.command.as_deref().and_then(root_line)
+    }
+
+    /// Do what the installer had no rights for with `sudo` (the program at `sudo`) and the person's password.
+    /// `false` when it is the wrong password; nothing is tried without a password or a command.
+    pub async fn finish_as_root(&mut self, sudo: &Path, password: Option<&str>) -> bool {
+        let (Some(line), Some(password)) = (self.root_line(), password) else {
+            return true;
+        };
+        match as_root(sudo, line, password).await {
+            Root::Done => self.command = None,
+            Root::WrongPassword => return false,
+            Root::Failed(why) => self.failed = Some(why),
+        }
+        true
+    }
+}
+
 /// Where to install: the probe's root and home, AnyBot's data folder (the
 /// install log), and whether a password may be asked for on this desktop.
 pub(crate) struct Target<'a> {
@@ -125,13 +146,13 @@ pub(crate) async fn install(t: &Target<'_>) -> Outcome {
 
 /// What the installer prints for the system packages it could not install itself (`need: sudo sh -c '…'`):
 /// the command line inside.
-pub(crate) fn root_line(command: &str) -> Option<&str> {
+fn root_line(command: &str) -> Option<&str> {
     command.strip_prefix("sudo sh -c '")?.strip_suffix('\'')
 }
 
 /// How installing the system packages with the person's password went.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Root {
+enum Root {
     Done,
     WrongPassword,
     Failed(String),
@@ -139,8 +160,8 @@ pub(crate) enum Root {
 
 /// Run `line` as the administrator with `sudo`, the password given on its input (never on a command line, in a
 /// file or in the log); `-k` so an earlier sudo of this program is never reused.
-pub(crate) async fn as_root(line: &str, password: &str) -> Root {
-    let child = tokio::process::Command::new("sudo")
+async fn as_root(sudo: &Path, line: &str, password: &str) -> Root {
+    let child = tokio::process::Command::new(sudo)
         .args(["-S", "-k", "-p", "", "--", "/bin/sh", "-c", line])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

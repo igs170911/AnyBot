@@ -17,6 +17,7 @@ pub(crate) mod tests;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use anybot_store::{Db, FlowRun};
 use serde_json::json;
@@ -200,8 +201,13 @@ impl Flows {
     /// one in line of its workflow.
     async fn ended(&self, run: i64, flow: i64) {
         crate::timer::run_ended(self, run).await;
-        self.live().remove(&run);
         let _g = self.inner.gate.lock().await;
+        let live = self.live().remove(&run);
+        if let Some(l) = live
+            && matches!(self.heard_late(run, &l).await, Ok(true))
+        {
+            return;
+        }
         let Ok(runs) = self.runs_of(flow).await else {
             return;
         };
@@ -211,6 +217,25 @@ impl Flows {
         if let Some(next) = runs.iter().find(|r| r.state == "queued") {
             let _ = self.start_queued(next).await;
         }
+    }
+
+    /// A go-on or a stop said after the driver last listened: do it now. True when the run goes on.
+    async fn heard_late(&self, run: i64, live: &Live) -> Result<bool, Error> {
+        // a poke nobody waited for is kept, and ready at once
+        let poked = tokio::time::timeout(Duration::ZERO, live.poke.notified()).await;
+        let Some(r) = self.db().flow_run(run).await? else {
+            return Ok(false);
+        };
+        if poked.is_err() || r.state != "waiting" {
+            return Ok(false);
+        }
+        if *live.stop.borrow() {
+            self.stop_idle(&r).await?;
+            return Ok(false);
+        }
+        run_state(self.db(), run, r.flow_id, "running", None).await?;
+        self.spawn(run);
+        Ok(true)
     }
 
     async fn start_queued(&self, r: &FlowRun) -> Result<(), Error> {
@@ -247,16 +272,22 @@ impl Flows {
             l.poke.notify_one();
             return Ok(());
         }
-        for (node, s) in record::seen(self.db(), run).await? {
+        self.stop_idle(&r).await
+    }
+
+    /// Stop a run nothing drives: it waits for the person, or a restart cut it off.
+    async fn stop_idle(&self, r: &FlowRun) -> Result<(), Error> {
+        for (node, s) in record::seen(self.db(), r.id).await? {
             if !matches!(s.state.as_str(), "running" | "waiting" | "interrupted") {
                 continue;
             }
             if let Some(t) = s.thread_id {
                 self.inner.hands.stop_bot(t);
             }
-            step_event(self.db(), run, node, "stopped", json!({})).await?;
+            step_event(self.db(), r.id, node, "stopped", json!({})).await?;
         }
-        Ok(run_state(self.db(), run, r.flow_id, "stopped", Some(&why)).await?)
+        let why = coded("flow_stopped", &json!({}));
+        Ok(run_state(self.db(), r.id, r.flow_id, "stopped", Some(&why)).await?)
     }
 
     /// The person said go on at a card waiting for them (FR-wf-8); `node`

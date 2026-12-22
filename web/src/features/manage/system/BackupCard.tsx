@@ -6,7 +6,6 @@ import { useSettingSync } from "../../../lib/settingSync";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
 import { FieldRow } from "../../../ui/FieldRow";
-import { ImportDialog } from "../../../ui/ImportDialog";
 import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import { TextField } from "../../../ui/TextField";
@@ -59,7 +58,6 @@ export function BackupCard() {
   const [dir, setDir] = useState("");
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [importing, setImporting] = useState(false);
 
   const load = useCallback(() => {
     api
@@ -122,9 +120,6 @@ export function BackupCard() {
             <Button onClick={() => setRestoring(true)}>
               {t("backup.restore")}
             </Button>
-            <Button onClick={() => setImporting(true)}>
-              {t("oldImport.open")}
-            </Button>
           </div>
         </FieldRow>
         <Disclosure title={t("backup.more")}>
@@ -164,7 +159,6 @@ export function BackupCard() {
       {restoring && data ? (
         <RestoreDialog items={data.items} onClose={() => setRestoring(false)} />
       ) : null}
-      {importing ? <ImportDialog onClose={() => setImporting(false)} /> : null}
     </div>
   );
 }

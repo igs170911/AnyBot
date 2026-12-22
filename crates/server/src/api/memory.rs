@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_core::note_export::{ExportableNote, check_expected_revision, to_portable_markdown};
+use anybot_core::note_revision::check_expected_revision;
 use anybot_memory::always::{Always, BUDGET, left_out};
 use anybot_memory::notes::{self, NoteWrite};
 use anybot_memory::search::{self, Ask};
@@ -34,7 +34,6 @@ pub fn routes() -> Router<AppState> {
         .route("/memory/merge", post(merge))
         .route("/memory/keep", post(keep))
         .route("/memory/{id}", get(one).put(change))
-        .route("/memory/{id}/export", get(export_markdown))
         .route("/memory/{id}/delete", post(delete))
         .route("/memory/{id}/restore", post(restore))
 }
@@ -377,49 +376,4 @@ async fn keep(
 struct Merge2 {
     a: i64,
     b: i64,
-}
-
-async fn export_markdown(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
-    let db = state.db();
-    let note = db
-        .memory_note(id)
-        .await?
-        .ok_or_else(|| ApiError::missing("not_found_note"))?;
-    let versions = db.memory_versions(id).await?;
-    let revision = u64::try_from(versions.len().max(1)).unwrap_or(1);
-    let links = db.memory_links(id).await?;
-    let related = links.into_iter().map(|l| l.title).collect();
-    let md = to_portable_markdown(&ExportableNote {
-        id: format!("note-{id}"),
-        title: note.title,
-        kind: note.kind,
-        status: if note.deleted_ms.is_some() {
-            "deleted".into()
-        } else {
-            "active".into()
-        },
-        created_at: note.created_ms.to_string(),
-        revision,
-        tags: Vec::new(),
-        // Edits can replace every chunk. Versions retain the original event.
-        source_refs: versions
-            .iter()
-            .filter_map(|v| v.message_seq)
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .map(|seq| format!("event:{seq}"))
-            .collect(),
-        summary: note.body,
-        evidence: Vec::new(),
-        related,
-        open_questions: Vec::new(),
-    });
-    Ok(Json(json!({
-        "id": id,
-        "revision": revision,
-        "markdown": md,
-    })))
 }

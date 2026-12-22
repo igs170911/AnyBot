@@ -16,6 +16,7 @@
 //! * Every Bot also has the built-in tools: `now`, `wait`, `work_notes` and
 //!   `ask_user`, whose answers come in through [`Toolbox::questions`].
 
+mod address;
 mod args;
 mod ask;
 mod browser_page;
@@ -43,11 +44,13 @@ mod tool;
 mod toolbox;
 pub mod watchdog;
 mod words;
+mod wraps;
 mod zone;
 
 #[cfg(test)]
 mod tests;
 
+pub use address::internal_ip;
 pub use anybot_core::tool_error::ToolErrorKind;
 pub use args::coerce as coerce_args;
 pub use ask::{ASK_WAIT, Questions};
@@ -71,4 +74,5 @@ pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use source::{MCP_PREFIX, MCP_READ_ONLY, ToolSource, gate_category};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip, clipped};
 pub use toolbox::Toolbox;
+pub use wraps::Wraps;
 pub use zone::{TIMEZONE, host_zone, zone};

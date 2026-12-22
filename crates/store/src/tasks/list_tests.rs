@@ -164,19 +164,6 @@ async fn searching_finds_text_in_the_tasks_own_events_only() {
     );
 }
 
-// FR-act-12
-#[tokio::test]
-async fn counts_tell_waiting_from_running_and_ignore_finished_tasks() {
-    let db = Db::open(&temp_dir("tlist2-counts")).unwrap();
-    assert_eq!(db.task_counts().await.unwrap(), (0, 0));
-    start(&db, 1, 10, "run").await;
-    start(&db, 1, 11, "wait").await;
-    ev(&db, 1, 11, "loop.paused", json!({})).await;
-    start(&db, 1, 12, "over").await;
-    end(&db, 1, 12, "stopped").await;
-    assert_eq!(db.task_counts().await.unwrap(), (1, 1));
-}
-
 #[tokio::test]
 async fn one_task_by_id_has_its_price_status_and_model() {
     let db = Db::open(&temp_dir("tlist2-get")).unwrap();

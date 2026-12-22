@@ -179,7 +179,10 @@ async fn records_without_words_are_not_searched_and_0082_clears_the_old_entries(
     .await;
     ev(&db, "model.call", json!({ "error_message": "wmodel" })).await;
     ev(&db, "tool.started", json!({ "id": "wstart" })).await;
-    ev(&db, "presentation.decided", json!({ "reason": "wpres" })).await;
+    // a kind this version no longer writes; old databases still hold it
+    let mut old = NewEvent::new("presentation.decided", "bot", r#"{"reason":"wpres"}"#);
+    old.thread_id = Some(10);
+    db.append_retired(old).await.unwrap();
     for w in ["wuser", "wanswer", "wargs", "wresult"] {
         assert_eq!(found(&db, w).await.len(), 1, "{w} is found");
     }

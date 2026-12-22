@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 function setup() {
-  fakeApi({ "GET /tasks/counts": { waiting: 0, running: 0 } });
+  fakeApi({});
   const many = Array.from({ length: 12 }, (_, i) =>
     bot(i + 2, { name: `Bot${i + 2}`, group_id: i % 2 ? 1 : null }),
   );

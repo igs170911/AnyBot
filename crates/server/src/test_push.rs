@@ -2,14 +2,16 @@
 
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use anybot_store::PushSub;
+use anybot_store::{NewEvent, PushSub};
 use aws_lc_rs::agreement::{ECDH_P256, PrivateKey};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 
+use crate::AppState;
 use crate::push::unb64;
 
 /// One request the fake service got.
@@ -63,6 +65,43 @@ impl FakePush {
 
     pub fn count(&self) -> usize {
         self.hits.lock().unwrap().len()
+    }
+
+    /// Wait (up to 20 seconds) for `n` requests; the topic of each request there is, in order.
+    pub async fn topics(&self, n: usize) -> Vec<String> {
+        for _ in 0..2000 {
+            if self.count() >= n {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let hits = self.hits.lock().unwrap();
+        let topic = |h: &Hit| h.headers["topic"].to_str().unwrap().to_owned();
+        hits.iter().map(topic).collect()
+    }
+
+    /// Start watching the events of `state` for notices, and return once it does: from then on
+    /// each new event is heard, in order. The device must want approval cards.
+    pub async fn watch(&self, state: &AppState) {
+        tokio::spawn(crate::push::run(state.clone()));
+        for n in 1000..1100 {
+            let mut e = NewEvent::new("gate.asked", "gate", r#"{"shown":"x"}"#.to_owned());
+            (e.bot_id, e.thread_id, e.turn_id) = (Some(n), Some(1), Some(1));
+            state.db().append(e).await.unwrap();
+            for _ in 0..50 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                let mut hits = self.hits.lock().unwrap();
+                // the newest one was heard, so none of the earlier ones is still on its way
+                if hits
+                    .last()
+                    .is_some_and(|h| h.headers["topic"] == format!("bot-{n}"))
+                {
+                    hits.clear();
+                    return;
+                }
+            }
+        }
+        panic!("the events are not watched");
     }
 
     pub fn last(&self) -> Hit {

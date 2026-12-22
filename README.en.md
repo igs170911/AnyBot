@@ -169,7 +169,6 @@ crates/
   machine/   many machines: host and hands, pairing, heartbeat, remote runner, use_machine
   mcp/       external MCP servers: Bots use MCP tools the user connected (stdio or HTTP)
   flows/     workflows: cards and links, run engine (branches run together, merge, resume after a break)
-  legacy/    old data import: reads the old folder only, makes a preview
   update/    updates: signed release list, download check, replacing the executable (host and hands)
   embed/     built-in embedding model for memory: downloaded on first use, runs locally (tract)
   memory/    memory: notes, full-text search, recall / remember / update_note / forget

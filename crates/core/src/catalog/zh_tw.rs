@@ -173,180 +173,47 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "你是開發助手。先讀懂現有程式再動手，改動越小越好，改完說明如何驗證。",
     ),
     ("settings.server.port.label", "連接埠"),
-    (
-        "settings.server.port.help",
-        "伺服器監聽的連接埠，改了要重新啟動才生效。",
-    ),
     ("settings.server.bind.label", "監聽位址"),
-    (
-        "settings.server.bind.help",
-        "0.0.0.0 讓區網內的裝置連得到；127.0.0.1 只有這台電腦。",
-    ),
     ("settings.server.https.label", "https"),
-    (
-        "settings.server.https.help",
-        "開啟後同一個連接埠也能用 https；沒開時只能用 http。",
-    ),
     ("settings.appearance.theme.label", "外觀"),
-    ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
     ("settings.appearance.accent.label", "強調色"),
-    (
-        "settings.appearance.accent.help",
-        "按鈕、選到的東西和連結用的顏色。",
-    ),
     ("settings.appearance.density.label", "密度"),
-    (
-        "settings.appearance.density.help",
-        "寬鬆或緊湊：緊湊時間距小一點。",
-    ),
     ("settings.appearance.chat.label", "聊天的顏色"),
-    (
-        "settings.appearance.chat.help",
-        "你的訊息泡泡：跟著 Bot 的顏色，或安靜的淡灰。",
-    ),
     ("settings.device.last_bot.label", "上次打開的 Bot"),
-    (
-        "settings.device.last_bot.help",
-        "這台裝置上次打開的 Bot，下次直接回到它；0 是還沒有。",
-    ),
     (
         "settings.gate.ask_timeout_min.label",
         "等核准的時間（分鐘）",
     ),
-    (
-        "settings.gate.ask_timeout_min.help",
-        "核准卡等多久沒人回，就當作拒絕。",
-    ),
     ("settings.bot.machines.label", "可以用的機器"),
-    (
-        "settings.bot.machines.help",
-        "這個 Bot 可以用的機器（主機一定可以）；用到清單外的機器會先問你。",
-    ),
     ("settings.bot.machine_default.label", "預設機器"),
-    (
-        "settings.bot.machine_default.help",
-        "每段新對話一開始在哪一台機器上做事；對話裡可以隨時切換。",
-    ),
     ("settings.bot.work_dir.label", "工作資料夾"),
-    (
-        "settings.bot.work_dir.help",
-        "Bot 讀檔、寫檔、跑指令的地方；空白就是 ~/AnyBot/<Bot 名稱>。",
-    ),
     ("settings.files.env_strip.label", "指令拿掉的環境變數"),
-    (
-        "settings.files.env_strip.help",
-        "名稱含有這些字（逗號分開）的環境變數，跑指令前會先拿掉。",
-    ),
     ("settings.browser.open_wait_s.label", "開網頁最多等幾秒"),
-    (
-        "settings.browser.open_wait_s.help",
-        "Bot 打開一個網址後，最多等這麼久讓頁面載入；時間到就先回報現在的狀態。",
-    ),
     ("settings.browser.max_tabs.label", "每一輪最多開幾個分頁"),
-    (
-        "settings.browser.max_tabs.help",
-        "Bot 一輪裡同時開著的分頁上限；多的會關掉最久沒用的那個。",
-    ),
     ("settings.screen.mask_sensitive.label", "遮住卡號和驗證碼"),
-    (
-        "settings.screen.mask_sensitive.help",
-        "Bot 看螢幕時，截圖和元件清單裡的卡號、驗證碼先塗黑，再交給模型。",
-    ),
     ("settings.browser.close_when_done.label", "做完就關瀏覽器"),
-    (
-        "settings.browser.close_when_done.help",
-        "一輪結束、沒有別的工作在用瀏覽器時，就關掉整個瀏覽器（登入資料會留著）。",
-    ),
     ("settings.browser.confirm_s.label", "送出後確認幾秒"),
-    (
-        "settings.browser.confirm_s.help",
-        "Bot 送出東西後，會重讀頁面這麼久，確認它真的送出去了。",
-    ),
     ("settings.browser.post_keep_days.label", "發文紀錄保留幾天"),
-    (
-        "settings.browser.post_keep_days.help",
-        "同一個設定檔對同一篇文章，這麼多天內只能回一次。",
-    ),
     ("settings.browser.source.label", "沒有瀏覽器時怎麼辦"),
-    (
-        "settings.browser.source.help",
-        "這台沒有 Chrome 類的瀏覽器時：ask 是問一次，download 是下載 Chromium。",
-    ),
     ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
     (
         "settings.files.office_command.label",
         "Office 轉 PDF 的程式",
     ),
-    (
-        "settings.files.office_command.help",
-        "空白就在常見的位置找 LibreOffice；填 off 就不轉檔，只列出文字。",
-    ),
     ("settings.files.max_mb.label", "單一檔案上限（MB）"),
-    (
-        "settings.files.max_mb.help",
-        "Bot 用 send_file 交給你的檔案最大多少；資料夾壓成 zip 後算。",
-    ),
     (
         "settings.files.temp_keep_hours.label",
         "暫存截圖保留（小時）",
     ),
-    (
-        "settings.files.temp_keep_hours.help",
-        "Bot 操作畫面或瀏覽器拍的中間截圖留多久；填 0 表示這一輪結束立刻清掉，設成給你看或 send_file 寄出的正式圖不受影響。",
-    ),
     ("settings.appearance.language.label", "介面語言"),
-    (
-        "settings.appearance.language.help",
-        "畫面上的字用哪一種語言。Bot 要用什麼語言回答，寫在 Bot 的指示裡。",
-    ),
     ("settings.bot.max_steps.label", "單次最多步數"),
-    (
-        "settings.bot.max_steps.help",
-        "Bot 一次工作最多做幾步，超過就停下來。",
-    ),
     ("settings.bot.tools.files.label", "檔案"),
-    (
-        "settings.bot.tools.files.help",
-        "允許 Bot 讀寫電腦上的檔案。",
-    ),
     ("settings.bot.tools.browser.label", "瀏覽器"),
-    (
-        "settings.bot.tools.browser.help",
-        "允許 Bot 開網頁、查資料。",
-    ),
     ("settings.bot.tools.screen.label", "螢幕"),
-    (
-        "settings.bot.tools.screen.help",
-        "允許 Bot 看螢幕、操作滑鼠鍵盤。",
-    ),
     ("settings.bot.tools.manage.label", "管理 AnyBot"),
-    (
-        "settings.bot.tools.manage.help",
-        "讓這個 Bot 改 AnyBot 的設定、Bot、規則；放寬權限的改動仍要你按同意。",
-    ),
     ("settings.bot.permission_mode.label", "權限"),
-    (
-        "settings.bot.permission_mode.help",
-        "全部都問、照規則、或全部允許。",
-    ),
     ("settings.bot.skills.mode.label", "會的技能"),
-    (
-        "settings.bot.skills.mode.help",
-        "全部技能都會，或只會勾選的。",
-    ),
     ("settings.bot.browser.post_check.label", "發布前檢查"),
-    (
-        "settings.bot.browser.post_check.help",
-        "送出文字前，先讓模型讀一遍；沒通過就不送。",
-    ),
     ("settings.bot.browser.post_rules.label", "檢查規則"),
-    (
-        "settings.bot.browser.post_rules.help",
-        "寫下發文要守的規則，例如語氣、不能提的事。",
-    ),
     ("settings.bot.memory.curate.label", "背景整理記憶"),
-    (
-        "settings.bot.memory.curate.help",
-        "對話停下來之後，自動把值得記的事寫進記憶；關掉就只記你明講的。",
-    ),
 ];

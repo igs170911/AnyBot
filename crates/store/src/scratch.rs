@@ -61,6 +61,25 @@ pub fn path(group: &str, name: &str) -> PathBuf {
     p
 }
 
+/// Time goes by for what `db` keeps for a while only: attachments, temporary
+/// files, events, and deleted Bots and skills are all `ms` older.
+pub async fn older(db: &crate::Db, ms: i64) -> crate::Result<()> {
+    db.write(move |c| {
+        for (table, column) in [
+            ("attachments", "created_ms"),
+            ("files", "created_ms"),
+            ("events", "at_ms"),
+            ("bots", "deleted_ms"),
+            ("skills", "deleted_ms"),
+        ] {
+            let sql = format!("UPDATE {table} SET {column} = {column} - ?1");
+            c.execute(&sql, [ms])?;
+        }
+        Ok(())
+    })
+    .await
+}
+
 /// Like [`path`], and the folder is created.
 pub fn dir(group: &str, name: &str) -> PathBuf {
     let p = path(group, name);

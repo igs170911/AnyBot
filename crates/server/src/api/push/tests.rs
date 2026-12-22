@@ -182,8 +182,15 @@ async fn watching_the_thread_skips_and_kinds_are_respected() {
     assert_eq!(fake.count(), before + 1);
 }
 
+/// One event of `bot`'s conversation, as the loop writes it.
+async fn happens(state: &AppState, bot: i64, kind: &str, body: serde_json::Value) {
+    let mut e = NewEvent::new(kind, "bot", body.to_string());
+    (e.bot_id, e.thread_id, e.turn_id) = (Some(bot), Some(2), Some(1));
+    state.db().append(e).await.unwrap();
+}
+
 #[tokio::test]
-async fn a_finished_turn_notifies_with_the_first_line() {
+async fn a_finished_turn_notifies_and_a_stopped_one_does_not() {
     let (mut c, state, _) = login("push-turn").await;
     let fake = FakePush::start().await;
     put(
@@ -192,36 +199,15 @@ async fn a_finished_turn_notifies_with_the_first_line() {
         subscribe_json(&format!("{}/t", fake.base)),
     )
     .await;
-    tokio::spawn(crate::push::run(state.clone()));
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    let ev = |kind: &str, body: serde_json::Value| {
-        let mut e = NewEvent::new(kind, "bot", body.to_string());
-        (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(1));
-        e
-    };
-    let db = state.db();
-    db.append(ev(
-        "text.done",
-        json!({"text": "## 三家方案\n細節", "interrupted": false}),
-    ))
-    .await
-    .unwrap();
-    db.append(ev("turn.ended", json!({"reason": "done"})))
-        .await
-        .unwrap();
-    for _ in 0..50 {
-        if fake.count() > 0 {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    assert_eq!(fake.count(), 1);
-    // A stopped turn does not notify.
-    db.append(ev("turn.ended", json!({"reason": "stopped"})))
-        .await
-        .unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert_eq!(fake.count(), 1);
+    fake.watch(&state).await;
+    let said = json!({"text": "## 三家方案\n細節", "interrupted": false});
+    happens(&state, 1, "text.done", said.clone()).await;
+    happens(&state, 1, "turn.ended", json!({"reason": "done"})).await;
+    happens(&state, 2, "text.done", said).await;
+    happens(&state, 2, "turn.ended", json!({"reason": "stopped"})).await;
+    happens(&state, 3, "turn.ended", json!({"reason": "done"})).await;
+    // events are taken in order: once the third is out, the second said nothing
+    assert_eq!(fake.topics(2).await, ["bot-1", "bot-3"]);
 }
 
 #[tokio::test]
@@ -234,22 +220,9 @@ async fn an_approval_card_notifies_the_devices_that_want_it() {
         subscribe_json(&format!("{}/a", fake.base)),
     )
     .await;
-    tokio::spawn(crate::push::run(state.clone()));
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    let mut e = NewEvent::new(
-        "gate.asked",
-        "gate",
-        json!({"shown": "make test"}).to_string(),
-    );
-    (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(1));
-    state.db().append(e).await.unwrap();
-    for _ in 0..50 {
-        if fake.count() > 0 {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    assert_eq!(fake.count(), 1);
+    fake.watch(&state).await;
+    happens(&state, 1, "gate.asked", json!({"shown": "make test"})).await;
+    assert_eq!(fake.topics(1).await, ["bot-1"]);
     // a device that turned 「等你核准」 off hears nothing
     put(
         &mut c,
@@ -257,11 +230,9 @@ async fn an_approval_card_notifies_the_devices_that_want_it() {
         json!({"done": true, "ask": true, "approve": false}),
     )
     .await;
-    let mut e = NewEvent::new("gate.asked", "gate", json!({"shown": "make"}).to_string());
-    (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(2));
-    state.db().append(e).await.unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert_eq!(fake.count(), 1);
+    happens(&state, 2, "gate.asked", json!({"shown": "make"})).await;
+    happens(&state, 3, "turn.ended", json!({"reason": "done"})).await;
+    assert_eq!(fake.topics(2).await, ["bot-1", "bot-3"]);
 }
 
 #[tokio::test]
@@ -274,27 +245,20 @@ async fn a_question_card_notifies_as_a_question() {
         subscribe_json(&format!("{}/a", fake.base)),
     )
     .await;
+    fake.watch(&state).await;
     // only questions: a pause card that is not a question says nothing
     let kinds = json!({"done": false, "ask": true, "approve": false});
     put(&mut c, "/api/push/kinds", kinds).await;
-    tokio::spawn(crate::push::run(state.clone()));
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    for body in [
+    happens(
+        &state,
+        1,
+        "loop.paused",
         json!({"kind": "limit", "steps": 8}),
-        json!({"kind": "ask", "question": "部署到哪裡？"}),
-    ] {
-        let mut e = NewEvent::new("loop.paused", "bot", body.to_string());
-        (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(1));
-        state.db().append(e).await.unwrap();
-    }
-    for _ in 0..50 {
-        if fake.count() > 0 {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    assert_eq!(fake.count(), 1);
+    )
+    .await;
+    let ask = json!({"kind": "ask", "question": "部署到哪裡？"});
+    happens(&state, 2, "loop.paused", ask).await;
+    assert_eq!(fake.topics(1).await, ["bot-2"]);
 }
 
 #[test]

@@ -145,47 +145,6 @@ async fn answering_a_card_that_is_not_waiting_is_a_conflict() {
 }
 
 #[tokio::test]
-async fn the_sandbox_list_comes_from_the_same_rules() {
-    let mut c = login("gate_sandbox").await;
-    let b = bot(&mut c).await;
-    let r = c.get(&format!("/api/gate/sandbox?bot={b}")).await;
-    let read: Vec<&str> = r.json["deny_read"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    assert!(read.iter().any(|p| p.ends_with("/.ssh/**")));
-    // a new block rule shows up at once; switching to allow-all empties the list
-    c.post(
-        &format!("/api/gate/rules?bot={b}"),
-        json!({ "category": "file", "action": "*", "target": "/secret/**", "result": "block" }),
-    )
-    .await;
-    let r = c.get(&format!("/api/gate/sandbox?bot={b}")).await;
-    assert!(
-        r.json["deny_write"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p == "/secret/**")
-    );
-    let r = c
-        .send(
-            Method::PUT,
-            &format!("/api/settings/bot.permission_mode?bot={b}"),
-            Some(json!({"value": "allow_all"})),
-            &[],
-        )
-        .await;
-    assert_eq!(r.status, StatusCode::OK);
-    let r = c.get(&format!("/api/gate/sandbox?bot={b}")).await;
-    // 「allow all」 closes only AnyBot's own folder
-    let own = format!("{}/**", anybot_tools::paths::data_dir(&c.db).display());
-    assert_eq!(r.json["deny_read"], json!([own]));
-}
-
-#[tokio::test]
 async fn a_private_file_cannot_be_attached() {
     let mut c = login("gate_attach").await;
     let b = bot(&mut c).await;

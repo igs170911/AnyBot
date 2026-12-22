@@ -103,9 +103,7 @@ describe("WorkDirBrowser", () => {
     render(<WorkDirBrowser bots={BOTS} />);
     expect(await screen.findByText("notes.md")).toBeTruthy();
     expect(screen.getByRole("button", { name: "/home/w" })).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: t("outputs.work.machine") }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "機器" })).toBeNull();
     const u = api.called("GET /workdir")[0].url;
     expect(u.searchParams.get("bot")).toBe("1");
     expect(u.searchParams.get("machine")).toBe("host");

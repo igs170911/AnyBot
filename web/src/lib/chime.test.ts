@@ -45,8 +45,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("chime", () => {
   it("is_silent_until_a_gesture_has_readied_the_sound", async () => {
-    const { playChime, chimeReady } = await import("./chime");
-    expect(chimeReady()).toBe(false);
+    const { playChime } = await import("./chime");
     expect(playChime()).toBe(false);
     expect(FakeAudio.made).toBe(0);
   });
@@ -64,11 +63,11 @@ describe("chime", () => {
   });
 
   it("the_first_click_or_key_readies_the_sound_once", async () => {
-    const { chimeReady, primeOnFirstGesture } = await import("./chime");
+    const { primeOnFirstGesture } = await import("./chime");
     const stop = primeOnFirstGesture();
-    expect(chimeReady()).toBe(false);
+    expect(FakeAudio.made).toBe(0);
     window.dispatchEvent(new Event("keydown"));
-    expect(chimeReady()).toBe(true);
+    expect(FakeAudio.made).toBe(1);
     window.dispatchEvent(new Event("pointerdown"));
     expect(FakeAudio.made).toBe(1);
     stop();

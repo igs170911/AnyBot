@@ -192,6 +192,30 @@ impl Db {
         .await
     }
 
+    /// Write an event as an earlier version left it in the database: its kind may be one this
+    /// version no longer writes, so it is not checked against [`anybot_core::EVENTS`].
+    #[cfg(any(test, feature = "test-support"))]
+    pub async fn append_retired(&self, e: NewEvent) -> Result<()> {
+        self.write(move |conn| {
+            conn.execute(
+                "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, kind, actor, body, v)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    now_ms(),
+                    e.bot_id,
+                    e.thread_id,
+                    e.turn_id,
+                    e.kind,
+                    e.actor,
+                    e.body,
+                    e.v
+                ],
+            )?;
+            Ok(())
+        })
+        .await
+    }
+
     /// Receive the seq of every event appended from now on. The seq is sent
     /// only after the event is committed.
     pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<u64> {

@@ -15,7 +15,6 @@ import { mcpApp } from "./zh/mcpApp";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
-import { oldImport } from "./zh/oldImport";
 import { outputs } from "./zh/outputs";
 import { pages } from "./zh/pages";
 import { palette } from "./zh/palette";
@@ -61,7 +60,6 @@ export const zhTW = {
   models,
   system,
   backup,
-  oldImport,
   update,
   tasks,
   ui,

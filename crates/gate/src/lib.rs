@@ -43,7 +43,6 @@ pub use judge::{Call, Judgement, Why, judge_call, judge_read};
 pub use matcher::{Base, Outcome, judge};
 pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
 pub use propose::ProposeRule;
-pub use sandbox::sandbox_rules;
 pub use try_it::TryInput;
 
 use anybot_tools::{BoxFuture, Gate, GateCall, Verdict};
@@ -174,23 +173,6 @@ impl PermissionGate {
     /// The rules of a Bot, with their ids (for the pages that name a rule).
     pub async fn rules_of(&self, bot_id: i64) -> Result<Vec<GateRule>, anybot_store::Error> {
         self.inner.db.gate_rules(bot_id).await
-    }
-
-    /// The paths the sandbox must keep closed for this Bot (FR-gate-18); #115
-    /// builds the sandbox from it. Only AnyBot's own data in 「allow all」 mode.
-    pub async fn sandbox_rules(
-        &self,
-        bot_id: i64,
-        machine: &str,
-    ) -> Result<SandboxRules, anybot_store::Error> {
-        let s = self.setup(bot_id).await?;
-        let open = s.mode == Mode::AllowAll;
-        let at = (
-            self.inner.home.as_path(),
-            s.work.as_path(),
-            self.inner.own.as_path(),
-        );
-        Ok(sandbox_rules(&s.rules, machine, open, at))
     }
 
     /// Whether a file the user attaches is blocked by an 「attachment」 rule

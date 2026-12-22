@@ -2,6 +2,9 @@
 //! (FR-wf-8, 10, 15 to 19).
 
 #[cfg(test)]
+#[path = "flows/ending_tests.rs"]
+mod ending_tests;
+#[cfg(test)]
 #[path = "flows/real_tests.rs"]
 pub(crate) mod real_tests;
 #[cfg(test)]

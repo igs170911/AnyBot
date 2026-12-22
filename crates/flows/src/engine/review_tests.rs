@@ -181,3 +181,39 @@ async fn a_yes_with_a_reason_does_not_put_the_reason_into_what_the_post_gets() {
     let check = steps.iter().find(|s| s.node == 4).unwrap();
     assert_eq!(check.why, "符合人設", "the reason stays with the step");
 }
+
+/// The run waits and its driver is on its way out: still listed, no longer listening.
+async fn leaving(flows: &Flows, run: i64) {
+    while flows.live().contains_key(&run) {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let live = Live {
+        stop: watch::channel(false).0,
+        poke: Arc::new(Notify::new()),
+    };
+    flows.live().insert(run, live);
+}
+
+// INV-flow-1, FR-wf-8
+#[tokio::test]
+async fn a_yes_said_while_the_driver_is_leaving_still_goes_on() {
+    let (db, flows, fake, flow, run) = start("review-yes-leaving", true, "是").await;
+    assert_eq!(settled(&db, run).await.state, "waiting");
+    leaving(&flows, run).await;
+    flows.go_on(run, None).await.unwrap();
+    flows.ended(run, flow).await;
+    assert_eq!(settled(&db, run).await.state, "done");
+    assert!(ask_of(&fake, POSTER).is_some());
+}
+
+// INV-flow-1, FR-wf-16
+#[tokio::test]
+async fn a_stop_said_while_the_driver_is_leaving_still_stops() {
+    let (db, flows, fake, flow, run) = start("review-stop-leaving", true, "是").await;
+    assert_eq!(settled(&db, run).await.state, "waiting");
+    leaving(&flows, run).await;
+    flows.stop(run).await.unwrap();
+    flows.ended(run, flow).await;
+    assert_eq!(settled(&db, run).await.state, "stopped");
+    assert!(ask_of(&fake, POSTER).is_none());
+}

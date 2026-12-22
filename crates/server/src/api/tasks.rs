@@ -22,7 +22,6 @@ const MAX_PAGE: u32 = 200;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/tasks", get(list))
-        .route("/tasks/counts", get(counts))
         .route("/tasks/export", get(export))
         .route("/tasks/{id}", get(one))
         .route("/usage", get(usage))
@@ -136,11 +135,6 @@ async fn list(
         .flatten();
     let tasks: Vec<Value> = rows.iter().map(|t| task_json(t, &mask)).collect();
     Ok(Json(json!({ "tasks": tasks, "next": next })))
-}
-
-async fn counts(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let (waiting, running) = state.db().task_counts().await?;
-    Ok(Json(json!({ "waiting": waiting, "running": running })))
 }
 
 async fn one(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {

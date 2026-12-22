@@ -20,20 +20,6 @@ export type TurnStartedBody = { provider_id?: number | null; model?: string | nu
 export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; assessment?: "not_applicable" | "pending" | "verified" | "unverified" | "partial" | "blocked" | "failed" | null; open_effects?: number | null; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
 /** `turn.note` (v1): a note under the answer */
 export type TurnNoteBody = { text: string };
-/** `presentation.decided` (v1): what presentation the answer could take (M4 U-3) */
-export type PresentationDecidedBody = { eligible: boolean; kind: string; reason: string; mode: string };
-/** `presentation.rendered` (v1): a native UI surface or visual component was rendered for the answer */
-export type PresentationRenderedBody = { surface_id: string; kind: string; reason: string };
-/** `presentation.fallback` (v1): presentation fell back to plain text without blocking the answer */
-export type PresentationFallbackBody = { kind: string; reason: string };
-/** `ui.surface.created` (v1): a validated native UI surface was created and persisted */
-export type UiSurfaceCreatedBody = { surface_id: string; revision: number; spec: unknown };
-/** `ui.surface.updated` (v1): an existing native UI surface was updated to a new revision */
-export type UiSurfaceUpdatedBody = { surface_id: string; revision: number; base_revision: number; spec: unknown };
-/** `ui.surface.removed` (v1): a native UI surface was removed */
-export type UiSurfaceRemovedBody = { surface_id: string };
-/** `ui.action.recorded` (v1): a user interaction on a native UI surface was recorded */
-export type UiActionRecordedBody = { surface_id: string; action_id: string; client_action_id: string; kind: string; revision: number; payload?: unknown | null };
 /** `op.reconciled` (v1): a human reconciled an unfinished operation after crash/interruption (R-D) */
 export type OpReconciledBody = { id: string; resolution: "observed" | "not_run"; note?: string | null };
 /** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
@@ -170,10 +156,6 @@ export type BackupDoneBody = { name: string; bytes: number; files: number; ms: n
 export type BackupFailedBody = { dir: string; why: string; auto: boolean };
 /** `backup.restore` (v1): a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24) */
 export type BackupRestoreBody = { at_ms: number; with_key: boolean };
-/** `import.done` (v1): old data was imported (wiki 22 FR-mig-5, 8): the batch, its state (`done`, or `failed` when it was taken back because something went wrong) and how many of each */
-export type ImportDoneBody = { batch: number; state: string; counts: Record<string, unknown>; why?: string | null };
-/** `import.undone` (v1): an import was taken back (FR-mig-7) */
-export type ImportUndoneBody = { batch: number; removed: number };
 /** `update.checked` (v1): the update source was asked for the latest release (FR-set-26): its version, date and what changed, or why it could not be asked */
 export type UpdateCheckedBody = { latest?: string | null; date?: string | null; notes?: Record<string, string> | null; error?: string | null; detail?: string | null; auto: boolean };
 /** `update.done` (v1): AnyBot started as the new version after an update (FR-set-26) */
@@ -223,13 +205,6 @@ export type EventBodies = {
   "turn.started": TurnStartedBody;
   "turn.ended": TurnEndedBody;
   "turn.note": TurnNoteBody;
-  "presentation.decided": PresentationDecidedBody;
-  "presentation.rendered": PresentationRenderedBody;
-  "presentation.fallback": PresentationFallbackBody;
-  "ui.surface.created": UiSurfaceCreatedBody;
-  "ui.surface.updated": UiSurfaceUpdatedBody;
-  "ui.surface.removed": UiSurfaceRemovedBody;
-  "ui.action.recorded": UiActionRecordedBody;
   "op.reconciled": OpReconciledBody;
   "rule.hit": RuleHitBody;
   "text.delta": TextDeltaBody;
@@ -298,8 +273,6 @@ export type EventBodies = {
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
-  "import.done": ImportDoneBody;
-  "import.undone": ImportUndoneBody;
   "update.checked": UpdateCheckedBody;
   "update.done": UpdateDoneBody;
   "update.failed": UpdateFailedBody;
@@ -334,13 +307,6 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "turn.started": 1,
   "turn.ended": 1,
   "turn.note": 1,
-  "presentation.decided": 1,
-  "presentation.rendered": 1,
-  "presentation.fallback": 1,
-  "ui.surface.created": 1,
-  "ui.surface.updated": 1,
-  "ui.surface.removed": 1,
-  "ui.action.recorded": 1,
   "op.reconciled": 1,
   "rule.hit": 1,
   "text.delta": 1,
@@ -409,8 +375,6 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,
-  "import.done": 1,
-  "import.undone": 1,
   "update.checked": 1,
   "update.done": 1,
   "update.failed": 1,

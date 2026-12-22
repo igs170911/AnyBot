@@ -1,8 +1,9 @@
 //! Tests of the background tidying and the journal: a fake model answers, nothing real is asked.
 
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anybot_store::{FileSource, NewEvent, Target, Vault};
 use anybot_tools::test_support::{AcceptAll, Setup, setup};
@@ -103,6 +104,22 @@ impl Rig {
             .await
             .unwrap()
     }
+
+    /// Wait for the note the background work writes.
+    async fn noted(&self, title: &str) {
+        until(title, || async { self.note(title).await.is_some() }).await;
+    }
+}
+
+/// Wait (up to 20 seconds) for what happens in the background.
+async fn until<F: Future<Output = bool>>(what: &str, done: impl Fn() -> F) {
+    for _ in 0..2000 {
+        if done().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("timed out waiting: {what}");
 }
 
 const ADD: &str =
@@ -256,35 +273,49 @@ async fn a_secret_value_is_not_written() {
 #[tokio::test]
 async fn a_quiet_conversation_is_tidied_once_after_the_idle_time() {
     let r = rig("idle").await;
-    let cur = r.cur.clone().with_idle(Duration::from_millis(150));
+    let cur = r.cur.clone().with_idle(Duration::from_secs(150));
     r.chat("王小明的電話是 0988-111-222", "好").await;
     r.model.says(&[ADD]);
+    // the clock stands still and jumps from one sleep to the next: no real waiting
+    tokio::time::pause();
     cur.turn_ended(r.s.bot, r.s.thread);
-    tokio::time::sleep(Duration::from_millis(60)).await;
+    tokio::time::sleep(Duration::from_secs(60)).await;
     // another turn before the time is up starts the waiting again
     cur.turn_ended(r.s.bot, r.s.thread);
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(r.model.count(), 0);
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    assert_eq!(r.model.count(), 1);
-    assert!(r.note("王小明").await.is_some());
+    tokio::time::sleep(Duration::from_secs(149)).await;
+    assert_eq!(
+        r.model.count(),
+        0,
+        "the first turn's time was up, but it is not quiet yet"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    tokio::time::resume();
+    r.noted("王小明").await;
+    tokio::time::pause();
+    tokio::time::sleep(Duration::from_secs(3600)).await;
+    assert_eq!(r.model.count(), 1, "tidied once");
 }
 
 // NFR-mem-4
 #[tokio::test]
 async fn a_slow_model_does_not_make_the_conversation_wait() {
     let r = rig("slow").await;
-    *r.model.delay.lock().unwrap() = Duration::from_millis(400);
-    let cur = r.cur.clone().with_idle(Duration::from_millis(1));
+    let hour = Duration::from_secs(3600);
+    *r.model.delay.lock().unwrap() = hour;
+    let cur = r.cur.clone().with_idle(Duration::ZERO);
     r.chat("王小明的電話是 0988-111-222", "好").await;
     r.model.says(&[ADD]);
-    let t = Instant::now();
     cur.turn_ended(r.s.bot, r.s.thread);
-    // what the turn does next (here: writing events) is not held up by the work in the background
-    r.chat("再問一件事", "好").await;
-    assert!(t.elapsed() < Duration::from_millis(200));
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    assert_eq!(r.model.count(), 1);
+    until("the model is asked", || async { r.model.count() == 1 }).await;
+    // the model is still thinking: what the turn does next (here: writing events) goes on
+    tokio::time::timeout(Duration::from_secs(20), r.chat("再問一件事", "好"))
+        .await
+        .expect("the conversation waits for the model");
+    assert!(r.note("王小明").await.is_none());
+    tokio::time::pause();
+    tokio::time::sleep(hour).await;
+    tokio::time::resume();
+    r.noted("王小明").await;
 }
 
 // FR-mem-26

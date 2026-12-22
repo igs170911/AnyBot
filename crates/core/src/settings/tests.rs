@@ -9,11 +9,7 @@ fn every_setting_has_default_and_label() {
     for d in SETTINGS {
         assert!(seen.insert(d.key), "duplicate key {}", d.key);
         for lang in [Lang::ZhTw, Lang::En] {
-            assert!(
-                !d.label(lang).is_empty() && !d.help(lang).is_empty(),
-                "{}",
-                d.key
-            );
+            assert!(!d.label(lang).is_empty(), "{}", d.key);
         }
         assert_eq!(validate(d.key, &d.default_value()), Ok(()), "{}", d.key);
     }

@@ -375,30 +375,3 @@ describe("ChatView rich answers", () => {
     act(() => push("chat.reaction", {}));
   });
 });
-
-it("does not reset an interactive answer on an unrelated chat event", async () => {
-  await open([userItem(1, "q"), botItem(2, "done")], {
-    "GET /threads/:id/surfaces": {
-      surfaces: [
-        {
-          surface: {
-            schema_version: 1,
-            surface_id: "work",
-            revision: 1,
-            title: "Work",
-            fallback_text: "Review",
-            root: "r",
-            nodes: [
-              { id: "r", type: "checklist", props: { items: ["Review"] } },
-            ],
-          },
-          state: {},
-        },
-      ],
-    },
-  });
-  const item = await screen.findByRole("checkbox", { name: "Review" });
-  fireEvent.click(item);
-  await act(async () => push("chat.reaction", {}));
-  expect(await screen.findByRole("checkbox", { name: "Review" })).toBe(item);
-});

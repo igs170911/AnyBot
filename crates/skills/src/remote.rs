@@ -2,8 +2,10 @@
 //! never goes to this machine or an internal network, checks every redirect
 //! again, reads at most so many bytes and waits at most 20 seconds.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::time::Duration;
+
+use anybot_tools::internal_ip;
 
 use crate::error::{Error, Result};
 
@@ -11,32 +13,6 @@ use crate::error::{Error, Result};
 const MAX_REDIRECTS: usize = 5;
 /// The longest a whole install waits.
 pub const MAX_TIME: Duration = Duration::from_secs(20);
-
-/// Whether `ip` is this machine or an internal network.
-pub fn internal_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let o = v4.octets();
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_multicast()
-                || (o[0] == 100 && (64..128).contains(&o[1]))
-        }
-        IpAddr::V6(v6) => {
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (v6.segments()[0] & 0xfe00) == 0xfc00
-                || (v6.segments()[0] & 0xffc0) == 0xfe80
-                || v6
-                    .to_ipv4_mapped()
-                    .is_some_and(|v4| internal_ip(IpAddr::V4(v4)))
-        }
-    }
-}
 
 /// Where skills are fetched from. The defaults are GitHub's; tests point it at a fake server.
 #[derive(Debug, Clone)]
@@ -159,21 +135,6 @@ impl Remote {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn this_machine_and_internal_networks_are_internal() {
-        for ip in [
-            "127.0.0.1",
-            "10.0.0.5",
-            "192.168.1.1",
-            "169.254.169.254",
-            "::1",
-            "fd00::1",
-        ] {
-            assert!(internal_ip(ip.parse().unwrap()), "{ip}");
-        }
-        assert!(!internal_ip("8.8.8.8".parse().unwrap()));
-    }
 
     #[tokio::test]
     async fn a_default_remote_never_reads_from_this_machine() {

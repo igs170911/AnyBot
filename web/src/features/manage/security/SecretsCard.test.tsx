@@ -144,9 +144,7 @@ describe("SecretsCard actions", () => {
   it("delete_asks_then_removes_and_reloads", async () => {
     const { api } = setup(undefined, { "DELETE /secrets/:id": null });
     await viaMenu("github", t("security.row.deleteName", { name: "github" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("security.del.cancel") }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
     expect(api.called("DELETE /secrets/:id")).toHaveLength(0);
     await viaMenu("github", t("security.row.deleteName", { name: "github" }));
     fireEvent.click(
