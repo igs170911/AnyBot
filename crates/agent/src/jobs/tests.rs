@@ -1,6 +1,6 @@
 //! Tests of the background-command notices (#292).
 
-use std::time::Duration;
+use std::sync::atomic::Ordering;
 
 use anybot_store::Event;
 use serde_json::{Value, json};
@@ -154,7 +154,9 @@ async fn job_ends(l: &L, id: u64) {
 async fn an_idle_bot_is_woken_when_its_background_command_ends() {
     let rule = |r: &Request| {
         let user = all_text(r, Role::User);
-        if user.contains("背景指令 #1 結束")
+        if user.contains("再來") {
+            Reply::text("又好了")
+        } else if user.contains("背景指令 #1 結束")
             && user.contains("built target/out.wav")
             && user.contains("背景指令已經結束")
         {
@@ -166,7 +168,7 @@ async fn an_idle_bot_is_woken_when_its_background_command_ends() {
     let l = lp("jobs-wake", Vec::new(), None, rule).await;
     l.say("c1", "跑 make").await;
     l.wait("turn.ended", 1).await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    l.idle().await;
     job_ends(&l, 1).await;
     l.wait("turn.ended", 2).await;
     let done = l.bodies("text.done").await;
@@ -178,26 +180,39 @@ async fn an_idle_bot_is_woken_when_its_background_command_ends() {
             .unwrap()
             .contains("job_ended_wake")
     );
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    assert_eq!(l.bodies("turn.ended").await.len(), 2, "woken once");
+    next_turn_is_the_next_question(&l, 2).await;
 }
 
 #[tokio::test]
 async fn a_working_bot_hears_of_it_after_its_next_tool_results() {
     let rule = |r: &Request| match results_in(r) {
+        _ if all_text(r, Role::User).contains("再來") => Reply::text("又好了"),
         0 => Reply::calls(&[("x1", "slow", json!({}))]),
         _ => Reply::text("好"),
     };
-    let slow = Probe::slow("slow", Duration::from_millis(300));
+    // the tool works until the background command has ended
+    let ended = Probe::ok("ended");
+    let slow = Probe::after("slow", &ended);
     let l = lp("jobs-busy", vec![slow], None, rule).await;
     l.say("c1", "做").await;
     l.wait("tool.started", 1).await;
     job_ends(&l, 1).await;
+    ended.runs.fetch_add(1, Ordering::SeqCst);
     l.wait("turn.ended", 1).await;
     let second = l.gw.steps()[1].clone();
     assert!(all_text(&second, Role::User).contains("背景指令 #1 結束"));
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(l.bodies("turn.ended").await.len(), 1, "no second turn");
+    next_turn_is_the_next_question(&l, 1).await;
+}
+
+/// After `turns` turns the Bot is not woken again: what it says next answers the next question (「再來」).
+async fn next_turn_is_the_next_question(l: &L, turns: usize) {
+    l.idle().await;
+    l.say("c9", "再來").await;
+    l.wait("turn.ended", turns + 1).await;
+    l.idle().await;
+    let done = l.bodies("text.done").await;
+    assert_eq!(done.len(), turns + 1, "no turn of its own: {done:?}");
+    assert_eq!(done[turns]["text"], "又好了");
 }
 
 #[tokio::test]

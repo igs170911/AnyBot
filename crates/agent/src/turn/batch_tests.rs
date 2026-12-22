@@ -2,7 +2,7 @@
 //! command or a one-at-a-time tool, and cancelled after a refusal.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::json;
 
@@ -26,18 +26,33 @@ fn step_of(
 
 #[tokio::test]
 async fn two_waits_of_one_step_take_as_long_as_one() {
-    let w = Probe::slow("wait", Duration::from_millis(400));
-    let rule = step_of(vec![("a", "wait", json!({})), ("b", "wait", json!({}))]);
-    let l = lp("par-wait", vec![w.clone()], None, rule).await;
-    let began = Instant::now();
+    // the first call ends only once the second one runs: one after the other, it would end before
+    let second = Probe::ok("second");
+    let first = Probe::after("first", &second);
+    let rule = step_of(vec![("a", "first", json!({})), ("b", "second", json!({}))]);
+    let l = lp("par-wait", vec![first.clone(), second.clone()], None, rule).await;
     l.say("c1", "等").await;
     l.wait("turn.ended", 1).await;
-    assert_eq!(w.count(), 2);
+    assert_eq!((first.count(), second.count()), (1, 1));
+    let order = call_order(&l).await;
+    let at = |k: &str, id: &str| order.iter().position(|(a, b)| a == k && b == id).unwrap();
     assert!(
-        began.elapsed() < Duration::from_millis(750),
-        "{:?}",
-        began.elapsed()
+        at("tool.started", "b") < at("tool.finished", "a"),
+        "{order:?}"
     );
+}
+
+/// The starts and ends of the calls as written, with the id of each call.
+async fn call_order(l: &L) -> Vec<(String, String)> {
+    l.events()
+        .await
+        .into_iter()
+        .filter(|e| e.data.kind == "tool.started" || e.data.kind == "tool.finished")
+        .map(|e| {
+            let b: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
+            (e.data.kind, b["id"].as_str().unwrap().to_owned())
+        })
+        .collect()
 }
 
 // FR-loop-4: Grok asked for three `type` calls in one step; run side by side, their clicks and keys went into each
@@ -56,16 +71,7 @@ async fn the_calls_of_a_one_at_a_time_tool_run_in_the_order_asked() {
     let l = lp("par-one", vec![screen.clone(), other.clone()], None, rule).await;
     l.say("c1", "填").await;
     l.wait("turn.ended", 1).await;
-    let order: Vec<(String, String)> = l
-        .events()
-        .await
-        .into_iter()
-        .filter(|e| e.data.kind == "tool.started" || e.data.kind == "tool.finished")
-        .map(|e| {
-            let b: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
-            (e.data.kind, b["id"].as_str().unwrap().to_owned())
-        })
-        .collect();
+    let order = call_order(&l).await;
     let at = |k: &str, id: &str| order.iter().position(|(a, b)| a == k && b == id).unwrap();
     assert!(
         at("tool.finished", "a") < at("tool.started", "b"),
