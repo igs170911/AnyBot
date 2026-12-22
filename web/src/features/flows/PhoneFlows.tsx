@@ -139,10 +139,12 @@ export function PhoneFlows({ flows, bots }: { flows: Flow[]; bots: Bot[] }) {
     (b) =>
       (paged.bot_counts[String(b.id)] ?? 0) > 0 || botFilter === String(b.id),
   );
-  const showControls =
-    flows.length > PHONE_PAGE_SIZE ||
-    botChips.length > 1 ||
-    (botChips.length >= 1 && paged.unassigned_count > 0);
+  // by what there is, not by what is left: a search must not take its own field away
+  const all = applyClientFilter(flows, {});
+  const groups =
+    bots.filter((b) => (all.bot_counts[String(b.id)] ?? 0) > 0).length +
+    (all.unassigned_count > 0 ? 1 : 0);
+  const showControls = flows.length > PHONE_PAGE_SIZE || groups > 1;
 
   return (
     <FlowsFrame>
