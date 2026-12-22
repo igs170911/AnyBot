@@ -81,7 +81,13 @@ function mainFloors() {
         stdio: ["ignore", "pipe", "ignore"],
       },
     );
-    return JSON.parse(text);
+    // a crate that was removed has nothing left to hold a floor
+    return Object.fromEntries(
+      Object.entries(JSON.parse(text)).filter(
+        ([name]) =>
+          name === "web" || existsSync(path.join(root, "crates", name)),
+      ),
+    );
   } catch {
     return {};
   }
