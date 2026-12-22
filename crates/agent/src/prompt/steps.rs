@@ -1,6 +1,6 @@
 //! Replaying a turn's tool steps, and what a summary or a collapse leaves of them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
@@ -100,16 +100,38 @@ impl Summary {
     }
 }
 
-/// The seq of the user's last message, and the names of the tools called after it.
-pub(super) fn this_turn_tools(events: &[Event]) -> (u64, Vec<String>) {
-    let Some(last) = events.iter().rfind(|e| e.data.kind == "chat.user") else {
-        return (0, Vec::new());
+/// The tools each message's turn had called, for the messages a summary makes that worth saying (#496).
+///
+/// A note is settled once and never changes: later events add messages, they do not
+/// rewrite earlier ones, or the whole conversation after them would miss the prompt cache.
+/// So the turn the summary was written in says what it had called by then, and every
+/// message after the summary says nothing was called before it; what came later is there to read.
+pub(super) fn turn_notes(events: &[Event]) -> HashMap<u64, Vec<String>> {
+    let Some(at) = events
+        .iter()
+        .rposition(|e| e.data.kind == "context.summary")
+    else {
+        return HashMap::new();
     };
+    let asks = |e: &&Event| {
+        e.data.kind == "chat.user" && body(e).get("interjected") != Some(&Value::Bool(true))
+    };
+    let (before, after) = events.split_at(at);
+    let mut notes: HashMap<u64, Vec<String>> = after
+        .iter()
+        .filter(asks)
+        .map(|e| (e.seq, Vec::new()))
+        .collect();
+    if let Some(i) = before.iter().rposition(|e| asks(&e)) {
+        notes.insert(before[i].seq, called_in(&before[i..]));
+    }
+    notes
+}
+
+/// The names of the tools called in `events`, each once.
+fn called_in(events: &[Event]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    for e in events.iter().filter(|e| e.seq > last.seq) {
-        if e.data.kind != "step.model" {
-            continue;
-        }
+    for e in events.iter().filter(|e| e.data.kind == "step.model") {
         let calls = body(e).get("calls").cloned().unwrap_or_default();
         for n in calls
             .as_array()
@@ -122,7 +144,7 @@ pub(super) fn this_turn_tools(events: &[Event]) -> (u64, Vec<String>) {
             }
         }
     }
-    (last.seq, names)
+    names
 }
 
 /// Seq before which tool results are collapsed (0: none).

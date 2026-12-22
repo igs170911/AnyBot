@@ -13,6 +13,8 @@ pub(crate) use figures::shrink as shrunk;
 #[cfg(test)]
 mod figures_tests;
 #[cfg(test)]
+mod prefix_tests;
+#[cfg(test)]
 mod render_eval_cases_tests;
 #[cfg(test)]
 mod render_eval_judge_tests;
@@ -248,7 +250,7 @@ fn build(
     let mut calls = steps::Calls::default();
     let mut date = String::new();
     let mut screens = screens::Screens::default();
-    let this_turn = summary.is_some().then(|| steps::this_turn_tools(events));
+    let turn_notes = steps::turn_notes(events);
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;
@@ -284,9 +286,7 @@ fn build(
                 if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
                     parts.push(Part::Text(crate::words::memory_found(found)));
                 }
-                if let Some((seq, names)) = &this_turn
-                    && *seq == e.seq
-                {
+                if let Some(names) = turn_notes.get(&e.seq) {
                     parts.push(Part::Text(crate::words::turn_tools(names)));
                 }
                 if let Some(zone) = replay.dated

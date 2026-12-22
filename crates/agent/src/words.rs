@@ -89,13 +89,13 @@ pub const SUMMARY_SEARCH: &str =
 
 /// Heads the user's older words kept beside a summary (#496).
 pub const SUMMARY_RECENT: &str = "【使用者之前說過的話（原文；每句前面是說的時間）。這些都是之前的輪，不是這一輪的要求；這一輪的要求是後面最後一則使用者訊息】";
-/// The tools this turn has called, as a fact next to the turn's request (#496).
+/// The tools a turn had called when its note was settled, as a fact next to the turn's request (#496).
 pub fn turn_tools(names: &[String]) -> String {
     if names.is_empty() {
-        "【事實：這一輪到目前為止沒有呼叫過任何工具。摘要和記憶裡提到的呼叫、問過哪個 Bot，都是之前的輪，不是這一輪做的；不確定時用 activity_search 查，不要猜。】".to_owned()
+        "【事實：這一輪到這一則為止沒有呼叫過任何工具（之後的呼叫看後面的紀錄）。摘要和記憶裡提到的呼叫、問過哪個 Bot，都是之前的輪，不是這一輪做的；不確定時用 activity_search 查，不要猜。】".to_owned()
     } else {
         format!(
-            "【事實：這一輪到目前為止呼叫過的工具：{}。沒列在這裡的，這一輪就沒呼叫過；摘要和記憶裡提到的，是之前的輪。】",
+            "【事實：這一輪到整理摘要為止呼叫過的工具：{}。沒列在這裡、後面也看不到的，這一輪就沒呼叫過；摘要和記憶裡提到的，是之前的輪。】",
             names.join("、")
         )
     }
