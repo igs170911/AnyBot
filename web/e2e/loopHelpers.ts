@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { isAside } from "./helpers";
 
@@ -198,6 +198,18 @@ export async function loopBot(
     expect(r.ok(), `${key}: ${r.status()}`).toBeTruthy();
   }
   return bot;
+}
+
+/** Press 「這次允許」 on every card that comes up, until `done` holds. */
+export async function allowUntil(page: Page, done: () => Promise<boolean>) {
+  const card = page.getByRole("region", { name: "權限核准" });
+  await expect(async () => {
+    if (await card.isVisible())
+      await card
+        .getByRole("button", { name: "這次允許" })
+        .click({ timeout: 1_000 });
+    expect(await done()).toBe(true);
+  }).toPass({ timeout: 60_000, intervals: [200] });
 }
 
 /** Start the binary on a data dir; `kill` ends it at once, as a crash would. */

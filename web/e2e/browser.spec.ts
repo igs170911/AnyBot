@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
-import { loopBot, loopService, type Move } from "./loopHelpers";
+import { allowUntil, loopBot, loopService, type Move } from "./loopHelpers";
 
 /** The browser: its card on 管理 › 安全, the Bot's switch, and the gate in front of a click. */
 
@@ -184,12 +184,8 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   });
   await page.goto(`/#/chat/${bot}`);
   await say(page, "打開商店");
-  for (let i = 0; i < 6; i++) {
-    const ask = card(page);
-    if (await ask.isVisible().catch(() => false))
-      await ask.getByRole("button", { name: "這次允許" }).click();
-    await page.waitForTimeout(1000);
-  }
+  // the page is open and the Bot was told to wait: the next step is asked for only after it
+  await allowUntil(page, async () => svc.seen.length >= 2);
   await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
   // the way in is the conversation's own ⋯ menu
   const head = page.locator(".top").getByRole("button", { name: "對話選項" });
@@ -235,10 +231,10 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-390.png` });
   await drawer.getByRole("button", { name: "關閉" }).click();
   await expect(drawer).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "停止", exact: true })
-    .click()
-    .catch(() => {});
+  // the Bot still waits (25 seconds): the user stops it
+  const stop = page.getByRole("button", { name: "停止", exact: true });
+  await stop.click();
+  await expect(stop).toHaveCount(0);
   await site.stop();
   await svc.stop();
 });
@@ -294,20 +290,8 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
   });
   await page.goto(`/#/chat/${bot}`);
   await say(page, "回覆這篇");
-  for (let i = 0; i < 12; i++) {
-    if (
-      await card(page)
-        .isVisible()
-        .catch(() => false)
-    )
-      await card(page).getByRole("button", { name: "這次允許" }).click();
-    const done = page.locator(".reply .text", { hasText: "回覆好了" });
-    if ((await done.count()) > 0) break;
-    await page.waitForTimeout(1500);
-  }
-  await expect(page.locator(".reply .text").last()).toContainText("回覆好了", {
-    timeout: 30_000,
-  });
+  const said = page.locator(".reply .text", { hasText: "回覆好了" });
+  await allowUntil(page, () => said.last().isVisible());
   await page.goto("/#/manage/security");
   const row = page.locator(".ui-list-row", { hasText: "127.0.0.1" });
   await expect(row).toContainText("Poster");
