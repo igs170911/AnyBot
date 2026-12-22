@@ -80,15 +80,23 @@ impl Turn<'_> {
         let body = json!({ "kind": "limit", "steps": self.step, "limit": self.allowed });
         let rx = self.arm();
         self.emit("loop.paused", body).await?;
-        let (end, label) = match self.wait_decision(rx).await {
-            Waited::Answer(Decision::Stop) => (Some(End::Stopped), "stop"),
-            Waited::Answer(_) => (None, "continue"),
+        let decision = match self.wait_decision(rx).await {
+            Waited::Answer(d) => d,
             Waited::Stopped => return Ok(Phase::End(End::Stopped)),
             Waited::TimedOut => return Ok(Phase::End(End::TimedOut)),
         };
-        self.resolved("limit", label).await?;
-        if let Some(end) = end {
-            return Ok(Phase::End(end));
+        if decision == Decision::Stop {
+            self.resolved("limit", "stop").await?;
+            return Ok(Phase::End(End::Stopped));
+        }
+        self.resolved("limit", "continue").await?;
+        match decision {
+            Decision::Teach(t) | Decision::Answer(t) => {
+                self.add_hint(hint_for(None, Some(&t))).await?;
+            }
+            // their message is in the log, so only what the model reads now lacks it
+            Decision::Said(t) => self.tell(crate::words::interjected(&t)),
+            Decision::Continue | Decision::Method(_) | Decision::Stop => {}
         }
         self.allowed = self.allowed.saturating_add(self.set.max_steps);
         Ok(Phase::Prepare)
@@ -117,7 +125,7 @@ impl Turn<'_> {
                 let m = a.methods.get(i).map_or("", String::as_str);
                 (hint_for(Some((i, m)), None), "method")
             }
-            Waited::Answer(Decision::Teach(t) | Decision::Answer(t)) => {
+            Waited::Answer(Decision::Teach(t) | Decision::Answer(t) | Decision::Said(t)) => {
                 (hint_for(None, Some(&t)), "teach")
             }
             Waited::Answer(Decision::Continue) => (hint_for(None, None), "continue"),
@@ -136,13 +144,18 @@ impl Turn<'_> {
     /// start counting repeats again.
     pub(super) async fn add_hint(&mut self, text: String) -> Result<()> {
         self.emit("loop.hint", json!({ "text": text })).await?;
+        self.tell(text);
+        Ok(())
+    }
+
+    /// [`Self::add_hint`] for words the log has already.
+    fn tell(&mut self, text: String) {
         match self.messages.last_mut() {
             Some(m) if m.role == Role::User => m.content.push(Part::Text(text)),
             _ => self.messages.push(Message::text(Role::User, text)),
         }
         self.prompt_dirty = true;
         self.tracker.reset();
-        Ok(())
     }
 
     /// One call to the model without tools, asking it to write down where it

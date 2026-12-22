@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 
 use anybot_core::SandboxRules;
@@ -12,6 +11,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
+use crate::job_cursor::JobCursor;
 use crate::pin::pinned;
 use crate::{Asker, HandRules};
 use crate::{Caps, JoinError, Link, Msg, Saved, SessionCheck, Timing, next_msg, open, split};
@@ -48,7 +48,8 @@ pub struct Hand {
     check: SessionCheck,
     asker: Asker,
     rules: Arc<HandRules>,
-    job_cursor: Arc<AtomicU64>,
+    job_cursor: Arc<JobCursor>,
+    born_ms: i64,
     timing: Timing,
     dir: std::path::PathBuf,
 }
@@ -87,6 +88,8 @@ impl Hand {
             .map(|t| (t.name().to_owned(), t))
             .collect();
         Self {
+            job_cursor: Arc::new(JobCursor::load(&dir, &saved)),
+            born_ms: crate::now_ms(),
             saved,
             key,
             caps: Arc::new(std::sync::Mutex::new(caps)),
@@ -99,7 +102,6 @@ impl Hand {
             check,
             asker,
             rules,
-            job_cursor: Arc::new(AtomicU64::new(crate::progress::UNSET_CURSOR)),
             timing,
             dir,
         }
@@ -108,6 +110,7 @@ impl Hand {
     /// Stay connected until `stop` turns true or the host sends this hand away. Waits 1, 2, 4… seconds (at most 30) between tries (NFR-mach-3).
     pub async fn run(&self, mut stop: watch::Receiver<bool>) -> Ended {
         let mut wait = self.timing.backoff_start;
+        self.end_lost_jobs().await;
         loop {
             let began = Instant::now();
             match self.session(&mut stop).await {
@@ -130,6 +133,17 @@ impl Hand {
                 () = stopped(&mut stop) => return Ended::Stopped,
             }
             wait = (wait * 2).min(self.timing.backoff_max);
+        }
+    }
+
+    /// The background commands of an earlier run of this program ended with it: write that down, so the host hears.
+    async fn end_lost_jobs(&self) {
+        self.job_cursor
+            .begin_at(self.db.tail_seq().await.unwrap_or(0));
+        for started in self.db.unended_jobs(self.born_ms).await.unwrap_or_default() {
+            if let Err(e) = self.db.end_lost_job(&started).await {
+                eprintln!("could not write that a background command ended: {e}");
+            }
         }
     }
 
@@ -291,6 +305,7 @@ impl Hand {
                             watching.set((on, thread), (&self.live, &self.live_tab), &sinks);
                         }
                         Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
+                        Some(Msg::JobSeen { seq }) => self.job_cursor.saw(seq),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Bots { alive }) => {
                             if let Some(tab) = self.live_tab.clone() {

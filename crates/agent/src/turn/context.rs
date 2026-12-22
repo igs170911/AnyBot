@@ -5,16 +5,17 @@
 use anybot_provider::{ErrorKind, Message, ProviderError};
 use anybot_store::Event;
 use serde_json::{Value, json};
-use tokio::sync::oneshot::error::TryRecvError;
+use tokio::sync::oneshot::{self, error::TryRecvError};
 
 use super::Turn;
 use super::machine::{End, TOO_LONG};
+use crate::agent::lock;
 use crate::error::Result;
 use crate::looping::{boundary_seq, percent, recent_user, render, summarize_with_usage};
 use crate::prompt::Files;
 
 /// A summary the background task wrote.
-pub(super) struct Written {
+pub(crate) struct Written {
     /// The text and auxiliary usage, or why it could not be written.
     pub result: std::result::Result<(String, anybot_provider::Usage), ProviderError>,
     /// Everything before this seq is covered by it.
@@ -22,6 +23,9 @@ pub(super) struct Written {
     /// The user's latest sayings before it, kept as written.
     pub recent: Vec<String>,
 }
+
+/// A summary on its way from the background task.
+pub(crate) type Coming = oneshot::Receiver<Written>;
 
 /// What waiting for a summary came to.
 enum Waited {
@@ -56,8 +60,9 @@ impl Turn<'_> {
             pct = self.fullness();
             eff = pct;
         }
-        let rested =
-            self.step >= self.summarized_at + u32::try_from(self.set.keep.max(3)).unwrap_or(3);
+        // a turn that had none yet needs no rest: in a chat of short turns no turn would ever get that far
+        let rest = u32::try_from(self.set.keep.max(3)).unwrap_or(3);
+        let rested = self.summarized_at.is_none_or(|at| self.step >= at + rest);
         if eff >= self.set.start_pct && self.summary.is_none() && rested {
             self.start_summary().await?;
         }
@@ -162,7 +167,7 @@ impl Turn<'_> {
         let gateway = self.agent.inner.gateway.clone();
         let curator = self.agent.inner.curator.clone();
         let thread = self.thread.id;
-        let (tx, rx) = tokio::sync::oneshot::channel();
+        let (tx, rx) = oneshot::channel();
         tokio::spawn(async move {
             // what was said is taken into memory before the summary can swallow it (FR-mem-26)
             curator.before_summary(thread).await;
@@ -213,7 +218,7 @@ impl Turn<'_> {
 
     /// Put a finished summary in place of what it covers.
     async fn apply(&mut self, w: Written) -> Result<bool> {
-        self.summarized_at = self.step;
+        self.summarized_at = Some(self.step);
         match w.result {
             Ok((text, usage)) => {
                 self.add_aux_usage(usage);
@@ -238,6 +243,13 @@ impl Turn<'_> {
                 self.emit("turn.note", json!({ "text": note })).await?;
                 Ok(false)
             }
+        }
+    }
+
+    /// The turn is over: a summary still being written is for the next turn of the conversation.
+    pub(super) fn leave_summary(&mut self) {
+        if let Some(rx) = self.summary.take() {
+            lock(&self.agent.inner.summaries).insert(self.thread.id, rx);
         }
     }
 

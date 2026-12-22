@@ -11,6 +11,11 @@ use serde_json::{Value, json};
 use crate::agent::Agent;
 use crate::error::Result;
 
+/// `by` of a `job.ended` whose command ended with the program that ran it.
+const LOST: &str = "restart";
+/// Times in a row the Bot is woken for commands that were only lost.
+const LOST_IN_A_ROW: usize = 2;
+
 /// What the model is told about background commands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Notice {
@@ -19,6 +24,8 @@ pub(crate) struct Notice {
     pub seqs: Vec<u64>,
     /// Ended on their own (not stopped by the user): worth waking the Bot.
     pub ended: Vec<(u64, i64)>,
+    /// Some ended with the program that ran them.
+    pub lost: bool,
 }
 
 fn body(e: &Event) -> Value {
@@ -31,26 +38,48 @@ fn command(b: &Value) -> (u64, String) {
     (id, cmd.to_owned())
 }
 
-/// The background commands started since `born_ms` (this run of AnyBot)
-/// that have not ended, as `(id, command)`; with `before`, the ones started
-/// before it instead (they ended with the server that ran them).
-pub(crate) fn unended(events: &[Event], born_ms: i64, before: bool) -> Vec<(u64, String)> {
-    unended_starts(events, born_ms, before)
+/// What tells a background command that still runs from one that ended with the program that ran it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Runs {
+    /// When this run of AnyBot began.
+    pub born_ms: i64,
+    /// The machines there are.
+    pub machines: Vec<i64>,
+}
+
+impl Runs {
+    /// Whether the command of `started`, which has no end in the log, is gone. One of a hand runs on whatever happens
+    /// here: the hand tells when it ended, also when the hand itself restarted (INV-job-2).
+    fn gone(&self, started: &Event) -> bool {
+        match body(started).get("machine").and_then(Value::as_i64) {
+            Some(m) => !self.machines.contains(&m),
+            None => started.at_ms < self.born_ms,
+        }
+    }
+}
+
+/// The background commands still running, as `(id, command)`.
+pub(crate) fn running(events: &[Event], runs: &Runs) -> Vec<(u64, String)> {
+    unended_starts(events, runs, false)
         .iter()
         .map(|e| command(&body(e)))
         .collect()
 }
 
 /// Whether `events` has at least one running non-interactive background command
-/// from this run of AnyBot (one that will exit on its own and emit `job.ended`).
-pub(crate) fn has_auto_wake_job(events: &[Event], born_ms: i64) -> bool {
-    unended_starts(events, born_ms, false)
+/// (one that will exit on its own and emit `job.ended`).
+pub(crate) fn has_auto_wake_job(events: &[Event], runs: &Runs) -> bool {
+    unended_starts(events, runs, false)
         .into_iter()
-        .any(|e| body(e).get("interactive").and_then(Value::as_bool) != Some(true))
+        .any(|e| !interactive(e))
 }
 
-/// The `job.started` events of [`unended`].
-fn unended_starts(events: &[Event], born_ms: i64, before: bool) -> Vec<&Event> {
+fn interactive(started: &Event) -> bool {
+    body(started).get("interactive").and_then(Value::as_bool) == Some(true)
+}
+
+/// The `job.started` events of the commands that have no end: the ones still running, or with `gone` the others.
+fn unended_starts<'a>(events: &'a [Event], runs: &Runs, gone: bool) -> Vec<&'a Event> {
     let ended: HashSet<u64> = events
         .iter()
         .filter(|e| e.data.kind == "job.ended")
@@ -59,13 +88,13 @@ fn unended_starts(events: &[Event], born_ms: i64, before: bool) -> Vec<&Event> {
     events
         .iter()
         .filter(|e| e.data.kind == "job.started" && !ended.contains(&e.seq))
-        .filter(|e| (e.at_ms < born_ms) == before)
+        .filter(|e| runs.gone(e) == gone)
         .collect()
 }
 
 /// The notice for the `job.ended` events not told yet (`events` holds the
 /// thread's `job.*` and `loop.hint` events, oldest first).
-pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
+pub(crate) fn notice(events: &[Event], runs: &Runs) -> Option<Notice> {
     let told: HashSet<u64> = events
         .iter()
         .filter(|e| e.data.kind == "loop.hint")
@@ -76,6 +105,7 @@ pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
     let mut lines = Vec::new();
     let mut seqs = Vec::new();
     let mut ended = Vec::new();
+    let mut lost = false;
     for e in events.iter().filter(|e| e.data.kind == "job.ended") {
         let b = body(e);
         let by = b.get("by").and_then(Value::as_str);
@@ -87,6 +117,13 @@ pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
         let secs = b.get("secs").and_then(Value::as_u64).unwrap_or(0);
         let tail = b.get("tail").and_then(Value::as_str).unwrap_or("");
         lines.push(match by {
+            Some(LOST) => {
+                lost = true;
+                if awaited(events, e, &b) {
+                    ended.push((id, code));
+                }
+                crate::words::job_lost(id, &cmd)
+            }
             Some(_) => crate::words::job_stopped_by_user(id, &cmd),
             None => {
                 ended.push((id, code));
@@ -98,7 +135,7 @@ pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
     if seqs.is_empty() {
         return None;
     }
-    let running = unended(events, born_ms, false);
+    let running = running(events, runs);
     if !running.is_empty() {
         lines.push(crate::words::jobs_running(&running));
     }
@@ -106,7 +143,35 @@ pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
         text: lines.join("\n"),
         seqs,
         ended,
+        lost,
     })
+}
+
+/// Whether someone may still wait for the command that `ended` says was lost: it would have ended by itself, and it
+/// was begun not long before.
+fn awaited(events: &[Event], ended: &Event, b: &Value) -> bool {
+    let of = b.get("started_seq").and_then(Value::as_u64);
+    events
+        .iter()
+        .find(|s| s.data.kind == "job.started" && Some(s.seq) == of)
+        .is_some_and(|s| !interactive(s) && ended.at_ms - s.at_ms <= crate::RESUME_WITHIN_MS)
+}
+
+/// How many times since the person last wrote (`said`) the Bot was told only of commands that were lost: a command
+/// that takes AnyBot down with it must not be started again for ever.
+fn lost_in_a_row(events: &[Event], said: u64) -> usize {
+    let lost: HashSet<u64> = events
+        .iter()
+        .filter(|e| e.data.kind == "job.ended" && body(e)["by"] == LOST)
+        .map(|e| e.seq)
+        .collect();
+    events
+        .iter()
+        .filter(|e| e.data.kind == "loop.hint" && e.seq > said)
+        .filter_map(|e| serde_json::from_value::<Vec<u64>>(body(e)["jobs"].clone()).ok())
+        .rev()
+        .take_while(|seqs| !seqs.is_empty() && seqs.iter().all(|s| lost.contains(s)))
+        .count()
 }
 
 impl Agent {
@@ -127,13 +192,21 @@ impl Agent {
     /// The notice about background commands that ended and were not told yet.
     pub(crate) async fn job_notice(&self, thread_id: i64) -> Result<Option<Notice>> {
         let events = self.job_events(thread_id).await?;
-        Ok(notice(&events, self.inner.born_ms))
+        Ok(notice(&events, &self.runs().await?))
+    }
+
+    async fn runs(&self) -> Result<Runs> {
+        let machines = self.db().list_machines().await?;
+        Ok(Runs {
+            born_ms: self.inner.born_ms,
+            machines: machines.into_iter().map(|m| m.id).collect(),
+        })
     }
 
     /// Whether `thread_id` has a running non-interactive background command that will auto-wake on exit.
     pub(crate) async fn has_auto_wake_job(&self, thread_id: i64) -> Result<bool> {
         let events = self.job_events(thread_id).await?;
-        Ok(has_auto_wake_job(&events, self.inner.born_ms))
+        Ok(has_auto_wake_job(&events, &self.runs().await?))
     }
 
     /// What is going on now, to put back after a summary (#293): the Bot's
@@ -145,7 +218,7 @@ impl Agent {
             parts.push(crate::words::work_notes(&notes));
         }
         let events = self.job_events(thread_id).await?;
-        let running = unended(&events, self.inner.born_ms, false);
+        let running = running(&events, &self.runs().await?);
         if !running.is_empty() {
             parts.push(crate::words::jobs_running(&running));
         }
@@ -166,10 +239,20 @@ impl Agent {
     /// Bot and the chat. Returns whether a turn should run for it. The caller
     /// holds the thread's lock.
     pub(crate) async fn note_ended_jobs(&self, thread: &Thread) -> Result<bool> {
+        self.tell_ended_jobs(thread, true).await
+    }
+
+    /// [`Agent::note_ended_jobs`]; unless it `may_wake`, the Bot only finds the lost ones told at its next turn.
+    pub(crate) async fn tell_ended_jobs(&self, thread: &Thread, may_wake: bool) -> Result<bool> {
         let Some(n) = self.job_notice(thread.id).await? else {
             return Ok(false);
         };
-        if n.ended.is_empty() {
+        let wakes = may_wake && !n.ended.is_empty();
+        if !wakes || (n.lost && self.lost_again(thread.id, &n).await?) {
+            if n.lost {
+                let hint = json!({ "text": n.text, "jobs": n.seqs });
+                self.append_for(thread, "loop.hint", &hint).await?;
+            }
             return Ok(false);
         }
         let text = format!("{}\n{}", n.text, crate::words::JOB_WAKE_FOLLOWUP);
@@ -186,27 +269,50 @@ impl Agent {
         Ok(true)
     }
 
+    /// Whether `n` is one more time in a row that commands were only lost.
+    async fn lost_again(&self, thread_id: i64, n: &Notice) -> Result<bool> {
+        let events = self.job_events(thread_id).await?;
+        let only_lost = events
+            .iter()
+            .filter(|e| n.seqs.contains(&e.seq))
+            .all(|e| body(e)["by"] == LOST);
+        let said = self.db().last_user_seq(thread_id).await?.unwrap_or(0);
+        Ok(only_lost && lost_in_a_row(&events, said) >= LOST_IN_A_ROW)
+    }
+
     /// After a crash (FR-loop-18): tell the model its last turn was cut
     /// short, with the background commands that ended with the server, which
     /// are closed in the log so they are not listed again.
     pub(crate) async fn note_interrupted(&self, thread: &Thread) -> Result<()> {
-        let events = self.job_events(thread.id).await?;
-        let gone: Vec<(u64, Value)> = unended_starts(&events, self.inner.born_ms, true)
-            .into_iter()
-            .map(|e| (e.seq, body(e)))
-            .collect();
-        let mut seqs = Vec::new();
-        let mut list = Vec::new();
-        for (seq, b) in gone {
-            let (id, cmd) = command(&b);
-            let end = json!({ "id": id, "command": cmd, "exit": -1, "secs": 0, "by": "restart", "started_seq": seq });
-            seqs.push(self.append_for(thread, "job.ended", &end).await?);
-            list.push((id, cmd));
-        }
+        let (seqs, list): (Vec<u64>, Vec<_>) =
+            self.end_lost_jobs(thread).await?.into_iter().unzip();
         let text = crate::words::interrupted_note(&list);
         let hint = json!({ "text": text, "jobs": seqs });
         self.append_for(thread, "loop.hint", &hint).await?;
         Ok(())
+    }
+
+    /// Close in the log the background commands that ended with the AnyBot that ran them: the seq of each end, and
+    /// which command. The caller holds the thread's lock, so whoever watches for ends finds these told.
+    pub(crate) async fn end_lost_jobs(&self, thread: &Thread) -> Result<Vec<(u64, (u64, String))>> {
+        let events = self.job_events(thread.id).await?;
+        let mut ended = Vec::new();
+        for started in unended_starts(&events, &self.runs().await?, true) {
+            let seq = self.db().end_lost_job(started).await?;
+            ended.push((seq, command(&body(started))));
+        }
+        Ok(ended)
+    }
+
+    /// The threads [`Agent::end_lost_jobs`] has something to close in.
+    pub(crate) async fn threads_with_lost_jobs(&self) -> Result<Vec<i64>> {
+        let runs = self.runs().await?;
+        let open = self.db().unended_jobs(i64::MAX).await?;
+        Ok(open
+            .iter()
+            .filter(|e| runs.gone(e))
+            .filter_map(|e| e.data.thread_id)
+            .collect())
     }
 
     /// Append an event of the thread that belongs to no turn.

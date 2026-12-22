@@ -1,8 +1,11 @@
 //! Tests of regenerating and resending.
 
-use anybot_provider::ErrorKind;
+use anybot_provider::{ErrorKind, Part, Request, Role};
+use serde_json::json;
 
 use crate::projection::{Item, Status};
+use crate::test_support::lp::lp;
+use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
 use crate::test_support::{Setup, Step, setup, wait_for};
 use crate::{Error, SendMode};
 
@@ -171,4 +174,33 @@ async fn resting_the_main_model_makes_the_rerun_start_with_the_fallback() {
     let calls = s.fake.calls();
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[1].0, 2);
+}
+
+/// Whether anything of a tool, called or answered, is in what the model reads.
+fn has_tools(r: &Request) -> bool {
+    r.messages
+        .iter()
+        .flat_map(|m| &m.content)
+        .any(|p| matches!(p, Part::ToolUse { .. } | Part::ToolResult { .. }))
+}
+
+// FR-chat-19: every step of the new answer reads the same conversation, without the tools the old answer used.
+#[tokio::test]
+async fn a_new_answer_reads_nothing_of_the_tools_the_old_one_used() {
+    let rule = |r: &Request| match results_in(r) {
+        0 => Reply::calls(&[("c", "look", json!({}))]).with_text("我先看看"),
+        _ => Reply::text("答完了"),
+    };
+    let l = lp("regen-tools", vec![Probe::ok("look")], None, rule).await;
+    l.say("c1", "問").await;
+    l.wait("turn.ended", 1).await;
+    l.idle().await;
+    let old = l.gw.steps().len();
+    l.agent.regenerate(l.thread).await.unwrap();
+    l.wait("turn.ended", 2).await;
+    let steps = l.gw.steps().split_off(old);
+    assert!(!has_tools(&steps[0]), "{:?}", steps[0].messages);
+    assert!(!all_text(&steps[0], Role::Assistant).contains("我先看看"));
+    assert_eq!(steps.len(), 2, "it looked for itself and answered");
+    assert_eq!(results_in(&steps[1]), 1);
 }

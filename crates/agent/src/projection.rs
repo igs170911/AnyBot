@@ -19,7 +19,7 @@ use bot::{apply, bot_item, imported, react, regenerate};
 
 use anybot_store::Event;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use ts_rs::TS;
 
 /// How a Bot reply stands.
@@ -242,6 +242,23 @@ pub struct QueuedItem {
     #[serde(skip)]
     #[ts(skip)]
     pub voice: bool,
+}
+
+impl QueuedItem {
+    /// What the event of the message carries: its words and what goes along with them.
+    pub(crate) fn body(&self) -> Value {
+        let mut body = json!({ "text": self.text });
+        if !self.attachments.is_empty() {
+            body["attachments"] = json!(self.attachments);
+        }
+        if let Some(c) = &self.canvas {
+            body["canvas"] = c.clone();
+        }
+        if self.voice {
+            body["voice"] = json!(true);
+        }
+        body
+    }
 }
 
 pub(crate) fn body(e: &Event) -> Value {

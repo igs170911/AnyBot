@@ -4,7 +4,7 @@ use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
 use serde_json::json;
 
-use super::steps::Replay;
+use super::steps::{Replay, this_turn_tools};
 use super::{Files, build_messages_with};
 use crate::test_support::ev;
 
@@ -271,4 +271,12 @@ fn a_call_started_while_written_reads_the_same_as_one_that_was_not_once_its_step
         format!("{:?}", build(&early, None)),
         format!("{:?}", build(&plain, None))
     );
+}
+
+#[test]
+fn the_tools_of_an_answer_written_again_are_not_this_turns() {
+    let mut events = history();
+    events.truncate(5);
+    assert_eq!(this_turn_tools(&events, &[]).1, ["read"]);
+    assert!(this_turn_tools(&events, &[(Some(1), 1)]).1.is_empty());
 }

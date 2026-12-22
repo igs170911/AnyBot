@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use proptest::prelude::*;
 use serde_json::json;
 
 use crate::SendMode;
@@ -72,4 +73,114 @@ fn an_interjection_is_wrapped_when_the_conversation_is_built_again() {
     };
     assert_eq!(first, "做");
     assert_eq!(second, &crate::words::interjected("等等"));
+}
+
+/// How many times the words are in what the model reads.
+fn times(r: &Request, words: &str) -> usize {
+    all_text(r, Role::User).matches(words).count()
+}
+
+// INV-turn-6: a queued message the person has go in now, while tools run, is read at the next step of that turn.
+#[tokio::test]
+async fn a_queued_message_sent_in_now_is_read_at_the_next_step_and_once() {
+    let rule = |r: &Request| match results_in(r) {
+        n @ 0..3 => Reply::calls(&[("x", "slow", json!({ "n": n }))]),
+        _ => Reply::text("好"),
+    };
+    let slow = Probe::slow("slow", Duration::from_millis(300));
+    let l = lp("interject-promote", vec![slow], None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("tool.started", 1).await;
+    let queue = |id: &str, text: &str| {
+        l.agent
+            .send(l.thread, id.into(), text.into(), SendMode::Queue)
+    };
+    queue("c2", "慢慢來").await.unwrap();
+    let q = queue("c3", "改成藍色").await.unwrap();
+    assert!(l.agent.promote_queued(l.thread, q.seq).await.unwrap());
+    let page = l.agent.messages(l.thread, None, 50).await.unwrap();
+    let waiting: Vec<_> = page
+        .queue
+        .iter()
+        .map(|q| (q.text.as_str(), q.now))
+        .collect();
+    assert_eq!(waiting, [("慢慢來", false), ("改成藍色", true)]);
+    l.wait("turn.ended", 2).await;
+    l.idle().await;
+    let steps = l.gw.steps();
+    assert_eq!(times(&steps[1], "改成藍色"), 1, "read at the next step");
+    assert_eq!(times(&steps[1], "慢慢來"), 0, "the other one still waits");
+    let next_turn = steps.last().unwrap();
+    assert_eq!(times(next_turn, "慢慢來"), 1);
+    assert_eq!(times(next_turn, "改成藍色"), 1, "and not said again");
+    let said = l.bodies("chat.user").await;
+    let texts: Vec<_> = said.iter().filter_map(|b| b["text"].as_str()).collect();
+    assert_eq!(texts, ["做", "改成藍色", "慢慢來"]);
+}
+
+// A turn that waits at a card reads nothing else: the message sent in now is the answer, as one just written is.
+#[tokio::test]
+async fn a_queued_message_sent_in_now_answers_the_card_the_turn_waits_at() {
+    let rule = |r: &Request| match results_in(r) {
+        n @ 0..2 => Reply::calls(&[("x", "slow", json!({ "n": n }))]),
+        _ => Reply::text("好"),
+    };
+    let slow = Probe::slow("slow", Duration::from_millis(100));
+    let l = lp("interject-card", vec![slow], None, rule).await;
+    l.set("bot.max_steps", json!(1)).await;
+    l.say("c1", "做").await;
+    l.wait("tool.started", 1).await;
+    let q = l
+        .agent
+        .send(l.thread, "c2".into(), "改成藍色".into(), SendMode::Queue)
+        .await
+        .unwrap();
+    l.wait("loop.paused", 1).await;
+    assert!(l.agent.promote_queued(l.thread, q.seq).await.unwrap());
+    l.wait("loop.resolved", 1).await;
+    l.agent.stop(l.thread);
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.bodies("chat.user").await.len(), 2);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(12))]
+    // INV-turn-3, INV-turn-6: whenever they are sent, sent in now, or sent in twice, each is in the conversation once.
+    #[test]
+    fn messages_sent_in_now_at_any_moment_are_read_once(
+        plan in prop::collection::vec((0u64..25, prop::option::of(0u64..25), any::<bool>()), 1..5),
+    ) {
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+        rt.block_on(async {
+            let rule = |r: &Request| match results_in(r) {
+                n @ 0..5 => Reply::calls(&[("x", "slow", json!({ "n": n }))]),
+                _ => Reply::text("好"),
+            };
+            let slow = Probe::slow("slow", Duration::from_millis(10));
+            let l = lp("inv-promote", vec![slow], None, rule).await;
+            l.say("c", "做").await;
+            let mut want = vec!["做".to_owned()];
+            for (n, (wait, promote, twice)) in plan.into_iter().enumerate() {
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+                let text = format!("m{n}");
+                let q = l.agent.send(l.thread, format!("c{n}"), text.clone(), SendMode::Queue).await.unwrap();
+                want.push(text);
+                if let Some(wait) = promote.filter(|_| q.queued) {
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                    let again = l.agent.promote_queued(l.thread, q.seq).await.unwrap();
+                    if again && twice {
+                        l.agent.promote_queued(l.thread, q.seq).await.unwrap();
+                    }
+                }
+            }
+            l.idle().await;
+            let mut said: Vec<String> = l.bodies("chat.user").await.iter()
+                .map(|b| b["text"].as_str().unwrap().to_owned()).collect();
+            said.sort();
+            want.sort();
+            prop_assert_eq!(said, want);
+            prop_assert!(l.agent.messages(l.thread, None, 50).await.unwrap().queue.is_empty());
+            Ok(())
+        })?;
+    }
 }
