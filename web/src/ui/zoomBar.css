@@ -1,0 +1,15 @@
+.ui-zoom {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  box-shadow: var(--pop-shadow);
+}
+
+.ui-zoom-pct {
+  min-width: 48px;
+  text-align: center;
+  font-size: var(--fs-caption);
+}

@@ -59,7 +59,7 @@ fn prompt(events: &[Event]) -> String {
 }
 
 proptest! {
-    // INV-mem-5
+    // INV-mem-8
     #[test]
     fn what_was_found_for_the_messages_in_sight_is_there_exactly_once(
         found in proptest::collection::vec(
@@ -80,7 +80,7 @@ proptest! {
         }
     }
 
-    // INV-mem-5: what is added to a running turn is what the prompt built again has
+    // INV-mem-8: what is added to a running turn is what the prompt built again has
     #[test]
     fn a_message_read_while_the_bot_works_tells_what_the_prompt_built_later_says(
         found in proptest::collection::vec(

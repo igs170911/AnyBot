@@ -25,10 +25,6 @@ export const flows = {
   stop: "停止",
   chat: "聊天",
   chatBeside: "和 {name} 的對話",
-  zoomIn: "放大",
-  zoomOut: "縮小",
-  fit: "符合畫面",
-  zoom: "縮放比例",
   minimap: "小地圖",
   toolbar: "畫布工具",
   tool: {

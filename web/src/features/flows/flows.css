@@ -290,18 +290,6 @@
   gap: var(--s2);
 }
 
-.fl-zoom {
-  display: flex;
-  align-items: center;
-  padding: 2px;
-}
-
-.fl-zoom-pct {
-  min-width: 48px;
-  text-align: center;
-  font-size: var(--fs-caption);
-}
-
 .fl-map {
   display: block;
   background: var(--card);

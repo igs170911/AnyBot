@@ -15,7 +15,7 @@ export function MemoryRoute() {
         <MemoryPage bot={route.page === "chat" ? route.memoryBot : undefined} />
       </Activity>
       {map ? (
-        <MapPage lit={map} />
+        <MapPage key={map.join()} lit={map} />
       ) : id !== undefined ? (
         <NotePage id={id} key={id} />
       ) : null}

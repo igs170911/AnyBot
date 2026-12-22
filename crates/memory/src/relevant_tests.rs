@@ -90,7 +90,7 @@ fn a_word_of_the_title_is_told_and_the_same_word_in_the_text_is_not() {
 }
 
 proptest! {
-    // INV-mem-6
+    // INV-mem-9
     #[test]
     fn words_alone_decide_where_nothing_was_measured(
         cosine in proptest::option::of(-1.0f64..1.0), matched in 0usize..12, floor in 0.0f32..1.0,

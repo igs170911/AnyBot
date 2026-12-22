@@ -95,7 +95,7 @@ mod tests {
         Wrong { noise, missed }
     }
 
-    // FR-mem-18, INV-mem-6: the real built-in model (downloaded the first time)
+    // FR-mem-18, INV-mem-9: the real built-in model (downloaded the first time)
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "downloads and runs the real model; make check-all runs it"]
     async fn real_short_messages_bring_a_note_only_when_they_are_about_one() {
