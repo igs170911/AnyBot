@@ -9,6 +9,7 @@ use anybot_tools::BoxFuture;
 use str0m::change::SdpAnswer;
 use str0m::media::{Direction, MediaKind};
 use str0m::net::{Protocol, Receive};
+use str0m::rtp::Extension;
 use str0m::{Candidate, Event, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 
@@ -39,7 +40,9 @@ async fn watch(
     str0m::crypto::from_feature_flags().install_process_default();
     let socket = UdpSocket::bind("127.0.0.1:0").await?;
     let local = socket.local_addr()?;
-    let mut rtc = Rtc::builder().build(Instant::now());
+    let mut rtc = Rtc::builder()
+        .set_extension(5, Extension::PlayoutDelay)
+        .build(Instant::now());
     rtc.add_local_candidate(Candidate::host(local, "udp")?);
     let mut api = rtc.sdp_api();
     api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
@@ -58,6 +61,9 @@ async fn watch(
                 }
                 Output::Event(Event::MediaData(d)) => {
                     assert!(d.data.starts_with(&[0, 0, 0, 1]));
+                    // else a browser keeps it back to even out the next ones, up to 0.4 s on a screen that seldom changes
+                    let wait = d.ext_vals.play_delay_max.map(|t| t.as_seconds());
+                    assert_eq!(wait, Some(0.0), "shown the moment it comes");
                     got += 1;
                 }
                 Output::Event(_) => {}

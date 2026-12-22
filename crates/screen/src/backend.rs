@@ -1,10 +1,13 @@
 //! The seam to whatever sees and drives the screen (NFR-scr-5, NFR-scr-7): the
 //! tool and the permission rules only ever talk to a [`Backend`].
 
+use std::time::Duration;
+
 use anybot_tools::BoxFuture;
 use serde_json::Value;
 
 use crate::frame::Frame;
+use crate::shoot::Raw;
 
 /// A rectangle on the screen, in the screen's own pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -232,6 +235,11 @@ pub trait Backend: Send + Sync {
     /// The picture for the live view (FR-scr-14): only the pixels, without reading the elements.
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(async move { self.shot().await.map(|s| s.frame) })
+    }
+    /// The screen for the live video, as [`crate::Shoot::look`] gives it (in its own size, which a scaled desktop has
+    /// more of than [`Backend::live`] shows).
+    fn look(&self, _wait: Duration) -> BoxFuture<'_, Result<Option<Raw>>> {
+        Box::pin(async move { self.live().await.map(|f| Some(f.into())) })
     }
     /// Somebody starts looking at the screen: one that sleeps is switched on, where this desktop lets that be done.
     fn wake(&self) {}

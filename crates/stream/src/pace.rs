@@ -46,9 +46,10 @@ impl Pace {
         Turn::Send
     }
 
-    /// The viewer took one picture.
-    pub fn taken(&mut self) {
-        self.sent.pop_front();
+    /// The viewer took one picture at `now`; how long that one was on its way.
+    pub fn taken(&mut self, now: Instant) -> Option<Duration> {
+        let at = self.sent.pop_front()?;
+        Some(now.saturating_duration_since(at))
     }
 
     /// Pictures were lost before they came here: the next one sent must be one to start from.
@@ -76,8 +77,9 @@ mod tests {
         let later = t + LATE + Duration::from_millis(1);
         assert_eq!(p.next(false, later), Turn::Skip);
         assert_eq!(p.next(true, later), Turn::Skip, "a key would be late too");
-        p.taken();
-        p.taken();
+        assert_eq!(p.taken(later), Some(LATE + Duration::from_millis(1)));
+        p.taken(later);
+        assert_eq!(p.taken(later), None);
         assert_eq!(p.next(false, later), Turn::SkipAndAsk);
         assert_eq!(p.next(true, later), Turn::Send);
         p.lost();
@@ -96,7 +98,7 @@ mod tests {
             for (what, key, ms) in steps {
                 now += Duration::from_millis(ms);
                 match what {
-                    0 => { p.taken(); way.pop_front(); }
+                    0 => { p.taken(now); way.pop_front(); }
                     1 => { p.lost(); unbroken = false; }
                     _ => {
                         let sent = p.next(key, now) == Turn::Send;

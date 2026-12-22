@@ -1,5 +1,7 @@
-//! RGBA pixels to the I420 planes an H.264 encoder takes, shrinking a big screen by averaging
+//! A screen's pixels to the I420 planes an H.264 encoder takes, shrinking a big screen by averaging
 //! (not by picking the nearest pixel, which makes text jagged).
+
+use std::sync::Arc;
 
 /// A picture as three planes: full-size luma and half-size blue and red chroma.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,76 +34,235 @@ pub fn fit(sw: usize, sh: usize, max_w: usize) -> (usize, usize) {
     ((w & !1).max(2), (h & !1).max(2))
 }
 
-/// Add up the pixels of `rgba` (`sw` wide) in columns `x0..x1` of row `y`.
-fn row_sum(rgba: &[u8], sw: usize, y: usize, (x0, x1): (usize, usize)) -> [u32; 3] {
-    let mut sum = [0u32; 3];
-    let from = (y * sw + x0) * 4;
-    for px in rgba[from..from + (x1 - x0) * 4].as_chunks::<4>().0 {
-        sum[0] += u32::from(px[0]);
-        sum[1] += u32::from(px[1]);
-        sum[2] += u32::from(px[2]);
+/// The pixels of a screen as they were copied from it: four bytes each, row by row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Raster {
+    pub w: u32,
+    pub h: u32,
+    /// Bytes from the start of one row to the start of the next.
+    pub stride: usize,
+    /// Blue, green, red (what a desktop gives) instead of red, green, blue.
+    pub blue_first: bool,
+    pub px: Arc<Vec<u8>>,
+}
+
+/// How much each byte of a pixel counts, in 256ths (BT.709, limited range): what a browser takes a video this big for.
+struct Weights {
+    y: [i32; 3],
+    u: [i32; 3],
+    v: [i32; 3],
+}
+
+impl Weights {
+    fn of(blue_first: bool) -> Self {
+        let turn = |[r, g, b]: [i32; 3]| if blue_first { [b, g, r] } else { [r, g, b] };
+        Self {
+            y: turn([47, 157, 16]),
+            u: turn([-26, -86, 112]),
+            v: turn([112, -102, -10]),
+        }
     }
-    sum
 }
 
-fn luma([r, g, b]: [i32; 3]) -> u8 {
-    (((66 * r + 129 * g + 25 * b + 128) >> 8) + 16).clamp(0, 255) as u8
+fn weigh(px: [i32; 3], by: &[i32; 3], zero: i32) -> u8 {
+    (((px[0] * by[0] + px[1] * by[1] + px[2] * by[2] + 128) >> 8) + zero) as u8
 }
 
-fn chroma([r, g, b]: [i32; 3]) -> (u8, u8) {
-    let u = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
-    let v = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
-    (u.clamp(0, 255) as u8, v.clamp(0, 255) as u8)
+fn wide(p: &[u8]) -> [i32; 3] {
+    [i32::from(p[0]), i32::from(p[1]), i32::from(p[2])]
 }
 
-/// Fill `dst` with `rgba`, a `sw`×`sh` picture of four bytes a pixel (red, green, blue, alpha),
-/// shrunk to `dst`'s size.
-pub fn from_rgba(rgba: &[u8], (sw, sh): (usize, usize), dst: &mut I420) {
-    if sw == 0 || sh == 0 || rgba.len() < sw * sh * 4 {
-        return;
+/// Which pixels of a row (or rows of a picture) `from` long make each one of a shorter `to`, and how much of each, in
+/// 256ths: by how much of it they cover, so thin lines keep their weight wherever they fall.
+struct Mix {
+    /// Where the pixels of each start, and where their weights do.
+    at: Vec<(usize, usize)>,
+    by: Vec<i32>,
+}
+
+impl Mix {
+    fn new(from: usize, to: usize) -> Self {
+        let (mut at, mut by) = (Vec::with_capacity(to), Vec::new());
+        for i in 0..to {
+            let first = i * from / to;
+            at.push((first, by.len()));
+            // up to where of this one the pixels before reach, so that the rounded weights always add up to 256
+            let mut before = 0;
+            for k in first..((i + 1) * from).div_ceil(to) {
+                let reach = ((k + 1) * to).min((i + 1) * from) - i * from;
+                let reach = (reach * 256 + from / 2) / from;
+                by.push((reach - before) as i32);
+                before = reach;
+            }
+        }
+        Self { at, by }
     }
-    let (dw, dh) = (dst.w, dst.h);
-    // the averaged colour of every pixel of the row above, for the chroma of a pair of rows
-    let mut above: Vec<[i32; 3]> = vec![[0; 3]; dw];
-    for dy in 0..dh {
-        let (y0, y1) = (dy * sh / dh, ((dy + 1) * sh / dh).max(dy * sh / dh + 1));
-        let mut row: Vec<[i32; 3]> = Vec::with_capacity(dw);
-        for dx in 0..dw {
-            let (x0, x1) = (dx * sw / dw, ((dx + 1) * sw / dw).max(dx * sw / dw + 1));
-            let mut sum = [0u32; 3];
-            for y in y0..y1.min(sh) {
-                let s = row_sum(rgba, sw, y, (x0, x1.min(sw)));
-                for (a, b) in sum.iter_mut().zip(s) {
-                    *a += b;
+
+    /// The first pixel of the `i`th, and the weights from it on.
+    fn of(&self, i: usize) -> (usize, &[i32]) {
+        let (first, from) = self.at[i];
+        let to = self.at.get(i + 1).map_or(self.by.len(), |n| n.1);
+        (first, &self.by[from..to])
+    }
+}
+
+/// How a picture is brought to its size.
+enum Fit {
+    Same,
+    Half,
+    Mixed(Mix, Mix),
+}
+
+impl Fit {
+    fn new((sw, sh): (usize, usize), (dw, dh): (usize, usize)) -> Self {
+        if (dw, dh) == (sw, sh) {
+            Self::Same
+        } else if (dw * 2, dh * 2) == (sw, sh) {
+            Self::Half
+        } else {
+            Self::Mixed(Mix::new(sw, dw), Mix::new(sh, dh))
+        }
+    }
+
+    /// The pixels of row `dy` of the picture made from `src`, into `line`; `sum` is room for a row of `src`.
+    fn row(&self, src: &Raster, dy: usize, line: &mut [[i32; 3]], sum: &mut Vec<[i32; 4]>) {
+        let row = |y: usize| {
+            src.px[y * src.stride..][..src.w as usize * 4]
+                .as_chunks::<4>()
+                .0
+        };
+        match self {
+            Self::Same => {
+                for (l, p) in line.iter_mut().zip(row(dy)) {
+                    *l = wide(p);
                 }
             }
-            let n = ((y1.min(sh) - y0) * (x1.min(sw) - x0)).max(1) as u32;
-            row.push(sum.map(|s| ((s + n / 2) / n) as i32));
-        }
-        for (dx, px) in row.iter().enumerate() {
-            dst.y[dy * dw + dx] = luma(*px);
-        }
-        if dy % 2 == 1 {
-            for dx in (0..dw).step_by(2) {
-                let mut avg = [0i32; 3];
-                for p in [above[dx], above[dx + 1], row[dx], row[dx + 1]] {
-                    for (a, c) in avg.iter_mut().zip(p) {
-                        *a += c;
+            Self::Half => {
+                let (a, b) = (row(dy * 2), row(dy * 2 + 1));
+                let pairs = a.as_chunks::<2>().0.iter().zip(b.as_chunks::<2>().0);
+                for (l, ([a, b], [c, d])) in line.iter_mut().zip(pairs) {
+                    let of = |n: usize| {
+                        (i32::from(a[n]) + i32::from(b[n]) + i32::from(c[n]) + i32::from(d[n]) + 2)
+                            >> 2
+                    };
+                    *l = [of(0), of(1), of(2)];
+                }
+            }
+            Self::Mixed(across, down) => {
+                sum.clear();
+                sum.resize(src.w as usize, [0; 4]);
+                let (first, by) = down.of(dy);
+                for (y, by) in (first..).zip(by) {
+                    for (s, p) in sum.iter_mut().zip(row(y)) {
+                        for (s, p) in s.iter_mut().zip(p) {
+                            *s += i32::from(*p) * by;
+                        }
                     }
                 }
-                let (u, v) = chroma(avg.map(|s| (s + 2) / 4));
-                let i = (dy / 2) * (dw / 2) + dx / 2;
-                dst.u[i] = u;
-                dst.v[i] = v;
+                for (dx, l) in line.iter_mut().enumerate() {
+                    let (first, by) = across.of(dx);
+                    let mut all = [1 << 15; 3];
+                    for (s, by) in sum[first..].iter().zip(by) {
+                        all = [all[0] + s[0] * by, all[1] + s[1] * by, all[2] + s[2] * by];
+                    }
+                    *l = all.map(|v| v >> 16);
+                }
             }
         }
-        above = row;
     }
+}
+
+/// The rows of a picture from `top` on (an even number of them), and their chroma.
+struct Band<'a> {
+    top: usize,
+    y: &'a mut [u8],
+    u: &'a mut [u8],
+    v: &'a mut [u8],
+}
+
+fn fill_band(src: &Raster, fit: &Fit, dw: usize, band: Band<'_>) {
+    let by = Weights::of(src.blue_first);
+    let mut sum = Vec::new();
+    let mut line = vec![[0i32; 3]; dw];
+    let mut four = vec![[0i32; 3]; dw / 2];
+    let Band { top, y, u, v } = band;
+    let chroma = u.chunks_mut(dw / 2).zip(v.chunks_mut(dw / 2));
+    for (pair, (rows, (us, vs))) in y.chunks_mut(dw * 2).zip(chroma).enumerate() {
+        four.fill([0; 3]);
+        for (r, out) in rows.chunks_mut(dw).enumerate() {
+            fit.row(src, top + pair * 2 + r, &mut line, &mut sum);
+            for (o, px) in out.iter_mut().zip(&line) {
+                *o = weigh(*px, &by.y, 16);
+            }
+            for (f, [a, b]) in four.iter_mut().zip(line.as_chunks::<2>().0) {
+                *f = [f[0] + a[0] + b[0], f[1] + a[1] + b[1], f[2] + a[2] + b[2]];
+            }
+        }
+        for ((u, v), f) in us.iter_mut().zip(vs).zip(&four) {
+            let px = [(f[0] + 2) >> 2, (f[1] + 2) >> 2, (f[2] + 2) >> 2];
+            *u = weigh(px, &by.u, 128);
+            *v = weigh(px, &by.v, 128);
+        }
+    }
+}
+
+/// Fill `dst` with `src` shrunk to `dst`'s size, on `threads` threads. A `src` with fewer bytes than its size says
+/// changes nothing.
+pub fn convert(src: &Raster, dst: &mut I420, threads: usize) {
+    let (w, h) = (src.w as usize, src.h as usize);
+    let size = (dst.w, dst.h);
+    if w == 0 || h == 0 || src.stride < w * 4 || src.px.len() < src.stride * (h - 1) + w * 4 {
+        return;
+    }
+    let rows = size.1.div_ceil(threads.max(1) * 2) * 2;
+    let bands = dst.y.chunks_mut(size.0 * rows);
+    let chroma = size.0 / 2 * (rows / 2);
+    let bands = bands.zip(dst.u.chunks_mut(chroma).zip(dst.v.chunks_mut(chroma)));
+    let fit = &Fit::new((w, h), size);
+    std::thread::scope(|s| {
+        for (i, (y, (u, v))) in bands.enumerate() {
+            let top = i * rows;
+            s.spawn(move || fill_band(src, fit, size.0, Band { top, y, u, v }));
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    fn raster(
+        (w, h): (u32, u32),
+        pad: usize,
+        blue_first: bool,
+        px: impl Fn(usize) -> [u8; 3],
+    ) -> Raster {
+        let stride = w as usize * 4 + pad;
+        let mut out = vec![0; stride * h as usize];
+        for (y, row) in out.chunks_mut(stride).enumerate() {
+            for (x, p) in row[..w as usize * 4]
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
+                let [r, g, b] = px(y * w as usize + x);
+                *p = if blue_first {
+                    [b, g, r, 0]
+                } else {
+                    [r, g, b, 255]
+                };
+            }
+        }
+        Raster {
+            w,
+            h,
+            stride,
+            blue_first,
+            px: Arc::new(out),
+        }
+    }
 
     #[test]
     fn a_wide_screen_is_fitted_to_an_even_smaller_size() {
@@ -111,35 +272,79 @@ mod tests {
     }
 
     #[test]
-    fn colours_come_out_as_the_standard_limited_range_values() {
+    fn colours_come_out_as_the_bt709_limited_range_values() {
         let mut out = I420::new(4, 4);
-        let white = vec![255u8; 4 * 4 * 4];
-        from_rgba(&white, (4, 4), &mut out);
-        assert!(out.y.iter().all(|y| (234..=236).contains(y)));
-        assert!(out.u.iter().all(|u| (127..=129).contains(u)));
-        let mut red = vec![0u8; 4 * 4 * 4];
-        for px in red.as_chunks_mut::<4>().0 {
-            px.copy_from_slice(&[255, 0, 0, 255]);
+        for (rgb, yuv) in [
+            ([255, 255, 255], [235, 128, 128]),
+            ([0, 0, 0], [16, 128, 128]),
+            ([255, 0, 0], [63, 102, 240]),
+            ([0, 0, 255], [32, 240, 118]),
+        ] {
+            for blue_first in [true, false] {
+                convert(&raster((4, 4), 0, blue_first, |_| rgb), &mut out, 1);
+                let got = [out.y[5], out.u[1], out.v[1]];
+                let near = got.iter().zip(yuv).all(|(a, b)| a.abs_diff(b) <= 1);
+                assert!(near, "{rgb:?} came out as {got:?}, not {yuv:?}");
+            }
         }
-        from_rgba(&red, (4, 4), &mut out);
-        assert!(out.v.iter().all(|v| *v > 200) && out.u.iter().all(|u| *u < 100));
     }
 
     #[test]
     fn shrinking_averages_the_block_it_covers() {
         // left half black, right half white, shrunk 4x2 -> 2x2: one black, one white column
-        let mut src = vec![0u8; 4 * 2 * 4];
-        for (i, px) in src.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let v = if i % 4 >= 2 { 255 } else { 0 };
-            px.copy_from_slice(&[v, v, v, 255]);
-        }
+        let src = raster(
+            (4, 2),
+            0,
+            true,
+            |i| if i % 4 >= 2 { [255; 3] } else { [0; 3] },
+        );
         let mut out = I420::new(2, 2);
-        from_rgba(&src, (4, 2), &mut out);
-        assert_eq!(out.y[0], 16);
-        assert!(out.y[1] > 230);
+        convert(&src, &mut out, 1);
+        assert_eq!(out.y, [16, 235, 16, 235]);
+        // three for every four: an edge between two of them stays sharp
+        let mut out = I420::new(6, 2);
+        let src = raster(
+            (8, 2),
+            0,
+            true,
+            |i| if i % 8 >= 4 { [255; 3] } else { [0; 3] },
+        );
+        convert(&src, &mut out, 1);
+        assert_eq!(out.y[..6], [16, 16, 16, 235, 235, 235]);
+        let src = raster(
+            (8, 2),
+            0,
+            true,
+            |i| if i % 8 == 1 { [255; 3] } else { [0; 3] },
+        );
+        convert(&src, &mut out, 1);
+        // a line one pixel wide: a quarter falls on the first, half on the second
+        assert_eq!(out.y[..6], [71, 126, 16, 16, 16, 16]);
         // a short buffer changes nothing
         let before = out.clone();
-        from_rgba(&src[..8], (4, 2), &mut out);
+        let short = Raster {
+            px: Arc::new(src.px[..8].to_vec()),
+            ..src
+        };
+        convert(&short, &mut out, 1);
         assert_eq!(out, before);
+    }
+
+    proptest! {
+        #[test]
+        fn every_size_order_padding_and_number_of_threads_gives_the_same_true_picture(
+            (w, h) in (2u32..70, 2u32..50), max in 2usize..70, pad in 0usize..9, seed in any::<u8>(), threads in 2usize..6,
+        ) {
+            let px = |i: usize| { let v = (i as u8).wrapping_mul(31).wrapping_add(seed); [v, v ^ 0x55, !v] };
+            let (dw, dh) = fit(w as usize, h as usize, max);
+            let mut one = I420::new(dw, dh);
+            convert(&raster((w, h), 0, false, px), &mut one, 1);
+            let mut many = I420::new(dw, dh);
+            convert(&raster((w, h), pad, true, px), &mut many, threads);
+            prop_assert_eq!(&one, &many);
+            // a screen of one colour stays that colour, whatever it is shrunk to
+            convert(&raster((w, h), pad, true, |_| px(0)), &mut many, threads);
+            prop_assert!(many.y.iter().all(|y| *y == many.y[0]) && many.u.iter().all(|u| *u == many.u[0]));
+        }
     }
 }

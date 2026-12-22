@@ -48,6 +48,8 @@ pub struct Viewer {
     streams: Streams,
     key: i64,
     id: u64,
+    /// This viewer, among all there were.
+    who: u64,
     out: Out,
     /// The access units from now on.
     pub rx: broadcast::Receiver<Arc<Au>>,
@@ -58,10 +60,16 @@ impl Viewer {
     pub fn want_key(&self) {
         self.out.want_key();
     }
+
+    /// Say which step of [`crate::RATES`] this viewer's line can take.
+    pub fn wants(&self, step: usize) {
+        self.out.wants(self.who, Some(step));
+    }
 }
 
 impl Drop for Viewer {
     fn drop(&mut self) {
+        self.out.wants(self.who, None);
         let mut inner = lock(&self.streams.inner);
         let Some(r) = inner.map.get_mut(&self.key).filter(|r| r.id == self.id) else {
             return;
@@ -110,6 +118,7 @@ impl Streams {
             streams: self.clone(),
             key,
             id: r.id,
+            who: fresh,
             out: r.out.clone(),
             rx: r.out.subscribe(),
         }

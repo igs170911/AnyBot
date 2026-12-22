@@ -9,20 +9,25 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anybot_screen::{Backend, Provision, Status, opener, pinned};
-use anybot_stream::{CiscoMaker, Grab, Out, Raster};
+use anybot_stream::{CiscoMaker, Grab, Look, Out, Raster};
 use anybot_tools::BoxFuture;
 
 struct Real(Arc<dyn Backend>);
 
 impl Grab for Real {
-    fn grab(&mut self) -> BoxFuture<'_, Option<Raster>> {
+    fn look(&mut self, wait: Duration) -> BoxFuture<'_, Look> {
         Box::pin(async move {
-            let f = self.0.live().await.ok()?;
-            Some(Raster {
-                w: f.w,
-                h: f.h,
-                rgba: f.rgba,
-            })
+            match self.0.look(wait).await {
+                Ok(Some(r)) => Look::Now(Raster {
+                    w: r.w,
+                    h: r.h,
+                    stride: r.stride,
+                    blue_first: r.blue_first,
+                    px: r.px,
+                }),
+                Ok(None) => Look::Same,
+                Err(_) => Look::Blind,
+            }
         })
     }
 }

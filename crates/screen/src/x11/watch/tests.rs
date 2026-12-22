@@ -60,7 +60,7 @@ fn real_desktop_own_input_is_not_taken_for_a_person() {
 }
 
 /// A throwaway X server of its own (not the person's desktop), ended by its process number when dropped.
-struct Xvfb(std::process::Child);
+pub(in crate::x11) struct Xvfb(std::process::Child);
 
 impl Drop for Xvfb {
     fn drop(&mut self) {
@@ -69,7 +69,7 @@ impl Drop for Xvfb {
     }
 }
 
-fn own_server(n: u32) -> (Xvfb, X11) {
+pub(in crate::x11) fn own_server(n: u32) -> (Xvfb, X11) {
     let name = format!(":{n}");
     let child = std::process::Command::new("Xvfb")
         .args([

@@ -14,10 +14,10 @@ use scap::frame::{BGRAFrame, Frame as Scap, FrameType};
 
 use crate::backend::{Error, Result};
 use crate::frame::Frame;
-use crate::shoot::{Shoot, rgba_of};
+use crate::shoot::{Raw, Shoot};
 
-/// Pictures a second the capture makes (the live view takes about ten).
-const FPS: u32 = 20;
+/// Pictures a second the capture makes: as many as the live view sends.
+const FPS: u32 = 60;
 /// How long a fresh capture gets to give its first picture.
 const FIRST_WAIT: Duration = Duration::from_secs(2);
 
@@ -109,8 +109,8 @@ impl MacShot {
             .map_err(|_| failed("the capture thread ended"))?
     }
 
-    /// The newest picture as RGBA, waiting a moment for the first one of a fresh capture.
-    fn newest(&self) -> Result<Frame> {
+    /// The newest picture, waiting a moment for the first one of a fresh capture.
+    fn newest(&self) -> Result<Raw> {
         let until = Instant::now() + FIRST_WAIT;
         loop {
             {
@@ -120,7 +120,7 @@ impl MacShot {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner);
                 if let Some(f) = held.as_ref() {
-                    return to_frame(f);
+                    return copied(f);
                 }
             }
             if Instant::now() >= until || !self.latest.running.load(Ordering::Acquire) {
@@ -131,16 +131,14 @@ impl MacShot {
     }
 }
 
-fn to_frame(f: &BGRAFrame) -> Result<Frame> {
-    let (w, h) = (
-        usize::try_from(f.width).map_err(failed)?,
-        usize::try_from(f.height).map_err(failed)?,
-    );
-    let rgba = rgba_of(&f.data, (w, h), w * 4, true).ok_or_else(|| failed("a short picture"))?;
-    Ok(Frame {
+fn copied(f: &BGRAFrame) -> Result<Raw> {
+    let w = usize::try_from(f.width).map_err(failed)?;
+    Ok(Raw {
         w: f.width.unsigned_abs(),
         h: f.height.unsigned_abs(),
-        rgba,
+        stride: w * 4,
+        blue_first: true,
+        px: Arc::new(f.data.clone()),
     })
 }
 
@@ -150,7 +148,13 @@ impl Shoot for MacShot {
     }
 
     fn shoot(&self) -> Result<Frame> {
+        self.look(Duration::ZERO)?
+            .and_then(|r| r.frame())
+            .ok_or_else(|| failed("a short picture"))
+    }
+
+    fn look(&self, _wait: Duration) -> Result<Option<Raw>> {
         self.ensure_running()?;
-        self.newest()
+        self.newest().map(Some)
     }
 }

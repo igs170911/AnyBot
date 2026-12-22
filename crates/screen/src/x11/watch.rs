@@ -108,4 +108,4 @@ impl X11 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

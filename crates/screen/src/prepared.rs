@@ -13,6 +13,7 @@ use tokio::sync::Mutex;
 use crate::backend::{Act, App, Backend, Element, Error, NotReady, Result, Shot, Status};
 use crate::frame::Frame;
 use crate::provision::Provision;
+use crate::shoot::Raw;
 
 /// How long a failed preparation is cached before the next call tries again on its own.
 const RETRY_COOLDOWN: Duration = Duration::from_secs(5);
@@ -250,6 +251,13 @@ impl Backend for Prepared {
         Box::pin(async move {
             let b = self.ready().await?;
             self.kept(&b, b.live().await).await
+        })
+    }
+
+    fn look(&self, wait: Duration) -> BoxFuture<'_, Result<Option<Raw>>> {
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.look(wait).await).await
         })
     }
 

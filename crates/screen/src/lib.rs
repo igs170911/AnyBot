@@ -93,7 +93,7 @@ pub use outcome::Outcome;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;
-pub use shoot::{Shoot, rgba_of};
+pub use shoot::{Raw, Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
 pub use user::{Activity, Settle};

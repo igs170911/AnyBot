@@ -3,8 +3,8 @@
 
 use std::os::fd::AsFd;
 use std::os::unix::fs::FileExt;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -27,7 +27,7 @@ use wayland_protocols_wlr::screencopy::v1::client::{
 
 use crate::backend::{Error, NotReady, Result};
 use crate::frame::Frame;
-use crate::shoot::{Shoot, rgba_of};
+use crate::shoot::{Raw, Shoot};
 
 /// The longest a copy may take: a screen that is switched off draws nothing, and its copy would never come.
 const COPY_WITHIN: Duration = Duration::from_millis(700);
@@ -298,7 +298,7 @@ impl Session {
 
     /// The screen now. One that is switched off is switched on for somebody who only starts looking,
     /// or pressed something (`wake`).
-    fn capture(&mut self, wake: bool) -> Result<Frame> {
+    fn capture(&mut self, wake: bool) -> Result<Raw> {
         let now = Instant::now();
         let wake = starts_looking(self.looked.replace(now), now) || wake;
         let mut got = self.copy(now + COPY_WITHIN)?;
@@ -317,17 +317,48 @@ impl Session {
         let buffer = self.buffer.as_ref().ok_or_else(|| failed("no buffer"))?;
         let mut raw = vec![0u8; (stride * h) as usize];
         buffer.file.read_exact_at(&mut raw, 0).map_err(failed)?;
-        // Argb8888 and Xrgb8888 are blue first in memory; the Abgr and Xbgr ones are red first
-        let bgr = matches!(format, wl_shm::Format::Argb8888 | wl_shm::Format::Xrgb8888);
-        let red_first = matches!(format, wl_shm::Format::Abgr8888 | wl_shm::Format::Xbgr8888);
-        if !bgr && !red_first {
-            return Err(failed(format!(
-                "the screen's pixel format {format:?} is not handled"
-            )));
+        let blue_first = eight_bits(format, &mut raw)?;
+        Ok(Raw {
+            w,
+            h,
+            stride: stride as usize,
+            blue_first,
+            px: Arc::new(raw),
+        })
+    }
+}
+
+/// Make four bytes a pixel of a copy in `format`; whether blue comes first in them.
+fn eight_bits(format: wl_shm::Format, raw: &mut [u8]) -> Result<bool> {
+    use wl_shm::Format as F;
+    // in memory the names are read from the end: Argb8888 is blue, green, red, alpha
+    let ten = matches!(
+        format,
+        F::Argb2101010 | F::Xrgb2101010 | F::Abgr2101010 | F::Xbgr2101010
+    );
+    if ten {
+        // a screen set to ten bits a colour: the upper eight of each
+        for px in raw.as_chunks_mut::<4>().0 {
+            let v = u32::from_le_bytes(*px);
+            *px = [(v >> 2) as u8, (v >> 12) as u8, (v >> 22) as u8, 255];
         }
-        let rgba = rgba_of(&raw, (w as usize, h as usize), stride as usize, bgr)
-            .ok_or_else(|| failed("a short picture"))?;
-        Ok(Frame { w, h, rgba })
+    }
+    match format {
+        F::Argb8888 | F::Xrgb8888 | F::Argb2101010 | F::Xrgb2101010 => Ok(true),
+        F::Abgr8888 | F::Xbgr8888 | F::Abgr2101010 | F::Xbgr2101010 => Ok(false),
+        _ => Err(failed(format!(
+            "the screen's pixel format {format:?} is not handled"
+        ))),
+    }
+}
+
+impl WlrShot {
+    fn capture(&self) -> Result<Raw> {
+        let mut s = self
+            .session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        s.capture(self.wake.swap(false, Ordering::SeqCst))
     }
 }
 
@@ -337,11 +368,13 @@ impl Shoot for WlrShot {
     }
 
     fn shoot(&self) -> Result<Frame> {
-        let mut s = self
-            .session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        s.capture(self.wake.swap(false, Ordering::SeqCst))
+        self.capture()?
+            .frame()
+            .ok_or_else(|| failed("a short picture"))
+    }
+
+    fn look(&self, _wait: Duration) -> Result<Option<Raw>> {
+        self.capture().map(Some)
     }
 
     fn wake(&self) {
@@ -360,5 +393,19 @@ mod tests {
         assert!(starts_looking(None, now));
         assert!(starts_looking(before(11), now));
         assert!(!starts_looking(before(1), now) && !starts_looking(Some(now), now));
+    }
+
+    #[test]
+    fn a_screen_of_ten_bits_a_colour_is_seen_like_one_of_eight() {
+        use wl_shm::Format as F;
+        // red 1023, green 512, blue 4
+        let v: u32 = (1023 << 20) | (512 << 10) | 4;
+        let mut px = v.to_le_bytes().to_vec();
+        assert_eq!(eight_bits(F::Xrgb2101010, &mut px).ok(), Some(true));
+        assert_eq!(px, [1, 128, 255, 255]);
+        let mut eight = vec![1, 2, 3, 4];
+        assert_eq!(eight_bits(F::Abgr8888, &mut eight).ok(), Some(false));
+        assert_eq!(eight, [1, 2, 3, 4]);
+        assert!(eight_bits(F::Rgb565, &mut eight).is_err());
     }
 }
