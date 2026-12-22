@@ -4,7 +4,8 @@
 use std::time::Instant;
 
 use anybot_provider::{
-    DoneReason, Event, HostCall, HostLink, Message, ProviderError, Request, Tool, Usage, scrub,
+    DoneReason, Event, HostCall, HostLink, Message, ProviderError, Request, Thinking, Tool, Usage,
+    scrub,
 };
 use anybot_store::{BotModel, NewEvent};
 use serde_json::json;
@@ -127,13 +128,7 @@ impl Turn<'_> {
     async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
         let db = self.agent.db();
         let known = db.is_no_vision(m.provider_id, &m.model).await?;
-        let first = if self.strip {
-            crate::prompt::without_images(&self.messages)
-        } else if known {
-            self.seeing_messages(m).await?.messages
-        } else {
-            self.messages.clone()
-        };
+        let first = self.as_read_by(m).await?;
         let ended = self.attempt_once(m, first).await?;
         let Ended::Failed(e) = &ended else {
             return Ok(ended);
@@ -173,6 +168,28 @@ impl Turn<'_> {
         ended
     }
 
+    /// The conversation as `m` is given it: without the pictures it cannot take.
+    pub(super) async fn as_read_by(&mut self, m: &BotModel) -> Result<Vec<Message>> {
+        let db = self.agent.db();
+        Ok(if self.strip {
+            crate::prompt::without_images(&self.messages)
+        } else if db.is_no_vision(m.provider_id, &m.model).await? {
+            self.seeing_messages(m).await?.messages
+        } else {
+            self.messages.clone()
+        })
+    }
+
+    /// How hard `m` thinks in this turn.
+    pub(super) fn thinking(&self, m: &BotModel) -> Thinking {
+        effective_thinking(
+            &m.thinking,
+            self.mode,
+            self.goal.bail_pivots > 0,
+            matches!(self.base, super::Base::Bot(_, true)),
+        )
+    }
+
     /// The Bot's work folder: where an external agent is asked to work.
     async fn work_folder(&self) -> Option<std::path::PathBuf> {
         let home = std::env::home_dir()?;
@@ -191,12 +208,7 @@ impl Turn<'_> {
             model: m.model.clone(),
             messages,
             tools: self.tool_defs(),
-            thinking: effective_thinking(
-                &m.thinking,
-                self.mode,
-                self.goal.bail_pivots > 0,
-                matches!(self.base, super::Base::Bot(_, true)),
-            ),
+            thinking: self.thinking(m),
             // No limit here on purpose (#686): the OpenAI-compatible and Claude
             // adapters cap every call themselves (`OUTPUT_CAP`) and the turn
             // continues an answer cut by it. ACP (external) agents manage
