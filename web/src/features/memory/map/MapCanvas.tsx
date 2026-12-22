@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { isEnter, isEscape } from "../../../lib/ime";
 import { ZoomBar } from "../../../ui/ZoomBar";
 import { draw, pointAt, type Scene, spotAt } from "./draw";
 import { useMapView } from "./useMapView";
@@ -159,7 +160,7 @@ export function MapCanvas({
     } else if (e.key === "+" || e.key === "=") zoom(1.25);
     else if (e.key === "-") zoom(0.8);
     else if (e.key === "0") glide(whole());
-    else if (e.key === "Enter" && sel < 0) {
+    else if (isEnter(e) && sel < 0) {
       const w = (at: number, t: number) => (at - t) / m.view.k;
       const near = nearest(
         scene,
@@ -167,7 +168,7 @@ export function MapCanvas({
         w(free.h / 2, m.view.ty),
       );
       if (near >= 0) onSelect(near);
-    } else if (e.key === "Escape" && sel >= 0) onSelect(-1);
+    } else if (isEscape(e) && sel >= 0) onSelect(-1);
     else return;
     e.preventDefault();
   };
