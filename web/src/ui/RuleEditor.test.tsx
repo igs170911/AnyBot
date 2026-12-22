@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import fc from "fast-check";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { newRuleForm, type RuleForm, ruleOf } from "../lib/scheduleRule";
+import {
+  formOf,
+  newRuleForm,
+  type RuleForm,
+  ruleOf,
+} from "../lib/scheduleRule";
 import { RuleEditor } from "./RuleEditor";
 
 beforeEach(() => {
@@ -94,6 +100,66 @@ describe("RuleEditor", () => {
     const set = vi.fn();
     render(<RuleEditor value={newRuleForm(0)} set={set} />);
     fireEvent.click(screen.getByRole("radio", { name: "每天" }));
-    expect(set).toHaveBeenCalledWith({ basic: "days", adv: "none" });
+    expect(set).toHaveBeenCalledWith({
+      basic: "days",
+      adv: "none",
+      every: 1,
+    });
+  });
+
+  it("a number typed for one frequency is never sent with another one where it is not shown", () => {
+    const advs = [
+      "每 N 分鐘",
+      "每 N 小時",
+      "每 N 天",
+      "每 N 週",
+      "每年",
+      "每個工作日",
+    ];
+    const basics = ["一次", "每天", "每週", "每月"];
+    const step = fc.oneof(
+      fc.record({
+        adv: fc.constantFrom(...advs),
+        n: fc.integer({ min: 2, max: 99 }),
+      }),
+      fc.record({ basic: fc.constantFrom(...basics) }),
+    );
+    fc.assert(
+      fc.property(
+        fc.array(step, { minLength: 1, maxLength: 4 }),
+        fc.constantFrom(...basics),
+        (steps, last) => {
+          cleanup();
+          render(<Harness />);
+          fireEvent.click(screen.getByRole("button", { name: "進階" }));
+          for (const s of [...steps, { adv: "不用", n: 1 }, { basic: last }]) {
+            if ("basic" in s)
+              fireEvent.click(screen.getByRole("radio", { name: s.basic }));
+            else {
+              pick("其他頻率", s.adv);
+              const every = screen.queryByLabelText("每幾個");
+              if (every) fireEvent.change(every, { target: { value: s.n } });
+            }
+          }
+          expect(screen.queryByLabelText("每幾個")).toBeNull();
+          expect(ruleOf(latest).every).toBeUndefined();
+        },
+      ),
+      { numRuns: 20 },
+    );
+  });
+
+  it("a rule of every 3 months keeps its number until another frequency is picked", () => {
+    const start = formOf(
+      { freq: "months", every: 3, day: 5, time: "09:00" },
+      0,
+    );
+    render(<Harness start={start} />);
+    fireEvent.change(screen.getByLabelText("時間"), {
+      target: { value: "10:00" },
+    });
+    expect(ruleOf(latest)).toMatchObject({ freq: "months", every: 3 });
+    fireEvent.click(screen.getByRole("radio", { name: "每月" }));
+    expect(ruleOf(latest)).toMatchObject({ freq: "months", every: 3 });
   });
 });
