@@ -151,6 +151,13 @@ export const memory: Messages["memory"] = {
     score: "Score {n}",
     words: "No meaning scores: the model is not ready",
   },
+  conflict: {
+    changed:
+      "This note was changed while you were editing. What you typed is still here and not saved yet. If you save yours, the other text stays under Versions.",
+    look: "See the latest version",
+    latest: "Text of the latest version",
+    mine: "Save mine anyway",
+  },
   margin: {
     added: 'Noted "{title}"',
     appended: 'Added to "{title}"',

@@ -16,6 +16,7 @@ import { ListRow } from "./ListRow";
 import { MemoryLinkCard } from "./MemoryLinkCard";
 import { Note } from "./Note";
 import { NoteEditDialog } from "./NoteEditDialog";
+import { NoteEditor } from "./NoteEditor";
 import { RowActions } from "./RowActions";
 import { RowButton } from "./RowButton";
 import { SearchField } from "./SearchField";
@@ -47,6 +48,7 @@ export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState("");
   const [card, setCard] = useState(false);
   const [drawer, setDrawer] = useState<"normal" | "wide" | null>(null);
   const [pick, setPick] = useState("a");
@@ -202,6 +204,15 @@ export function DesignParts() {
           onClose={() => setNoteOpen(false)}
         />
       ) : null}
+      <NoteEditor
+        rows={2}
+        edit={{
+          text: note,
+          latest: t("ui.design.noteCard"),
+          busy: false,
+          type: setNote,
+        }}
+      />
       <Disclosure
         title={t("ui.design.disclosure")}
         mark={<Dot label={t("update.dot")} />}
