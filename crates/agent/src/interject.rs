@@ -295,15 +295,42 @@ impl Agent {
             return Ok(false);
         };
         if let Some(active) = self.active(thread_id) {
-            let command = self.command(&thread, &q.text, q.voice).await?;
-            if command != Mode::Plain || !in_loop(&active) {
-                Self::run_first(&active, seq);
-            }
+            self.go_in_now(&thread, &active, &q).await?;
         } else {
             self.drain_queue(&thread, &[seq]).await?;
             self.start(&thread);
         }
         Ok(true)
+    }
+
+    /// The queued message goes in at once, as if it were sent so: a turn that only writes, and any turn for a
+    /// command, is stopped and this runs next; a card is answered with it; a turn running tools reads it at its
+    /// next step. For that it takes a new place in the queue, marked `now` (the new one is written first: cut off
+    /// between the two, it is there twice rather than lost).
+    async fn go_in_now(&self, thread: &Thread, active: &Active, q: &QueuedItem) -> Result<()> {
+        if self.command(thread, &q.text, q.voice).await? != Mode::Plain {
+            Self::run_first(active, q.seq);
+            return Ok(());
+        }
+        let only_words = q.attachments.is_empty() && q.canvas.is_none();
+        if only_words && self.answer_card(thread, active, q.seq, &q.text).await? {
+            return Ok(());
+        }
+        if !in_loop(active) {
+            Self::run_first(active, q.seq);
+            return Ok(());
+        }
+        if !q.now {
+            let mut body = q.body();
+            body["now"] = json!(true);
+            let again = thread_event(thread, "interject.queued", &body);
+            Self::push_first(active, self.db().append(again).await?);
+            let gone = json!({ "queue_seq": q.seq });
+            self.db()
+                .append(thread_event(thread, "interject.cancelled", &gone))
+                .await?;
+        }
+        Ok(())
     }
 
     /// Stop the running turn and run the queued message `seq` next.
@@ -335,16 +362,8 @@ impl Agent {
             let promoted =
                 thread_event(thread, "interject.promoted", &json!({ "queue_seq": q.seq }));
             self.db().append(promoted).await?;
-            let mut body = json!({ "text": q.text, "from_queue": q.seq });
-            if !q.attachments.is_empty() {
-                body["attachments"] = json!(q.attachments);
-            }
-            if let Some(c) = &q.canvas {
-                body["canvas"] = c.clone();
-            }
-            if q.voice {
-                body["voice"] = json!(true);
-            }
+            let mut body = q.body();
+            body["from_queue"] = json!(q.seq);
             let user = thread_event(thread, "chat.user", &body);
             self.db().append(user).await?;
             moved += 1;

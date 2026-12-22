@@ -400,16 +400,9 @@ impl Turn<'_> {
             let promoted = json!({ "queue_seq": q.seq });
             db.append(thread_event(self.thread, "interject.promoted", &promoted))
                 .await?;
-            let mut body = json!({ "text": q.text, "from_queue": q.seq, "interjected": true });
-            if !q.attachments.is_empty() {
-                body["attachments"] = json!(q.attachments);
-            }
-            if let Some(c) = &q.canvas {
-                body["canvas"] = c.clone();
-            }
-            if q.voice {
-                body["voice"] = json!(true);
-            }
+            let mut body = q.body();
+            body["from_queue"] = json!(q.seq);
+            body["interjected"] = json!(true);
             let e: NewEvent = thread_event(self.thread, "chat.user", &body);
             let seq = db.append(e).await?;
             said.push(crate::words::interjected(&q.text));
