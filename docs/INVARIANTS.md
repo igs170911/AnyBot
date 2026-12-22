@@ -52,6 +52,7 @@
 - **INV-turn-2**：同一個討論串同一時間最多一輪在跑，每一輪開始了就會結束。在哪裡成立：`crates/agent/src/runner.rs` 的 `run_thread`、`crates/agent/src/interject.rs` 的 `send_beside`。
 - **INV-turn-3**：不管是排隊還是立刻插話，送出的每一則訊息最後都被某一輪讀到（出現在對話裡剛好一次），沒有訊息默默丟掉。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_beside`、`drain_queue`。
 - **INV-turn-4**：一輪不會因為模型呼叫次數、經過時間或 token 用量而自己結束；會停下來問使用者的數量上限只有 `bot.max_steps`（步數卡）。在哪裡成立：`crates/agent/src/turn/call.rs` 的 `call_models` 不做任何額度檢查，`turn/machine.rs` 只有 `step >= allowed` 一處出 `Pause::Limit`（測試在 `turn/budget_tests.rs`）。
+- **INV-turn-5**：工作中送來的指令（`/plan`、`/goal`、`/check`、核准或放棄計畫、放棄目標）一定自己開一輪，而且是那一輪最後一則使用者訊息；不會被正在跑的那一輪當插話讀掉，也不會變成提問卡的答案。群組和語音沒有這些指令，不適用。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_chat`、`drain_queue`，`crates/agent/src/interject/command.rs` 的 `remarks`。
 - **INV-sched-6**：規則存成文字再讀回來是同一條規則，算出的下一次也一樣（背景工作表裡的那份跟工作流裡的意思相同）。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule`（serde）。
 - **INV-code-1**：「代碼＋參數」字串解開來一定是做成它的代碼和參數，不管內容有什麼字（引號、大括號、`@i18n:` 本身）；一般文字不會被當成代碼字串。在哪裡成立：`crates/core/src/coded.rs` 的 `coded`、`decode`。
 - **INV-tok-1**：記憶的字數估算（token）空字串是 0、加字只會變多、兩段合起來不會比分開算更貴。在哪裡成立：`crates/memory/src/suggest.rs` 的 `tokens`。
