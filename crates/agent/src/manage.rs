@@ -121,6 +121,14 @@ impl Agent {
         }
     }
 
+    /// Take the deletion of a thread back.
+    pub async fn undelete_thread(&self, thread_id: i64) -> Result<Thread> {
+        self.db()
+            .undelete_thread(thread_id)
+            .await?
+            .ok_or(Error::NotFound)
+    }
+
     /// A new thread that continues from the message `seq` of this one.
     pub async fn fork_thread(&self, thread_id: i64, seq: u64) -> Result<Thread> {
         self.thread(thread_id).await?;
