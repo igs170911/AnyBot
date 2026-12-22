@@ -307,7 +307,7 @@ export const chat: Messages["chat"] = {
     unsupported:
       "This browser lacks native speech recognition; you can still type and hear replies.",
     micDenied:
-      "Microphone permission denied. Allow access in your browser and try again.",
+      "The microphone cannot be used. Check that one is connected and allowed in the browser, then try again.",
     noTts: "Speech output is not supported in this browser",
   },
 };

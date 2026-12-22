@@ -14,7 +14,7 @@ import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { TextArea } from "../../../ui/TextArea";
-import { saving } from "../../../ui/toastStore";
+import { reasonOf, saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
 import { useEditable } from "../../../ui/useEditable";
 import { RulesPanel } from "../gate/RulesPanel";
@@ -87,12 +87,16 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
 /** What only a group chat has: who is in it. */
 function GroupBody({ chat }: { chat: BotDetail }) {
   const [bots, setBots] = useState<Bot[] | null>(null);
-  useEffect(() => {
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
     api
       .bots()
       .then(setBots)
-      .catch(() => setBots([]));
+      .catch((e: unknown) => setError(reasonOf(e)));
   }, []);
+  useEffect(load, [load]);
+  if (error) return <ErrorNote text={error} retry={load} />;
   if (!bots) return null;
   return <GroupMembers chat={chat.id} bots={bots} initial={chat.members} />;
 }

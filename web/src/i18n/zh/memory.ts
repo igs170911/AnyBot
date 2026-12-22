@@ -167,6 +167,7 @@ export const memory = {
     stale: "「{title}」標成以前的事",
     undo: "撤銷",
     undone: "已撤銷",
+    changedSince: "沒有撤銷：這篇後來又改過。要回到以前，請打開它的「版本」。",
     edit: "改",
     sum: "記下了 {n} 件事",
     open: "展開",

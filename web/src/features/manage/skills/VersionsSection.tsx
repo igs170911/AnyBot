@@ -1,14 +1,15 @@
 import { GitCompare } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type FileChange, type SkillDetail } from "../../../lib/api";
 import { Dialog } from "../../../ui/Dialog";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
 import { ChangeList } from "../../../ui/SkillFiles";
 import { Tag } from "../../../ui/Tag";
-import { saving } from "../../../ui/toastStore";
+import { reasonOf, saving } from "../../../ui/toastStore";
 import { noteOf, when } from "./when";
 
 function noteText(note: string): string | undefined {
@@ -35,12 +36,15 @@ function DiffDialog({
 }) {
   const tr = useT();
   const [changes, setChanges] = useState<FileChange[] | null>(null);
-  useEffect(() => {
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
     api
       .skillDiff(id, version, current)
       .then(setChanges)
-      .catch(() => setChanges([]));
+      .catch((e: unknown) => setError(reasonOf(e)));
   }, [id, version, current]);
+  useEffect(load, [load]);
   const restore = async () => {
     close();
     if (
@@ -61,6 +65,7 @@ function DiffDialog({
       }}
     >
       {changes ? <ChangeList changes={changes} /> : null}
+      {error ? <ErrorNote text={error} retry={load} /> : null}
     </Dialog>
   );
 }

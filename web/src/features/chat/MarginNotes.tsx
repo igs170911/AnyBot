@@ -32,7 +32,14 @@ export async function undoNote(n: MarginNote): Promise<void> {
   const d = await memoryApi.note(n.note_id);
   const old = d.versions.find((v) => v.id === n.before);
   if (!old) throw new Error(t("memory.note.gone"));
-  await memoryApi.update(n.note_id, { body: old.body });
+  // going back over what was written after it would lose that
+  const newest = Math.max(...d.versions.map((v) => v.id));
+  if (n.version !== null && newest !== n.version)
+    throw new Error(t("memory.margin.changedSince"));
+  await memoryApi.update(n.note_id, {
+    body: old.body,
+    expected_revision: d.note.revision,
+  });
 }
 
 function Line({
@@ -57,7 +64,7 @@ function Line({
         onUndone();
         toast.saved(t("memory.margin.undone"));
       },
-      (e: unknown) => toast.failed(reasonOf(e)),
+      (e: unknown) => toast.problem(reasonOf(e)),
     );
   return (
     <>

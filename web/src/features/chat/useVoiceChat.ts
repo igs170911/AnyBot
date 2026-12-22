@@ -116,7 +116,11 @@ export function useVoiceChat(opts: {
         onSendRef.current(clean, runningRef.current ? "now" : "queue");
       },
       onError: (code) => {
-        if (code === "not-allowed" || code === "service-not-allowed") {
+        if (
+          code === "not-allowed" ||
+          code === "service-not-allowed" ||
+          code === "audio-capture"
+        ) {
           setMicDenied(true);
           setPaused(true);
         }
