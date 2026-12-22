@@ -358,4 +358,17 @@ describe("ChatView", () => {
     );
     expect(screen.queryByText("送不出去的")).toBeNull();
   });
+
+  it("the plan waiting for an answer is still there after coming back to the conversation", async () => {
+    const plan = [
+      "- [ ] \u8a08\u756b\u76ee\u6a19\uff1aNew home page",
+      "- [ ] read the page",
+    ].join("\n");
+    await ready(mkPage({ work_notes: plan }));
+    screen.getByText("New home page");
+    screen.getByRole("button", { name: t("chat.goalPlan.approve") });
+    // a reply that comes in while it is open replaces it
+    push("work.notes", { text: "- [ ] read the page" });
+    await waitFor(() => expect(screen.queryByText("New home page")).toBeNull());
+  });
 });

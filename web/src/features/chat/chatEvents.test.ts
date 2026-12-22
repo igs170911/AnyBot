@@ -233,6 +233,7 @@ describe("group chat", () => {
       inherited: [],
       forked_from: null,
       read_seq: 0,
+      work_notes: null,
     });
     expect(s.items.map((i) => i.seq)).toEqual([3, 4, 5, 6]);
     expect(s.hasMore).toBe(false);

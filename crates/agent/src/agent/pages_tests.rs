@@ -85,3 +85,27 @@ async fn older_page_continues_without_gap() {
     assert_eq!(total, 60);
     assert_eq!(seqs.len(), 60);
 }
+
+#[tokio::test]
+async fn the_newest_page_carries_the_latest_work_notes() {
+    let s = setup("page-notes", 1).await;
+    rounds(&s, 30).await;
+    let newest = s.agent.messages(s.thread, None, 50).await.unwrap();
+    assert_eq!(newest.work_notes, None);
+    for text in ["- [ ] 計畫目標：舊的", "- [ ] 計畫目標：官網改版"] {
+        s.db.append(ev(s.thread, None, "work.notes", &json!({ "text": text })))
+            .await
+            .unwrap();
+    }
+    let newest = s.agent.messages(s.thread, None, 50).await.unwrap();
+    assert_eq!(
+        newest.work_notes.as_deref(),
+        Some("- [ ] 計畫目標：官網改版")
+    );
+    let older = s
+        .agent
+        .messages(s.thread, newest.next_before, 50)
+        .await
+        .unwrap();
+    assert_eq!(older.work_notes, None, "only the newest page has them");
+}

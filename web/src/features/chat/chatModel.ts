@@ -77,7 +77,7 @@ export function fromPage(p: MessagesPage): ChatState {
     hasMore: p.has_more,
     nextBefore: p.next_before,
     unreadSeq: firstUnread(p.items, p.read_seq),
-    workNotes: "",
+    workNotes: p.work_notes ?? "",
   };
 }
 
