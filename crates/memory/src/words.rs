@@ -50,6 +50,19 @@ pub fn too_long() -> String {
     "內容太長，請分成幾篇或幾次記。".to_owned()
 }
 
+/// The line above a section: its note, numbers, date and age.
+pub fn chunk_head(
+    note: i64,
+    title: &str,
+    chunk: i64,
+    when: &str,
+    age: &str,
+    stale: bool,
+) -> String {
+    let mark = if stale { STALE_MARK } else { "" };
+    format!("〔{title}〕筆記 {note}・段落 {chunk}・{when}（{age}）{mark}")
+}
+
 /// One section as the model reads it.
 pub fn chunk_line(
     note: i64,
@@ -60,8 +73,8 @@ pub fn chunk_line(
     stale: bool,
     text: &str,
 ) -> String {
-    let mark = if stale { STALE_MARK } else { "" };
-    format!("〔{title}〕筆記 {note}・段落 {chunk}・{when}（{age}）{mark}\n{text}")
+    let head = chunk_head(note, title, chunk, when, age, stale);
+    format!("{head}\n{text}")
 }
 
 pub fn age(days: i64) -> String {

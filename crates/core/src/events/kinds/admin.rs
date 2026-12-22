@@ -310,7 +310,8 @@ pub(super) const ADMIN: [EventDef; 59] = [
         "the memory found for a user message when it was sent (kept as it was)",
         &[
             f("seq", Int),
-            f("text", Str),
+            opt("text", Str),
+            opt("pieces", Ts("{ id: string; head: string; body: string }[]")),
             f(
                 "items",
                 Ts(

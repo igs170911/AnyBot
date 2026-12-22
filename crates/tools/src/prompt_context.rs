@@ -1,18 +1,51 @@
 //! What the server adds to a Bot's prompt that the agent does not own: the
 //! skill list (③) and the memory (④) of FR-loop-1.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::BoxFuture;
 
-/// What was found in memory for one message: the text the model reads, and one
+/// One chunk of memory as the model reads it: `head`, then `body` on its own lines.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    /// What it is, without how old it is: with the same `id` and `body` it says nothing new,
+    /// and is not told again while the model still sees it.
+    pub id: String,
+    /// The line above it (title, numbers, date and age).
+    pub head: String,
+    /// The text.
+    pub body: String,
+}
+
+impl Piece {
+    /// The words the model reads.
+    pub fn text(&self) -> String {
+        format!("{}\n{}", self.head, self.body)
+    }
+}
+
+/// What was found in memory for one message: the chunks the model reads, and one
 /// record per chunk (note, chunk, why it was found) for the chat to show.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Carried {
-    /// The lines put in the prompt; empty when nothing was near enough.
-    pub text: String,
+    /// The chunks for the prompt, best first; empty when nothing was near enough.
+    pub pieces: Vec<Piece>,
     /// One JSON object per chunk, best first.
     pub items: Vec<Value>,
+}
+
+impl Carried {
+    /// All of it as the model reads it when it has seen none of it.
+    pub fn text(&self) -> String {
+        join(&self.pieces)
+    }
+}
+
+/// `pieces` as one text, a blank line between them.
+pub fn join<'a>(pieces: impl IntoIterator<Item = &'a Piece>) -> String {
+    let texts: Vec<String> = pieces.into_iter().map(Piece::text).collect();
+    texts.join("\n\n")
 }
 
 /// In [`PromptContext::skills_index`], the line that starts the skills only a
@@ -68,6 +101,6 @@ mod tests {
         let c = NoContext;
         assert!(c.skills_index(1).await.is_empty());
         assert!(c.memory_pinned(1).await.is_empty());
-        assert!(c.memory_for_message(1, "hi").await.text.is_empty());
+        assert!(c.memory_for_message(1, "hi").await.text().is_empty());
     }
 }

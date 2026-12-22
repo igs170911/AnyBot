@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use anybot_store::Db;
-use anybot_tools::{BoxFuture, Carried, PromptContext};
+use anybot_tools::{BoxFuture, Carried, Piece, PromptContext};
 use serde_json::json;
 
 use crate::search::{Ask, search};
@@ -56,7 +56,7 @@ pub async fn pinned_text(db: &Db, bot: i64) -> String {
 /// Longest piece of a chunk kept in the record the chat shows, in characters.
 const SHOWN: usize = 160;
 
-/// Up to [`PER_MESSAGE`] chunks found for `text`: the lines for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
+/// Up to [`PER_MESSAGE`] chunks found for `text`: the pieces for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
 pub async fn found_text(
     db: &Db,
     meaning: Option<&Semantic>,
@@ -82,19 +82,22 @@ pub async fn found_text(
     found.retain(|f| !always.contains(&f.hit.chunk.note_id));
     found.truncate(PER_MESSAGE);
     let zone = anybot_tools::zone(db).await;
-    let lines: Vec<String> = found
+    let pieces = found
         .iter()
         .map(|f| {
             let h = &f.hit;
-            words::chunk_line(
-                h.chunk.note_id,
-                &h.title,
-                h.chunk.id,
-                &zone.date(h.updated_ms),
-                &words::age((now_ms - h.updated_ms) / DAY_MS),
-                h.chunk.stale,
-                &h.chunk.body,
-            )
+            Piece {
+                id: format!("{}:{}:{}", h.chunk.id, h.chunk.stale, h.title),
+                head: words::chunk_head(
+                    h.chunk.note_id,
+                    &h.title,
+                    h.chunk.id,
+                    &zone.date(h.updated_ms),
+                    &words::age((now_ms - h.updated_ms) / DAY_MS),
+                    h.chunk.stale,
+                ),
+                body: h.chunk.body.clone(),
+            }
         })
         .collect();
     let items = found
@@ -115,10 +118,7 @@ pub async fn found_text(
         .collect();
     let notes: Vec<i64> = found.iter().map(|f| f.hit.chunk.note_id).collect();
     let _ = db.memory_touch(notes).await;
-    Carried {
-        text: lines.join("\n\n"),
-        items,
-    }
+    Carried { pieces, items }
 }
 
 impl PromptContext for MemoryContext {

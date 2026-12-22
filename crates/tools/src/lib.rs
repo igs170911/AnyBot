@@ -64,7 +64,9 @@ pub use notes::{NOTES_EVENT, notes_text};
 pub use permit::{Permit, PermitCheck, RefuseAll, guarded};
 pub use picture::save_picture;
 pub use post_check::{NoPostCheck, PostCheck};
-pub use prompt_context::{Carried, MANUAL_MARK, NoContext, PromptContext, split_manual};
+pub use prompt_context::{
+    Carried, MANUAL_MARK, NoContext, Piece, PromptContext, join as join_pieces, split_manual,
+};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use source::{MCP_PREFIX, MCP_READ_ONLY, ToolSource, gate_category};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip, clipped};

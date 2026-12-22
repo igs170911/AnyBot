@@ -42,7 +42,18 @@ impl Log {
         if interjected {
             b["interjected"] = json!(true);
         }
-        self.put(turn, "chat.user", &b)
+        let seq = self.put(turn, "chat.user", &b);
+        // two chunks of memory, one of them the same as two messages ago
+        let pieces: Vec<serde_json::Value> = [seq % 3, 9]
+            .iter()
+            .map(|n| json!({ "id": format!("{n}"), "head": format!("第{seq}次"), "body": "內容" }))
+            .collect();
+        self.put(
+            turn,
+            "memory.carried",
+            &json!({ "seq": seq, "pieces": pieces, "items": [] }),
+        );
+        seq
     }
 
     fn summary(&mut self, turn: i64, keep_from: u64) {
@@ -97,7 +108,7 @@ fn the_turn_after_a_summary_does_not_send_the_turn_before_it_again() {
     let after = build(&l.0);
     let n = resent(&before, &after);
     assert!(
-        n < 150,
+        n < 250,
         "{n} of {} tokens sent again",
         Estimator::raw(&after, &[])
     );
