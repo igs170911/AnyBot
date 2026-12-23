@@ -22,6 +22,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/nowHome.spec.ts</code> 三條過：打開就在「現在」、兩件事各按一下做完、人沒離開那頁；沒事時開上次的 Bot；沒做完的可以重試；手機能按的都 ≥44px。store、server、網頁的單元測試過。</p>
 <p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
 
+## 待搬：介面整理第 3 批：導覽（12-23，共五批）
+
+<p><b>來源</b>：同第 1 批。720 高、10 個 Bot 時，左欄的「檔案」「自動化」被擠到看不見；找 Bot 和找對話是兩個框；手機到不了記憶、自動化、用量。</p>
+<p><b>改了</b>：<code>web/src/lib/places.ts</code>（新，每頁的名字、圖示、網址只寫這裡）、<code>lib/paletteStore.ts</code>（新）、<code>features/shell</code>（<code>Rail</code> 拆出 <code>AddMenu</code>、<code>RailEntries</code>、<code>RailFound</code>；新 <code>BotLine</code>、<code>FoundThreads</code>、<code>useFound</code>、<code>useMinute</code>、<code>MorePage</code>、<code>railCompact.css</code>）、<code>features/palette</code>、<code>features/manage/ManageShell</code>、<code>docs/UI.md</code>。刪掉 <code>features/threads/Search</code>、<code>shell/BotFilter</code>。</p>
+<p><b>決定</b>：①只有 Bot 清單會捲，上下兩段入口固定。②搜尋合成一格，開著某個 Bot 時仍先找它的對話（維持 FR-thr-8）。③一列的第二行在等你／沒做完／正在做時換成狀態，不然放最後一句。④手機分頁「管理」換成「更多」，列出其他每一頁；任務頁只在那裡，不在分頁列（12-02 的規則不變）。⑤Ctrl+K 打字時找得到每一頁和訊息內容。⑥順便修好：手機清單的狀態點以前寬度是 0、看不到；Ctrl+K 的輸入框沒有撐滿。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/rail-find.spec.ts</code>（720 高、14 個 Bot 時入口全看得到；手機用點的到每一頁；一格搜尋找到 Bot 和對話）、<code>nowHome.spec.ts</code>（狀態點 8px）；網頁單元測試過。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
+
 ## 待搬：登入過的裝置每台都叫「未命名的裝置」、IP 不是現在的（12-23）
 
 <p><b>來源</b>：使用者 12-23 附「登入過的裝置」的截圖：「這個的計算好像有點問題」。他沒說是哪個值，以下是查程式找到、確定錯的。</p>

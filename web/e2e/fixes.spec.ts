@@ -60,7 +60,7 @@ test("rail_list_ends_above_the_bottom_bar", async ({ page, context }) => {
   }
 });
 
-test("search_panel_is_not_clipped", async ({ page, context }) => {
+test("search_results_are_not_clipped", async ({ page, context }) => {
   const { svc, main } = await setup(context, "乙");
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -73,15 +73,11 @@ test("search_panel_is_not_clipped", async ({ page, context }) => {
     await expect(page.locator(".reply .text")).not.toHaveText("", {
       timeout: 60_000,
     });
-    const rail = page.getByRole("navigation", { name: "側邊欄" });
-    await rail.getByRole("button", { name: "搜尋", exact: true }).click();
-    await page.getByLabel("搜尋對話").fill("搜尋面板");
+    await page.getByLabel("搜尋 Bot 和對話").fill("搜尋面板");
     // (the model's answer may repeat the words: look at my message's hit)
-    const hit = page
-      .locator(".search-results .hit", { hasText: "比較長的話" })
-      .first();
+    const hit = page.locator(".found .hit", { hasText: "比較長的話" }).first();
     await expect(hit).toBeVisible();
-    const panel = page.locator(".search-panel");
+    const panel = page.locator(".rail-scroll");
     const p = await panel.boundingBox();
     const h = await hit.boundingBox();
     if (!p || !h) throw new Error("panel not measured");

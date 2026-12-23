@@ -104,12 +104,8 @@ test("search_names_and_scope", async ({ page, context }) => {
     }
     await page.goto(`/#/chat/${a}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    const rail = page.getByRole("navigation", { name: "側邊欄" });
-    await rail.getByRole("button", { name: "搜尋", exact: true }).click();
-    await page.getByLabel("搜尋對話").fill("報價");
-    const hits = page
-      .getByRole("list", { name: "搜尋結果" })
-      .getByRole("button");
+    await page.getByLabel("搜尋 Bot 和對話").fill("報價");
+    const hits = page.getByRole("list", { name: "搜尋結果" }).getByRole("link");
     // this Bot only, by default
     await expect(hits).toHaveCount(1);
     await expect(hits).toContainText("報價討論");

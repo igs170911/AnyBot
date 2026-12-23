@@ -33,34 +33,110 @@ async function start(browser: Browser, count: number) {
 }
 
 // FR-bot-2
-test("bot_filter_shows_only_above_eight_and_finds_name_or_description", async ({
+test("one_search_finds_bots_by_name_or_description_and_conversations", async ({
   browser,
 }) => {
-  const { server, ctx } = await start(browser, 8);
+  const { server, ctx, ids } = await start(browser, 9);
   try {
+    const t = (await (
+      await ctx.request.get(`/api/bots/${ids[4]}/thread`)
+    ).json()) as { id: number };
+    await ctx.request.put(`/api/threads/${t.id}`, {
+      data: { title: "發票歸檔" },
+    });
     const page = await ctx.newPage();
-    await page.goto("/#/");
-    await expect(rail(page).locator(".bot-row").first()).toBeVisible();
-    await expect(page.getByLabel("找 Bot")).toHaveCount(0);
-    const r = await ctx.request.post("/api/bots", {
-      data: { name: "會計" },
-    });
-    const id = ((await r.json()) as { id: number }).id;
-    await ctx.request.put(`/api/bots/${id}`, {
-      data: { description: "月底結帳" },
-    });
-    await page.reload();
-    const box = page.getByLabel("找 Bot");
-    await expect(box).toBeVisible();
+    await page.goto("/#/now");
+    const box = page.getByLabel("搜尋 Bot 和對話");
     await box.fill("發票");
     await expect(rail(page).locator(".bot-row .name")).toHaveText(["助手3"]);
-    await box.fill("會計");
-    await expect(rail(page).locator(".bot-row .name")).toHaveText(["會計"]);
+    const hit = rail(page).getByRole("link", { name: "發票歸檔" });
+    await expect(hit).toContainText("助手5 · 對話名字相符");
     await page.screenshot({ path: `${SCREENS}/rail-find-1440.png` });
+    await hit.click();
+    await expect(page).toHaveURL(new RegExp(`#/chat/${ids[4]}/${t.id}$`));
+    await expect(box).toHaveValue("");
+    await expect(rail(page).locator(".bot-row")).toHaveCount(9);
     await box.fill("沒有這個");
-    await expect(rail(page).getByText("沒有符合的 Bot")).toBeVisible();
+    await expect(rail(page).getByText("沒有找到")).toBeVisible();
     await page.getByRole("button", { name: "清除", exact: true }).click();
-    await expect(rail(page).locator(".bot-row")).toHaveCount(9); // 8 made + 會計; new Bots are never pinned
+    await expect(rail(page).locator(".bot-row")).toHaveCount(9);
+    // Enter goes to the first one
+    await box.fill("助手7");
+    await box.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`#/chat/${ids[6]}`));
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});
+
+test("the_entries_stay_in_sight_however_many_bots_there_are", async ({
+  browser,
+}) => {
+  const { server, ctx } = await start(browser, 14);
+  try {
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/#/now");
+    await expect(rail(page).locator(".bot-row").first()).toBeVisible();
+    for (const name of [/^現在/, "記憶", "檔案", "自動化"])
+      await expect(rail(page).getByRole("link", { name })).toBeInViewport({
+        ratio: 1,
+      });
+    await expect(
+      rail(page).getByRole("button", { name: "管理" }),
+    ).toBeInViewport({ ratio: 1 });
+    // the list scrolls between them, and its last row can be reached
+    const last = rail(page).locator(".bot-row").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `${SCREENS}/rail-entries-720.png` });
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});
+
+test("on_a_phone_every_page_is_reached_by_tapping", async ({ browser }) => {
+  const { server, ctx } = await start(browser, 1);
+  try {
+    const phone = await browser.newContext({
+      baseURL: server.url,
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await login(phone, { bot: false });
+    const page = await phone.newPage();
+    await page.goto("/#/");
+    const tabs = page.getByRole("navigation", { name: "主選單" });
+    await tabs.getByRole("link", { name: "檔案" }).tap();
+    await expect(page.locator(".pg-head h1")).toHaveText("檔案");
+    for (const [name, title] of [
+      ["記憶", "記憶"],
+      ["日程", "自動化"],
+      ["工作流", "自動化"],
+      ["任務", "任務"],
+      ["用量", "任務"],
+      ["模型", "模型"],
+      ["技能", "技能"],
+      ["機器", "機器"],
+      ["安全", "安全"],
+      ["系統", "系統"],
+    ] as const) {
+      await tabs.getByRole("link", { name: "更多" }).tap();
+      await expect(page.locator(".pg-head h1")).toHaveText("更多");
+      await page.getByRole("link", { name, exact: true }).tap();
+      await expect(page.locator(".pg-head h1")).toHaveText(title);
+      // still one tap from everything else
+      await expect(tabs).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+    }
+    await tabs.getByRole("link", { name: "Bot", exact: true }).tap();
+    await expect(page.locator(".ph-row")).toHaveCount(1);
+    await phone.close();
   } finally {
     await ctx.close();
     await server.stop();
