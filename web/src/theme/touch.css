@@ -13,6 +13,7 @@
   html:root .ctx-chip,
   html:root .menu-btn,
   html:root .ui-toggle-tag,
+  html:root .ui-choice,
   html:root .ui-search input,
   html:root button.me,
   html:root .manage nav.rail a,
@@ -32,6 +33,7 @@
   html:root .toggle,
   html:root .steps-line,
   html:root .ui-disclosure-btn,
+  html:root .ticks,
   html:root .msg-more {
     position: relative;
   }
@@ -39,6 +41,7 @@
   html:root .toggle::after,
   html:root .steps-line::after,
   html:root .ui-disclosure-btn::after,
+  html:root .ticks::after,
   html:root .msg-more::after {
     content: "";
     position: absolute;

@@ -2,6 +2,7 @@
 
 use rusqlite::params;
 
+use super::gist::gist;
 use super::state::{failed_sql, unread_sql};
 use super::{THREAD_COLUMNS, Thread, thread_row};
 use crate::Db;
@@ -25,7 +26,7 @@ pub struct BotActivity {
     pub bot_id: i64,
     /// When it happened, milliseconds since the Unix epoch.
     pub at_ms: i64,
-    /// First line of the message text; may be empty.
+    /// The line of the message that says something (`gist`); may be empty.
     pub line: String,
 }
 
@@ -38,7 +39,7 @@ const SCHEDULED_THREADS: &str = "SELECT s.thread_id FROM flow_steps s
 
 /// What a message or reply shows as its line: of a reply, the answer after its last step
 /// (`final`), not what the Bot said on the way; all of the text when the rules changed it.
-fn shown_text(v: &serde_json::Value) -> String {
+pub(super) fn shown_text(v: &serde_json::Value) -> String {
     let get = |k: &str| {
         v.get(k)
             .and_then(serde_json::Value::as_str)
@@ -71,13 +72,7 @@ impl Db {
                 Ok(BotActivity {
                     bot_id: r.get(0)?,
                     at_ms: r.get(1)?,
-                    // the first line with words: a reply may start with blank lines
-                    line: text
-                        .lines()
-                        .map(str::trim)
-                        .find(|l| !l.is_empty())
-                        .unwrap_or_default()
-                        .to_owned(),
+                    line: gist(&text).to_owned(),
                 })
             })?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

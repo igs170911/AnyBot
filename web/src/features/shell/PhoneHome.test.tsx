@@ -129,8 +129,8 @@ describe("PhoneHome", () => {
     const hrefs = Array.from(tabs.querySelectorAll("a")).map((a) =>
       a.getAttribute("href"),
     );
-    // no 任務 tab for now (#374): it comes back as the calendar in M5
-    expect(hrefs).toEqual(["#/", "#/outputs", "#/manage/bot"]);
+    // 「現在」 in place of the old 任務 tab (user, 12-23)
+    expect(hrefs).toEqual(["#/now", "#/", "#/outputs", "#/manage/bot"]);
   });
 
   it("the compose button opens the new-Bot dialog", async () => {

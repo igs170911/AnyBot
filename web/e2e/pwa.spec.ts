@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, phoneHome, SCREENS } from "./helpers";
 
 const DESKTOP = { width: 1440, height: 900 };
 const IPHONE =
@@ -105,7 +105,8 @@ test("offline_screen_has_a_retry", async ({ page, context }) => {
   await page.unroute("**/api/**");
   await page.getByRole("button", { name: "再試一次" }).click();
   await expect(page.getByText("連不到主機")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
+  // the first page, or 「現在」 while something on this server waits
+  await expect(page.getByRole("navigation", { name: "主選單" })).toBeVisible();
 });
 
 test("you_menu_installs_and_logs_out", async ({ page, context }) => {
@@ -187,7 +188,7 @@ test.describe("iphone", () => {
 
   test("ios_sheet_teaches_add_to_home_screen", async ({ page, context }) => {
     await login(context);
-    await page.goto("/#/");
+    await phoneHome(page);
     const card = page.getByRole("complementary", { name: "安裝成 App" });
     await card.getByRole("button", { name: "安裝" }).click();
     const sheet = page.getByRole("dialog", { name: "把 AnyBot 加到主畫面" });

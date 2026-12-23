@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { setLang } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
@@ -23,6 +23,14 @@ export function Shell(props: {
   page: (view: string, bots: Bot[]) => ReactNode;
 }) {
   const route = useRoute();
+  // only when AnyBot opens on no page in particular; going back to the Bot list later stays there
+  const [landing, setLanding] = useState(
+    () =>
+      route.page === "chat" &&
+      route.bot === undefined &&
+      (route.view === "" || route.view === "chat"),
+  );
+  const landed = useCallback(() => setLanding(false), []);
   useEffect(() => {
     startEvents();
     const stopAlert = startTabAlert();
@@ -85,6 +93,8 @@ export function Shell(props: {
           botId={route.bot}
           threadId={route.thread}
           seq={route.seq}
+          landing={landing}
+          onLanded={landed}
           onLoggedOut={props.onLoggedOut}
           rail={props.rail}
           chat={props.chat}

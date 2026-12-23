@@ -28,6 +28,7 @@ import { GroupNameDialog } from "./GroupNameDialog";
 import { InstallCard } from "./InstallCard";
 import { InstallDialog } from "./InstallDialog";
 import { NewDialog, type NewKind } from "./NewDialog";
+import { NowEntry } from "./NowEntry";
 import { byActivity, FILTER_FROM, matchBots } from "./railState";
 import type { Answering } from "./useAnswering";
 import { YouMenu } from "./YouMenu";
@@ -73,8 +74,8 @@ export const VIEWS: {
     href: "#/schedule",
     also: ["schedule"],
   },
-  // no rail entry for now (user, 12-04): it comes back as the calendar in M5;
-  // the page and its route stay so old links still open it
+  // no rail entry: 「現在」 (NowEntry) is where tasks are looked at (user, 12-23); this page is its
+  // 「全部紀錄」
   {
     id: "activity",
     label: "shell.views.activity",
@@ -202,6 +203,11 @@ export function Rail(props: {
               {props.search}
               <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
             </div>
+            <NowEntry
+              on={props.view === "now"}
+              compact={compact}
+              close={close}
+            />
             {filterable ? <BotFilter value={q} onChange={setQ} /> : null}
             {filtering ? (
               found.length === 0 ? (

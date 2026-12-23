@@ -21,6 +21,8 @@ async function width(el: Locator): Promise<number> {
 
 /** Press on the middle of a splitter and move it `dx` pixels sideways. */
 async function drag(page: Page, line: Locator, dx: number) {
+  // waits until it stands still: a drawer slides in
+  await line.hover();
   const box = await line.boundingBox();
   if (!box) throw new Error("no splitter");
   const x = box.x + box.width / 2;

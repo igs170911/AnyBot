@@ -1,0 +1,60 @@
+.ui-prompt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--s1);
+  padding: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--card);
+}
+
+.ui-prompt:focus-within {
+  border-color: var(--sub);
+}
+
+.ui-prompt textarea {
+  grid-column: 1 / -1;
+  max-height: 30vh;
+  padding: var(--s1) var(--s2);
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+.ui-prompt textarea::placeholder {
+  color: var(--sub);
+}
+
+.ui-prompt-with {
+  min-width: 0;
+}
+
+/* over the width the main button brings */
+.ui-prompt .btn.ui-prompt-send {
+  width: var(--field-h);
+  height: var(--field-h);
+  padding: 0;
+  justify-content: center;
+}
+
+/* one line: what goes with it, the words, the button */
+@media (max-width: 720px) {
+  .ui-prompt {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .ui-prompt textarea {
+    grid-column: 2;
+    grid-row: 1;
+    padding: var(--s1) 0;
+  }
+
+  .ui-prompt-with {
+    max-width: 36vw;
+  }
+}

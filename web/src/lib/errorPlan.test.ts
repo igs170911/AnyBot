@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Provider } from "../../lib/api";
+import type { Provider } from "./api";
 import { describeError, planRecovery } from "./errorPlan";
 
 const now = new Date(2026, 11, 2, 12, 0);

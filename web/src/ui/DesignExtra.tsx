@@ -7,6 +7,7 @@ import { Checkbox } from "./Checkbox";
 import { CopyButton } from "./markdown/CopyButton";
 import { NotifyDialog } from "./NotifyDialog";
 import { PickList } from "./PickList";
+import { PromptBox } from "./PromptBox";
 import { RecoveryWords } from "./RecoveryWords";
 import { Splitter } from "./Splitter";
 import { Swatches } from "./Swatches";
@@ -46,6 +47,7 @@ export function DesignExtra() {
   const [on, setOn] = useState(true);
   const [dot, setDot] = useState<(typeof DOTS)[number]>("clay");
   const [pick, setPick] = useState<string | null>("b");
+  const [said, setSaid] = useState("");
   const notify = useNotify();
   const [notifying, setNotifying] = useState(false);
   return (
@@ -89,6 +91,15 @@ export function DesignExtra() {
       {notifying ? (
         <NotifyDialog notify={notify} close={() => setNotifying(false)} />
       ) : null}
+      <PromptBox
+        label={t("ui.design.prompt")}
+        send={t("chat.loop.send")}
+        value={said}
+        onChange={setSaid}
+        onSend={() => setSaid("")}
+      >
+        <Button size="sm">{t("ui.design.optionA")}</Button>
+      </PromptBox>
       <SplitterSample />
       <RecoveryWords
         words={Array.from({ length: 24 }, (_, i) => `word${i + 1}`)}

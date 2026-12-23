@@ -238,6 +238,7 @@ export const ui = {
     feedback: "回饋",
     partsA: "元件：區塊、列、狀態",
     botParts: "Bot 設定的元件",
+    prompt: "一個框說要做什麼",
     sampleSection: "區塊標題",
     sampleHint: "標題下最多一行說明",
     sampleAction: "新增",

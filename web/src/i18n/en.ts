@@ -14,6 +14,7 @@ import { mcpApp } from "./en/mcpApp";
 import { memory } from "./en/memory";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
+import { now } from "./en/now";
 import { outputs } from "./en/outputs";
 import { pages } from "./en/pages";
 import { palette } from "./en/palette";
@@ -38,6 +39,7 @@ export const en: Messages = {
   threads,
   palette,
   notify,
+  now,
   outputs,
   pages,
   flows,

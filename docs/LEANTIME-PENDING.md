@@ -13,6 +13,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：三個錯的測試修之前失敗、修之後通過（<code>a_message_said_while_a_turn_worked_is_not_one_without_a_reply</code>、<code>what_was_said_while_the_turn_worked_is_not_one</code>、<code>contrast.test.ts</code>）；<code>e2e/neverMiss.spec.ts</code> 三條過：從檔案頁按 Bot、按選項，兩下答完；失敗有紅點，看過就消；手機五頁能按的都 ≥44px、沒有橫向捲動。灰字對比 3.23～3.70 → 5.02～5.76。</p>
 <p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
 
+## 待搬：介面整理第 2 批：「現在」首頁（12-23，共五批）
+
+<p><b>來源</b>：同第 1 批；使用者選「有事等你就開『現在』，沒有就回到上次的 Bot」。</p>
+<p><b>改了</b>：<code>crates/store/src/threads/now.rs</code>、<code>gist.rs</code>（新，INV-now-1）、<code>crates/server/src/api/now.rs</code>（新，<code>GET /api/now</code>）、<code>web/src/features/now/</code>（新）、<code>ui/PromptBox</code>（新）、<code>lib/nowStore.ts</code>、<code>lib/api/now.ts</code>（新）、<code>features/shell</code>（<code>NowEntry</code>、<code>PhoneTabs</code>、<code>useLanding</code>）、<code>lib/errorPlan.ts</code>（從 <code>features/chat</code> 搬來，兩邊都用）、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①一個 API 一次給完「等你／正在做／剛做完」，卡片的內容也在裡面，頁面不用再逐段讀對話。②提問卡、核准卡用對話裡同一個元件。③只在打開的那一刻判斷要不要跳到「現在」，之後不跳。④左欄和清單的灰字跳過開場白，取第一句有內容的。⑤取代 12-04「任務頁不放左欄入口」（使用者同意）。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/nowHome.spec.ts</code> 三條過：打開就在「現在」、兩件事各按一下做完、人沒離開那頁；沒事時開上次的 Bot；沒做完的可以重試；手機能按的都 ≥44px。store、server、網頁的單元測試過。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
+
 ## 待搬：登入過的裝置每台都叫「未命名的裝置」、IP 不是現在的（12-23）
 
 <p><b>來源</b>：使用者 12-23 附「登入過的裝置」的截圖：「這個的計算好像有點問題」。他沒說是哪個值，以下是查程式找到、確定錯的。</p>

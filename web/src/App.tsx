@@ -13,6 +13,7 @@ import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
+import { TurnCard } from "./features/chat/LoopCards";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { LiveDrawer } from "./features/live/LiveDrawer";
 import { LiveWindow } from "./features/live/LiveWindow";
@@ -71,6 +72,9 @@ const MemoryRoute = later(() =>
 );
 const TasksPage = later(() =>
   import("./features/tasks/TasksPage").then((m) => m.TasksPage),
+);
+const NowPage = later(() =>
+  import("./features/now/NowPage").then((m) => m.NowPage),
 );
 const DesignSheet = later(() =>
   import("./ui/DesignSheet").then((m) => m.DesignSheet),
@@ -226,6 +230,20 @@ function AppBody() {
           </>
         )}
         page={(view, bots) => {
+          if (view === "now")
+            return (
+              <NowPage
+                bots={bots}
+                draw={(ask, name, decide) => (
+                  <TurnCard
+                    card={ask.card}
+                    turnId={ask.turn_id}
+                    botName={name}
+                    onDecide={decide}
+                  />
+                )}
+              />
+            );
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;

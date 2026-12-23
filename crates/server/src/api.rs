@@ -25,6 +25,7 @@ mod memory_embed;
 mod memory_map;
 mod memory_probe;
 mod needs;
+mod now;
 #[cfg(test)]
 mod old_events_tests;
 mod ops;
@@ -93,6 +94,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(update::routes())
         .merge(machine_update::routes())
         .merge(needs::routes())
+        .merge(now::routes())
         .merge(ops::routes())
         .merge(pages::routes())
         .merge(try_it::routes())

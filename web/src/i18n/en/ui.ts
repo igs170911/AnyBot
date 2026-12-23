@@ -250,6 +250,7 @@ export const ui: Messages["ui"] = {
     feedback: "Feedback",
     partsA: "Components: sections, rows, states",
     botParts: "Pieces of a Bot's settings",
+    prompt: "One box to say what to do",
     sampleSection: "Section title",
     sampleHint: "At most one line of help under the title",
     sampleAction: "Add",

@@ -76,6 +76,11 @@
   padding: var(--s2) 0;
 }
 
+/* what a row ends with sits in its middle, not at its top edge */
+.ui-list-row > .btn {
+  align-self: center;
+}
+
 .ui-list-row + .ui-list-row {
   border-top: 1px solid var(--line);
 }

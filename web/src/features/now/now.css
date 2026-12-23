@@ -1,0 +1,42 @@
+/* 「現在」: only where things sit; the looks come from ui/ and the chat's own cards */
+.now-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.now-item > .ui-list-row {
+  padding: 0;
+}
+
+.now-actions {
+  display: inline-flex;
+  gap: var(--s1);
+}
+
+/* a phone: the title of a row opens the conversation, so the button gives its line to the card; the box sits at the thumb, over the list */
+@media (max-width: 720px) {
+  .now-open {
+    display: none;
+  }
+
+  .pg:has(.now-ask) {
+    padding-bottom: 0;
+  }
+
+  .pg-col:has(> .now-ask) {
+    min-height: 100%;
+  }
+
+  .now-ask {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    order: 1;
+    margin-top: auto;
+    padding: var(--s1) 0;
+    background: var(--paper);
+  }
+}

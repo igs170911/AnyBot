@@ -1,10 +1,4 @@
-import {
-  FolderOpen,
-  MessageCircle,
-  Settings,
-  SquarePen,
-  Upload,
-} from "lucide-react";
+import { SquarePen, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
@@ -12,18 +6,17 @@ import { api, type Bot, type SearchHit } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
 import { useInstall } from "../../lib/install";
 import { plainText } from "../../lib/plainText";
-import { useUpdateAvailable } from "../../lib/updateDot";
 import { botPack } from "../../ui/useBotPack";
 import { BotDot } from "./BotDot";
 import { InstallCard } from "./InstallCard";
 import { InstallDialog } from "./InstallDialog";
 import { NewDialog } from "./NewDialog";
+import { PhoneTabs } from "./PhoneTabs";
 import { ago, filterRows } from "./phoneState";
 import { byActivity } from "./railState";
 import type { Answering } from "./useAnswering";
 import { YouMenu } from "./YouMenu";
 import "./phone.css";
-import { Dot } from "../../ui/Dot";
 import { IconButton } from "../../ui/IconButton";
 import { SearchField } from "../../ui/SearchField";
 
@@ -107,7 +100,6 @@ export function PhoneHome({
   onLoggedOut: () => void;
 }) {
   const t = useT();
-  const update = useUpdateAvailable();
   const install = useInstall();
   const [q, setQ] = useState("");
   const [making, setMaking] = useState(false);
@@ -163,21 +155,7 @@ export function PhoneHome({
         ) : null}
       </div>
       <InstallCard install={install} />
-      <nav className="ph-tabs" aria-label={t("shell.phone.tabs")}>
-        <a href="#/" className="on" aria-current="page">
-          <MessageCircle size={22} />
-          {t("shell.phone.chat")}
-        </a>
-        <a href="#/outputs">
-          <FolderOpen size={22} />
-          {t("shell.views.outputs")}
-        </a>
-        <a href="#/manage/bot">
-          <Settings size={22} />
-          {t("shell.manage")}
-          {update ? <Dot label={t("update.dot")} /> : null}
-        </a>
-      </nav>
+      <PhoneTabs on="chat" />
       <InstallDialog install={install} />
       {making ? (
         <NewDialog
