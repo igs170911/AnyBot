@@ -357,3 +357,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>a_chat_the_service_counts_as_long_is_summarised_before_it_is_over_full</code>、<code>a_few_very_long_messages_are_summed_up_too</code> 修之前「2 failed」（no summary was asked for），修之後通過；<code>cargo test -p anybot-agent</code> 全過。</p>
 <p><b>沒驗證</b>：使用者那一段對話本身（這台沒有他的資料），真的模型沒跑（這台連不到 husky）。</p>
+
+## 待搬：左欄和「現在」照示意圖改（12-23）
+
+<p><b>來源</b>：使用者 12-23：「UIUX 好像跟你前面畫得不太一樣，我是只說左右那兩次」。</p>
+<p><b>改了</b>：<code>web/src/ui</code>（<code>Section</code> 的 list／attention、新的 <code>DecideRow</code>、<code>Working</code>，<code>ListRow</code>、<code>Select</code>、<code>SearchField</code>、<code>promptBox.css</code>）、<code>features/now</code>、<code>features/chat</code>（新的 <code>approvalParts.tsx</code>、<code>WaitingRow.tsx</code>）、<code>features/shell</code>（新的 <code>BotHead</code>、<code>FoldButton</code>、<code>railTouch.css</code>）、<code>lib/readMarks.ts</code>、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①「現在」頁的核准不再用對話裡那張大卡，改成一列；指令、會動到的檔案、可疑網址的警告仍直接看得到。②進度沒有真的數字，用會動的細條，不照圖畫百分比。③示意圖沒有「你」選單，縮成管理右邊的小圓鈕，不拿掉。④平板用手指，釘選一排兩個，<code>⋯</code> 才不會蓋住頭像。</p>
+<p><b>順便修的錯</b>：看過沒做完的對話後，左欄還一直寫「沒做完」，要等別的事發生才更新。測試 <code>what this device has just read is asked for again</code> 修之前失敗、修之後通過。</p>
+<p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
+<p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
