@@ -22,6 +22,8 @@ export const chat: Messages["chat"] = {
   },
   composer: {
     placeholder: "Message {name}",
+    answerTo: "Answer {name}",
+    answer: "Answer",
     label: "Message",
     send: "Send",
     moreWays: "More ways to send",
@@ -153,6 +155,8 @@ export const chat: Messages["chat"] = {
     teach: "Let me show you",
     askTitle: "{name} asks you",
     askOwn: "Answer in your own words",
+    askBelow: "Or type your answer below",
+    askBelowOnly: "Type your answer below",
     cutLabel: "Interrupted",
     cutTitle: "This round was interrupted",
     cutBody:

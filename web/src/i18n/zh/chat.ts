@@ -46,6 +46,8 @@ export const chat = {
   },
   composer: {
     placeholder: "傳訊息給 {name}",
+    answerTo: "回答 {name}",
+    answer: "回答",
     label: "訊息",
     send: "送出",
     moreWays: "更多送法",
@@ -177,6 +179,8 @@ export const chat = {
     teach: "我來教你",
     askTitle: "{name} 問你",
     askOwn: "自己回答",
+    askBelow: "也可以直接在下面打字回答",
+    askBelowOnly: "在下面打字回答",
     cutLabel: "被中斷",
     cutTitle: "這一輪被中斷了",
     cutBody: "伺服器重新啟動，做到一半停住了。做完的步驟不會再做一次。",

@@ -3,6 +3,7 @@ import type { SlashSkill } from "../../lib/api";
 import {
   applySlash,
   btwQuestion,
+  isCommand,
   matchSkills,
   slashQuery,
   withCommands,
@@ -69,5 +70,12 @@ describe("the commands", () => {
     expect(withQuote("/etc/hosts 是什麼", "原文")).toBe(
       "> 原文\n\n/etc/hosts 是什麼",
     );
+  });
+
+  it("a_command_is_told_from_an_answer_that_starts_with_a_slash", () => {
+    for (const yes of ["/goal x", "/PLAN", " /btw 哪裡？", "/pdf 做一份"])
+      expect(isCommand(yes, [sk("pdf")])).toBe(true);
+    for (const no of ["/srv/www", "/tmp", "好", "", "/", "/pdf 做一份"])
+      expect(isCommand(no, [])).toBe(false);
   });
 });
