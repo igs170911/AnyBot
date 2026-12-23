@@ -95,8 +95,8 @@ export const ui: Messages["ui"] = {
     viewSource: "View source",
     diagram: "Diagram",
     source: "Source",
-    table: "Table",
-    tableFoot: "{rows} rows · click a column title to sort",
+    tableRows: "{rows} rows",
+    tableSort: "Click to sort",
   },
   zoom: {
     in: "Zoom in",

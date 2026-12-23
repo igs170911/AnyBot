@@ -75,10 +75,10 @@ export function ChangeHistory({
               <div className="history-main">
                 <b>{whatText(c)}</b>
                 <span className="history-change">
-                  {valueText(c.before)}
+                  {valueText(c.before, c.key)}
                   <span aria-hidden="true"> → </span>
                   <span className="sr-only">{t("ui.history.to")}</span>
-                  {valueText(c.after)}
+                  {valueText(c.after, c.key)}
                 </span>
                 <span className="sub">
                   {new Date(c.at_ms).toLocaleString(getLang())} ·{" "}

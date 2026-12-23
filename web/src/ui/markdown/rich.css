@@ -79,14 +79,6 @@
   color: var(--acc);
 }
 
-.md .md-table-foot {
-  padding: var(--s1) var(--s2);
-  border-top: 1px solid var(--line);
-  font-family: var(--font-ui);
-  font-size: var(--fs-caption);
-  color: var(--sub);
-}
-
 /* callouts: > [!NOTE] and friends */
 .md .markdown-alert {
   --kind: var(--blue);
