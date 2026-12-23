@@ -39,7 +39,7 @@ test("expand_flows_desktop", async ({ page, context }) => {
     .getByRole("toolbar", { name: "畫布工具" })
     .getByRole("button", { name: "搜尋" });
   await search.click();
-  await page.getByRole("searchbox", { name: "搜尋" }).fill("週末");
+  await page.getByRole("searchbox", { name: "搜尋", exact: true }).fill("週末");
   await expand(
     page,
     "desktop-flow-search",
