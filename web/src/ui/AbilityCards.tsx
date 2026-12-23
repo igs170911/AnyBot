@@ -275,6 +275,9 @@ export function AbilityCards({
           onChange={(v) => set("bot.permission_mode", v)}
         />
       </div>
+      {mode === "allow_all" ? (
+        <p className="line-warn">{t("gate.rules.modeAllowAll")}</p>
+      ) : null}
     </section>
   );
 }

@@ -8,13 +8,13 @@ test("create_bot_from_template", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await newBotByHand(page, "研究助理", "小研");
   await expect(page.getByLabel("指示")).not.toBeEmpty();
-  await expect(
-    page.getByRole("switch", { name: "檔案與指令", exact: true }),
-  ).not.toBeChecked();
-  // the browser has its own switch, on by default (FR-bot-16); the screen is not drawn yet
-  await expect(
-    page.getByRole("switch", { name: "瀏覽器", exact: true }),
-  ).toBeChecked();
+  const level = (what: string, is: string) =>
+    page
+      .getByRole("group", { name: `${what} 權限`, exact: true })
+      .getByRole("radio", { name: is, exact: true });
+  await expect(level("檔案與指令", "關閉")).toBeChecked();
+  // the browser has its own level, on by default (FR-bot-16)
+  await expect(level("瀏覽器", "互動")).toBeChecked();
   // FR-bot-14: the description is edited next to the name and survives a reload
   await page.getByLabel("描述", { exact: true }).fill("幫我讀發票");
   await page.getByLabel("描述", { exact: true }).blur();

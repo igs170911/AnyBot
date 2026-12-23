@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { expand } from "./expandHelpers";
 import type { login } from "./helpers";
-import { PASSWORD } from "./helpers";
+import { PASSWORD, settingsTab } from "./helpers";
 
 /** 全部展開 for 管理 › 安全: the add dialog of every kind, reveal, import and delete. */
 
@@ -75,7 +75,8 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
-  // the browser card: add a profile and give it to Bots
+  // the browser page: add a profile and give it to Bots
+  await settingsTab(page, "瀏覽器");
   const addProfile = page.getByRole("button", { name: "新增設定檔" });
   await addProfile.click();
   const newProfile = page.getByRole("dialog", { name: "新增設定檔" });
@@ -94,6 +95,7 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
+  await settingsTab(page, "秘密");
   // the post log's Bot filter
   // on a phone the filters fold behind 「篩選」
   const fold = page.getByRole("button", { name: "篩選" });

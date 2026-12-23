@@ -37,6 +37,16 @@
   margin-left: auto;
 }
 
+/* what the choice above it means, when that is a risk */
+.line-warn {
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
+  background: var(--st-error-bg);
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
 .with-icon {
   display: inline-flex;
   align-items: center;
