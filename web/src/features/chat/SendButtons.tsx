@@ -64,7 +64,7 @@ export function SendButtons(props: {
   return (
     <>
       {answering ? (
-        <Button size="sm" variant="primary" onClick={() => onSend("now")}>
+        <Button variant="primary" onClick={() => onSend("now")}>
           {t("chat.composer.answer")}
         </Button>
       ) : null}

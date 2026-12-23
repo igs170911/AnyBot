@@ -135,6 +135,8 @@ export const chat: Messages["chat"] = {
     argSep: ", ",
     asked: "Asked",
     askedYou: "asks you:",
+    answered: "You: {text}",
+    answeredLabel: "Questions you answered",
     askedLabel: "Bots asked",
   },
   loop: {

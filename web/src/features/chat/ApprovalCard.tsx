@@ -17,12 +17,9 @@ import {
 import { machineOptions, useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
-import { StatusPill } from "../../ui/StatusPill";
 import "./gateCard.css";
 import { Select } from "../../ui/Select";
 import { TextField } from "../../ui/TextField";
-
-const OUTCOME = { block: "error", ask: "wait", allow: "ok" } as const;
 
 /** Enter must not press a button of this card (FR-gate-13): only a click does. */
 function noEnter(e: KeyboardEvent) {
@@ -140,23 +137,25 @@ export function ApprovalCard(props: {
         {doing.object ? (
           <code className="gate-shown">{doing.object}</code>
         ) : null}
-        {others.length > 0 ? (
-          <ul className="gate-actions">
-            {others.map((a) => (
-              <li key={`${a.category}|${a.action}|${a.target}`}>
-                <StatusPill status={OUTCOME[a.outcome as keyof typeof OUTCOME]}>
-                  {t(`gate.result.${a.outcome as "ask"}`)}
-                </StatusPill>
-                <span className="gate-what">
-                  {whatText(a.category, a.action)}
-                </span>
-                <code>{a.target}</code>
-                {a.text ? <code>{`"${a.text}"`}</code> : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <dl className="gate-facts">
+          {others.length > 0 ? (
+            <>
+              <dt>{t("gate.card.parts")}</dt>
+              <dd>
+                <ul className="gate-actions">
+                  {others.map((a) => (
+                    <li key={`${a.category}|${a.action}|${a.target}`}>
+                      <span className="gate-what">
+                        {whatText(a.category, a.action)}
+                      </span>
+                      <code>{a.target}</code>
+                      {a.text ? <code>{`"${a.text}"`}</code> : null}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </>
+          ) : null}
           <dt>{t("gate.card.where")}</dt>
           <dd>{machineText(card.machine)}</dd>
           <dt>{t("gate.card.why")}</dt>

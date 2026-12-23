@@ -43,12 +43,12 @@ describe("plainDoing", () => {
     expect(otherActions(c).map((a) => a.category)).toEqual(["file"]);
   });
 
-  it("several commands on one line are all listed", () => {
+  it("several commands on one line lists the ones to be asked", () => {
     const c = card("shell", "git add . && git push", [
       act("command", "run", "git add .", { outcome: "allow" }),
       act("command", "run", "git push"),
     ]);
-    expect(otherActions(c)).toHaveLength(2);
+    expect(otherActions(c).map((a) => a.target)).toEqual(["git push"]);
   });
 
   it("a file shows its path, and the whole call stays one click away", () => {
@@ -59,6 +59,13 @@ describe("plainDoing", () => {
       object: "/w/a.md",
       raw: shown,
     });
+  });
+
+  it("sending a file is said as sending, not as reading", () => {
+    const c = card("send_file", 'send_file {"path":"a.md"}', [
+      act("file", "read", "/w/a.md"),
+    ]);
+    expect(plainDoing(c, "B").title).toBe("B 想把這個檔案傳給你");
   });
 
   it("a button on a page is named, and text from the page cannot run on", () => {

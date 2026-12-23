@@ -13,6 +13,7 @@ export const gateEn: Shape<typeof gateZh> = {
       "No address to check: AnyBot cannot tell which site is on the screen. Look for yourself before you allow it",
     title: "{bot} wants to {doing}",
     raw: "The original call",
+    parts: "What needs your yes",
     where: "On which machine",
     why: "Why it asks",
     allowOnce: "Allow once",
@@ -59,6 +60,7 @@ export const gateEn: Shape<typeof gateZh> = {
     other: "do something with “{what}”",
   },
   tool: {
+    send_file: "send you this file",
     now: "look at the time",
     wait: "wait a moment before going on",
     read_result: "read the full result of an earlier step",

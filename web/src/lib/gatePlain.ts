@@ -28,12 +28,14 @@ export function mainAction(card: ApprovalCardData): Action | null {
   );
 }
 
-/** What else the call touches, each with its own answer from the rules; a command line of several commands lists them all. */
+/** The other things in the call that have to be asked: files a command touches, and each command of a line of several. */
 export function otherActions(card: ApprovalCardData): Action[] {
   const main = mainAction(card);
-  if (card.actions.filter((a) => a.category === "command").length > 1)
-    return card.actions;
-  return card.actions.filter((a) => a !== main);
+  const several =
+    card.actions.filter((a) => a.category === "command").length > 1;
+  return card.actions.filter(
+    (a) => a.outcome !== "allow" && (several || a !== main),
+  );
 }
 
 /** The text of `key`, or `null` when there is no such text. */
@@ -68,6 +70,11 @@ function words(card: ApprovalCardData, a: Action): string {
       known(`gate.tool.${a.target}`, {}) ??
       t("gate.doing.tool", { name: a.target || card.tool })
     );
+  // some tools say it better than the kind of access: sending a file is more than reading it
+  if (a.category === "file") {
+    const own = known(`gate.tool.${card.tool}`, {});
+    if (own) return own;
+  }
   const key = `gate.doing.${a.category}_${a.action}`;
   return (
     (text ? known(`${key}_text`, params) : null) ??

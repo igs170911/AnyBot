@@ -8,6 +8,7 @@ export const gateZh = {
       "看不到網址：AnyBot 沒辦法確認畫面上是哪個網站，請先自己看一眼是不是正確的網站再同意",
     title: "{bot} 想{doing}",
     raw: "看原始內容",
+    parts: "要你同意的",
     where: "在哪台機器",
     why: "為什麼問你",
     allowOnce: "這次允許",
@@ -55,6 +56,7 @@ export const gateZh = {
     other: "動到「{what}」",
   },
   tool: {
+    send_file: "把這個檔案傳給你",
     now: "看現在的時間",
     wait: "等一下再繼續",
     read_result: "看前面步驟的完整結果",

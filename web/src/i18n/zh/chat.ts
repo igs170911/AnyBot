@@ -159,6 +159,8 @@ export const chat = {
     argSep: "，",
     asked: "問了",
     askedYou: "問你：",
+    answered: "你回答：{text}",
+    answeredLabel: "你回答過的問題",
     askedLabel: "問了哪些 Bot",
   },
   loop: {
