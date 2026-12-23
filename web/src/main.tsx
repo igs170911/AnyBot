@@ -5,6 +5,7 @@ import "./theme/theme.css";
 import "./theme/looks.css";
 import "./app.css";
 import "./ui/ui.css";
+import "./theme/touch.css";
 import { registerWorker } from "./lib/pwa";
 import { applyLook, LOOKS, type LookName } from "./theme/looks";
 import { applyTheme } from "./theme/theme";

@@ -142,11 +142,6 @@ body,
 
 /* a phone zooms the page in on any field under 16px and never zooms back */
 @media (pointer: coarse) {
-  /* a finger needs 44px: every field and icon button takes its height from here */
-  html:root {
-    --field-h: 44px;
-  }
-
   html:root input,
   html:root textarea,
   html:root select {

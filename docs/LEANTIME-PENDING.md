@@ -3,6 +3,16 @@
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
 
+## 待搬：介面整理第 1 批：不漏事（12-23，共五批）
+
+<p><b>來源</b>：使用者 12-23：「用任何方法看一下我現在 UIUX 如果是你設計的話，有可能好100倍嗎？給我計劃」，計畫五批全做。</p>
+<p><b>改了</b>：<code>crates/store/src/threads/state.rs</code>（新，INV-bot-1）、<code>threads/list.rs</code>、<code>tasks/list.rs</code>、<code>crates/agent</code>（<code>projection.rs</code>、<code>regenerate.rs</code>、<code>manage.rs</code>）、<code>crates/server/src/api/bots.rs</code>、<code>web</code>（新的 <code>lib/botHref.ts</code>、<code>features/shell/BotDot.tsx</code>、<code>theme/touch.css</code>、<code>theme/contrast.test.ts</code>；<code>theme.css</code>、左欄、手機首頁、快速跳轉、對話清單）、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①清單直接說「哪一段對話、為什麼」（<code>state: {need, thread_id}</code>），取代兩個是非值；順序是等你 > 沒做完 > 有新回覆 > 正在做。②沒做完只標到這台裝置看過為止。③Bot 做到一半時說的話（包含回答提問卡）帶 <code>interjected</code>，畫面和伺服器都不把它當成「沒人回」。④灰字、狀態字、程式碼的註解加深到對比 4.5 以上；品牌的強調色 <code>--acc</code> 沒動。⑤手指的大小集中一個檔，滑鼠的樣子不變。</p>
+<p><b>順便修的錯</b>：手機聊天頁首看不到 Bot 名字；手機首頁的搜尋框貼到螢幕邊。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：三個錯的測試修之前失敗、修之後通過（<code>a_message_said_while_a_turn_worked_is_not_one_without_a_reply</code>、<code>what_was_said_while_the_turn_worked_is_not_one</code>、<code>contrast.test.ts</code>）；<code>e2e/neverMiss.spec.ts</code> 三條過：從檔案頁按 Bot、按選項，兩下答完；失敗有紅點，看過就消；手機五頁能按的都 ≥44px、沒有橫向捲動。灰字對比 3.23～3.70 → 5.02～5.76。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
+
 ## 待搬：省 token（M6-省token）
 
 <p><b>來源</b>：使用者 12-15：「請幫我好好修正，我需要最省 token 最省錢的方式，但是現在的功能全部不能被閹割，準度也不能下降」。</p>
