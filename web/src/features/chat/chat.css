@@ -111,7 +111,7 @@
 }
 
 .reply .note {
-  color: var(--amber);
+  color: var(--st-wait);
   font-size: var(--fs-caption);
   margin-bottom: calc(var(--s1) / 2);
 }

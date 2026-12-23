@@ -65,6 +65,11 @@ pub struct AskedBy {
     pub seq: Option<u64>,
 }
 
+/// Whether a turn at work read the message (see [`Item::User`]).
+fn said_meanwhile(b: &Value) -> bool {
+    b.get("interjected").and_then(Value::as_bool) == Some(true)
+}
+
 fn asked_by_of(b: &Value) -> Option<AskedBy> {
     let a = b.get("asked_by")?;
     Some(AskedBy {
@@ -96,6 +101,11 @@ pub enum Item {
         /// The sender's id for it, if any.
         #[ts(optional = nullable)]
         client_id: Option<String>,
+        /// Said while a turn was working (or to the card it waited at): that turn read it, so it
+        /// is not a message waiting for an answer of its own.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(optional, as = "Option<bool>")]
+        interjected: bool,
         /// Files sent with it: `{id, name, bytes, image, mime}` each.
         #[ts(type = "AttachmentInfo[]")]
         attachments: Vec<Value>,
@@ -316,6 +326,7 @@ impl Projector {
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
                 client_id: e.data.client_id.clone(),
+                interjected: said_meanwhile(&body(e)),
                 attachments: attachments_of(&body(e)),
                 memory: Vec::new(),
                 asked_by: asked_by_of(&body(e)),

@@ -1,5 +1,5 @@
 import { type Key, t } from "../../i18n";
-import type { Bot } from "../../lib/api";
+import type { Bot, BotNeed } from "../../lib/api";
 import { rank } from "./match";
 
 export type Icon = "plus" | "settings" | "chat" | "cpu" | "sliders" | "theme";
@@ -20,6 +20,13 @@ export const GROUP_LABEL: Record<Item["group"], Key> = {
   bot: "palette.group.bot",
   thread: "palette.group.thread",
   action: "palette.group.action",
+};
+
+const NEED_LABEL: Record<BotNeed, Key> = {
+  waiting: "shell.dot.waiting",
+  failed: "shell.dot.failed",
+  unread: "shell.dot.unread",
+  running: "shell.dot.running",
 };
 
 const RECENT_BOTS = 5;
@@ -51,7 +58,11 @@ export function botItems(
     key: `bot${b.id}`,
     group: "bot",
     label: b.name,
-    right: b.kind === "group" ? t("palette.botGroup") : t("palette.botIdle"),
+    right: b.state
+      ? t(NEED_LABEL[b.state.need])
+      : b.kind === "group"
+        ? t("palette.botGroup")
+        : t("palette.botIdle"),
     bot: b,
     run: () => open(b),
   }));

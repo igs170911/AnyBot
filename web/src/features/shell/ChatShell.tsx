@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
+import { botHref } from "../../lib/botHref";
 import { onServerEvent } from "../../lib/eventStream";
 import { setMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
@@ -144,7 +145,7 @@ export function ChatShell(props: {
       const target = /^[1-9]$/.test(e.key) ? order[Number(e.key) - 1] : null;
       if (!target) return;
       e.preventDefault();
-      go(`#/chat/${target.id}`);
+      go(botHref(target));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -203,6 +204,7 @@ export function ChatShell(props: {
         answering={answering}
         groups={groups}
         current={props.botId}
+        thread={props.threadId}
         changed={reload}
         open={open}
         snap={snap}

@@ -2,7 +2,7 @@
 :root[data-theme="light"] {
   --paper: #faf9f6;
   --ink: #25221f;
-  --sub: #8a847c;
+  --sub: #6b655d;
   --line: #e9e5de;
   --raise: #f2efe9;
   --acc: #c06244;
@@ -39,15 +39,15 @@
   --focus: 2px solid var(--acc);
   --field-h: 36px;
   /* status colours: text and soft background */
-  --st-ok: #2e7d3f;
+  --st-ok: #2a7439;
   --st-ok-bg: #e4f2e7;
-  --st-wait: #a8741a;
+  --st-wait: #8a5c0f;
   --st-wait-bg: #fbf0d4;
   --st-error: #b42a2a;
   --st-error-bg: #fbe7e4;
-  --st-untested: #7b756d;
+  --st-untested: #6b655d;
   --st-untested-bg: #efece6;
-  --st-running: #c06244;
+  --st-running: #a04a2e;
   --st-running-bg: #f8e6de;
   --acc-soft: #f8e6de;
   --on-error: #ffffff;
@@ -64,11 +64,11 @@
   /* one font everywhere (weights differ); only code keeps --mono */
   --font-answer: var(--font-ui);
   --mono: ui-monospace, "JetBrains Mono", "Noto Sans Mono CJK TC", monospace;
-  --syn-comment: #8a847c;
+  --syn-comment: #6b655d;
   --syn-keyword: #b0452c;
-  --syn-string: #3f7d3a;
-  --syn-number: #a8741a;
-  --syn-title: #2f6fdb;
+  --syn-string: #38702f;
+  --syn-number: #8a5c0f;
+  --syn-title: #2862c8;
   --syn-type: #7a4fa8;
   /* workflow sticky notes (old STICKY_NAMES) and the pen's one extra colour */
   --note-orange: #fbdcc4;
@@ -112,7 +112,7 @@
   --shadow-pop: 0 6px 24px rgb(0 0 0 / 0.5);
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
   --pop-hover: #34322e;
-  --syn-comment: #8a857d;
+  --syn-comment: #9a958d;
   --syn-keyword: #e68a6c;
   --syn-string: #8cc58a;
   --syn-number: #e0b25a;

@@ -154,7 +154,11 @@
 }
 
 .thread-tag.amber {
-  color: var(--amber);
+  color: var(--st-wait);
+}
+
+.thread-tag.red {
+  color: var(--st-error);
 }
 
 .thread-more {

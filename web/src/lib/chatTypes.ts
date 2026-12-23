@@ -160,5 +160,7 @@ export type ChatThread = {
   forked_from: { thread_id: number; seq: number } | null;
   /** Only in lists. */
   unread?: boolean;
+  /** Only in lists: the last thing asked did not get done, and it was not looked at yet. */
+  failed?: boolean;
 };
 export type ThreadPage = { threads: ChatThread[]; next_before: string | null };

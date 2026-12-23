@@ -17,6 +17,7 @@ import {
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
+import { botHref } from "../../lib/botHref";
 import { composing, isEnter, isEscape } from "../../lib/ime";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
@@ -84,7 +85,7 @@ export function Palette() {
     void api.putSetting("appearance.theme", next).catch(() => {});
   };
   const items: Item[] = [
-    ...botItems(data.bots, query, (b) => go(`#/chat/${b.id}`)),
+    ...botItems(data.bots, query, (b) => go(botHref(b))),
     ...data.threads,
     ...actionItems(data.bots, query, {
       current: data.bots.find((b) => b.id === currentId),

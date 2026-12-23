@@ -31,9 +31,13 @@ const BOTS = [
     name: "Alpha",
     last_active_ms: NOW - 3 * 60_000,
     last_line: "see **you**",
-    waiting: true,
+    state: { need: "waiting", thread_id: 11 },
   }),
-  bot(2, { name: "Beta", last_active_ms: NOW - 1000, unread: true }),
+  bot(2, {
+    name: "Beta",
+    last_active_ms: NOW - 1000,
+    state: { need: "unread", thread_id: 21 },
+  }),
   bot(3, { name: "Gamma" }),
 ];
 
@@ -73,6 +77,14 @@ describe("PhoneHome", () => {
     expect(
       screen.getByRole("img", { name: t("shell.dot.unread") }),
     ).toBeTruthy();
+  });
+
+  it("one tap on a bot that waits opens the conversation that waits", () => {
+    setup();
+    const link = (name: string) =>
+      screen.getByText(name).closest("a")?.getAttribute("href");
+    expect(link("Alpha")).toBe("#/chat/1/11");
+    expect(link("Gamma")).toBe("#/chat/3");
   });
 
   it("says so when there are no bots", () => {

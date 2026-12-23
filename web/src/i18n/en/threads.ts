@@ -52,6 +52,7 @@ export const threads: Messages["threads"] = {
     running: "In progress",
     queued: "Queued",
     waiting: "Your turn",
+    failed: "Not finished",
     unread: "New reply",
   },
   item: {

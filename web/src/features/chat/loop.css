@@ -216,6 +216,15 @@
   .ctx-word {
     display: none;
   }
+
+  /* the ring says it; the room goes to the Bot's name until the number matters */
+  .ctx:not([data-level="full"]) .ctx-pct {
+    display: none;
+  }
+
+  .ctx-chip {
+    justify-content: center;
+  }
 }
 
 .ctx-ring-bg {

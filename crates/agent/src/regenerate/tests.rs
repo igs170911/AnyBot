@@ -153,6 +153,36 @@ async fn resend_runs_turn_without_new_message() {
     ));
 }
 
+// What is said while a turn works (or as the answer to its card) comes after that turn's row
+// in the chat; the turn read it, so it is not a message without a reply.
+#[tokio::test]
+async fn a_message_said_while_a_turn_worked_is_not_one_without_a_reply() {
+    let s = setup("resend-meanwhile", 1).await;
+    s.fake.script(1, vec![Step::Text("先問你"), Step::Done]);
+    say(&s, "c1", "問").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    s.db.append(crate::test_support::ev(
+        s.thread,
+        None,
+        "chat.user",
+        &json!({ "text": "選第一個", "interjected": true }),
+    ))
+    .await
+    .unwrap();
+    assert!(matches!(
+        s.agent.resend(s.thread).await,
+        Err(Error::Invalid { .. })
+    ));
+    s.fake.script(1, vec![Step::Text("新的"), Step::Done]);
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    let list = items(&s).await;
+    assert!(
+        list.iter()
+            .any(|i| matches!(i, Item::Bot { text, .. } if text == "新的"))
+    );
+}
+
 #[tokio::test]
 async fn resting_the_main_model_makes_the_rerun_start_with_the_fallback() {
     let s = setup("regen-rest", 2).await;

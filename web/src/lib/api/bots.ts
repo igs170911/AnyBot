@@ -2,6 +2,8 @@ import type { FaceData } from "../../avatar/face";
 import { request } from "../request";
 
 export type Face = FaceData;
+/** Strongest first: a card waits, the last thing asked did not get done, a new reply, at work. */
+export type BotNeed = "waiting" | "failed" | "unread" | "running";
 export type Bot = {
   id: number;
   name: string;
@@ -22,10 +24,8 @@ export type Bot = {
   /** Only in the list, when the Bot has any message. */
   last_active_ms?: number;
   last_line?: string;
-  /** Only in the list: a thread has a reply this device has not read. */
-  unread?: boolean;
-  /** Only in the list: a thread is waiting for your answer. */
-  waiting?: boolean;
+  /** Only in the list: the conversation that needs the person most, and why. */
+  state?: { need: BotNeed; thread_id: number };
 };
 export type BotModelRef = {
   provider_id: number;

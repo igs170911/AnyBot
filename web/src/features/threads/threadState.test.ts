@@ -23,6 +23,9 @@ describe("threadState", () => {
     expect(statusOf(t({ state: "queued" }), true, 0).kind).toBe("queued");
     expect(statusOf(t({ state: "waiting" }), false, 0).kind).toBe("waiting");
     expect(statusOf(t({ unread: true }), false, 0).kind).toBe("unread");
+    const failed = t({ failed: true, unread: true });
+    expect(statusOf(failed, false, 0).kind).toBe("failed");
+    expect(statusOf(failed, true, 0).kind).toBe("age");
     expect(statusOf(t({ unread: true }), true, 0).kind).toBe("age");
   });
 

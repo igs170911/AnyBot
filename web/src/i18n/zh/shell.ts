@@ -16,6 +16,8 @@ export const shell = {
   },
   dot: {
     waiting: "等你回答",
+    failed: "沒做完",
+    running: "正在做",
     unread: "有新回覆",
   },
   reconnecting: "重新連線中…",

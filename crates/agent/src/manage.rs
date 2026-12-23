@@ -21,6 +21,8 @@ pub struct ThreadSummary {
     pub state: ThreadState,
     /// Whether it has a reply the device has not seen.
     pub unread: bool,
+    /// Whether its last task did not get done, and the device has not looked since.
+    pub failed: bool,
 }
 
 /// Where a forked thread comes from.
@@ -83,6 +85,7 @@ impl Agent {
                 },
                 thread: r.thread,
                 unread: r.unread,
+                failed: r.failed,
             })
             .collect())
     }

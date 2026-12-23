@@ -50,6 +50,7 @@ export const threads = {
     running: "進行中",
     queued: "排隊中",
     waiting: "等你",
+    failed: "沒做完",
     unread: "有新回覆",
   },
   item: {

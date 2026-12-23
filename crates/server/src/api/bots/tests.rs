@@ -211,7 +211,7 @@ async fn list_shows_last_line_of_each_bot() {
 }
 
 #[tokio::test]
-async fn list_marks_a_bot_with_a_card_waiting() {
+async fn the_list_says_which_conversation_of_a_bot_waits() {
     let mut c = login("bot_waiting").await;
     let id = bot(&mut c, "甲").await;
     let other = bot(&mut c, "乙").await;
@@ -227,18 +227,21 @@ async fn list_marks_a_bot_with_a_card_waiting() {
         e.turn_id = Some(1);
         c.db.append(e).await.unwrap();
     }
+    // a newer conversation does not hide the one that waits
+    c.post(&format!("/api/bots/{id}/threads"), json!({})).await;
     let l = c.get("/api/bots").await.json;
-    let waiting = |want: i64| {
+    let state = |want: i64| {
         l["bots"]
             .as_array()
             .unwrap()
             .iter()
             .find(|b| b["id"] == want)
-            .unwrap()["waiting"]
+            .unwrap()["state"]
             .clone()
     };
-    assert_eq!(waiting(id), true);
-    assert_eq!(waiting(other), Value::Null);
+    let want = json!({ "need": "waiting", "thread_id": t.json["id"] });
+    assert_eq!(state(id), want);
+    assert_eq!(state(other), Value::Null);
 }
 
 async fn bot(c: &mut Client, name: &str) -> i64 {

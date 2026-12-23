@@ -6,6 +6,7 @@ import { botItem, userItem } from "../../lib/chatKit.testutil";
 import type { MemoryUse } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { Messages } from "./Messages";
+import type { MessageOps } from "./messageOps";
 
 afterEach(cleanup);
 
@@ -32,6 +33,25 @@ const notice = (seq: number, text: string): ChatItem => ({
 
 const show = (items: ChatItem[]) =>
   render(<Messages items={items} pending={[]} onRetry={() => {}} />);
+
+describe("a message without a reply", () => {
+  const ops = { idle: true, service: () => "" } as unknown as MessageOps;
+  const open = (items: ChatItem[]) =>
+    render(
+      <Messages items={items} pending={[]} onRetry={() => {}} ops={ops} />,
+    );
+
+  it("says_so_only_when_no_turn_read_it", () => {
+    open([userItem(1, "q"), botItem(2, "a"), userItem(3, "later")]);
+    expect(screen.getByText(t("chat.msg.noReply"))).toBeTruthy();
+  });
+
+  it("what_was_said_while_the_turn_worked_is_not_one", () => {
+    const said = { ...userItem(3, "first one"), interjected: true } as ChatItem;
+    open([userItem(1, "q"), botItem(2, "a"), said]);
+    expect(screen.queryByText(t("chat.msg.noReply"))).toBeNull();
+  });
+});
 
 describe("how an answer came about", () => {
   it("folds_the_memory_used_and_the_notices_after_it_into_one_see_how", () => {

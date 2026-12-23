@@ -1,0 +1,65 @@
+/* A finger needs 44px (docs/UI.md 第六節). Everything about size on a touch screen is here:
+   the field height grows, so whatever is built on it grows; the few parts with a size of their own follow.
+   `html:root` in front wins over the features' own rules, which load later. */
+@media (pointer: coarse) {
+  :root[data-theme] {
+    --field-h: 44px;
+  }
+
+  html:root .btn,
+  html:root .icon-btn,
+  html:root .round,
+  html:root .seg label,
+  html:root .ctx-chip,
+  html:root .menu-btn,
+  html:root .ui-toggle-tag,
+  html:root .ui-search input,
+  html:root button.me,
+  html:root .manage nav.rail a,
+  html:root .pg-back {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+  }
+
+  html:root .ui-toggle-tag,
+  html:root .seg label,
+  html:root .manage nav.rail a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* small on purpose, in a row of text: only what can be hit grows, not how it looks */
+  html:root .toggle,
+  html:root .steps-line,
+  html:root .ui-disclosure-btn,
+  html:root .msg-more {
+    position: relative;
+  }
+
+  html:root .toggle::after,
+  html:root .steps-line::after,
+  html:root .ui-disclosure-btn::after,
+  html:root .msg-more::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--field-h));
+    height: var(--field-h);
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 720px) {
+  html:root .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* a 44px button brings its own room, so the chat's header needs none between them */
+  html:root .top {
+    gap: 0;
+    padding: 0 var(--s1);
+  }
+}

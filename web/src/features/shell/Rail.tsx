@@ -160,6 +160,8 @@ export function Rail(props: {
   answering: Answering;
   groups: Group[];
   current?: number;
+  /** The conversation open now. */
+  thread?: number;
   changed: () => void;
   open: boolean;
   /** The window just crossed the phone breakpoint: no slide animation. */
@@ -216,6 +218,7 @@ export function Rail(props: {
                       changed={changed}
                       newGroup={newGroup}
                       current={current}
+                      open={props.thread}
                     />
                   ))}
                 </ul>
@@ -236,6 +239,7 @@ export function Rail(props: {
                         changed={changed}
                         newGroup={newGroup}
                         current={current}
+                        open={props.thread}
                       />
                     ))}
                   </ul>
@@ -245,6 +249,7 @@ export function Rail(props: {
                   answering={answering}
                   groups={groups}
                   current={current}
+                  open={props.thread}
                   changed={changed}
                   newGroup={newGroup}
                 />
