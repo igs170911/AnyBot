@@ -6,6 +6,7 @@ import { api, type Bot } from "../../lib/api";
 import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
+import { markRead } from "../../lib/readMarks";
 import { go } from "../../lib/router";
 import { IconButton } from "../../ui/IconButton";
 import { WidgetActions } from "../../ui/markdown/widget/WidgetActions";
@@ -115,7 +116,7 @@ export function ChatView({
     if (!settled || lastSeq === 0 || chat.threadId === null) return;
     if (marked.current >= lastSeq) return;
     marked.current = lastSeq;
-    api.markRead(chat.threadId, lastSeq).catch(() => {});
+    markRead(chat.threadId, lastSeq);
   }, [settled, lastSeq, chat.threadId]);
 
   const top = useOlder({ chat, seq, scroller, following });

@@ -13,6 +13,7 @@ import type { Bot } from "../../lib/api";
 import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
+import { markRead } from "../../lib/readMarks";
 import { ChatShell } from "./ChatShell";
 
 vi.mock(
@@ -177,6 +178,25 @@ describe("ChatShell", () => {
     await screen.findByTestId("chat");
     await waitFor(() =>
       expect(api.called("GET /bots").length).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it("what this device has just read is asked for again: a Bot no longer says it failed", async () => {
+    const failed = { ...BOTS[0], state: { need: "failed", thread_id: 7 } };
+    let list = [failed, BOTS[1]];
+    fakeApi({
+      "GET /bots": () => reply(200, { bots: list }),
+      "GET /groups": { groups: [] },
+      "GET /settings/:key": { value: 0, source: "default" },
+      "PUT /settings/:key": {},
+      "POST /threads/:id/read": { ok: true },
+    });
+    shell({ view: "outputs", page: () => null });
+    expect(await screen.findByText(t("shell.dot.failed"))).toBeTruthy();
+    list = BOTS;
+    markRead(7, 9);
+    await waitFor(() =>
+      expect(screen.queryByText(t("shell.dot.failed"))).toBeNull(),
     );
   });
 
