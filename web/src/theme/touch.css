@@ -33,6 +33,7 @@
   html:root .toggle,
   html:root .steps-line,
   html:root .ui-disclosure-btn,
+  html:root .ticks,
   html:root .msg-more {
     position: relative;
   }
@@ -40,6 +41,7 @@
   html:root .toggle::after,
   html:root .steps-line::after,
   html:root .ui-disclosure-btn::after,
+  html:root .ticks::after,
   html:root .msg-more::after {
     content: "";
     position: absolute;
