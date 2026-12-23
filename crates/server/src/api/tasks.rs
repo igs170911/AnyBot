@@ -30,7 +30,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// What the page may show: secrets hidden (NFR-act-6).
-async fn masker(state: &AppState) -> impl Fn(&str) -> String + use<> {
+pub(super) async fn masker(state: &AppState) -> impl Fn(&str) -> String + use<> {
     let r: Option<std::sync::Arc<Redactor>> = state.vault().redactor(state.db()).await.ok();
     move |s: &str| r.as_ref().map_or_else(|| s.to_owned(), |r| r.redact(s))
 }

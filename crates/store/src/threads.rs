@@ -4,11 +4,13 @@
 mod bug_props_tests;
 mod calls;
 mod drafts;
+mod gist;
 mod list;
 mod log;
 #[cfg(test)]
 mod log_tests;
 mod manage;
+mod now;
 mod open;
 mod search;
 #[cfg(test)]
@@ -21,6 +23,7 @@ pub use calls::LastCall;
 pub use list::{BotActivity, ThreadRow};
 pub(crate) use log::Logs;
 pub use log::ThreadLog;
+pub use now::NowThread;
 pub(crate) use search::like_pattern;
 pub use search::{SearchHit, TitleHit};
 pub use state::{BotState, ThreadNeed};
