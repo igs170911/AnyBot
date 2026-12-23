@@ -349,7 +349,7 @@ button {
   font-size: var(--fs-caption);
   padding: 2px var(--s1);
   background: var(--amberbg);
-  color: var(--amber);
+  color: var(--st-wait);
   border-bottom: 1px solid var(--amber);
 }
 
