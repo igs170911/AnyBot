@@ -101,11 +101,13 @@ describe("Rail", () => {
   it("marks the current bot, and waiting / unread dots", () => {
     setup(
       [
-        bot(1, { name: "Alpha", waiting: true }),
-        bot(2, { name: "Beta", unread: true }),
-        bot(3, { name: "Gamma", unread: true }),
+        bot(1, { name: "Alpha", state: { need: "waiting", thread_id: 11 } }),
+        bot(2, { name: "Beta", state: { need: "unread", thread_id: 21 } }),
+        bot(3, { name: "Gamma", state: { need: "unread", thread_id: 31 } }),
+        bot(4, { name: "Delta", state: { need: "failed", thread_id: 41 } }),
+        bot(5, { name: "Echo", state: { need: "running", thread_id: 51 } }),
       ],
-      { current: 3 },
+      { current: 3, thread: 31 },
     );
     expect(
       screen.getByRole("link", { name: "Gamma" }).getAttribute("aria-current"),
@@ -116,6 +118,25 @@ describe("Rail", () => {
     expect(
       screen.getAllByRole("img", { name: t("shell.dot.unread") }),
     ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("img", { name: t("shell.dot.failed") }),
+    ).toHaveLength(1);
+  });
+
+  it("another conversation of the bot in view that waits still has its dot, and its row leads there", () => {
+    setup(
+      [bot(1, { name: "Alpha", state: { need: "waiting", thread_id: 12 } })],
+      {
+        current: 1,
+        thread: 11,
+      },
+    );
+    expect(
+      screen.getByRole("img", { name: t("shell.dot.waiting") }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Alpha" }).getAttribute("href"),
+    ).toBe("#/chat/1/12");
   });
 
   it("an empty rail says so", () => {

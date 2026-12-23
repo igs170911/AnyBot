@@ -60,6 +60,8 @@ export function BotGroups(props: {
   answering: Answering;
   groups: Group[];
   current?: number;
+  /** The conversation open now. */
+  open?: number;
   changed: () => void;
   newGroup: NewGroup;
 }) {
@@ -85,6 +87,7 @@ export function BotGroups(props: {
           changed={changed}
           newGroup={newGroup}
           current={current}
+          open={props.open}
         />
       ))}
     </ul>

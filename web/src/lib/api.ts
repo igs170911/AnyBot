@@ -18,6 +18,7 @@ export type {
   BotDetail,
   BotModelRef,
   BotModels,
+  BotNeed,
   BotPatch,
   BotTemplate,
   Face,

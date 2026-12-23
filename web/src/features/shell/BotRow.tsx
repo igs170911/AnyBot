@@ -3,11 +3,13 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
+import { botHref } from "../../lib/botHref";
 import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
 import { RowButton } from "../../ui/RowButton";
 import { deleteBot } from "../../ui/undoDelete";
 import { usePopover } from "../../ui/usePopover";
+import { BotDot } from "./BotDot";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
 
@@ -15,28 +17,6 @@ import type { Answering } from "./useAnswering";
 
 /** Faces in the faces-only list: the picture (with its margin) fits the 40px column of a 64px list. */
 const COMPACT_SCALE = 1.4;
-
-/** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
-function BotDot({ bot, current }: { bot: Bot; current?: number }) {
-  const t = useT();
-  if (bot.waiting)
-    return (
-      <span
-        className="bot-dot wait"
-        role="img"
-        aria-label={t("shell.dot.waiting")}
-      />
-    );
-  if (bot.unread && bot.id !== current)
-    return (
-      <span
-        className="bot-dot unread"
-        role="img"
-        aria-label={t("shell.dot.unread")}
-      />
-    );
-  return null;
-}
 
 type Shared = {
   /** Every Bot, to find a group chat's members. */
@@ -47,6 +27,8 @@ type Shared = {
   changed: () => void;
   newGroup: NewGroup;
   current?: number;
+  /** The conversation open now. */
+  open?: number;
 };
 
 /** The rail's 刪除: it also leaves the chat of a Bot that is gone, and comes back to it. */
@@ -74,6 +56,7 @@ function BotCell({
   changed,
   newGroup,
   current,
+  open,
   scale,
   text,
   title,
@@ -99,7 +82,7 @@ function BotCell({
       }}
     >
       <a
-        href={`#/chat/${bot.id}`}
+        href={botHref(bot)}
         title={compact ? bot.name : title}
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
@@ -112,7 +95,7 @@ function BotCell({
           mood={answering[bot.id]?.mood}
         />
         {text}
-        <BotDot bot={bot} current={current} />
+        <BotDot bot={bot} open={open} />
       </a>
       <RowButton
         className="more-btn"

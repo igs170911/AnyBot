@@ -18,6 +18,8 @@ export const shell: Messages["shell"] = {
   },
   dot: {
     waiting: "Waiting for you",
+    failed: "Not finished",
+    running: "Working",
     unread: "New reply",
   },
   reconnecting: "Reconnecting…",

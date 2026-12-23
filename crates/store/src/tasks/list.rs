@@ -237,18 +237,6 @@ impl Db {
         .await
     }
 
-    /// The Bots with a task waiting for you (an approval or a question card
-    /// open): the yellow dot on the rail (FR-bot-1).
-    pub async fn bots_waiting(&self) -> Result<Vec<i64>> {
-        self.read(|conn| {
-            let mut stmt =
-                conn.prepare_cached("SELECT DISTINCT bot_id FROM tasks WHERE rank = 0")?;
-            let rows = stmt.query_map([], |r| r.get::<_, i64>(0))?;
-            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-        })
-        .await
-    }
-
     /// The Bot's threads with a card waiting for you (an approval, a question,
     /// the step limit or being stuck): 「等你」 in the thread list (FR-thr-5).
     pub async fn threads_waiting(&self, bot_id: i64) -> Result<Vec<i64>> {

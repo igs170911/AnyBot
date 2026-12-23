@@ -178,12 +178,21 @@ async fn unread_per_device() {
     let reply = db.append(said(t, "text.done", "你好")).await.unwrap();
     assert!(unread("a").await);
     assert!(unread("b").await);
-    assert_eq!(db.bots_with_unread("a").await.unwrap(), vec![b]);
+    assert_eq!(
+        db.bot_states("a").await.unwrap()[0].need,
+        crate::ThreadNeed::Unread
+    );
     db.mark_read("a", t, reply).await.unwrap();
     assert!(!unread("a").await);
     assert!(unread("b").await);
-    assert!(db.bots_with_unread("a").await.unwrap().is_empty());
-    assert_eq!(db.bots_with_unread("b").await.unwrap(), vec![b]);
+    assert_eq!(
+        db.bot_states("a").await.unwrap()[0].need,
+        crate::ThreadNeed::Running
+    );
+    assert_eq!(
+        db.bot_states("b").await.unwrap()[0].need,
+        crate::ThreadNeed::Unread
+    );
     // an older mark never moves the position back
     db.mark_read("a", t, 1).await.unwrap();
     assert!(!unread("a").await);

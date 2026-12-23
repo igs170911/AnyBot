@@ -86,6 +86,7 @@ async fn list(
         .map(|r| {
             let mut v = thread_view(&r.thread, r.state);
             v["unread"] = json!(r.unread);
+            v["failed"] = json!(r.failed);
             v
         })
         .collect();

@@ -154,3 +154,4 @@
 - **INV-live-7**：打開即時畫面、或在上面按一下，會叫醒關掉的螢幕（能控制的桌面：wlroots）；頁面開著不動、自己重新連線不會，所以螢幕照樣會休眠。在哪裡成立：`crates/server/src/api/screen/stream.rs` 的 `join`、`crates/screen/src/wlr_shot.rs` 的 `capture`（測試 `api/screen/live/socket_tests.rs`、`wlr_shot.rs`）。
 - **INV-live-8**：線路變慢就送比較小的影片，不會越來越晚：每個觀看者的線路各有一級，大家用最低的那一級；變差時一次最多降兩級、變好時一次升一級，升了又變差就等更久才再試，兩次變動之間至少隔 0.7 秒。在哪裡成立：`crates/stream/src/rate.rs` 的 `Line`、`crates/stream/src/feed.rs` 的 `Out::step`、`crates/server/src/video.rs` 的 `HandVideo`（屬性測試在 `rate.rs`）。
 - **INV-live-9**：使用者在即時畫面按住的鍵、修飾鍵、滑鼠鈕不會卡住：網頁說放開就放開；網頁安靜 0.25 秒放開鍵、1.5 秒放開修飾鍵和滑鼠鈕（斷線、關掉分頁、交還給 Bot 都算）。一條線上的操作照送來的順序做，「放開」不會跑到「按下」前面。在哪裡成立：`crates/screen/src/person.rs`、`crates/machine/src/inputs.rs` 的 `Inputs`（測試 `person/tests.rs`、`crates/machine/tests/machine/live.rs`）。
+- **INV-bot-1**：左欄每個 Bot 最多指一段對話，而且是最需要人的那段：等你 > 沒做完（這台裝置還沒看過）> 有新回覆 > 正在做，一樣時取最近問的；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/state.rs` 的 `Db::bot_states`（屬性測試在同一檔）。

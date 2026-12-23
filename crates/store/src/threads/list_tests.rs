@@ -1,7 +1,7 @@
 //! Tests of listing threads, unread marks per device, and the latest message of each Bot.
 
 use crate::test_support::temp_dir;
-use crate::{Db, NewBot, NewEvent};
+use crate::{BotState, Db, NewBot, NewEvent, ThreadNeed};
 
 async fn bot(db: &Db, name: &str) -> i64 {
     db.create_bot(NewBot {
@@ -38,6 +38,13 @@ async fn device(db: &Db, id: &str) {
     db.create_device(id.into(), id.into(), "ua".into(), format!("h-{id}"))
         .await
         .unwrap();
+}
+
+/// The Bots whose dot says there is a reply `device` has not read.
+async fn with_unread(db: &Db, device: &str) -> Vec<i64> {
+    let all = db.bot_states(device).await.unwrap();
+    let unread = |s: &&BotState| s.need == ThreadNeed::Unread;
+    all.iter().filter(unread).map(|s| s.bot_id).collect()
 }
 
 #[tokio::test]
@@ -101,21 +108,21 @@ async fn a_reply_is_unread_until_the_device_marks_it_read() {
     device(&db, "phone").await;
     device(&db, "laptop").await;
     let reply = text(&db, t, "text.done", "answer").await;
-    assert_eq!(db.bots_with_unread("phone").await.unwrap(), [a]);
+    assert_eq!(with_unread(&db, "phone").await, [a]);
     assert_eq!(
-        db.bots_with_unread("stranger").await.unwrap(),
+        with_unread(&db, "stranger").await,
         [a],
         "an unknown device has read nothing"
     );
     db.mark_read("phone", t, reply).await.unwrap();
-    assert!(db.bots_with_unread("phone").await.unwrap().is_empty());
+    assert!(with_unread(&db, "phone").await.is_empty());
     assert_eq!(
-        db.bots_with_unread("laptop").await.unwrap(),
+        with_unread(&db, "laptop").await,
         [a],
         "reading is per device"
     );
     text(&db, t, "text.done", "another").await;
-    assert_eq!(db.bots_with_unread("phone").await.unwrap(), [a]);
+    assert_eq!(with_unread(&db, "phone").await, [a]);
 }
 
 #[tokio::test]
@@ -126,11 +133,11 @@ async fn archived_and_deleted_threads_do_not_count_as_unread() {
     device(&db, "phone").await;
     text(&db, t, "text.done", "answer").await;
     db.set_archived(t, true).await.unwrap();
-    assert!(db.bots_with_unread("phone").await.unwrap().is_empty());
+    assert!(with_unread(&db, "phone").await.is_empty());
     db.set_archived(t, false).await.unwrap();
-    assert_eq!(db.bots_with_unread("phone").await.unwrap(), [a]);
+    assert_eq!(with_unread(&db, "phone").await, [a]);
     db.delete_thread(t).await.unwrap();
-    assert!(db.bots_with_unread("phone").await.unwrap().is_empty());
+    assert!(with_unread(&db, "phone").await.is_empty());
 }
 
 #[tokio::test]
@@ -159,7 +166,7 @@ async fn a_new_device_starts_with_everything_before_it_read() {
     let t = db.thread_for_bot(a).await.unwrap().unwrap().id;
     text(&db, t, "text.done", "before login").await;
     device(&db, "late").await;
-    assert!(db.bots_with_unread("late").await.unwrap().is_empty());
+    assert!(with_unread(&db, "late").await.is_empty());
     let floor = db.read_mark("late", t).await.unwrap();
     assert_eq!(floor, db.tail_seq().await.unwrap());
     db.mark_read("late", t, 1).await.unwrap();

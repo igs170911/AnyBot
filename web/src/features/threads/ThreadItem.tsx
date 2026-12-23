@@ -43,6 +43,10 @@ function Status({ t: th, current }: { t: ChatThread; current: boolean }) {
       return (
         <span className="thread-tag amber">{t("threads.status.waiting")}</span>
       );
+    case "failed":
+      return (
+        <span className="thread-tag red">{t("threads.status.failed")}</span>
+      );
     case "unread":
       return (
         <span

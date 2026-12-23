@@ -13,6 +13,7 @@ mod open;
 mod search;
 #[cfg(test)]
 mod starts_tests;
+mod state;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +23,7 @@ pub(crate) use log::Logs;
 pub use log::ThreadLog;
 pub(crate) use search::like_pattern;
 pub use search::{SearchHit, TitleHit};
+pub use state::{BotState, ThreadNeed};
 
 use rusqlite::{OptionalExtension, Row, params};
 

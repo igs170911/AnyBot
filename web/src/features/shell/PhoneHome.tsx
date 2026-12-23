@@ -9,10 +9,12 @@ import { useEffect, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
+import { botHref } from "../../lib/botHref";
 import { useInstall } from "../../lib/install";
 import { plainText } from "../../lib/plainText";
 import { useUpdateAvailable } from "../../lib/updateDot";
 import { botPack } from "../../ui/useBotPack";
+import { BotDot } from "./BotDot";
 import { InstallCard } from "./InstallCard";
 import { InstallDialog } from "./InstallDialog";
 import { NewDialog } from "./NewDialog";
@@ -37,10 +39,9 @@ function Row({
   answering: Answering;
 }) {
   const t = useT();
-  const dot = bot.waiting ? "wait" : bot.unread ? "unread" : null;
   return (
     <li>
-      <a href={`#/chat/${bot.id}`} className="ph-row">
+      <a href={botHref(bot)} className="ph-row">
         <ChatFace
           bot={bot}
           bots={bots}
@@ -60,17 +61,9 @@ function Row({
           <span className="sub">
             {bot.last_active_ms ? ago(bot.last_active_ms) : ""}
           </span>
-          {dot ? (
-            <span
-              className={`bot-dot ${dot}`}
-              role="img"
-              aria-label={
-                dot === "wait" ? t("shell.dot.waiting") : t("shell.dot.unread")
-              }
-            />
-          ) : (
-            <span className="dot-slot" aria-hidden="true" />
-          )}
+          <span className="dot-slot">
+            <BotDot bot={bot} />
+          </span>
         </span>
       </a>
     </li>

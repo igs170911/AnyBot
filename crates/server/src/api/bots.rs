@@ -97,12 +97,7 @@ async fn list(
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let bots = state.db().list_bots(q.deleted).await.map_err(map_error)?;
-    let unread = state
-        .db()
-        .bots_with_unread(&device.id)
-        .await
-        .map_err(map_error)?;
-    let waiting = state.db().bots_waiting().await.map_err(map_error)?;
+    let states = state.db().bot_states(&device.id).await.map_err(map_error)?;
     let activity = state.db().bot_activity().await.map_err(map_error)?;
     let members = state.db().all_group_members().await.map_err(map_error)?;
     let views = bots.iter().map(|b| {
@@ -110,11 +105,8 @@ async fn list(
         if let Some((_, ids)) = members.iter().find(|(chat, _)| *chat == b.id) {
             v["members"] = json!(ids);
         }
-        if unread.contains(&b.id) {
-            v["unread"] = json!(true);
-        }
-        if waiting.contains(&b.id) {
-            v["waiting"] = json!(true);
+        if let Some(s) = states.iter().find(|s| s.bot_id == b.id) {
+            v["state"] = json!({ "need": s.need.as_str(), "thread_id": s.thread_id });
         }
         if let Some(a) = activity.iter().find(|a| a.bot_id == b.id) {
             v["last_active_ms"] = json!(a.at_ms);

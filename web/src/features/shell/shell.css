@@ -256,6 +256,10 @@
   background: var(--amber);
 }
 
+.bot-dot.failed {
+  background: var(--st-error);
+}
+
 .bot-dot.unread {
   background: var(--blue);
 }

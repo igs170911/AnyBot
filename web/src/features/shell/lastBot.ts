@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Bot } from "../../lib/api";
+import { botHref } from "../../lib/botHref";
 import { replace } from "../../lib/router";
 
 const KEY = "device.last_bot";
@@ -43,6 +44,7 @@ export function useLastBot(opts: {
   useEffect(() => {
     if (!want || open !== undefined || !bots || saved === undefined) return;
     const id = lastOpened(saved, bots);
-    if (id !== null) replace(`#/chat/${id}`);
+    const bot = bots.find((b) => b.id === id);
+    if (bot) replace(botHref(bot));
   }, [want, open, bots, saved]);
 }

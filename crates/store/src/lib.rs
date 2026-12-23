@@ -107,7 +107,8 @@ pub use skills::{
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{
-    BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadLog, ThreadRow, TitleHit,
+    BotActivity, BotState, ForkLink, LastCall, SearchHit, Thread, ThreadLog, ThreadNeed, ThreadRow,
+    TitleHit,
 };
 pub use tidy::{DETAIL_CAP, Tidied};
 

@@ -6,6 +6,7 @@ export type RowStatus =
   | { kind: "running" }
   | { kind: "queued" }
   | { kind: "waiting" }
+  | { kind: "failed" }
   | { kind: "unread" }
   | { kind: "age"; label: string };
 
@@ -32,6 +33,7 @@ export function statusOf(
   if (t.state === "running") return { kind: "running" };
   if (t.state === "queued") return { kind: "queued" };
   if (t.state === "waiting") return { kind: "waiting" };
+  if (t.failed && !current) return { kind: "failed" };
   if (t.unread && !current) return { kind: "unread" };
   return { kind: "age", label: ageLabel(t.updated_ms, now) };
 }
