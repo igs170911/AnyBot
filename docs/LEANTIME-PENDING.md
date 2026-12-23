@@ -291,3 +291,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：真的 Chrome 對真的 X11（Xvfb）：方向鍵按住 1.2～1.5 秒自己重複、放開就停；滾輪 1、4、左右、Ctrl＋滾輪、中鍵、Alt+Tab、全螢幕裡的 Esc 和 Win 鍵都到；中文和 @ 打得進去。真的 Sway：同樣的項目，觸控板 200 像素捲 240 像素（X11 和 Sway 的一格是 120）。遠端滑鼠落後（中位數／p90 毫秒，每秒移動 60 次、1200 次、各量兩次結果一樣）：18／32、每秒到 30 次 → 9／16、每秒到 60 次，變快。量法限制：同一台上的 Xvfb 和 headless Chrome，不含網路。</p>
 <p><b>整批檢查</b>：<code>make check</code> 全過（Rust 3634、網頁 2150）。e2e 不需要 husky 的 83 個檔：209 過、7 失敗：4 個是這台沒有 husky；手機的寬抽屜因為這次藏了「放大」，規格已改、重跑通過；<code>gateui</code> 重跑通過；<code>screen.spec.ts</code> 在第二批之前的程式上一樣失敗，沒有修。另外 25 個檔要 husky，沒跑；真桌面評測和覆蓋率也沒跑。工作流有幾條測試在機器忙時會讀太早而失敗，改成等到真的寫好（24 個同時跑，修之前 288 次裡 77 次失敗）。</p>
 <p><b>沒驗證</b>：真的遠端手腳、Mac（這台不能編譯那幾個檔）、Windows、GNOME／KDE、Safari、Firefox、真的觸控板、手機。</p>
+
+## 待搬：對話長度到 149% 還沒整理（12-23）
+
+<p><b>來源</b>：使用者 12-23 附截圖「長度 149%」：「這裡有Bug 是不是不能整理？」</p>
+<p><b>原因</b>：長度有兩種算法。畫面上的長度條用「服務實際數到的 token」校正估算（最多 3 倍）；每一輪開始時決定要不要整理的那邊卻從沒校正的估算開始，要這一輪問過一次模型才學到。每輪只問一次的聊天永遠學不到，所以條上 149%、程式以為還不到 50%。</p>
+<p><b>改了</b>：<code>crates/agent/src/looping/estimate.rs</code>（新，從 <code>context.rs</code>、<code>control.rs</code> 搬來）、<code>looping/context.rs</code>、<code>turn/rebuild.rs</code>、<code>turn/context.rs</code>、<code>turn/call.rs</code>、<code>control.rs</code>、<code>docs/INVARIANTS.md</code>（INV-ctx-10）。</p>
+<p><b>決定</b>：①兩邊都從紀錄學（同一個模型的優先），換後備模型時重新學。②長度條看的模型改成下一輪真的會用的那個（跳過正在休息的）。③對話滿了但則數很少時，留 2 則（再不行 1 則）也要整理得動；按「整理對話」後還是滿，就把留下來的長工具結果也收成一行（用 read_result 讀得回）。④摘要寫不成時，長度在這個模型讀過的 1.25 倍以內就照送，太長由服務自己說；不然修好①之後，本來還能聊的對話會變成停住。⑤服務回報的數字不到估算三成的不採用（多半是漏報快取那一段）。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_chat_the_service_counts_as_long_is_summarised_before_it_is_over_full</code>、<code>a_few_very_long_messages_are_summed_up_too</code> 修之前「2 failed」（no summary was asked for），修之後通過；<code>cargo test -p anybot-agent</code> 全過。</p>
+<p><b>沒驗證</b>：使用者那一段對話本身（這台沒有他的資料），真的模型沒跑（這台連不到 husky）。</p>

@@ -21,14 +21,14 @@ const IMAGE_TOKENS: f64 = 800.0;
 
 /// Tokens of a text, roughly: a character of ASCII is a quarter token, any
 /// other character about one.
-fn text_tokens(s: &str) -> f64 {
+pub(super) fn text_tokens(s: &str) -> f64 {
     let (ascii, other) = s.chars().fold((0u32, 0u32), |(a, o), c| {
         if c.is_ascii() { (a + 1, o) } else { (a, o + 1) }
     });
     f64::from(ascii) / 4.0 + f64::from(other)
 }
 
-fn part_tokens(p: &Part) -> f64 {
+pub(super) fn part_tokens(p: &Part) -> f64 {
     match p {
         Part::Text(t) => text_tokens(t),
         Part::Image { .. } => IMAGE_TOKENS,
@@ -38,57 +38,6 @@ fn part_tokens(p: &Part) -> f64 {
         Part::ToolResult { content, .. } => 4.0 + text_tokens(content),
         Part::Thinking { text, .. } => text_tokens(text),
         _ => 0.0,
-    }
-}
-
-/// Measures the conversation. The count is a guess from the characters,
-/// corrected by what the service says it really read (NFR-loop-5).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Estimator {
-    factor: f64,
-}
-
-impl Default for Estimator {
-    fn default() -> Self {
-        Self { factor: 1.0 }
-    }
-}
-
-impl Estimator {
-    /// The guess before correction.
-    pub(crate) fn raw(messages: &[Message], tools: &[anybot_provider::Tool]) -> u64 {
-        let msgs: f64 = messages
-            .iter()
-            .map(|m| 4.0 + m.content.iter().map(part_tokens).sum::<f64>())
-            .sum();
-        let defs: f64 = tools
-            .iter()
-            .map(|t| {
-                text_tokens(&t.name)
-                    + text_tokens(&t.description)
-                    + text_tokens(&t.parameters.to_string())
-            })
-            .sum();
-        (msgs + defs).round() as u64
-    }
-
-    /// The corrected guess.
-    pub(crate) fn estimate(&self, messages: &[Message], tools: &[anybot_provider::Tool]) -> u64 {
-        (Self::raw(messages, tools) as f64 * self.factor).round() as u64
-    }
-
-    /// Learn from one call: it was guessed at `raw` and the service counted `actual`.
-    pub(crate) fn learn(&mut self, raw: u64, actual: u64) {
-        if raw > 0 && actual > 0 {
-            self.factor = (actual as f64 / raw as f64).clamp(0.3, 3.0);
-        }
-    }
-
-    /// Start from a known factor.
-    pub(crate) fn with_factor(factor: f64) -> Self {
-        Self {
-            factor: factor.clamp(0.3, 3.0),
-        }
     }
 }
 
@@ -124,6 +73,16 @@ pub(crate) fn boundary_seq(events: &[Event], keep: usize) -> Option<u64> {
     // nothing before the first unit: with no more than `keep` there is nothing to cover
     let at = units.len().checked_sub(keep).filter(|at| *at > 0)?;
     units.get(at).map(|e| e.seq).filter(|s| *s > from)
+}
+
+/// How many of the last messages stay when so few fill the conversation that the usual number leaves nothing to cover.
+const KEEP_WHEN_FULL: usize = 2;
+
+/// [`boundary_seq`], and when that leaves nothing to cover in a conversation that is
+/// `full`, with fewer messages kept: a few very long ones fill it too.
+pub(crate) fn boundary_when(events: &[Event], keep: usize, full: bool) -> Option<u64> {
+    let fewer = if full { KEEP_WHEN_FULL.min(keep) } else { 0 };
+    boundary_seq(events, keep).or_else(|| (1..=fewer).rev().find_map(|k| boundary_seq(events, k)))
 }
 
 /// The user's last `n` messages before `seq`, oldest first, each led by the
@@ -388,47 +347,7 @@ pub(crate) fn prompt_json(messages: &[Message]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use anybot_provider::{Message, Role};
-
     use super::*;
-
-    /// What a service might count for a text: Chinese 1.4 tokens a character,
-    /// English 0.3 a character (a recorded conversation is not available offline,
-    /// so this stands for the service's own count).
-    fn service_count(messages: &[Message]) -> u64 {
-        let t: f64 = messages
-            .iter()
-            .map(|m| {
-                let s = m.text_joined();
-                let other = s.chars().filter(|c| !c.is_ascii()).count() as f64;
-                let ascii = s.chars().count() as f64 - other;
-                other * 1.4 + ascii * 0.3 + 4.0
-            })
-            .sum();
-        t.round() as u64
-    }
-
-    fn talk(zh: usize, en: usize) -> Vec<Message> {
-        vec![
-            Message::text(Role::User, "你好嗎".repeat(zh)),
-            Message::text(Role::Assistant, "fine thanks ".repeat(en)),
-        ]
-    }
-
-    #[test]
-    fn the_estimate_is_within_fifteen_percent_once_it_has_learned_from_one_call() {
-        let mut est = Estimator::default();
-        let first = talk(40, 30);
-        est.learn(Estimator::raw(&first, &[]), service_count(&first));
-        for (zh, en) in [(10, 5), (200, 100), (600, 40), (30, 900)] {
-            let m = talk(zh, en);
-            let (got, real) = (est.estimate(&m, &[]) as f64, service_count(&m) as f64);
-            assert!(
-                (got - real).abs() / real <= 0.15,
-                "{zh}/{en}: guessed {got}, counted {real}"
-            );
-        }
-    }
 
     #[test]
     fn a_boundary_keeps_the_last_messages_and_waits_for_enough_of_them() {
@@ -444,6 +363,10 @@ mod tests {
         assert_eq!(boundary_seq(&events, 6), Some(3));
         assert_eq!(boundary_seq(&events, 8), None);
         assert_eq!(boundary_seq(&events[..4], 6), None);
+        // a few that fill the conversation on their own: fewer stay, the newest always does
+        assert_eq!(boundary_when(&events[..4], 6, false), None);
+        assert_eq!(boundary_when(&events[..4], 6, true), Some(3));
+        assert_eq!(boundary_when(&events[..1], 6, true), None);
         let said = recent_user(&events, 5, 12, &anybot_core::Zone::UTC);
         assert_eq!(said.len(), 2);
         assert!(said[0].starts_with("[1970-01-01 00:00 UTC] "), "{said:?}");

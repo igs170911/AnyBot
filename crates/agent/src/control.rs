@@ -3,17 +3,18 @@
 //! (FR-loop-13, 18).
 
 use anybot_provider::Tool;
-use anybot_store::{NewEvent, Thread};
+use anybot_store::{BotModel, NewEvent, Thread};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::agent::{Agent, lock};
 use crate::error::{Error, Result};
 use crate::looping::{
-    Estimator, LoopSettings, boundary_seq, percent, recent_user, render, summarize_with_usage,
+    Estimator, LoopSettings, boundary_when, percent, recent_user, render, summarize_with_usage,
 };
 use crate::projection::{Item, Status};
 use crate::prompt::{Files, Replay, build_messages_with};
+use crate::turn::collapse_end;
 
 mod auto_resume;
 #[cfg(test)]
@@ -66,20 +67,29 @@ impl Agent {
         }
     }
 
-    /// The conversation's length now, for the bar above the chat.
+    /// The conversation's length now, for the bar above the chat: what the next turn will find.
     pub async fn context_info(&self, thread_id: i64) -> Result<ContextInfo> {
         let thread = self.thread(thread_id).await?;
         let who = self.speaker_of(&thread).await?;
-        let model = self.db().get_bot_models(who).await?.into_iter().next();
+        let events = self.prompt_history(&thread).await?;
+        self.length_of(&thread, who, &events).await
+    }
+
+    async fn length_of(
+        &self,
+        thread: &Thread,
+        who: i64,
+        events: &[anybot_store::Event],
+    ) -> Result<ContextInfo> {
+        let model = self.first_model(who).await?;
+        let name = model.as_ref().map(|m| m.model.as_str());
         let set = LoopSettings::load(self.db(), self.tuning(), who)
             .await
-            .for_model(model.as_ref().map(|m| m.model.as_str()));
-        let events = self.prompt_history(&thread).await?;
-        let messages = self
-            .plain_messages(&thread, &events, model.as_ref().map(|m| m.model.as_str()))
-            .await?;
+            .for_model(name);
+        let messages = self.plain_messages(thread, events, name).await?;
         let defs = self.tool_defs_of(who).await;
-        let est = Estimator::with_factor(learned_factor(&events));
+        let mut est = Estimator::default();
+        est.recall(events, model.as_ref());
         let tokens = est.estimate(&messages, &defs);
         Ok(ContextInfo {
             tokens,
@@ -89,6 +99,12 @@ impl Agent {
             stop_pct: set.stop_pct,
             summarized: events.iter().any(|e| e.data.kind == "context.summary"),
         })
+    }
+
+    /// The model the next turn begins with: the first one that is not resting after a failure.
+    async fn first_model(&self, who: i64) -> Result<Option<BotModel>> {
+        let models = self.db().get_bot_models(who).await?;
+        Ok(self.ready_models(models).into_iter().next())
     }
 
     /// 「整理對話」: summarise everything but the last messages now.
@@ -103,10 +119,11 @@ impl Agent {
         let who = self.speaker_of(&thread).await?;
         let set = LoopSettings::load(self.db(), self.tuning(), who).await;
         let events = self.prompt_history(&thread).await?;
-        let Some(boundary) = boundary_seq(&events, set.keep) else {
+        let full = self.length_of(&thread, who, &events).await?.percent >= set.start_pct;
+        let Some(boundary) = boundary_when(&events, set.keep, full) else {
             return Err(Error::invalid("nothing_to_summarize"));
         };
-        let Some(m) = self.db().get_bot_models(who).await?.into_iter().next() else {
+        let Some(m) = self.first_model(who).await? else {
             return Err(Error::invalid("no_model"));
         };
         let before: Vec<_> = events
@@ -147,7 +164,21 @@ impl Agent {
         if usage != anybot_provider::Usage::default() {
             body["usage"] = json!(usage);
         }
-        let mut e = NewEvent::new("context.summary", "user", body.to_string());
+        self.note_context(&thread, "context.summary", &body).await?;
+        // long results among the messages that stay may still fill it: they go too
+        let events = self.prompt_history(&thread).await?;
+        if self.length_of(&thread, who, &events).await?.percent >= set.start_pct
+            && let Some(end) = collapse_end(&events)
+        {
+            let body = json!({ "before_seq": end });
+            self.note_context(&thread, "context.collapsed", &body)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn note_context(&self, thread: &Thread, kind: &str, body: &Value) -> Result<()> {
+        let mut e = NewEvent::new(kind, "user", body.to_string());
         e.bot_id = Some(thread.bot_id);
         e.thread_id = Some(thread.id);
         self.db().append(e).await?;
@@ -228,21 +259,4 @@ impl Agent {
             })
             .collect()
     }
-}
-
-/// How the service counted against the guess in the latest call. The guess is of the whole
-/// prompt, so the count is too: most of a long conversation is read from the prompt cache.
-fn learned_factor(events: &[anybot_store::Event]) -> f64 {
-    events
-        .iter()
-        .rev()
-        .filter(|e| e.data.kind == "model.call")
-        .find_map(|e| {
-            let b: Value = serde_json::from_str(&e.data.body).ok()?;
-            let num = |k: &str| b.get(k).and_then(Value::as_u64).unwrap_or(0);
-            let input = num("input") + num("cache_read") + num("cache_write");
-            let est = num("est_input");
-            (input > 0 && est > 0).then(|| input as f64 / est as f64)
-        })
-        .unwrap_or(1.0)
 }

@@ -11,7 +11,9 @@ use super::Turn;
 use super::machine::{End, TOO_LONG};
 use crate::agent::lock;
 use crate::error::Result;
-use crate::looping::{boundary_seq, percent, recent_user, render, summarize_with_usage};
+use crate::looping::{
+    boundary_seq, boundary_when, percent, recent_user, render, summarize_with_usage,
+};
 use crate::prompt::Files;
 
 /// A summary the background task wrote.
@@ -37,8 +39,11 @@ enum Waited {
 impl Turn<'_> {
     /// How full the conversation is, in percent of what the model reads.
     pub(super) fn fullness(&self) -> u32 {
-        let tokens = self.est.estimate(&self.messages, &self.tool_defs());
-        percent(tokens, self.set.window)
+        percent(self.tokens(), self.set.window)
+    }
+
+    fn tokens(&self) -> u64 {
+        self.est.estimate(&self.messages, &self.tool_defs())
     }
 
     /// Before a step: take a finished summary, collapse old results when
@@ -67,14 +72,18 @@ impl Turn<'_> {
             self.start_summary().await?;
         }
         if pct >= self.set.stop_pct {
-            if self.wait_summary().await? == Waited::Stopped {
+            // one that just failed is not asked for again at every step the model can read anyway
+            let wait = self.summary.is_some() || rested || !self.est.was_read(self.tokens());
+            if wait && self.wait_summary().await? == Waited::Stopped {
                 return Ok(Some(End::Stopped));
             }
             // the newest results may be what made it too long (#293)
             if self.fullness() >= self.set.stop_pct && self.collapse_all().await? {
                 self.say("note_too_long_collapse").await?;
             }
-            if self.fullness() >= self.set.stop_pct {
+            // the window is what the model is thought to read: what it has read before still goes
+            // to it, and it says itself when that is too long (`too_long`)
+            if self.fullness() >= self.set.stop_pct && !self.est.was_read(self.tokens()) {
                 let kind = ErrorKind::ContextTooLong.name().to_owned();
                 return Ok(Some(End::Failed(kind, anybot_core::coded(TOO_LONG, &[]))));
             }
@@ -125,17 +134,10 @@ impl Turn<'_> {
     /// `read_result`). `false` if there was none.
     async fn collapse_all(&mut self) -> Result<bool> {
         let events = self.agent.prompt_recent(self.thread).await?;
-        let Some(last) = events.last().map(|e| e.seq) else {
+        let Some(end) = collapse_end(&events) else {
             return Ok(false);
         };
-        let done = crate::prompt::collapsed_before(&events);
-        let worth = events
-            .iter()
-            .any(|e| e.data.kind == "tool.finished" && e.seq >= done && long_result(e));
-        if !worth {
-            return Ok(false);
-        }
-        self.emit("context.collapsed", json!({ "before_seq": last + 1 }))
+        self.emit("context.collapsed", json!({ "before_seq": end }))
             .await?;
         self.reload().await?;
         Ok(true)
@@ -145,7 +147,8 @@ impl Turn<'_> {
     /// the background. The loop goes on meanwhile.
     pub(super) async fn start_summary(&mut self) -> Result<()> {
         let events = self.agent.prompt_recent(self.thread).await?;
-        let Some(boundary) = boundary_seq(&events, self.set.keep) else {
+        let full = self.fullness() >= self.set.stop_pct;
+        let Some(boundary) = boundary_when(&events, self.set.keep, full) else {
             return Ok(());
         };
         let before: Vec<Event> = events
@@ -351,6 +354,15 @@ fn long_result(e: &Event) -> bool {
         .ok()
         .and_then(|b| Some(b.get("text")?.as_str()?.chars().count() > 200))
         .unwrap_or(false)
+}
+
+/// Where to collapse up to for every long tool result to go, the newest too; `None` if none is left.
+pub(crate) fn collapse_end(events: &[Event]) -> Option<u64> {
+    let done = crate::prompt::collapsed_before(events);
+    events
+        .iter()
+        .any(|e| e.data.kind == "tool.finished" && e.seq >= done && long_result(e))
+        .then(|| events.last().map(|e| e.seq + 1))?
 }
 
 /// Where old long tool results would be collapsed up to; `None` if there is

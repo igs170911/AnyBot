@@ -21,6 +21,8 @@ impl Turn<'_> {
         }
         let files = agent.load_files(&history).await?;
         self.messages = self.build_from(&history, &files);
+        let model = self.model().cloned();
+        self.est.recall(&history, model.as_ref());
         crate::prompt::add_viewed_note(&mut self.messages, &history);
         self.prompt_dirty = true;
         self.read_message_rules().await?;

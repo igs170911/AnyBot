@@ -3,6 +3,7 @@
 
 mod batch_tests;
 mod figure_measure_tests;
+mod real_count_tests;
 mod recover_tests;
 mod short_turns_tests;
 
