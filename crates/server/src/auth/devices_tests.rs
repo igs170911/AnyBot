@@ -119,3 +119,17 @@ async fn revoking_an_unknown_device_is_a_404_with_its_code_and_logs_nothing() {
     let events = a.db.read_since(0, 50).await.unwrap();
     assert!(events.iter().all(|e| e.data.kind != "device.revoked"));
 }
+
+#[tokio::test]
+async fn a_device_without_a_name_says_so_and_shows_the_address_it_uses_now() {
+    let mut a = Client::fresh("devices-unnamed");
+    a.post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    // it goes on from another network than it signed in on
+    a.peer = ([10, 189, 19, 204], 5000).into();
+    let row = a.get("/api/devices").await.json["devices"][0].clone();
+    assert_eq!(
+        (&row["name"], &row["ip"]),
+        (&json!(""), &json!("10.189.19.204"))
+    );
+}

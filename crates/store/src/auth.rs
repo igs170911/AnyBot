@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::net::IpAddr;
+
 use rusqlite::{OptionalExtension, Row, params};
 
 use crate::Db;
@@ -22,11 +24,13 @@ pub struct Device {
     pub created_ms: i64,
     /// Last request time.
     pub last_seen_ms: i64,
+    /// The address it was last used from; empty when not known.
+    pub last_ip: String,
     /// When it was revoked, if it was.
     pub revoked_ms: Option<i64>,
 }
 
-const COLUMNS: &str = "id, name, user_agent, created_ms, last_seen_ms, revoked_ms";
+const COLUMNS: &str = "id, name, user_agent, created_ms, last_seen_ms, revoked_ms, last_ip";
 
 /// Devices seen less than this long ago are not written again.
 const TOUCH_AFTER_MS: i64 = 30_000;
@@ -39,6 +43,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Device> {
         created_ms: r.get(3)?,
         last_seen_ms: r.get(4)?,
         revoked_ms: r.get(5)?,
+        last_ip: r.get(6)?,
     })
 }
 
@@ -102,9 +107,13 @@ impl Db {
         .await
     }
 
-    /// The non-revoked device owning this token hash. Updates its
-    /// `last_seen_ms` (at most every 30 seconds).
-    pub async fn device_by_token(&self, token_hash: &str) -> Result<Option<Device>> {
+    /// The non-revoked device owning this token hash, asked for from `ip`. Notes when
+    /// and from where it was used (at most every 30 seconds).
+    pub async fn device_by_token(
+        &self,
+        token_hash: &str,
+        ip: Option<IpAddr>,
+    ) -> Result<Option<Device>> {
         let hash = token_hash.to_owned();
         let found = self
             .read(move |conn| {
@@ -118,12 +127,19 @@ impl Db {
             return Ok(None);
         };
         let now = now_ms();
-        if now - device.last_seen_ms >= TOUCH_AFTER_MS {
+        let ip = ip.map_or_else(
+            || device.last_ip.clone(),
+            |ip| ip.to_canonical().to_string(),
+        );
+        // a new one has no address yet: that is written at once
+        let first = device.last_ip.is_empty() && !ip.is_empty();
+        if first || now - device.last_seen_ms >= TOUCH_AFTER_MS {
+            device.last_ip.clone_from(&ip);
             let id = device.id.clone();
             self.write(move |conn| {
                 conn.execute(
-                    "UPDATE devices SET last_seen_ms = ?2 WHERE id = ?1",
-                    params![id, now],
+                    "UPDATE devices SET last_seen_ms = ?2, last_ip = ?3 WHERE id = ?1",
+                    params![id, now, ip],
                 )?;
                 Ok(())
             })
@@ -142,30 +158,6 @@ impl Db {
             let mut stmt = conn.prepare(&sql)?;
             let rows = stmt.query_map([], from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-        })
-        .await
-    }
-
-    /// The address each device signed in from, by device id (the last sign-in event of each).
-    pub async fn device_ips(&self) -> Result<std::collections::HashMap<String, String>> {
-        self.read(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT json_extract(body, '$.device_id'), json_extract(body, '$.ip')
-                 FROM events WHERE kind IN ('auth.setup', 'auth.login') ORDER BY seq",
-            )?;
-            let rows = stmt.query_map([], |r| {
-                Ok((
-                    r.get::<_, Option<String>>(0)?,
-                    r.get::<_, Option<String>>(1)?,
-                ))
-            })?;
-            let mut out = std::collections::HashMap::new();
-            for row in rows {
-                if let (Some(id), Some(ip)) = row? {
-                    out.insert(id, ip);
-                }
-            }
-            Ok(out)
         })
         .await
     }

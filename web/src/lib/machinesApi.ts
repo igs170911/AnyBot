@@ -50,8 +50,10 @@ export type PairCode = { code: string; expires_ms: number; command: string };
 /** A browser that signed in (FR-mach-17). */
 export type DeviceRow = {
   id: string;
+  /** Empty when nobody gave it one. */
   name: string;
   user_agent: string;
+  /** Where it was last used from. */
   ip: string;
   created_ms: number;
   last_seen_ms: number;

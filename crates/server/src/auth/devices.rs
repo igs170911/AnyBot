@@ -42,7 +42,6 @@ async fn list(
     State(state): State<AppState>,
     Extension(me): Extension<Device>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let ips = state.db().device_ips().await?;
     let devices: Vec<_> = state
         .db()
         .list_devices()
@@ -51,9 +50,9 @@ async fn list(
         .map(|d| {
             json!({
                 "id": d.id,
-                "name": d.name,
+                "name": if session::is_named(&d) { d.name.as_str() } else { "" },
                 "user_agent": d.user_agent,
-                "ip": ips.get(&d.id).cloned().unwrap_or_default(),
+                "ip": d.last_ip,
                 "created_ms": d.created_ms,
                 "last_seen_ms": d.last_seen_ms,
                 "current": d.id == me.id,

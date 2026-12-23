@@ -1,7 +1,8 @@
-import { LogOut, Smartphone } from "lucide-react";
+import { LogOut, Monitor, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { type DeviceRow, machinesApi } from "../../../lib/machinesApi";
+import { deviceLabel } from "../../../lib/notifyCore";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -11,6 +12,18 @@ import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
 import { saving } from "../../../ui/toastStore";
 import { ago } from "../security/secrets";
+
+const HANDHELD = /iPhone|iPad|iPod|Android/;
+
+/** Its own name, or the system and browser it signed in with. */
+function nameOf(d: DeviceRow): string {
+  return (
+    d.name ||
+    (d.user_agent
+      ? deviceLabel(d.user_agent, false, t("machines.devices.unknown"))
+      : t("machines.devices.unknown"))
+  );
+}
 
 /** 登入過的裝置 (FR-mach-17): sign one out, or all of them. */
 export function DevicesCard() {
@@ -72,9 +85,11 @@ export function DevicesCard() {
       {list?.map((d) => (
         <ListRow
           key={d.id}
-          icon={Smartphone}
+          icon={HANDHELD.test(d.user_agent) ? Smartphone : Monitor}
           title={
-            d.current ? `${d.name} · ${t("machines.devices.current")}` : d.name
+            d.current
+              ? `${nameOf(d)} · ${t("machines.devices.current")}`
+              : nameOf(d)
           }
           meta={[
             d.ip ? t("machines.devices.ip", { ip: d.ip }) : undefined,
@@ -96,7 +111,7 @@ export function DevicesCard() {
           title={
             asking === "all"
               ? t("machines.devices.signOutAllTitle")
-              : t("machines.devices.signOutTitle", { name: asking.name })
+              : t("machines.devices.signOutTitle", { name: nameOf(asking) })
           }
           onClose={() => setAsking(null)}
           confirm={{

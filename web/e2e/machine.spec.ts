@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import { machineExpandCases } from "./expandMachine";
 import { login, SCREENS } from "./helpers";
 import {
@@ -113,20 +113,24 @@ test("the_devices_card_lists_every_sign_in_and_signs_one_out", async ({
     viewport: { width: 1440, height: 900 },
   });
   await login(first);
-  const second = await browser.newContext({ baseURL: server.url });
+  const second = await browser.newContext({
+    baseURL: server.url,
+    userAgent: devices["iPhone 15"].userAgent,
+  });
   await login(second);
   const page = await first.newPage();
   await page.goto("/#/manage/machines");
-  const devices = page.locator(".ui-section", { hasText: "登入過的裝置" });
-  const rows = devices.locator(".ui-list-row");
+  const card = page.locator(".ui-section", { hasText: "登入過的裝置" });
+  const rows = card.locator(".ui-list-row");
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
   expect(before).toBeGreaterThanOrEqual(2);
-  await expect(devices.getByText(/IP 127\.0\.0\.1/).first()).toBeVisible();
-  await expect(devices.getByText(/這台/)).toBeVisible();
+  await expect(card.getByText(/IP 127\.0\.0\.1/).first()).toBeVisible();
+  await expect(card.getByText(/ · Chrome · 這台/)).toBeVisible();
+  await expect(card.getByText("iPhone · Safari")).toBeVisible();
   await shot(page, "machines-devices");
   // the other one is signed out; this one stays
-  const other = rows.filter({ hasNotText: "這台" }).first();
+  const other = rows.filter({ hasText: "iPhone" });
   await other.getByRole("button", { name: "登出" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "登出" }).click();
   await expect(rows).toHaveCount(before - 1);

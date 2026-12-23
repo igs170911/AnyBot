@@ -87,6 +87,7 @@ export const machines: Messages["machines"] = {
   devices: {
     title: "Signed-in devices",
     current: "This one",
+    unknown: "Unnamed device",
     signOut: "Sign out",
     signOutAll: "Sign out all",
     signOutAllTitle: "Sign everything out?",
