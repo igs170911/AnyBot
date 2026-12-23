@@ -147,7 +147,6 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
     await expect(
       page.getByRole("region", { name: "問題丙 問你" }),
     ).toBeVisible();
-    await page.getByLabel("自己回答").fill("先備份\n再說");
     await shootAll(page, "chat-question", () => page.goto(`/#/chat/${asker}`));
 
     const mk = async (title: string, body: string) =>
