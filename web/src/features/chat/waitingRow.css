@@ -1,0 +1,30 @@
+/* inside a card already: the chat's yellow card goes flat */
+.ui-decide-body .gate-shown {
+  margin-top: 0;
+  background: var(--paper);
+}
+
+.ui-decide-body .gate-actions {
+  font-size: var(--fs-caption);
+}
+
+.waiting-stuck .loop-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.waiting-stuck .loop-card > svg {
+  display: none;
+}
+
+.ui-decide-body .loop-teach,
+.ui-decide-body .gate-draft,
+.ui-decide-body .gate-phishing {
+  margin: 0;
+}
+
+.ui-decide-body .gate-draft {
+  background: var(--paper);
+}

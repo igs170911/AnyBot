@@ -17,7 +17,6 @@ import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./stepState";
 import "./loop.css";
-import { isEnter } from "../../lib/ime";
 import { TextArea } from "../../ui/TextArea";
 
 type Card = Extract<LoopCard, { kind: "limit" }>;
@@ -139,49 +138,12 @@ export function StuckCard(props: {
   );
 }
 
-/** A box for an answer in the person's own words, where there is no chat box (the 「現在」 page). */
-function OwnAnswer({ onAnswer }: { onAnswer: (text: string) => void }) {
-  const [text, setText] = useState("");
-  return (
-    <div className="loop-teach">
-      <TextArea
-        aria-label={t("chat.loop.askOwn")}
-        value={text}
-        rows={1}
-        onChange={(e) => {
-          // grows with what is typed, so no drag handle is needed
-          e.target.style.height = "auto";
-          e.target.style.height = `${e.target.scrollHeight}px`;
-          setText(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (isEnter(e) && !e.shiftKey) {
-            e.preventDefault();
-            if (text.trim() !== "") onAnswer(text);
-          }
-        }}
-        placeholder={t("chat.loop.askOwn")}
-      />
-      <Button
-        size="sm"
-        variant="primary"
-        disabled={text.trim() === ""}
-        onClick={() => onAnswer(text)}
-      >
-        {t("chat.loop.send")}
-      </Button>
-    </div>
-  );
-}
-
-/** The Bot's question (FR-chat-16): click a choice, or answer in your own words. */
+/** The Bot's question (FR-chat-16): click a choice, or answer in your own words in the chat's box below. */
 export function AskCard(props: {
   card: Ask;
   botName: string;
   /** The conversation, to see whether the Bot has a browser tab to show. */
   threadId?: number | null;
-  /** The chat's own box is right below and takes the answer: no second one here. */
-  boxBelow?: boolean;
   onDecide: (d: Decision) => void;
 }) {
   useT();
@@ -234,17 +196,13 @@ export function AskCard(props: {
             </Button>
           </div>
         ) : null}
-        {props.boxBelow ? (
-          <p className="sub">
-            {t(
-              card.choices.length > 0
-                ? "chat.loop.askBelow"
-                : "chat.loop.askBelowOnly",
-            )}
-          </p>
-        ) : (
-          <OwnAnswer onAnswer={answer} />
-        )}
+        <p className="sub">
+          {t(
+            card.choices.length > 0
+              ? "chat.loop.askBelow"
+              : "chat.loop.askBelowOnly",
+          )}
+        </p>
       </div>
     </section>
   );
@@ -287,8 +245,6 @@ export function TurnCard(props: {
   turnId: number | null;
   botName: string;
   threadId?: number | null;
-  /** The chat's own box is right below and takes the answer: no second one here. */
-  boxBelow?: boolean;
   onDecide: (d: Decision) => void;
 }) {
   const { card, onDecide } = props;
@@ -310,7 +266,6 @@ export function TurnCard(props: {
         card={card}
         botName={props.botName}
         threadId={props.threadId}
-        boxBelow={props.boxBelow}
         onDecide={onDecide}
       />
     );

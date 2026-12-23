@@ -50,12 +50,12 @@ function page(now = nowOf(), extra: Record<string, unknown> = {}) {
   render(
     <NowPage
       bots={BOTS}
-      draw={(ask, name, decide) => (
+      draw={(ask, about, decide) => (
         <button
           type="button"
           onClick={() => decide({ decision: "answer", text: "Wang" })}
         >
-          {`card ${ask.card.kind} ${name}`}
+          {`${ask.card.kind} ${about.botName} ${about.topic} ${about.href}`}
         </button>
       )}
     />,
@@ -72,10 +72,7 @@ describe("NowPage", () => {
     const api = page(nowOf({ waiting: [item] }), {
       "POST /threads/:id/decide": { ok: true },
     });
-    const card = await screen.findByText("card ask Ben");
-    expect(screen.getByText("Quote").closest("a")?.getAttribute("href")).toBe(
-      "#/chat/1/7",
-    );
+    const card = await screen.findByText("ask Ben Quote #/chat/1/7");
     api.on("GET /now", nowOf());
     fireEvent.click(card);
     expect(await screen.findByText(t("now.nothing"))).toBeTruthy();
@@ -114,13 +111,34 @@ describe("NowPage", () => {
       { "POST /threads/:id/regenerate": () => reply(409, { error: "busy" }) },
     );
     await screen.findByText("Post");
-    expect(screen.getByText(t("now.undone"))).toBeTruthy();
+    // the reason itself, not only that it went wrong
+    const why = t("now.undone", { why: "" }).trim();
+    const said = screen.getByText(new RegExp(`^${why}.+`));
+    expect(said.className).toBe("ui-list-problem");
     expect(screen.getByText(/Buy A/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: t("now.retry") }));
     await waitFor(() => expect(currentToasts()).toHaveLength(1));
     expect(api.called("POST /threads/:id/regenerate")[0].path).toBe(
       "/threads/9/regenerate",
     );
+  });
+
+  it("what is being worked on shows its last words, and a bar that claims no share of the work", async () => {
+    page(
+      nowOf({
+        running: [
+          nowThread(5, { title: "List", status: "running", line: "Part 4" }),
+          nowThread(6, { title: "Old", status: "running", stuck: true }),
+        ],
+      }),
+    );
+    expect(await screen.findByText(/^Part 4 · /)).toBeTruthy();
+    // it has said nothing yet: whose it is
+    expect(screen.getByText(/^Ann · /)).toBeTruthy();
+    const bars = screen.getAllByRole("progressbar");
+    expect(bars).toHaveLength(1);
+    expect(bars[0].hasAttribute("aria-valuenow")).toBe(false);
+    expect(screen.getByText(t("now.stuck"))).toBeTruthy();
   });
 
   it("starts something new with the Bot used last, and a retry makes no second conversation", async () => {

@@ -13,7 +13,7 @@ import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
-import { TurnCard } from "./features/chat/LoopCards";
+import { WaitingRow } from "./features/chat/WaitingRow";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { LiveDrawer } from "./features/live/LiveDrawer";
 import { LiveWindow } from "./features/live/LiveWindow";
@@ -230,11 +230,11 @@ function AppBody() {
             return (
               <NowPage
                 bots={bots}
-                draw={(ask, name, decide) => (
-                  <TurnCard
+                draw={(ask, about, decide) => (
+                  <WaitingRow
                     card={ask.card}
                     turnId={ask.turn_id}
-                    botName={name}
+                    about={about}
                     onDecide={decide}
                   />
                 )}

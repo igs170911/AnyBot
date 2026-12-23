@@ -37,6 +37,7 @@ describe("plainDoing", () => {
     ]);
     expect(plainDoing(c, "小幫手")).toEqual({
       title: "小幫手 想執行這個指令",
+      ask: "要執行這個指令，可以嗎？",
       object: "rm -rf build",
       raw: null,
     });
@@ -56,6 +57,7 @@ describe("plainDoing", () => {
     const c = card("edit", shown, [act("file", "write", "/w/a.md")]);
     expect(plainDoing(c, "B")).toEqual({
       title: "B 想改這個檔案",
+      ask: "要改這個檔案，可以嗎？",
       object: "/w/a.md",
       raw: shown,
     });
@@ -88,7 +90,12 @@ describe("plainDoing", () => {
   it("a tool with no arguments is just the sentence", () => {
     expect(
       plainDoing(card("now", "now", [act("tool", "run", "now")]), "B"),
-    ).toEqual({ title: "B 想看現在的時間", object: null, raw: null });
+    ).toEqual({
+      title: "B 想看現在的時間",
+      ask: "要看現在的時間，可以嗎？",
+      object: null,
+      raw: null,
+    });
   });
 
   it("a tool's arguments read as lines", () => {

@@ -1,3 +1,4 @@
+import { Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
@@ -9,17 +10,27 @@ import { describeError } from "../../lib/errorPlan";
 import { type Decision, loopApi } from "../../lib/loopApi";
 import { refreshNow } from "../../lib/nowStore";
 import { plainText } from "../../lib/plainText";
-import { go } from "../../lib/router";
 import { clock } from "../../lib/scheduleRule";
 import { Button } from "../../ui/Button";
+import { DecideRow } from "../../ui/DecideRow";
 import { ListRow } from "../../ui/ListRow";
 import { StatusPill } from "../../ui/StatusPill";
 import { reasonOf, toast } from "../../ui/toastStore";
+import { Working } from "../../ui/Working";
 
-/** Draws the card a conversation waits at: the same one its chat shows (given by App). */
-export type DrawCard = (
+/** What the page tells about a conversation that waits, for whoever draws its row. */
+export type WaitingAbout = {
+  lead: ReactNode;
+  botName: string;
+  topic: string;
+  since: string;
+  href: string;
+};
+
+/** Draws the row a conversation waits at; the chat knows how each kind is answered (given by App). */
+export type DrawRow = (
   ask: NonNullable<NowWaiting["ask"]>,
-  botName: string,
+  about: WaitingAbout,
   onDecide: (d: Decision) => void,
 ) => ReactNode;
 
@@ -36,9 +47,22 @@ export async function act(run: () => Promise<unknown>) {
 const href = (th: NowThread) => `#/chat/${th.bot_id}/${th.thread_id}`;
 const nameOf = (th: NowThread) => plainText(th.title || th.text);
 
+/** Faces of a list: the picture with its margin is 32px wide. */
+export const FACE = 32 / 28;
+
+/** The Bot of a row, its name one hover away where the row does not say it. */
 function Face({ id, bots }: { id: number; bots: Bot[] }) {
   const bot = bots.find((b) => b.id === id);
-  return bot ? <ChatFace bot={bot} bots={bots} scale={2} /> : null;
+  return bot ? (
+    <span
+      className="now-face"
+      role="img"
+      aria-label={bot.name}
+      title={bot.name}
+    >
+      <ChatFace bot={bot} bots={bots} scale={FACE} />
+    </span>
+  ) : null;
 }
 
 /** 「等了 4 分鐘」, for a person: never seconds; 「剛剛」 in the first minute. */
@@ -57,38 +81,34 @@ export function WaitingItem(props: {
   item: NowWaiting;
   bots: Bot[];
   now: number;
-  draw: DrawCard;
+  draw: DrawRow;
 }) {
-  const t = useT();
   const since = useSince(props.now, "now.waited");
   const { item, bots } = props;
   const who = item.ask?.speaker ?? item.bot_id;
-  const name = bots.find((b) => b.id === who)?.name ?? "";
+  const about: WaitingAbout = {
+    lead: <Face id={item.bot_id} bots={bots} />,
+    botName: bots.find((b) => b.id === who)?.name ?? "",
+    topic: nameOf(item),
+    since: since(item.last_ms),
+    href: href(item),
+  };
   return (
-    <li className="now-item">
-      <ListRow
-        lead={<Face id={item.bot_id} bots={bots} />}
-        title={nameOf(item)}
-        meta={[name, since(item.last_ms)]}
-        href={href(item)}
-        actions={
-          <Button
-            size="sm"
-            variant="ghost"
-            className="now-open"
-            onClick={() => go(href(item))}
-          >
-            {t("now.open")}
-          </Button>
-        }
-      />
-      {item.ask
-        ? props.draw(
-            item.ask,
-            name,
-            (d) => void act(() => loopApi.decide(item.thread_id, d)),
-          )
-        : null}
+    <li>
+      {item.ask ? (
+        props.draw(
+          item.ask,
+          about,
+          (d) => void act(() => loopApi.decide(item.thread_id, d)),
+        )
+      ) : (
+        <DecideRow
+          lead={about.lead}
+          title={about.topic}
+          meta={[about.botName, about.since]}
+          href={about.href}
+        />
+      )}
     </li>
   );
 }
@@ -98,15 +118,15 @@ export function FlowItem({ item, now }: { item: NowFlow; now: number }) {
   const since = useSince(now, "now.waited");
   const cut = item.state === "interrupted";
   return (
-    <li className="now-item">
-      <ListRow
+    <li>
+      <DecideRow
+        lead={<Workflow size={20} aria-hidden="true" />}
         title={cut ? t("now.flowCut") : item.prompt || t("now.flowAsk")}
         meta={[item.name, t("now.flow"), since(item.since_ms)]}
         href={`#/automation/${item.flow_id}`}
-        actions={
-          <span className="now-actions">
+        answers={
+          <>
             <Button
-              size="sm"
               variant="primary"
               onClick={() =>
                 void act(() =>
@@ -119,13 +139,11 @@ export function FlowItem({ item, now }: { item: NowFlow; now: number }) {
               {t("now.goOn")}
             </Button>
             <Button
-              size="sm"
-              variant="ghost"
               onClick={() => void act(() => flowRunsApi.stopRun(item.run_id))}
             >
               {t("now.stop")}
             </Button>
-          </span>
+          </>
         }
       />
     </li>
@@ -145,15 +163,17 @@ export function RunningRow(props: {
       lead={<Face id={item.bot_id} bots={bots} />}
       title={nameOf(item)}
       meta={[
-        bots.find((b) => b.id === item.bot_id)?.name,
+        // what it said last tells how far it is; until it says something, who it is
+        plainText(item.line) || bots.find((b) => b.id === item.bot_id)?.name,
         since(item.started_ms),
-        item.steps > 0 && t("now.steps", { n: item.steps }),
       ]}
       href={href(item)}
       status={
         item.stuck ? (
           <StatusPill status="wait">{t("now.stuck")}</StatusPill>
-        ) : undefined
+        ) : (
+          <Working label={t("now.running")} />
+        )
       }
     />
   );
@@ -180,23 +200,22 @@ export function RecentRow(props: {
     <ListRow
       lead={<Face id={item.bot_id} bots={bots} />}
       title={nameOf(item)}
-      meta={[
-        bots.find((b) => b.id === item.bot_id)?.name,
-        info ? info.title : plainText(item.line),
-      ]}
-      href={href(item)}
-      status={
-        info ? (
-          <StatusPill status="error">{t("now.undone")}</StatusPill>
-        ) : undefined
+      problem={info ? t("now.undone", { why: info.title }) : undefined}
+      meta={
+        info
+          ? undefined
+          : [
+              plainText(item.line) ||
+                bots.find((b) => b.id === item.bot_id)?.name,
+            ]
       }
+      href={href(item)}
       time={
         info ? undefined : endText(item.ended_ms ?? item.last_ms, props.now)
       }
       actions={
         again ? (
           <Button
-            size="sm"
             onClick={() =>
               void act(() =>
                 cut

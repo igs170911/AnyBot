@@ -10,6 +10,7 @@ import { repeatText, whenText } from "../../lib/scheduleRule";
 import { ListRow } from "../../ui/ListRow";
 import { Section } from "../../ui/Section";
 import { StatusPill } from "../../ui/StatusPill";
+import { FACE } from "./NowRows";
 
 const SHOWN = 4;
 
@@ -43,40 +44,39 @@ export function Upcoming({ bots, now }: { bots: Bot[]; now: number }) {
   if (shown.length === 0) return null;
   return (
     <Section
+      look="list"
       title={t("now.next")}
       action={<a href="#/schedule">{t("now.allNext")}</a>}
     >
-      <div>
-        {shown.map((s) => {
-          const bot = bots.find((b) => b.id === s.bot);
-          return (
-            <ListRow
-              key={s.id}
-              icon={bot ? undefined : CalendarClock}
-              lead={
-                bot ? <ChatFace bot={bot} bots={bots} scale={2} /> : undefined
-              }
-              title={s.name}
-              meta={[
-                bot?.name,
-                repeatText(s.rule, t),
-                s.paused && codedText(s.paused_why),
-              ]}
-              href={`#/automation/${s.id}`}
-              status={
-                s.paused ? (
-                  <StatusPill status="wait">{t("now.paused")}</StatusPill>
-                ) : undefined
-              }
-              time={
-                s.paused || s.next_ms === null
-                  ? undefined
-                  : whenText(s.next_ms, now, t)
-              }
-            />
-          );
-        })}
-      </div>
+      {shown.map((s) => {
+        const bot = bots.find((b) => b.id === s.bot);
+        return (
+          <ListRow
+            key={s.id}
+            icon={bot ? undefined : CalendarClock}
+            lead={
+              bot ? <ChatFace bot={bot} bots={bots} scale={FACE} /> : undefined
+            }
+            title={s.name}
+            meta={[
+              bot?.name,
+              repeatText(s.rule, t),
+              s.paused && codedText(s.paused_why),
+            ]}
+            href={`#/automation/${s.id}`}
+            status={
+              s.paused ? (
+                <StatusPill status="wait">{t("now.paused")}</StatusPill>
+              ) : undefined
+            }
+            time={
+              s.paused || s.next_ms === null
+                ? undefined
+                : whenText(s.next_ms, now, t)
+            }
+          />
+        );
+      })}
     </Section>
   );
 }

@@ -7,6 +7,8 @@ import { categoryText } from "./gateText";
 export type Doing = {
   /** The sentence of the card: 「研究助理 想改這個檔案」. */
   title: string;
+  /** The same as a question, where the Bot's name stands beside it: 「要改這個檔案，可以嗎？」. */
+  ask: string;
   /** What it is done to: the command, the path, the site; `null` when the sentence says it all. */
   object: string | null;
   /** The call as it was made, when the two above do not show all of it. */
@@ -104,6 +106,7 @@ export function plainDoing(card: ApprovalCardData, bot: string): Doing {
   const whole = !a || a.category === "command" || a.category === "tool";
   return {
     title: t("gate.card.title", { bot, doing }),
+    ask: t("gate.card.ask", { doing }),
     object,
     // `a.md` under `/w/a.md` tells nothing new
     raw: whole || object?.endsWith(card.shown) ? null : card.shown,

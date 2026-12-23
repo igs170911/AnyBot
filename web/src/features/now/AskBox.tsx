@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { freshId } from "../../lib/eventStream";
@@ -6,6 +7,9 @@ import { go } from "../../lib/router";
 import { PromptBox } from "../../ui/PromptBox";
 import { Select } from "../../ui/Select";
 import { reasonOf, toast } from "../../ui/toastStore";
+
+/** The picture with its margin is 24px wide. */
+const FACE = 24 / 28;
 
 /** 「要做什麼？」: pick a Bot, say it, and the new conversation opens with it already at work. */
 export function AskBox({ bots }: { bots: Bot[] }) {
@@ -52,7 +56,12 @@ export function AskBox({ bots }: { bots: Bot[] }) {
         <Select
           label={t("now.askWho")}
           value={String(bot.id)}
-          options={bots.map((b) => ({ value: String(b.id), label: b.name }))}
+          options={bots.map((b) => ({
+            value: String(b.id),
+            label: b.name,
+            lead: <ChatFace bot={b} bots={bots} scale={FACE} />,
+          }))}
+          soft
           onChange={(v) => setPicked(Number(v))}
           search={bots.length > 8}
         />

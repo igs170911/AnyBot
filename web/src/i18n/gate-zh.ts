@@ -7,6 +7,7 @@ export const gateZh = {
     unknownSite:
       "看不到網址：AnyBot 沒辦法確認畫面上是哪個網站，請先自己看一眼是不是正確的網站再同意",
     title: "{bot} 想{doing}",
+    ask: "要{doing}，可以嗎？",
     raw: "看原始內容",
     parts: "要你同意的",
     where: "在哪台機器",
@@ -14,6 +15,8 @@ export const gateZh = {
     allowOnce: "這次允許",
     allowAlways: "永遠允許這類",
     denyOnce: "這次拒絕",
+    deny: "拒絕",
+    details: "詳細",
     denyAlways: "永遠擋掉這類",
     timeout: "{min} 分鐘內沒回應，就當作拒絕",
     draftTitle: "要存成什麼規則？",

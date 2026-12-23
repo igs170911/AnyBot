@@ -157,7 +157,6 @@ export function Reply(props: {
           threadId={props.threadId}
           botName={props.who?.name ?? props.botName ?? ""}
           onDecide={ops.onDecide}
-          boxBelow
         />
       ) : null}
       {shown.status === "interrupted" && props.latest ? (
