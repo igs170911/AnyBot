@@ -32,9 +32,15 @@ function stampBefore(items: ChatItem[], at: number): number | null {
   return null;
 }
 
-/** Position of the last message or answer (lines of the chat itself do not count). */
+/**
+ * Position of the last message or answer. Lines of the chat itself do not count, nor what was
+ * said while a turn worked: that turn read it, so its answer is still the last one.
+ */
 function lastReal(items: ChatItem[]): number {
-  for (let n = items.length - 1; n >= 0; n--) if (!aside(items[n])) return n;
+  for (let n = items.length - 1; n >= 0; n--) {
+    const i = items[n];
+    if (!aside(i) && !(i.kind === "user" && i.interjected)) return n;
+  }
   return -1;
 }
 

@@ -214,6 +214,11 @@ text: string,
  */
 client_id?: string | null, 
 /**
+ * Said while a turn was working (or to the card it waited at): that turn read it, so it
+ * is not a message waiting for an answer of its own.
+ */
+interjected?: boolean, 
+/**
  * Files sent with it: `{id, name, bytes, image, mime}` each.
  */
 attachments: AttachmentInfo[], 

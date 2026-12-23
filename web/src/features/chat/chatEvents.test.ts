@@ -84,6 +84,15 @@ describe("chat state", () => {
     expect(moodOf(s)).not.toBe("screen");
   });
 
+  it("a_message_said_while_the_turn_works_is_marked_so", () => {
+    let s = applyEvent(emptyChat, ev("chat.user", { text: "問" }));
+    s = applyEvent(s, ev("turn.started", {}, 1));
+    s = applyEvent(s, ev("chat.user", { text: "選一", interjected: true }));
+    expect(
+      s.items.map((i) => i.kind === "user" && i.interjected === true),
+    ).toEqual([false, false, true]);
+  });
+
   it("chat_state_skips_old_events_and_tracks_queue", () => {
     let s = applyEvent(emptyChat, ev("chat.user", { text: "a" }));
     const old = { ...ev("chat.user", { text: "b" }), seq: 1 };

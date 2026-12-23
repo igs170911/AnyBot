@@ -41,6 +41,7 @@ export function applyEvent(state: ChatState, ev: ServerEvent): ChatState {
             attachments: filesOf(b),
             memory: [],
             asked_by: (b.asked_by as AskedBy | undefined) ?? null,
+            ...(b.interjected === true ? { interjected: true } : {}),
           },
         ],
       };

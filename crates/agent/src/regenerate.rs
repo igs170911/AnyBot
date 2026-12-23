@@ -80,11 +80,20 @@ impl Agent {
         self.recover(thread).await
     }
 
-    /// The last message or answer, not counting lines of the chat itself.
+    /// The last message or answer, not counting lines of the chat itself nor what the person
+    /// said while the turn worked: that turn read it, so its answer is still the last one.
     async fn last_item(&self, thread: &anybot_store::Thread) -> Result<Option<Item>> {
         let events = self.db().thread_history(thread.id).await?;
-        Ok(project(&events)
-            .into_iter()
-            .rfind(|i| !matches!(i, Item::Notice { .. } | Item::Margin { .. })))
+        Ok(project(&events).into_iter().rfind(|i| {
+            !matches!(
+                i,
+                Item::Notice { .. }
+                    | Item::Margin { .. }
+                    | Item::User {
+                        interjected: true,
+                        ..
+                    }
+            )
+        }))
     }
 }
