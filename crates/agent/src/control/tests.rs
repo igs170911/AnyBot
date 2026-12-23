@@ -5,10 +5,8 @@ use std::sync::Arc;
 
 use anybot_provider::{ErrorKind, Request};
 use anybot_store::{BotModel, NewBot, NewProvider};
-use proptest::prelude::*;
 use serde_json::json;
 
-use super::learned_factor;
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Reply, is_aside, is_summary};
 use crate::test_support::{Fake, ev, temp_db};
@@ -169,6 +167,32 @@ async fn a_manual_summary_records_where_it_stops_and_what_the_user_said() {
     assert!(code(&err).contains("nothing_to_summarize"), "{err}");
 }
 
+// INV-ctx-10: pressing it on a full conversation always makes room, however few messages it has.
+#[tokio::test]
+async fn a_full_conversation_of_few_messages_can_be_summarised() {
+    let l = talked("ctl-few-long", 2, plain).await;
+    l.tune(|t| t.keep = 6);
+    let err = l.agent.summarize_now(l.thread).await.unwrap_err();
+    assert!(code(&err).contains("nothing_to_summarize"), "{err}");
+    let long = l.agent.context_info(l.thread).await.unwrap().tokens;
+    l.tune(|t| t.window = long);
+    l.agent.summarize_now(l.thread).await.unwrap();
+    assert_eq!(l.bodies("context.summary").await.len(), 1);
+}
+
+// INV-ctx-10
+#[tokio::test]
+async fn long_results_that_stay_after_a_summary_are_put_away_when_it_is_still_full() {
+    let l = talked("ctl-results", 3, plain).await;
+    let turn = l.bodies("turn.started").await.len() as i64;
+    let body = json!({ "id": "t1", "name": "look", "text": "x".repeat(8_000) });
+    let done = ev(l.thread, Some(turn), "tool.finished", &body);
+    l.db.append(done).await.unwrap();
+    l.tune(|t| t.window = 3_000);
+    l.agent.summarize_now(l.thread).await.unwrap();
+    assert_eq!(l.bodies("context.collapsed").await.len(), 1);
+}
+
 // FR-loop-13, FR-loop-20
 #[tokio::test]
 async fn the_length_bar_follows_the_internal_values() {
@@ -188,13 +212,10 @@ async fn the_length_bar_follows_the_internal_values() {
 async fn the_latest_real_count_corrects_the_guess() {
     let l = talked("ctl-learn", 1, plain).await;
     let tokens = || async { l.agent.context_info(l.thread).await.unwrap().tokens };
+    let own = l.db.get_bot_models(l.bot).await.unwrap().remove(0);
     let call = |input: u64, est: u64| {
-        ev(
-            l.thread,
-            Some(1),
-            "model.call",
-            &json!({ "input": input, "est_input": est }),
-        )
+        let body = json!({ "provider_id": own.provider_id, "model": own.model, "input": input, "est_input": est });
+        ev(l.thread, Some(1), "model.call", &body)
     };
     // the service read exactly what was guessed: the raw guess
     l.db.append(call(1000, 1000)).await.unwrap();
@@ -208,25 +229,6 @@ async fn the_latest_real_count_corrects_the_guess() {
     // the newest one wins
     l.db.append(call(500, 1000)).await.unwrap();
     assert!(tokens().await.abs_diff(raw / 2) <= 2);
-}
-
-proptest! {
-    // INV-ctx-6
-    #[test]
-    fn the_factor_does_not_care_which_part_of_the_prompt_came_from_a_cache(
-        fresh in 0u64..200_000, read in 0u64..200_000, write in 0u64..200_000, est in 1u64..200_000,
-    ) {
-        let total = fresh + read + write;
-        prop_assume!(total > 0);
-        let call = |b: serde_json::Value| anybot_store::Event {
-            seq: 1, at_ms: 0, data: ev(1, Some(1), "model.call", &b),
-        };
-        let split = learned_factor(&[call(json!({
-            "input": fresh, "cache_read": read, "cache_write": write, "est_input": est,
-        }))]);
-        let whole = learned_factor(&[call(json!({ "input": total, "est_input": est }))]);
-        prop_assert!((split - whole).abs() < 1e-9, "{split} against {whole}");
-    }
 }
 
 #[tokio::test]

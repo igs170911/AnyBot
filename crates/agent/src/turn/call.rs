@@ -104,6 +104,7 @@ impl Turn<'_> {
                     let body = json!({ "from": from, "to": to, "reason": reason });
                     self.emit("model.switched", body).await?;
                     self.cur += 1;
+                    self.est = crate::looping::Estimator::default();
                     self.set.window = self.agent.tuning().window;
                     self.set = self.set.clone().for_model(Some(&next.model));
                     // the next model has read none of this (no cache to keep), so old
