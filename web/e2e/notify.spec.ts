@@ -8,7 +8,7 @@ import {
   type Request,
   test,
 } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, phoneHome, SCREENS } from "./helpers";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -166,6 +166,7 @@ test("enable_in_dialog_saves_subscription_and_test_button_sends", async ({
     // phone layout
     // (a phone shows the Bot list, which has its own 你 menu: open it again there)
     await page.setViewportSize(PHONE);
+    await phoneHome(page);
     await page.getByRole("button", { name: "你", exact: true }).first().click();
     await page.getByRole("menuitem", { name: /通知/ }).click();
     await page.waitForTimeout(400);

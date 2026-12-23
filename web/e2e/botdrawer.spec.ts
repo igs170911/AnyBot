@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { fakeService, login, SCREENS } from "./helpers";
+import { fakeService, login, phoneHome, SCREENS } from "./helpers";
 
 /** The Bot settings slide-out, the 新增 dialog and the phone's Bot list (#252). */
 
@@ -190,7 +190,7 @@ test("phone_home_is_a_bot_list", async ({ page, context }) => {
   await page.setViewportSize(PHONE);
   const { svc, main } = await scene(context, page, "手");
   try {
-    await page.goto("/#/");
+    await phoneHome(page);
     await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
     await expect(page.getByLabel("搜尋 Bot 和對話")).toBeVisible();
     const row = page.getByRole("link", { name: /主角手/ });

@@ -47,7 +47,7 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>改了</b>：<code>features/chat</code>（<code>Composer</code>、<code>SendButtons</code>、<code>ChatView</code>、<code>useChat</code>、<code>LoopCards</code>、<code>ApprovalCard</code>、<code>Reply</code>，新 <code>AnsweredLine</code>）、新 <code>lib/gatePlain.ts</code>、<code>ui/markdown/Table.tsx</code>、<code>ui/historyText.ts</code>、<code>docs/UI.md</code>。</p>
 <p><b>決定</b>：①Bot 在問時，聊天的輸入框就是答案，按鈕寫「回答」；指令和有附檔的照舊當訊息；沒送到時字放回輸入框。「現在」頁沒有聊天輸入框，卡片照舊自己帶一格。②回答過的問題和答案留在對話裡一行（以前要打開「看過程」才看得到）。③核准卡第一句用動作講，只列要同意的部分，原始呼叫收起來；網頁上的按鈕文字最多放 30 個字進句子，免得網頁用長文字冒充說明。④按鈕、儲存規則、逾時的行為都沒動。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
-<p><b>驗證</b>：E2E_RESULT</p>
+<p><b>驗證</b>：整組 119 條過 95 條；沒過的 24 條裡 21 條只缺 husky（這台連不到），另外 3 條是測試寫法（手機那條用了 tap；<code>notify</code>、<code>send</code> 以為手機打開一定是 Bot 清單，有事等著時其實是「現在」），改好後都過</p>
 <p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、語音回答、<code>make check-all</code>。</p>
 
 ## 待搬：登入過的裝置每台都叫「未命名的裝置」、IP 不是現在的（12-23）

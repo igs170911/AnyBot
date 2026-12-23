@@ -73,7 +73,7 @@ test("on a phone the answer is typed in the chat's own box, the only one", async
   await expect(box).toHaveAttribute("placeholder", "回答 手機小幫手");
   await box.fill("先備份");
   await page.screenshot({ path: `${SCREENS}/ask-card-phone.png` });
-  await page.getByRole("button", { name: "回答", exact: true }).tap();
+  await page.getByRole("button", { name: "回答", exact: true }).click();
   await expect(page.locator(".reply .text").last()).toContainText(
     "照你說的：先備份",
   );
