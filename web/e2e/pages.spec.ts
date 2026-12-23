@@ -15,6 +15,7 @@ import { shootAll, writeOverviews } from "./pagesShots";
 /** Every route, in light and dark at desktop width and light at phone width (docs/UI.md 第十一節). */
 const ROUTES: { name: string; hash: string }[] = [
   { name: "chat", hash: "/" },
+  { name: "now", hash: "/now" },
   { name: "memory", hash: "/memory" },
   { name: "files", hash: "/outputs" },
   { name: "schedule", hash: "/schedule" },
