@@ -68,7 +68,9 @@ describe("PhoneHome", () => {
       "Alpha",
       "Gamma",
     ]);
-    expect(screen.getByText("see you")).toBeTruthy();
+    // Alpha waits: that says more than its last words
+    expect(screen.getByText(t("shell.dot.waiting"))).toBeTruthy();
+    expect(screen.queryByText("see you")).toBeNull();
     expect(screen.getByText(t("shell.ago.min", { n: 3 }))).toBeTruthy();
     expect(screen.getAllByText(t("shell.phone.neverChatted"))).toHaveLength(2);
     expect(
@@ -107,15 +109,15 @@ describe("PhoneHome", () => {
         ],
       },
     });
-    fireEvent.change(screen.getByLabelText(t("shell.phone.search")), {
+    fireEvent.change(screen.getByLabelText(t("shell.find.label")), {
       target: { value: "alp" },
     });
     expect(screen.queryByText("Gamma")).toBeNull();
     const hit = await screen.findByText("to Rome");
     expect(hit.closest("a")?.getAttribute("href")).toBe("#/chat/1/7/3");
     expect(api.called("GET /search")[0].url.searchParams.get("q")).toBe("alp");
-    expect(screen.getByText("Alpha ／ Trip")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(t("shell.phone.search")), {
+    expect(screen.getByText("Alpha · Trip")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(t("shell.find.label")), {
       target: { value: "" },
     });
     expect(screen.queryByText("to Rome")).toBeNull();
@@ -130,7 +132,7 @@ describe("PhoneHome", () => {
       a.getAttribute("href"),
     );
     // 「現在」 in place of the old 任務 tab (user, 12-23)
-    expect(hrefs).toEqual(["#/now", "#/", "#/outputs", "#/manage/bot"]);
+    expect(hrefs).toEqual(["#/now", "#/", "#/outputs", "#/more"]);
   });
 
   it("the compose button opens the new-Bot dialog", async () => {

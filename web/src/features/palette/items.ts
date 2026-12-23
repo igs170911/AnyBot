@@ -1,8 +1,10 @@
+import type { LucideIcon } from "lucide-react";
 import { type Key, t } from "../../i18n";
 import type { Bot, BotNeed } from "../../lib/api";
+import { MANAGE_PLACES, PAGES, type Place } from "../../lib/places";
 import { rank } from "./match";
 
-export type Icon = "plus" | "settings" | "chat" | "cpu" | "sliders" | "theme";
+export type Icon = "plus" | "settings" | "chat" | "theme";
 
 /** One row of the palette. */
 export type Item = {
@@ -13,6 +15,8 @@ export type Item = {
   right: string;
   bot?: Bot;
   icon?: Icon;
+  /** The picture of a page. */
+  Page?: LucideIcon;
   run: () => void;
 };
 
@@ -30,6 +34,8 @@ const NEED_LABEL: Record<BotNeed, Key> = {
 };
 
 const RECENT_BOTS = 5;
+/** The sections of 管理 listed before anything is typed. */
+const SHOWN = ["models", "system"];
 
 /** Name matches first, then description-only matches. */
 function byNameThenDescription(query: string, bots: Bot[]): Bot[] {
@@ -112,23 +118,21 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     for (const b of bots)
       if (!b.deleted && b.id !== a.current?.id) all.push(settings(b));
   }
+  const page = (p: Place, label: string): Item => ({
+    key: `page-${p.href}`,
+    group: "action",
+    label,
+    right: "",
+    Page: p.Icon,
+    run: () => a.go(p.href),
+  });
+  const manage = (p: Place) =>
+    page(p, t("palette.item.manage", { name: t(p.label) }));
+  if (q !== "") all.push(...PAGES.map((p) => page(p, t(p.label))));
   all.push(
-    {
-      key: "models",
-      group: "action",
-      label: t("palette.item.models"),
-      right: "",
-      icon: "cpu",
-      run: () => a.go("#/manage/models"),
-    },
-    {
-      key: "system",
-      group: "action",
-      label: t("palette.item.system"),
-      right: "",
-      icon: "sliders",
-      run: () => a.go("#/manage/system"),
-    },
+    ...MANAGE_PLACES.filter((p) => q !== "" || SHOWN.includes(p.id)).map(
+      manage,
+    ),
     {
       key: "theme",
       group: "action",

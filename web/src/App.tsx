@@ -24,7 +24,6 @@ import { SetupFlow } from "./features/setup/SetupFlow";
 import { NewDialog } from "./features/shell/NewDialog";
 import { OfflineScreen } from "./features/shell/OfflineScreen";
 import { Shell } from "./features/shell/Shell";
-import { Search } from "./features/threads/Search";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
 import { startThread } from "./features/threads/useThreadActions";
@@ -160,9 +159,6 @@ function AppBody() {
       <Tips />
       <Shell
         onLoggedOut={refresh}
-        rail={{
-          search: ({ bots, close }) => <Search bots={bots} close={close} />,
-        }}
         chat={(bot, thread, seq) => (
           <ChatView
             key={chatKey(bot.id, thread)}
@@ -274,10 +270,11 @@ function AppBody() {
           if (view === "schedule") return <SchedulePage bots={bots} />;
           return null;
         }}
-        manage={(item, sub) => (
+        manage={(item, sub, tabs) => (
           <ManageShell
             item={item}
             sub={sub}
+            tabs={tabs}
             newBot={(p) => <NewDialog start="bot" {...p} />}
           />
         )}

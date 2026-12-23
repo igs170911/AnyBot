@@ -21,17 +21,6 @@ export const threads = {
     chats: "一般",
     flows: "工作流",
   },
-  search: {
-    button: "搜尋",
-    label: "搜尋對話",
-    placeholder: "搜尋",
-    scope: "搜尋範圍",
-    thisBot: "這個 Bot",
-    allBots: "全部 Bot",
-    results: "搜尋結果",
-    none: "沒有找到",
-    titleMatch: "對話名字相符",
-  },
   panel: {
     botSettings: "Bot 設定",
     findArchived: "找已封存的對話",

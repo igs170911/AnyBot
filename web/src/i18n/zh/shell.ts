@@ -52,7 +52,16 @@ export const shell = {
   noBotsManage: "還沒有 Bot，先到管理新增一個",
   pickBot: "選一個 Bot 開始",
   filter: "找 Bot",
-  filterNone: "沒有符合的 Bot",
+  find: {
+    label: "搜尋 Bot 和對話",
+    scope: "搜尋範圍",
+    thisBot: "這個 Bot",
+    allBots: "全部 Bot",
+    threads: "對話",
+    results: "搜尋結果",
+    none: "沒有找到",
+    titleMatch: "對話名字相符",
+  },
   backToBots: "返回 Bot 列表",
   group: {
     name: "分區名稱",
@@ -97,12 +106,11 @@ export const shell = {
   },
   phone: {
     neverChatted: "還沒聊過",
-    search: "搜尋 Bot 和對話",
     noBots: "還沒有 Bot，點右上角的新增",
-    threads: "對話",
-    results: "搜尋結果",
     tabs: "主選單",
-    chat: "聊天",
+    bots: "Bot",
+    more: "更多",
+    pages: "頁面",
   },
   face: "臉",
   wd: {
