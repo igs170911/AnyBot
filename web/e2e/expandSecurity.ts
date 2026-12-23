@@ -95,7 +95,6 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
-  await settingsTab(page, "秘密");
   // the post log's Bot filter
   // on a phone the filters fold behind 「篩選」
   const fold = page.getByRole("button", { name: "篩選" });
@@ -110,6 +109,7 @@ export async function securityCases(page: Page, context: Context, tag: string) {
   );
   await page.keyboard.press("Escape");
 
+  await settingsTab(page, "秘密");
   await page
     .locator(".ui-list-row", { hasText: `展開${tag}` })
     .getByRole("button", { name: "更多" })

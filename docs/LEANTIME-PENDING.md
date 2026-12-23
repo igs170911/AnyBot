@@ -37,7 +37,8 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>改了</b>：<code>features/manage/bots</code>（<code>BotPage</code>、<code>AdvancedCard</code>）、<code>features/manage/security</code>（<code>SecurityPage</code>、<code>SecretsCard</code>、<code>secrets.ts</code>）、<code>features/manage/system/BackupCard.tsx</code>、<code>ui/AbilityCards</code>、<code>ui/ModelCard</code>、<code>ui/ChangeHistory</code>、<code>lib/router.ts</code>（管理的網址多一段分頁）、<code>docs/UI.md</code>。</p>
 <p><b>決定</b>：①Bot 頁分常用／規則／進階，安全頁分秘密／規則／瀏覽器，分頁寫在網址裡。②「檔案與指令」「瀏覽器」以前同一張卡出現兩次（開關和等級），只留等級；「管理 AnyBot」只有開和關，留開關。聊天上的 Bot 設定抽屜不變（快速開關）。③連線憑證和推播的金鑰只在畫面上不列，API 照舊回傳，刪除一樣擋著。④安全頁的規則和「所有 Bot 的預設」的規則是同一份，兩邊都留。⑤備份的兩個按鈕搬到卡片標題右邊。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
-<p><b>驗證</b>：1440×900 同一份資料改前改後的高度：Bot 2304 → 1075、安全 2077 → 一個畫面、系統 1058 → 986。網頁單元測試過；e2e 見 PR。</p>
+<p><b>驗證</b>：1440×900 同一份資料改前改後的高度：Bot 2304 → 1075、安全 2077 → 一個畫面、系統 1058 → 986。網頁單元測試過。e2e 過：ability、bots、browser、design、history、pages、secrets、neverMiss、shell-pin、rail-find、nowHome、backup、finish、i18n、manage-tool、gate、gateui、expand，rules 4 條過 3 條（剩下那條要 husky，這台連不到）。</p>
+<p><b>順便修</b>（UX-4.3）：左欄打開 Bot 的「⋯」時，那個 Bot 剛好開始做事、整列跳到最上面，清單自己捲動，選單就自己關掉。改成只有人自己捲才關。測試修之前 2 條失敗（反例 rail、150ms、不是手動），修之後 7 條過。</p>
 <p><b>沒驗證</b>：真的手機、<code>make check-all</code>。</p>
 
 ## 待搬：登入過的裝置每台都叫「未命名的裝置」、IP 不是現在的（12-23）

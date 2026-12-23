@@ -46,13 +46,17 @@ function Probe() {
 
 const where = fc.constantFrom("chat", "menu", "rail", "document");
 const steps = fc.array(
-  fc.record({ at: where, wait: fc.integer({ min: 0, max: 400 }) }),
+  fc.record({
+    at: where,
+    wait: fc.integer({ min: 0, max: 400 }),
+    byHand: fc.boolean(),
+  }),
   { minLength: 1, maxLength: 6 },
 );
 
 describe("usePopover properties", () => {
   // bug: 9cbdc20f, 6da1de3e
-  it("only a scroll that moves the button's area, after the first moments, closes the menu", () => {
+  it("only a scroll by hand that moves the button's area, after the first moments, closes the menu", () => {
     fc.assert(
       fc.property(steps, (list) => {
         vi.useFakeTimers({ toFake: ["performance"] });
@@ -60,6 +64,7 @@ describe("usePopover properties", () => {
         fireEvent.click(screen.getByText("open"));
         let elapsed = 0;
         let shouldClose = false;
+        let touched = false;
         for (const s of list) {
           vi.advanceTimersByTime(s.wait);
           elapsed += s.wait;
@@ -68,10 +73,16 @@ describe("usePopover properties", () => {
               ? document
               : (screen.queryByTestId(s.at) ?? document.body);
           if (shouldClose) break;
+          touched ||= s.byHand;
           act(() => {
+            if (s.byHand) fireEvent.wheel(target);
             fireEvent.scroll(target);
           });
-          if ((s.at === "rail" || s.at === "document") && elapsed >= SETTLE_MS)
+          if (
+            touched &&
+            (s.at === "rail" || s.at === "document") &&
+            elapsed >= SETTLE_MS
+          )
             shouldClose = true;
         }
         const open = screen.queryByTestId("menu") !== null;
