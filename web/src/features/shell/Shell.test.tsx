@@ -74,7 +74,6 @@ function shell() {
         <p data-testid="manage">{`manage ${item} ${sub ?? "-"}`}</p>
       )}
       chat={(b) => <p data-testid="chat">{b.name}</p>}
-      rail={{ search: () => null }}
       title={(b) => <b>{b.name}</b>}
       page={() => null}
     />,

@@ -64,6 +64,7 @@ function shell(
   p: {
     view?: string;
     detail?: boolean;
+    tool?: boolean;
     botId?: number;
     threadId?: number;
     page?: (v: string) => ReactNode;
@@ -71,13 +72,13 @@ function shell(
 ) {
   const props = {
     detail: p.detail,
+    tool: p.tool,
     view: p.view ?? "",
     botId: p.botId,
     threadId: p.threadId,
     landing: false,
     onLanded: vi.fn(),
     onLoggedOut: vi.fn(),
-    rail: { search: () => <i data-testid="search-slot" /> },
     chat: (b: Bot, th?: number, seq?: number) => (
       <p data-testid="chat">{`chat ${b.name} ${th ?? "-"} ${seq ?? "-"}`}</p>
     ),
@@ -88,14 +89,13 @@ function shell(
 }
 
 describe("ChatShell", () => {
-  it("shows the chat and title slots for the open Bot, with the search slot in the rail", async () => {
+  it("shows the chat and title slots for the open Bot", async () => {
     routes();
     shell({ botId: 2, threadId: 8, view: "chat" });
     expect((await screen.findByTestId("chat")).textContent).toBe(
       "chat Beta 8 4",
     );
     expect(screen.getByText("title Beta")).toBeTruthy();
-    expect(screen.getByTestId("search-slot")).toBeTruthy();
   });
 
   it("with no Bot open it asks you to pick one, or to add one", async () => {
@@ -222,7 +222,7 @@ describe("ChatShell", () => {
     expect(window.location.hash).toBe("#/");
     cleanup();
     shell({ view: "" });
-    expect(await screen.findByLabelText(t("shell.phone.search"))).toBeTruthy();
+    expect(await screen.findByLabelText(t("shell.find.label"))).toBeTruthy();
     expect(screen.getByText("Alpha")).toBeTruthy();
   });
 
@@ -261,4 +261,36 @@ it("on a phone a detail page owns the only return link", async () => {
   });
   expect(await screen.findByRole("link", { name: "List" })).toBeTruthy();
   expect(screen.queryByLabelText(t("shell.backToBots"))).toBeNull();
+});
+
+it("on a phone every page but a detail or a full-window tool has the tab bar, with its tab lit", async () => {
+  phone = true;
+  routes();
+  const lit = () =>
+    screen
+      .getByRole("navigation", { name: t("shell.phone.tabs") })
+      .querySelector("[aria-current=page]")
+      ?.getAttribute("href");
+  const page = () => <p data-testid="page">p</p>;
+  for (const [view, href] of [
+    ["now", "#/now"],
+    ["outputs", "#/outputs"],
+    ["memory", "#/more"],
+    ["usage", "#/more"],
+  ]) {
+    shell({ view, page });
+    await screen.findByTestId("page");
+    expect(lit()).toBe(href);
+    expect(screen.queryByLabelText(t("shell.backToBots"))).toBeNull();
+    cleanup();
+  }
+  shell({ view: "automation", tool: true, page });
+  await screen.findByTestId("page");
+  expect(screen.queryByLabelText(t("shell.phone.tabs"))).toBeNull();
+  cleanup();
+  shell({ view: "more" });
+  expect(
+    await screen.findByRole("heading", { name: t("shell.phone.more") }),
+  ).toBeTruthy();
+  expect(lit()).toBe("#/more");
 });

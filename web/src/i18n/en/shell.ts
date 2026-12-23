@@ -54,7 +54,16 @@ export const shell: Messages["shell"] = {
   noBotsManage: "No Bots yet. Add one in Manage first.",
   pickBot: "Pick a Bot to start",
   filter: "Find a Bot",
-  filterNone: "No Bot matches",
+  find: {
+    label: "Search Bots and chats",
+    scope: "Search in",
+    thisBot: "This Bot",
+    allBots: "All Bots",
+    threads: "Chats",
+    results: "Search results",
+    none: "Nothing found",
+    titleMatch: "Chat name matches",
+  },
   backToBots: "Back to Bot list",
   group: {
     name: "Section name",
@@ -100,12 +109,11 @@ export const shell: Messages["shell"] = {
   },
   phone: {
     neverChatted: "No chats yet",
-    search: "Search Bots and chats",
     noBots: "No Bots yet. Tap New at the top right.",
-    threads: "Chats",
-    results: "Search results",
     tabs: "Main menu",
-    chat: "Chat",
+    bots: "Bots",
+    more: "More",
+    pages: "Pages",
   },
   face: "Face",
   wd: {

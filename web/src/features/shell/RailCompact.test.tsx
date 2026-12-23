@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
+import { onOpenPalette } from "../../lib/paletteStore";
 import { setWidth } from "../../ui/sideWidth";
 
 vi.mock(
@@ -79,7 +80,7 @@ describe("the Bot list's width", () => {
   it("under_140px_shows_only_faces_with_names_as_tooltips", () => {
     const nav = setup();
     expect(nav.classList.contains("compact")).toBe(false);
-    expect(screen.getByLabelText(t("shell.filter"))).toBeTruthy();
+    expect(screen.getByRole("searchbox")).toBeTruthy();
     act(() => setWidth("rail", 139));
     expect(nav.classList.contains("compact")).toBe(true);
     // every Bot is still a link, its name the tooltip
@@ -107,8 +108,15 @@ describe("the Bot list's width", () => {
       }),
     );
     expect(screen.getByRole("menu")).toBeTruthy();
-    // the filter box has no room
-    expect(screen.queryByLabelText(t("shell.filter"))).toBeNull();
+    // the search box has no room: a button opens the same search in the middle
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    const opened = vi.fn();
+    const off = onOpenPalette(opened);
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.find.label") }),
+    );
+    expect(opened).toHaveBeenCalledOnce();
+    off();
   });
 
   it("at_140px_and_on_a_phone_keeps_the_names", () => {
