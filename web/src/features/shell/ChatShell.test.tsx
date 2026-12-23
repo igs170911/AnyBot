@@ -184,7 +184,7 @@ describe("ChatShell", () => {
   it("what this device has just read is asked for again: a Bot no longer says it failed", async () => {
     const failed = { ...BOTS[0], state: { need: "failed", thread_id: 7 } };
     let list = [failed, BOTS[1]];
-    fakeApi({
+    const net = fakeApi({
       "GET /bots": () => reply(200, { bots: list }),
       "GET /groups": { groups: [] },
       "GET /settings/:key": { value: 0, source: "default" },
@@ -198,6 +198,14 @@ describe("ChatShell", () => {
     await waitFor(() =>
       expect(screen.queryByText(t("shell.dot.failed"))).toBeNull(),
     );
+    // nothing says so any more: reading on asks for no list
+    const asked = net.called("GET /bots").length;
+    markRead(7, 10);
+    await waitFor(() =>
+      expect(net.called("POST /threads/:id/read")).toHaveLength(2),
+    );
+    await act(async () => {});
+    expect(net.called("GET /bots")).toHaveLength(asked);
   });
 
   it("at the start the device goes back to the Bot it used last", async () => {

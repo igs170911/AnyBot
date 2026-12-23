@@ -116,7 +116,15 @@ export function ChatShell(props: {
     if (thread !== undefined) reload();
   }, [thread, reload]);
   // what was read no longer says 「沒做完」 or shows a blue dot
-  useEffect(() => onRead(reload), [reload]);
+  // (only then: a new list draws the whole page again)
+  useEffect(
+    () =>
+      onRead((read) => {
+        const says = bots?.find((b) => b.state?.thread_id === read)?.state;
+        if (says?.need === "failed" || says?.need === "unread") reload();
+      }),
+    [bots, reload],
+  );
   // Look again when a message lands (activity order) or a Bot or section changes.
   // A Bot at work sends many of these in a row: ask once after they settle.
   useEffect(() => {
