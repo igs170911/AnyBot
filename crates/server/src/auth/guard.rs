@@ -1,6 +1,8 @@
 //! Rules applied to every `/api` request: same-origin writes and login.
 
-use axum::extract::{OriginalUri, Request, State};
+use std::net::SocketAddr;
+
+use axum::extract::{ConnectInfo, OriginalUri, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -64,6 +66,7 @@ pub async fn guard(
             user_agent: "anybot-tool".to_owned(),
             created_ms: 0,
             last_seen_ms: 0,
+            last_ip: String::new(),
             revoked_ms: None,
         };
         req.extensions_mut().insert(device);
@@ -72,9 +75,35 @@ pub async fn guard(
     if PUBLIC.contains(&path.as_str()) {
         return Ok(next.run(req).await);
     }
-    let device = current_device(&state, req.headers())
+    let peer = req.extensions().get::<ConnectInfo<SocketAddr>>();
+    let device = current_device(&state, req.headers(), peer.map(|p| p.0.ip()))
         .await?
         .ok_or_else(ApiError::unauthorized)?;
     req.extensions_mut().insert(device);
     Ok(next.run(req).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::HeaderValue;
+
+    use super::*;
+
+    #[test]
+    fn a_write_must_come_from_a_page_of_this_host() {
+        let ask = |origin: Option<&'static str>, host: &'static str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::HOST, HeaderValue::from_static(host));
+            if let Some(o) = origin {
+                h.insert(header::ORIGIN, HeaderValue::from_static(o));
+            }
+            same_origin(&h)
+        };
+        assert!(ask(None, "10.0.0.7:7700"), "not a browser");
+        assert!(ask(Some("http://10.0.0.7:7700"), "10.0.0.7:7700"));
+        assert!(ask(Some("https://AnyBot.local"), "anybot.local"));
+        for other in ["http://10.0.0.7:7701", "http://evil.example", "null"] {
+            assert!(!ask(Some(other), "10.0.0.7:7700"), "{other}");
+        }
+    }
 }

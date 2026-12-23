@@ -1,5 +1,7 @@
 //! Device sessions: the cookie, and turning it back into a device.
 
+use std::net::IpAddr;
+
 use anybot_store::{Device, NewEvent};
 use axum::http::{HeaderMap, header};
 
@@ -42,11 +44,19 @@ pub fn clear_cookie() -> String {
 pub async fn current_device(
     state: &AppState,
     headers: &HeaderMap,
+    ip: Option<IpAddr>,
 ) -> Result<Option<Device>, ApiError> {
     let Some(token) = token_from_headers(headers) else {
         return Ok(None);
     };
-    Ok(state.db().device_by_token(&hash_token(&token)).await?)
+    Ok(state.db().device_by_token(&hash_token(&token), ip).await?)
+}
+
+/// Whether someone gave the device a name (none was given at the sign-in page).
+pub fn is_named(device: &Device) -> bool {
+    [anybot_core::Lang::ZhTw, anybot_core::Lang::En]
+        .iter()
+        .all(|l| device.name != anybot_core::text(*l, "default.device_name"))
 }
 
 /// Register a new device; returns its id and the secret token for the cookie.

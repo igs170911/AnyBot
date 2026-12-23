@@ -66,7 +66,10 @@ async fn a_started_session_is_a_device_found_again_by_its_token_only() {
     let (id, token) = start_session(&s, &h, "  我的筆電 ").await.unwrap();
     assert_eq!((id.len(), token.len()), (16, 64));
     let with = |t: &str| headers(&[&format!("anybot_session={t}")]);
-    let device = current_device(&s, &with(&token)).await.unwrap().unwrap();
+    let device = current_device(&s, &with(&token), None)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         (
             device.id.as_str(),
@@ -75,15 +78,26 @@ async fn a_started_session_is_a_device_found_again_by_its_token_only() {
         ),
         (id.as_str(), "我的筆電", "Firefox/130")
     );
-    assert!(current_device(&s, &with("wrong")).await.unwrap().is_none());
     assert!(
-        current_device(&s, &HeaderMap::new())
+        current_device(&s, &with("wrong"), None)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        current_device(&s, &HeaderMap::new(), None)
             .await
             .unwrap()
             .is_none()
     );
     // only a hash is stored: the token itself is not in the database
-    assert!(s.db().device_by_token(&token).await.unwrap().is_none());
+    assert!(
+        s.db()
+            .device_by_token(&token, None)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -109,9 +123,9 @@ async fn a_revoked_device_is_no_longer_found() {
     let s = state("session-revoked");
     let (id, token) = start_session(&s, &HeaderMap::new(), "x").await.unwrap();
     let h = headers(&[&format!("anybot_session={token}")]);
-    assert!(current_device(&s, &h).await.unwrap().is_some());
+    assert!(current_device(&s, &h, None).await.unwrap().is_some());
     assert!(s.revoke_device(&id).await.unwrap());
-    assert!(current_device(&s, &h).await.unwrap().is_none());
+    assert!(current_device(&s, &h, None).await.unwrap().is_none());
 }
 
 #[tokio::test]

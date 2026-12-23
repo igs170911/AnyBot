@@ -61,7 +61,7 @@ async fn auth_state(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let password_set = state.db().password_hash().await?.is_some();
-    let logged_in = current_device(&state, &headers).await?.is_some();
+    let logged_in = current_device(&state, &headers, None).await?.is_some();
     Ok(Json(
         json!({ "password_set": password_set, "logged_in": logged_in }),
     ))

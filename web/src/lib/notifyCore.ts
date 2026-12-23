@@ -85,21 +85,27 @@ export function createSoundGate(play: () => boolean | undefined, gapMs = 1000) {
 }
 
 /** A line for the device subtitle, e.g. `Mac · Chrome（已安裝成 App）`. */
-export function deviceLabel(ua: string, standalone: boolean): string {
-  const os = /iPhone|iPad|iPod/.test(ua)
-    ? "iPhone"
-    : /Android/.test(ua)
-      ? "Android"
-      : /Macintosh|Mac OS/.test(ua)
-        ? "Mac"
-        : /Windows/.test(ua)
-          ? "Windows"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : t("lib.thisDevice");
-  const browser = /Edg\//.test(ua)
+export function deviceLabel(
+  ua: string,
+  standalone: boolean,
+  unknown = t("lib.thisDevice"),
+): string {
+  const os = /iPad/.test(ua)
+    ? "iPad"
+    : /iPhone|iPod/.test(ua)
+      ? "iPhone"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Macintosh|Mac OS/.test(ua)
+          ? "Mac"
+          : /Windows/.test(ua)
+            ? "Windows"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : unknown;
+  const browser = /Edg(A|iOS)?\//.test(ua)
     ? "Edge"
-    : /Firefox\//.test(ua)
+    : /Firefox\/|FxiOS/.test(ua)
       ? "Firefox"
       : /Chrome\/|CriOS/.test(ua)
         ? "Chrome"
