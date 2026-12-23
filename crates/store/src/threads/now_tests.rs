@@ -47,8 +47,9 @@ async fn it_says_what_waits_what_works_and_how_the_rest_ended() {
     let end = ev(&db, done, "turn.ended", json!({ "reason": "done" })).await;
     db.mark_read("me", done.1, end).await.unwrap();
     let failed = ask(&db, b, "重新發文").await;
-    let why = json!({ "reason": "failed", "error_kind": "auth_invalid", "message": "bad key",
-                      "provider_id": 3 });
+    let call = json!({ "provider_id": 3, "error_kind": "auth_invalid" });
+    ev(&db, failed, "model.call", call).await;
+    let why = json!({ "reason": "failed", "error_kind": "auth_invalid", "message": "bad key" });
     ev(&db, failed, "turn.ended", why).await;
     let works = ask(&db, b, "整理名單").await;
     let waits = ask(&db, b, "寄報價單").await;

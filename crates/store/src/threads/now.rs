@@ -97,7 +97,14 @@ fn with_words(conn: &Connection, mut t: NowThread, task: i64) -> rusqlite::Resul
         } else {
             word("error_kind")
         };
-        let service = end.get("provider_id").and_then(serde_json::Value::as_i64);
+        // the end does not say which service it was: the call that failed does
+        let mut service = None;
+        for kind in ["model.call", "turn.started"] {
+            if service.is_none() {
+                let at = newest(conn, t.thread_id, kind, task)?;
+                service = at.and_then(|b| b.get("provider_id").and_then(serde_json::Value::as_i64));
+            }
+        }
         t.error = Some((kind, word("message").unwrap_or_default(), service));
     }
     Ok(t)
