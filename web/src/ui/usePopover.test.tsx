@@ -73,12 +73,24 @@ describe("usePopover", () => {
     expect(menu()).not.toBeNull();
   });
 
-  it("closes when the area holding its button scrolls", () => {
+  it("stays open when the list under it moves by itself (a Bot goes to the top)", () => {
     vi.useFakeTimers({ toFake: ["performance"] });
     render(<Probe />);
     fireEvent.click(screen.getByText("open"));
     vi.advanceTimersByTime(SETTLE_MS + 1);
     act(() => {
+      fireEvent.scroll(screen.getByTestId("rail"));
+    });
+    expect(menu()).not.toBeNull();
+  });
+
+  it("closes when the person scrolls the area holding its button", () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    render(<Probe />);
+    fireEvent.click(screen.getByText("open"));
+    vi.advanceTimersByTime(SETTLE_MS + 1);
+    act(() => {
+      fireEvent.wheel(screen.getByTestId("rail"));
       fireEvent.scroll(screen.getByTestId("rail"));
     });
     expect(menu()).toBeNull();

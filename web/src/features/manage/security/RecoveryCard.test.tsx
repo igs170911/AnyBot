@@ -10,7 +10,6 @@ import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { RecoveryCard } from "./RecoveryCard";
-import { SecurityPage } from "./SecurityPage";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -140,25 +139,5 @@ describe("RecoveryCard", () => {
       words: "a b c",
     });
     expect(box.value).toBe("");
-  });
-});
-
-describe("SecurityPage", () => {
-  it("shows_secrets_recovery_and_the_template_rules_together", async () => {
-    fakeApi({
-      "GET /secrets": {
-        secrets: [],
-        locked: null,
-        recovery_acknowledged: false,
-      },
-      "GET /bots": { bots: [] },
-      "GET /gate/rules": { rules: [] },
-    });
-    render(<SecurityPage />);
-    expect(await screen.findByText(t("security.recovery.title"))).toBeTruthy();
-    expect(screen.getByText(t("gate.rules.templateTitle"))).toBeTruthy();
-    expect(
-      screen.getByRole("heading", { name: t("security.card.title") }),
-    ).toBeTruthy();
   });
 });

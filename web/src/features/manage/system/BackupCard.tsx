@@ -95,7 +95,19 @@ export function BackupCard() {
 
   return (
     <div data-testid="backup-card">
-      <Section title={t("backup.title")}>
+      <Section
+        title={t("backup.title")}
+        action={
+          <div className="backup-actions">
+            <Button size="sm" onClick={() => void now()} disabled={busy}>
+              {t("backup.now")}
+            </Button>
+            <Button size="sm" onClick={() => setRestoring(true)}>
+              {t("backup.restore")}
+            </Button>
+          </div>
+        }
+      >
         <FieldRow label={t("backup.auto")}>
           <div className="backup-auto">
             <Toggle
@@ -110,16 +122,6 @@ export function BackupCard() {
               }}
             />
             {data ? <LastRun data={data} /> : null}
-          </div>
-        </FieldRow>
-        <FieldRow label="">
-          <div className="backup-actions">
-            <Button onClick={() => void now()} disabled={busy}>
-              {t("backup.now")}
-            </Button>
-            <Button onClick={() => setRestoring(true)}>
-              {t("backup.restore")}
-            </Button>
           </div>
         </FieldRow>
         <Disclosure title={t("backup.more")}>

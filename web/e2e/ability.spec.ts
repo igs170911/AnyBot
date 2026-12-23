@@ -46,17 +46,14 @@ test("a Bot may do what its level says, and asks for the rest", async ({
     await page.getByLabel("訊息").press("Enter");
   };
   const setUp = () => page.goto(`/#/manage/bot/${bot}`);
-  const files = page.getByRole("switch", { name: "檔案與指令", exact: true });
 
   try {
     // off, as every new Bot is: the tool is not even offered to the model
     await setUp();
     await expect(levels(page, "檔案與指令").getByLabel("關閉")).toBeChecked();
-    await expect(files).toHaveAttribute("aria-checked", "false");
 
     // 唯讀 turns the tool on with it; writing asks first
     await choose(page, "檔案與指令", "唯讀");
-    await expect(files).toHaveAttribute("aria-checked", "true");
     await page.screenshot({ path: `${DIR}/read-1440.png` });
     await page.reload();
     await expect(levels(page, "檔案與指令").getByLabel("唯讀")).toBeChecked();
@@ -86,7 +83,6 @@ test("a Bot may do what its level says, and asks for the rest", async ({
     // 關閉 takes the tools away again; the browser has levels of its own
     await setUp();
     await choose(page, "檔案與指令", "關閉");
-    await expect(files).toHaveAttribute("aria-checked", "false");
     await choose(page, "瀏覽器", "唯讀");
     const before = svc.seen.length;
     await page.goto(`/#/chat/${bot}`);

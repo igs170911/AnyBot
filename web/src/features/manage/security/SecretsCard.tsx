@@ -18,7 +18,7 @@ import { ImportDialog } from "./ImportDialog";
 import { RevealDialog } from "./RevealDialog";
 import { SecretDialog } from "./SecretDialog";
 import { SecretRow } from "./SecretRow";
-import { filterSecrets, type Tab, tabs } from "./secrets";
+import { filterSecrets, isSystemKey, type Tab, tabs } from "./secrets";
 
 /** 管理 › 安全 › 秘密: the list (values are never shown), add, edit, delete. */
 export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
@@ -36,7 +36,7 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
   const load = useCallback(async () => {
     try {
       const l = await secretsApi.list();
-      setList(l.secrets);
+      setList(l.secrets.filter((s) => !isSystemKey(s)));
       onList(l);
       setBots(await api.bots());
       setError("");
@@ -78,21 +78,24 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
         </>
       }
     >
-      <div className="secrets-bar">
-        <Segmented
-          label={t("security.card.kind")}
-          value={tab}
-          options={tabs()}
-          onChange={setTab}
-        />
-        <div className="secrets-search">
-          <SearchField
-            label={t("security.card.search")}
-            value={query}
-            onChange={setQuery}
+      {/* nothing to sort or search yet */}
+      {list && list.length > 0 ? (
+        <div className="secrets-bar">
+          <Segmented
+            label={t("security.card.kind")}
+            value={tab}
+            options={tabs()}
+            onChange={setTab}
           />
+          <div className="secrets-search">
+            <SearchField
+              label={t("security.card.search")}
+              value={query}
+              onChange={setQuery}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
       {error && (
         <p className="error" role="alert">
           {error}

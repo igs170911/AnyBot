@@ -12,7 +12,9 @@ import {
   gateApi,
 } from "../lib/gateApi";
 import { Button } from "./Button";
+import { ErrorNote } from "./ErrorNote";
 import { Segmented } from "./Segmented";
+import { Skeleton } from "./Skeleton";
 import { SkillsLine } from "./SkillsLine";
 import { Toggle } from "./Toggle";
 import { saving } from "./toastStore";
@@ -110,56 +112,65 @@ function mismatchLabel(m: CapabilityMismatch): string {
   }
 }
 
-/** The tool toggles; also used by the chat's Bot settings panel. The screen
+/** The tool switches of the chat's Bot settings panel. The screen
  * setting stays in the list as a socket, not drawn until its tools exist (wiki 103). */
 export function ToolToggles({
+  only,
   settings,
   set,
 }: {
+  /** Just these; all of them when left out. */
+  only?: string[];
   settings: BotSettings;
   set: (key: string, v: unknown, what?: string) => void;
 }) {
   const t = useT();
   return (
     <>
-      {TOOLS.map(({ key, label: labelKey, Icon }) => {
-        const label = t(labelKey);
-        return (
-          <div key={key} className="line">
-            <span className="with-icon">
-              <Icon size={16} />
-              {label}
-            </span>
-            <Toggle
-              label={label}
-              on={settings[key]?.value === true}
-              onChange={(v) =>
-                set(
-                  key,
-                  v,
-                  t(v ? "ui.ability.toggledOn" : "ui.ability.toggledOff", {
-                    label,
-                  }),
-                )
-              }
-            />
-          </div>
-        );
-      })}
+      {TOOLS.filter((x) => !only || only.includes(x.key)).map(
+        ({ key, label: labelKey, Icon }) => {
+          const label = t(labelKey);
+          return (
+            <div key={key} className="line">
+              <span className="with-icon">
+                <Icon size={16} />
+                {label}
+              </span>
+              <Toggle
+                label={label}
+                on={settings[key]?.value === true}
+                onChange={(v) =>
+                  set(
+                    key,
+                    v,
+                    t(v ? "ui.ability.toggledOn" : "ui.ability.toggledOff", {
+                      label,
+                    }),
+                  )
+                }
+              />
+            </div>
+          );
+        },
+      )}
     </>
   );
 }
 
-/** Unified capability bundle levels synced atomically with tool toggles and rules. */
+/** How far each tool may go: a level turns the tool on or off and sets its rules in one go. */
 function CapabilityLevels({ bot }: { bot: number }) {
   useT();
-  const [caps, setCaps] = useState<CapabilityState[]>([]);
+  const [caps, setCaps] = useState<CapabilityState[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     gateApi
       .capabilities(bot)
-      .then((r) => setCaps(r.capabilities))
-      .catch(() => {});
+      .then((r) => {
+        setCaps(r.capabilities);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
   }, [bot]);
 
   useEffect(load, [load]);
@@ -176,8 +187,14 @@ function CapabilityLevels({ bot }: { bot: number }) {
     [bot, load],
   );
 
+  if (!caps)
+    return failed ? (
+      <ErrorNote text={t("ui.ability.loadFailed")} retry={load} />
+    ) : (
+      <Skeleton rows={3} />
+    );
+  // it is on or off, nothing between: a switch of its own
   const tiered = caps.filter((c) => c.id !== "manage");
-  if (tiered.length === 0) return null;
 
   async function apply(id: CapabilityId, level: CapabilityLevel) {
     const label = capLabel(id);
@@ -190,7 +207,6 @@ function CapabilityLevels({ bot }: { bot: number }) {
 
   return (
     <>
-      <p className="sub">{t("ui.ability.bundlesHint")}</p>
       {tiered.map((cap) => {
         const Icon = capIcon(cap.id);
         const label = capLabel(cap.id);
@@ -226,7 +242,7 @@ function CapabilityLevels({ bot }: { bot: number }) {
   );
 }
 
-/** 能做什麼 and 權限: the tool toggles, unified capability levels, and a three-way choice. */
+/** 能做什麼 and 權限: how far each tool may go, managing AnyBot, the skills, and a three-way choice. */
 export function AbilityCards({
   settings,
   set,
@@ -245,7 +261,8 @@ export function AbilityCards({
   return (
     <section className="card">
       <h3>{t("ui.ability.title")}</h3>
-      <ToolToggles settings={settings} set={set} />
+      {capBot !== undefined ? <CapabilityLevels bot={capBot} /> : null}
+      <ToolToggles only={["bot.tools.manage"]} settings={settings} set={set} />
       {botId ? (
         <SkillsLine botId={botId} settings={settings} set={set} />
       ) : null}
@@ -258,7 +275,9 @@ export function AbilityCards({
           onChange={(v) => set("bot.permission_mode", v)}
         />
       </div>
-      {capBot !== undefined ? <CapabilityLevels bot={capBot} /> : null}
+      {mode === "allow_all" ? (
+        <p className="line-warn">{t("gate.rules.modeAllowAll")}</p>
+      ) : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, settingsTab } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
 /** Gate screens and settings sync (M2.5-7). */
@@ -70,14 +70,14 @@ test("a setting changed in one tab shows in another without a reload", async ({
   });
   const bot = ((await r.json()) as { id: number }).id;
   await page.goto(`/#/manage/bot/${bot}`);
-  await page.getByRole("button", { name: /進階/ }).click();
+  await settingsTab(page, "進階");
   const steps = page.getByLabel("步數上限", { exact: true });
   const first = await steps.inputValue();
   const next = first === "7" ? "8" : "7";
   // the other tab
   const other = await context.newPage();
   await other.goto(`/#/manage/bot/${bot}`);
-  await other.getByRole("button", { name: /進階/ }).click();
+  await settingsTab(other, "進階");
   const there = other.getByLabel("步數上限", { exact: true });
   await there.fill(next);
   await there.blur();

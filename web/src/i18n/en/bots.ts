@@ -21,6 +21,8 @@ export const bots: Messages["bots"] = {
   groupMembers: "Group members",
   groupHint:
     "Checked Bots answer in turn, in the order below; drag to change the order.",
+  tabsLabel: "Settings tabs",
+  tabs: { main: "Main", rules: "Rules", more: "Advanced" },
   advanced: "Advanced",
   changedDefault: "{n} changed",
   changedBot: "{n} differ from the defaults",

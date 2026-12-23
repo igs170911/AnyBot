@@ -1,6 +1,8 @@
 import type { Messages } from "../zh-TW";
 
 export const security: Messages["security"] = {
+  pages: { secrets: "Secrets", rules: "Rules", browser: "Browser" },
+  pagesLabel: "Security tabs",
   tabs: {
     all: "All",
     service_key: "Service keys",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, settingsTab } from "./helpers";
 import { newBotByHand } from "./newBot";
 
 // FR-bot-5
@@ -8,13 +8,13 @@ test("create_bot_from_template", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await newBotByHand(page, "研究助理", "小研");
   await expect(page.getByLabel("指示")).not.toBeEmpty();
-  await expect(
-    page.getByRole("switch", { name: "檔案與指令", exact: true }),
-  ).not.toBeChecked();
-  // the browser has its own switch, on by default (FR-bot-16); the screen is not drawn yet
-  await expect(
-    page.getByRole("switch", { name: "瀏覽器", exact: true }),
-  ).toBeChecked();
+  const level = (what: string, is: string) =>
+    page
+      .getByRole("group", { name: `${what} 權限`, exact: true })
+      .getByRole("radio", { name: is, exact: true });
+  await expect(level("檔案與指令", "關閉")).toBeChecked();
+  // the browser has its own level, on by default (FR-bot-16)
+  await expect(level("瀏覽器", "互動")).toBeChecked();
   // FR-bot-14: the description is edited next to the name and survives a reload
   await page.getByLabel("描述", { exact: true }).fill("幫我讀發票");
   await page.getByLabel("描述", { exact: true }).blur();
@@ -72,36 +72,31 @@ test("bot_setting_override_and_reset", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
   await newBotByHand(page, "空白", "設定測試");
-  const advanced = page.getByRole("button", { name: /進階/ });
-  await advanced.click();
+  await settingsTab(page, "進階");
   const steps = page.getByLabel("步數上限", { exact: true });
   await expect(steps).toHaveValue("8000");
   await steps.fill("5");
   await steps.blur();
-  await expect(advanced).toContainText("有 1 項跟預設不同");
+  await expect(page.getByText("有 1 項跟預設不同")).toBeVisible();
+  // the tab is in the address: a reload stays on it
   await page.reload();
-  await page.getByRole("button", { name: /進階/ }).click();
   await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "還原 步數上限" }).click();
   await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue(
     "8000",
   );
-  await expect(page.getByRole("button", { name: /進階/ })).not.toContainText(
-    "跟預設不同",
-  );
+  await expect(page.getByText(/跟預設不同/)).toHaveCount(0);
 
   try {
     // the shared default is inherited until the Bot sets its own value
     await page.goto("/#/manage/bot/default");
-    await page.getByRole("button", { name: /進階/ }).click();
+    await settingsTab(page, "進階");
     await page.getByLabel("步數上限", { exact: true }).fill("2");
     await page.getByLabel("步數上限", { exact: true }).blur();
-    await expect(page.getByRole("button", { name: /進階/ })).toContainText(
-      "有 1 項改過",
-    );
+    await expect(page.getByText("有 1 項改過")).toBeVisible();
     await page.goto("/#/manage/bot");
     await page.getByRole("link", { name: "設定測試" }).click();
-    await page.getByRole("button", { name: /進階/ }).click();
+    await settingsTab(page, "進階");
     await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("2");
   } finally {
     // the default is shared by every later spec: put it back

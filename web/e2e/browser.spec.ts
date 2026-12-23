@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, settingsTab } from "./helpers";
 import { allowUntil, loopBot, loopService, type Move } from "./loopHelpers";
 
 /** The browser: its card on 管理 › 安全, the Bot's switch, and the gate in front of a click. */
@@ -42,7 +42,7 @@ test("the browser card adds a profile, gives it to a Bot, and keeps its settings
     data: { name: "BrowserA" },
   });
   expect(bot.ok()).toBeTruthy();
-  await page.goto("/#/manage/security");
+  await page.goto("/#/manage/security/browser");
   await expect(page.getByRole("heading", { name: "瀏覽器" })).toBeVisible();
   await page.getByRole("button", { name: "新增設定檔" }).click();
   await page.getByLabel("設定檔名稱").fill("Work profile");
@@ -79,7 +79,7 @@ test("the browser card adds a profile, gives it to a Bot, and keeps its settings
 });
 
 // FR-bot-16, FR-br-19
-test("a Bot's page has the browser switch and, under 進階, the check before posting", async ({
+test("a Bot's page has the browser's level and, under 進階, the check before posting", async ({
   page,
   context,
 }) => {
@@ -90,15 +90,14 @@ test("a Bot's page has the browser switch and, under 進階, the check before po
   });
   const { id } = (await r.json()) as { id: number };
   await page.goto(`/#/manage/bot/${id}`);
-  const sw = page.getByRole("switch", { name: "瀏覽器", exact: true });
-  await expect(sw).toHaveAttribute("aria-checked", "true");
-  await sw.click();
-  await expect(sw).toHaveAttribute("aria-checked", "false");
+  const level = page.getByRole("group", { name: "瀏覽器 權限", exact: true });
+  await level.getByText("關閉", { exact: true }).click();
+  await expect(page.getByText("瀏覽器已改為「關閉」")).toBeVisible();
   const got = await context.request.get(
     `/api/settings/bot.tools.browser?bot=${id}`,
   );
   expect(((await got.json()) as { value: boolean }).value).toBe(false);
-  await page.getByRole("button", { name: /進階/ }).click();
+  await settingsTab(page, "進階");
   await expect(
     page.getByRole("switch", { name: "發布前檢查" }),
   ).toHaveAttribute("aria-checked", "false");
@@ -293,7 +292,7 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
   await say(page, "回覆這篇");
   const said = page.locator(".reply .text", { hasText: "回覆好了" });
   await allowUntil(page, () => said.last().isVisible());
-  await page.goto("/#/manage/security");
+  await page.goto("/#/manage/security/browser");
   const row = page.locator(".ui-list-row", { hasText: "127.0.0.1" });
   await expect(row).toContainText("Poster");
   await expect(row).toContainText("Nice article");

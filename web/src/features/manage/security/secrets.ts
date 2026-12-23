@@ -1,4 +1,5 @@
 import { type Key, t } from "../../../i18n";
+import { codeOf } from "../../../lib/codedText";
 import type { Secret, SecretKind } from "../../../lib/secretsApi";
 import { type FieldDrafts, fieldsProblem, isFieldKind } from "./fields";
 
@@ -21,6 +22,13 @@ const KINDS = ["service_key", "command_key", "login", "card", "contact"];
 /** The name of a kind of secret; an unknown kind is shown as it is. */
 export function kindLabel(kind: string): string {
   return KINDS.includes(kind) ? t(`security.kind.${kind}` as Key) : kind;
+}
+
+const SYSTEM = ["used_by_https", "used_by_push"];
+
+/** A key AnyBot made for itself (its certificate, its push messages): not one of the person's secrets. */
+export function isSystemKey(s: Secret): boolean {
+  return s.used_by.some((by) => SYSTEM.includes(codeOf(by) ?? ""));
 }
 
 /** The words of a secret a search looks in (never a value). */

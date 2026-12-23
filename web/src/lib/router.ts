@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** Hash routes: `#/` is the chat shell, `#/chat/<botId>[/<threadId>[/<seq>]]` a Bot's chat (a thread, scrolled to a message), `#/manage/<item>[/<sub>]` the settings. */
+/** Hash routes: `#/` is the chat shell, `#/chat/<botId>[/<threadId>[/<seq>]]` a Bot's chat (a thread, scrolled to a message), `#/manage/<item>[/<sub>[/<tab>]]` the settings. */
 export type Route =
   | {
       page: "chat";
@@ -24,7 +24,13 @@ export type Route =
       /** `#/live/<thread>/<source>`: one picture of a conversation in a window of its own. */
       live?: { thread: number; source: string };
     }
-  | { page: "manage"; item: string; sub?: string };
+  | {
+      page: "manage";
+      item: string;
+      sub?: string;
+      /** A tab of one thing's settings: `#/manage/bot/3/rules`. */
+      tab?: string;
+    };
 
 /** The text of a `%`-escaped part; a malformed escape (`%` alone) reads as nothing instead of throwing. */
 function unescaped(part: string): string {
@@ -38,7 +44,12 @@ function unescaped(part: string): string {
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "manage")
-    return { page: "manage", item: parts[1] ?? "bot", sub: parts[2] };
+    return {
+      page: "manage",
+      item: parts[1] ?? "bot",
+      sub: parts[2],
+      tab: parts[3],
+    };
   if (parts[0] === "chat") {
     const id = (s?: string) => {
       const n = Number(s);

@@ -159,7 +159,7 @@ test("the rules page: list, add, switch off, delete, and 試試看", async ({
   const svc = await loopService(ask("好了。"));
   await login(context);
   const bot = await loopBot(context, "守門戊", svc);
-  await page.goto(`/#/manage/bot/${bot}`);
+  await page.goto(`/#/manage/bot/${bot}/rules`);
   const panel = page.getByRole("region", { name: "規則清單" });
   await expect(panel).toBeVisible();
   await expect(panel.locator(".gate-rule").first()).toBeVisible();
@@ -212,8 +212,9 @@ test("the mode is changed on the Bot page; the drawer only shows it", async ({
   const bot = await loopBot(context, "守門己", svc);
   await page.goto(`/#/manage/bot/${bot}`);
   await page.getByText("全部放行", { exact: true }).click();
-  await expect(page.locator(".gate-banner.danger")).toBeVisible();
-  await page.locator(".gate-banner.danger").scrollIntoViewIfNeeded();
+  const warning = page.getByText("這個 Bot 正在全部放行");
+  await expect(warning).toBeVisible();
+  await warning.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SCREENS}/gate-mode.png` });
   // in the chat the drawer shows the mode but cannot change it
   await page.goto(`/#/chat/${bot}`);

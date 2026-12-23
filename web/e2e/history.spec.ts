@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, test } from "@playwright/test";
-import { login, SCREENS, startServer } from "./helpers";
+import { login, SCREENS, settingsTab, startServer } from "./helpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-history-data");
 
@@ -44,8 +44,8 @@ test("bot_change_history_lists_before_after_and_restores", async ({
     });
     const page = await ctx.newPage();
     await page.goto(`/#/manage/bot/${id}`);
+    await settingsTab(page, "進階");
     const box = page.getByTestId("change-history");
-    await box.getByRole("button", { name: /修改紀錄/ }).click();
     await expect(box.locator("li")).toHaveCount(3);
     await expect(box.locator("li").first()).toContainText("單次最多步數");
     await expect(box.locator("li").first()).toContainText("預設");
@@ -55,9 +55,6 @@ test("bot_change_history_lists_before_after_and_restores", async ({
     await box.locator("li").last().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SCREENS}/history-bot-1440.png` });
     await box.getByRole("button", { name: "還原 指示" }).first().click();
-    await expect(
-      page.getByRole("textbox", { name: "指示", exact: true }),
-    ).toHaveValue("第一版指示");
     // putting back is logged as a change too
     await expect(box.locator("li")).toHaveCount(4);
     await box.getByRole("button", { name: "還原 單次最多步數" }).click();
@@ -69,6 +66,10 @@ test("bot_change_history_lists_before_after_and_restores", async ({
         return ((await r.json()) as { source: string }).source;
       })
       .toBe("builtin");
+    await settingsTab(page, "常用");
+    await expect(
+      page.getByRole("textbox", { name: "指示", exact: true }),
+    ).toHaveValue("第一版指示");
   } finally {
     await ctx.close();
     await server.stop();

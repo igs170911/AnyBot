@@ -59,6 +59,20 @@ describe("AbilityCards", () => {
     expect(set).toHaveBeenCalledWith("bot.permission_mode", "allow_all");
   });
 
+  it("says_what_allow_all_means_right_under_the_choice", () => {
+    const mode = (value: string) => (
+      <AbilityCards
+        settings={{ "bot.permission_mode": { value, source: "bot" } }}
+        set={vi.fn()}
+      />
+    );
+    const { rerender } = render(mode("rules"));
+    const warning = () => screen.queryByText(t("gate.rules.modeAllowAll"));
+    expect(warning()).toBeNull();
+    rerender(mode("allow_all"));
+    expect(warning()).not.toBeNull();
+  });
+
   it("shows_the_stored_mode", () => {
     render(
       <AbilityCards

@@ -11,6 +11,19 @@
   gap: var(--s3);
 }
 
+.model-row > .seg,
+.model-row > .btn {
+  flex: none;
+}
+
+/* the thinking levels are wider than what a phone leaves beside the label */
+@media (max-width: 720px) {
+  .model-row:has(> .seg) {
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+}
+
 .model-lab {
   display: flex;
   flex-direction: column;
@@ -29,7 +42,7 @@
 .model-sub {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--s1);
 }
 

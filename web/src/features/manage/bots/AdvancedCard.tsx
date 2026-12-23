@@ -2,9 +2,9 @@ import { RotateCcw } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { BotSettings } from "../../../lib/api";
 import { ADVANCED, type Kind } from "../../../ui/botSettings";
-import { Disclosure } from "../../../ui/Disclosure";
 import { FieldRow } from "../../../ui/FieldRow";
 import { IconButton } from "../../../ui/IconButton";
+import { Section } from "../../../ui/Section";
 import { TextArea } from "../../../ui/TextArea";
 import { TextField } from "../../../ui/TextField";
 import { Toggle } from "../../../ui/Toggle";
@@ -54,7 +54,7 @@ function Control({
   );
 }
 
-/** Collapsed list of rarely changed settings: grey follows the default, bold with a dot is its own. */
+/** The rarely changed settings: grey follows the default, bold with a dot is its own. */
 export function AdvancedCard({
   settings,
   isDefault,
@@ -71,16 +71,12 @@ export function AdvancedCard({
   const own = ADVANCED.filter(
     (a) => settings[a.key]?.source === ownSource,
   ).length;
-  const summary =
-    own > 0
-      ? `${t("bots.advanced")}${t("common.dot")}${
-          isDefault
-            ? t("bots.changedDefault", { n: own })
-            : t("bots.changedBot", { n: own })
-        }`
-      : t("bots.advanced");
+  const hint =
+    own === 0
+      ? undefined
+      : `${t(isDefault ? "bots.changedDefault" : "bots.changedBot", { n: own })}${t("common.dot")}${t(isDefault ? "bots.legendDefault" : "bots.legendBot")}`;
   return (
-    <Disclosure title={summary}>
+    <Section title={t("bots.advanced")} hint={hint}>
       {ADVANCED.map(({ key, label, kind }) => {
         const s = settings[key];
         const mine = s?.source === ownSource;
@@ -102,11 +98,6 @@ export function AdvancedCard({
           </FieldRow>
         );
       })}
-      {own > 0 ? (
-        <p className="legend sub">
-          {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
-        </p>
-      ) : null}
-    </Disclosure>
+    </Section>
   );
 }
