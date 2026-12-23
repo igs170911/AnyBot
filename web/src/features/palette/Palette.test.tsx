@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { bot, thread } from "../../lib/fixtures.testutil";
+import { openPalette } from "../../lib/paletteStore";
+import { MANAGE_PLACES, PAGES } from "../../lib/places";
 import { Palette } from "./Palette";
 
 const NOW = 1_700_000_100_000;
@@ -99,7 +101,14 @@ describe("Palette", () => {
       "GET /search": {
         results: [
           { kind: "title", thread_id: 77, bot_id: 2 },
-          { kind: "body", thread_id: 5, bot_id: 1 },
+          {
+            kind: "message",
+            thread_id: 5,
+            bot_id: 1,
+            thread_title: "Trip",
+            seq: 9,
+            snippet: "the **beta** one",
+          },
         ],
       },
       "GET /threads/:id": (_b: unknown, p: Record<string, string>) =>
@@ -115,6 +124,30 @@ describe("Palette", () => {
       "/threads/77",
     ]);
     expect(screen.getByText("Beta")).toBeTruthy();
+    // what was said opens the conversation at that message
+    expect(screen.getByText("Alpha · Trip")).toBeTruthy();
+    fireEvent.click(screen.getByText("the beta one"));
+    expect(window.location.hash).toBe("#/chat/1/5/9");
+  });
+
+  it("typing finds every page and every section of 管理; a button elsewhere opens it", async () => {
+    routes({ "GET /search": { results: [] } });
+    render(<Palette />);
+    act(() => openPalette());
+    await screen.findByText("Alpha");
+    for (const [name, href] of [
+      ...PAGES.map((p) => [t(p.label), p.href]),
+      ...MANAGE_PLACES.map((p) => [
+        t("palette.item.manage", { name: t(p.label) }),
+        p.href,
+      ]),
+    ]) {
+      act(() => openPalette());
+      expect(screen.queryByText(t("shell.views.activity"))).toBeNull();
+      fireEvent.change(box(), { target: { value: name } });
+      fireEvent.click(screen.getByText(name));
+      expect(window.location.hash).toBe(href);
+    }
   });
 
   it("shows the empty message when nothing matches", async () => {
@@ -168,7 +201,11 @@ describe("Palette", () => {
     fireEvent.click(await screen.findByText(t("palette.item.newBot")));
     expect(window.location.hash).toBe("#/manage/bot/new");
     openIt();
-    fireEvent.click(await screen.findByText(t("palette.item.models")));
+    fireEvent.click(
+      await screen.findByText(
+        t("palette.item.manage", { name: t("manage.models") }),
+      ),
+    );
     expect(window.location.hash).toBe("#/manage/models");
   });
 

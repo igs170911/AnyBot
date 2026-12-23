@@ -288,24 +288,6 @@ describe("Rail", () => {
     ).toBeTruthy();
   });
 
-  it("past eight bots a filter box appears and narrows the list", () => {
-    const many = Array.from({ length: 10 }, (_, i) =>
-      bot(i + 1, { name: `Name${i + 1}`, last_active_ms: i }),
-    );
-    setup(many);
-    const box = screen.getByLabelText(t("shell.filter"));
-    fireEvent.change(box, { target: { value: "name10" } });
-    expect(screen.getByText("Name10")).toBeTruthy();
-    expect(screen.queryByText("Name3")).toBeNull();
-    fireEvent.change(box, { target: { value: "zzz" } });
-    expect(screen.getByText(t("shell.filterNone"))).toBeTruthy();
-    fireEvent.keyDown(box, { key: "Escape" });
-    expect(screen.getByText("Name3")).toBeTruthy();
-    fireEvent.change(box, { target: { value: "n" } });
-    fireEvent.click(screen.getByRole("button", { name: t("common.clear") }));
-    expect((box as HTMLInputElement).value).toBe("");
-  });
-
   it("the rail links go to 檔案 (no 任務 for now), and 管理 closes the rail and opens settings", () => {
     const { props } = setup();
     const files = screen.getByRole("link", {

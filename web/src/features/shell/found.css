@@ -1,0 +1,45 @@
+.found {
+  list-style: none;
+}
+
+.found-head {
+  padding: var(--s1) var(--s1) 0;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.found-none {
+  padding: var(--s1);
+}
+
+.found .hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s1);
+  border-radius: var(--r1);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.found .hit:hover {
+  background: var(--paper);
+}
+
+.hit-where {
+  overflow: hidden;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hit-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

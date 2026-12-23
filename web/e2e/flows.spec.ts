@@ -121,7 +121,7 @@ test("editing: add behind the selected card, refused lines, notes, search, Delet
     .getByRole("toolbar", { name: "畫布工具" })
     .getByRole("button", { name: "搜尋" })
     .click();
-  await page.getByRole("searchbox", { name: "搜尋" }).fill("週末");
+  await page.getByRole("searchbox", { name: "搜尋", exact: true }).fill("週末");
   await expect(page.locator(".fl-search-count")).toHaveText("1/1");
   await page.screenshot({ path: `${DIR}/edit-search-1440.png` });
   await page.keyboard.press("Escape");

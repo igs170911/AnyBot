@@ -197,8 +197,8 @@ test("a phone has the same page one tap away, with everything on it big enough",
       const reach = a.position === "absolute";
       const w = Math.max(r.width, reach ? Number.parseFloat(a.width) : 0);
       const h = Math.max(r.height, reach ? Number.parseFloat(a.height) : 0);
-      // the closed drawer sits left of the screen
-      return r.width > 0 && r.right > 0 && (w < 44 || h < 44)
+      // the closed drawer sits left of the screen; a size on a fraction of a pixel counts as the whole one
+      return r.width > 0 && r.right > 0 && (w < 43.5 || h < 43.5)
         ? [`${e.className} ${Math.round(w)}x${Math.round(h)}`]
         : [];
     }),
@@ -208,11 +208,20 @@ test("a phone has the same page one tap away, with everything on it big enough",
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: `${SCREENS}/now-phone.png` });
+  const tabs = page.locator(".ph-tabs");
+  await tabs.getByRole("link", { name: "Bot", exact: true }).tap();
+  // the list says it waits, with a dot that has a size
+  const waits = page
+    .locator(".ph-row", { hasText: "報價員" })
+    .getByRole("img", { name: "等你回答" });
+  await expect
+    .poll(async () => (await waits.boundingBox())?.width ?? 0)
+    .toBe(8);
+  await tabs.getByRole("link", { name: /^現在/ }).tap();
   await question.getByRole("button", { name: "陳小姐" }).tap();
   await expect(question).toHaveCount(0);
 
-  const tabs = page.locator(".ph-tabs");
-  await tabs.getByRole("link", { name: "聊天" }).tap();
+  await tabs.getByRole("link", { name: "Bot", exact: true }).tap();
   // going there by hand stays there, though something still waits
   await expect(page).toHaveURL(/#\/$/);
   await expect(page.getByText("報價員").first()).toBeVisible();

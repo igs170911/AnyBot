@@ -1,5 +1,4 @@
 import {
-  Cpu,
   MessageSquare,
   Moon,
   Plus,
@@ -19,6 +18,7 @@ import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
 import { composing, isEnter, isEscape } from "../../lib/ime";
+import { onOpenPalette } from "../../lib/paletteStore";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
 import {
@@ -43,8 +43,6 @@ const ICONS: Record<Icon, ReactNode> = {
   plus: <Plus size={16} />,
   settings: <SlidersHorizontal size={16} />,
   chat: <MessageSquare size={16} />,
-  cpu: <Cpu size={16} />,
-  sliders: <SlidersHorizontal size={16} />,
   theme: <Moon size={16} />,
 };
 
@@ -59,20 +57,30 @@ export function Palette() {
 
   const close = useCallback(() => setOpen(false), []);
   useEffect(() => {
+    const fresh = () => {
+      setQuery("");
+      setAt(0);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.key.toLowerCase() !== "k") return;
       if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      setQuery("");
-      setAt(0);
+      fresh();
       setOpen((o) => !o);
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    const off = onOpenPalette(() => {
+      fresh();
+      setOpen(true);
+    });
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      off();
+    };
   }, []);
 
-  const jump = useCallback((bot: number, thread: number) => {
-    go(`#/chat/${bot}/${thread}`);
+  const jump = useCallback((bot: number, thread: number, seq?: number) => {
+    go(`#/chat/${bot}/${thread}${seq ? `/${seq}` : ""}`);
     setOpen(false);
   }, []);
   const data = usePaletteData(open, query, jump);
@@ -227,6 +235,7 @@ function Rows(props: {
 
 function iconOf(item: Item, bots: Bot[], dark: boolean): ReactNode {
   if (item.bot) return <ChatFace bot={item.bot} bots={bots} scale={1.5} />;
+  if (item.Page) return <item.Page size={16} />;
   if (item.icon === "theme" && !dark) return <Moon size={16} />;
   if (item.icon === "theme") return <Sun size={16} />;
   if (item.icon) return ICONS[item.icon];

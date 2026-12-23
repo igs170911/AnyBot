@@ -16,23 +16,22 @@ import { ErrorNote } from "../../ui/ErrorNote";
 import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { useLastBot } from "./lastBot";
+import { MorePage } from "./MorePage";
 import { PhoneHome } from "./PhoneHome";
-import { PhoneTabs } from "./PhoneTabs";
-import { Rail, VIEWS } from "./Rail";
+import { PhoneTabs, tabOf } from "./PhoneTabs";
+import { Rail } from "./Rail";
 import { railOrder } from "./railState";
 import { useAnswering } from "./useAnswering";
 import { useLanding } from "./useLanding";
 
 const SETTLE_MS = 250;
 
-export type RailSlots = {
-  search: (ctx: { bots: Bot[]; close: () => void }) => ReactNode;
-};
-
 export function ChatShell(props: {
   view: string;
   botId?: number;
   detail?: boolean;
+  /** It fills the window with a tool of its own (the workflow canvas): no tab bar on a phone. */
+  tool?: boolean;
   threadId?: number;
   seq?: number;
   /** AnyBot was just opened and no page is chosen yet: open 「現在」 when something waits. */
@@ -40,7 +39,6 @@ export function ChatShell(props: {
   /** A page is chosen (or there was nothing to choose). */
   onLanded: () => void;
   onLoggedOut: () => void;
-  rail: RailSlots;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
   title: (bot: Bot, thread?: number) => ReactNode;
   /** A full-window page of the rail (任務, 檔案), or null for a view without one. */
@@ -165,13 +163,11 @@ export function ChatShell(props: {
     open: bot?.id,
     want: !phone && atHome && !props.landing,
   });
-  const viewLabel = VIEWS.find(
-    (v) =>
-      v.id === (props.view === "usage" ? "activity" : props.view) ||
-      v.also?.includes(props.view),
-  )?.label;
-  const page = bot ? null : props.page(props.view, bots ?? []);
-  const title = viewLabel ? t(viewLabel) : "";
+  const page = bot ? null : props.view === "more" ? (
+    <MorePage />
+  ) : (
+    props.page(props.view, bots ?? [])
+  );
   let center: ReactNode = null;
   if (bot) center = props.chat(bot, props.threadId, props.seq);
   else if (page) center = page;
@@ -202,7 +198,7 @@ export function ChatShell(props: {
       </div>
     );
   }
-  const tab = phone && props.view === "now";
+  const tabs = phone && page && !props.detail && !props.tool;
   return (
     <div className="app">
       <Rail
@@ -217,14 +213,10 @@ export function ChatShell(props: {
         snap={snap}
         close={() => setOpen(false)}
         onLoggedOut={props.onLoggedOut}
-        search={props.rail.search({
-          bots: bots ?? [],
-          close: () => setOpen(false),
-        })}
       />
       <main className="main">
         {/* a page has its own header: on a computer this row would only be an empty band */}
-        {!props.detail && !tab && (
+        {!props.detail && !tabs && (
           <header className={bot || !page ? "top" : "top page-top"}>
             <RowButton
               className="menu-btn"
@@ -238,12 +230,12 @@ export function ChatShell(props: {
             {bot ? (
               props.title(bot, props.threadId)
             ) : page ? null : (
-              <span className="title">{title || "AnyBot"}</span>
+              <span className="title">AnyBot</span>
             )}
           </header>
         )}
         {center}
-        {tab ? <PhoneTabs on="now" /> : null}
+        {tabs ? <PhoneTabs on={tabOf(props.view)} /> : null}
       </main>
     </div>
   );

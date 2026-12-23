@@ -4,12 +4,12 @@ import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
-import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
 import { RowButton } from "../../ui/RowButton";
 import { deleteBot } from "../../ui/undoDelete";
 import { usePopover } from "../../ui/usePopover";
 import { BotDot } from "./BotDot";
+import { BotLine, BotTime } from "./BotLine";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
 
@@ -61,12 +61,15 @@ function BotCell({
   text,
   title,
   li,
+  done,
 }: Shared & {
   bot: Bot;
   scale: number;
   text: ReactNode;
   title?: string;
   li?: HTMLAttributes<HTMLLIElement>;
+  /** It was opened. */
+  done?: () => void;
 }) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
@@ -83,6 +86,7 @@ function BotCell({
     >
       <a
         href={botHref(bot)}
+        onClick={done}
         title={compact ? bot.name : title}
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
@@ -121,7 +125,10 @@ function BotCell({
 }
 
 /** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
-export function BotRow({ bot, ...rest }: Shared & { bot: Bot }) {
+export function BotRow({
+  bot,
+  ...rest
+}: Shared & { bot: Bot; done?: () => void }) {
   return (
     <BotCell
       bot={bot}
@@ -135,10 +142,11 @@ export function BotRow({ bot, ...rest }: Shared & { bot: Bot }) {
       }}
       text={
         <span className="bot-row-text">
-          <span className="name">{bot.name}</span>
-          {bot.last_line ? (
-            <span className="sub last-line">{plainText(bot.last_line)}</span>
-          ) : null}
+          <span className="bot-row-head">
+            <span className="name">{bot.name}</span>
+            <BotTime bot={bot} />
+          </span>
+          <BotLine bot={bot} />
         </span>
       }
     />

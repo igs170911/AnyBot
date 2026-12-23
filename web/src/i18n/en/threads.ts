@@ -23,17 +23,6 @@ export const threads: Messages["threads"] = {
     chats: "Chats",
     flows: "Flows",
   },
-  search: {
-    button: "Search",
-    label: "Search chats",
-    placeholder: "Search",
-    scope: "Search scope",
-    thisBot: "This Bot",
-    allBots: "All Bots",
-    results: "Search results",
-    none: "Nothing found",
-    titleMatch: "Chat name matches",
-  },
   panel: {
     botSettings: "Bot settings",
     findArchived: "Find an archived chat",

@@ -30,8 +30,7 @@
   list-style: none;
 }
 
-.ph-row,
-.ph-hit {
+.ph-row {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -39,12 +38,6 @@
   border-bottom: 1px solid var(--line);
   color: var(--ink);
   text-decoration: none;
-}
-
-.ph-hit {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
 }
 
 .ph-text {
@@ -58,8 +51,7 @@
   font-size: var(--fs-section);
 }
 
-.ph-text .sub,
-.ph-hit .sub {
+.ph-text .sub {
   overflow: hidden;
   max-width: 100%;
   text-overflow: ellipsis;
@@ -83,13 +75,6 @@
 
 .ph-meta .sub {
   font-size: var(--fs-caption);
-}
-
-.ph-sec {
-  padding: var(--s3) 0 var(--s1);
-  color: var(--sub);
-  font-size: var(--fs-caption);
-  font-weight: 600;
 }
 
 .ph-tabs {

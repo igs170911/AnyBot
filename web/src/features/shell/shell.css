@@ -6,8 +6,27 @@
 .rail-tools {
   position: relative;
   display: flex;
-  justify-content: flex-end;
-  gap: 2px;
+  align-items: center;
+  gap: calc(var(--s1) / 2);
+}
+
+.rail-tools .ui-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* the search and 「現在」 above the list, the pages under it: neither scrolls away */
+.rail > .rail-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: 0 var(--s2);
+}
+
+.rail > .rail-entries {
+  flex: none;
+  padding: 0 var(--s2);
 }
 
 .icon-btn {
@@ -246,6 +265,7 @@
 }
 
 .bot-dot {
+  display: block;
   flex: none;
   width: 8px;
   height: 8px;
@@ -272,6 +292,45 @@
 
 .bot-row:hover .bot-dot {
   visibility: hidden;
+}
+
+.bot-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+.bot-row-head .name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-time {
+  flex: none;
+  font-size: var(--fs-caption);
+}
+
+.last-line.at-wait {
+  color: var(--st-wait);
+}
+
+.last-line.at-failed {
+  color: var(--st-error);
+}
+
+/* with a mouse the row's menu lies over the time, and shows in its place */
+@media (hover: hover) {
+  .bot-row > .more-btn {
+    position: absolute;
+    top: calc(var(--s1) / 2);
+    right: calc(var(--s1) / 2);
+  }
+
+  .bot-row:hover .bot-time,
+  .bot-row:has(> .more-btn:focus-visible, > .more-btn[aria-expanded="true"])
+    .bot-time {
+    visibility: hidden;
+  }
 }
 
 .bot-row-text .name,
@@ -357,10 +416,6 @@ button.me:hover {
   width: 212px;
 }
 
-.bot-filter-list {
-  list-style: none;
-}
-
 /* the Bot you are in: no card behind it, only its name turns bold (使用者 12-04：白卡像貼上去的) */
 .pinned-grid a[aria-current="page"] .name {
   color: var(--ink);
@@ -387,85 +442,6 @@ button.me:hover {
   }
 }
 
-/* under 140px only faces and icons: names are the tooltips, every action stays (menus, right click) */
-.rail.compact .rail-label,
-.rail.compact .bot-row-text,
-.rail.compact .pinned-grid .name {
-  display: none;
-}
-
-.rail.compact > .rail-scroll {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.rail.compact .rail-tools {
-  flex-direction: column;
-  align-items: center;
-}
-
-.rail.compact .pinned-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.rail.compact .pinned-grid li:last-child:nth-child(odd) {
-  width: 100%;
-}
-
-.rail.compact .pinned-grid a {
-  padding: calc(var(--s1) / 2) 0;
-}
-
-/* no name to make bold: the Bot you are in gets the light ground of a current row */
-.rail.compact .pinned-grid a[aria-current="page"] {
-  background: var(--paper);
-}
-
-.rail.compact .group-head {
-  justify-content: center;
-}
-
-.rail.compact .group-toggle {
-  flex: none;
-}
-
-.rail.compact .bot-row {
-  padding-right: 0;
-}
-
-.rail.compact .bot-row a {
-  justify-content: center;
-  padding: calc(var(--s1) / 2) 0;
-}
-
-.rail.compact .bot-row .more-btn,
-.rail.compact .group-head .more-btn {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-
-.rail.compact .bot-row .bot-dot {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-}
-
-.rail.compact .entries a {
-  justify-content: center;
-  padding: var(--s1) 0;
-}
-
-.rail.compact .rail-foot {
-  flex-direction: column;
-  gap: var(--s1);
-  padding: var(--s1) 0 var(--s2);
-}
-
-.rail.compact button.me {
-  padding: 2px;
-}
-
 .now-entry {
   margin-top: 0;
 }
@@ -480,14 +456,4 @@ button.me:hover {
   font-size: var(--fs-caption);
   font-weight: 600;
   text-align: center;
-}
-
-.rail.compact .now-entry a {
-  position: relative;
-}
-
-.rail.compact .now-count {
-  position: absolute;
-  top: 0;
-  right: 0;
 }

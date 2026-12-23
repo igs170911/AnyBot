@@ -9,20 +9,23 @@ import { startShellNotices } from "../../lib/shell";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyLook, LOOKS, type LookName } from "../../theme/looks";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
-import { ChatShell, type RailSlots } from "./ChatShell";
+import { PHONE, useMedia } from "../../ui/useMedia";
+import { ChatShell } from "./ChatShell";
 import { DiskBanner } from "./DiskBanner";
+import { PhoneTabs } from "./PhoneTabs";
 import { ReconnectBar } from "./ReconnectBar";
 import { UpdateBanner } from "./UpdateBanner";
 
 export function Shell(props: {
   onLoggedOut: () => void;
-  manage: (item: string, sub?: string) => ReactNode;
+  /** 管理; `tabs` is the bar a phone has under its lists. */
+  manage: (item: string, sub?: string, tabs?: ReactNode) => ReactNode;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
-  rail: RailSlots;
   title: (bot: Bot, thread?: number) => ReactNode;
   page: (view: string, bots: Bot[]) => ReactNode;
 }) {
   const route = useRoute();
+  const phone = useMedia(PHONE);
   // only when AnyBot opens on no page in particular; going back to the Bot list later stays there
   const [landing, setLanding] = useState(
     () =>
@@ -85,10 +88,15 @@ export function Shell(props: {
       <ReconnectBar />
       <UpdateBanner />
       {route.page === "manage" ? (
-        props.manage(route.item, route.sub)
+        props.manage(
+          route.item,
+          route.sub,
+          phone && !route.sub ? <PhoneTabs on="more" /> : null,
+        )
       ) : (
         <ChatShell
           detail={Boolean(route.pageId || route.note || route.memoryMap)}
+          tool={Boolean(route.flow)}
           view={route.view}
           botId={route.bot}
           threadId={route.thread}
@@ -96,7 +104,6 @@ export function Shell(props: {
           landing={landing}
           onLanded={landed}
           onLoggedOut={props.onLoggedOut}
-          rail={props.rail}
           chat={props.chat}
           title={props.title}
           page={props.page}

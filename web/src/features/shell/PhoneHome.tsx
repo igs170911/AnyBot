@@ -1,26 +1,27 @@
 import { SquarePen, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
-import { api, type Bot, type SearchHit } from "../../lib/api";
+import type { Bot } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
 import { useInstall } from "../../lib/install";
-import { plainText } from "../../lib/plainText";
 import { botPack } from "../../ui/useBotPack";
 import { BotDot } from "./BotDot";
+import { BotLine, BotTime } from "./BotLine";
+import { FoundThreads } from "./FoundThreads";
 import { InstallCard } from "./InstallCard";
 import { InstallDialog } from "./InstallDialog";
 import { NewDialog } from "./NewDialog";
 import { PhoneTabs } from "./PhoneTabs";
-import { ago, filterRows } from "./phoneState";
+import { filterRows } from "./phoneState";
 import { byActivity } from "./railState";
 import type { Answering } from "./useAnswering";
+import { useFound } from "./useFound";
+import { useMinute } from "./useMinute";
 import { YouMenu } from "./YouMenu";
 import "./phone.css";
 import { IconButton } from "../../ui/IconButton";
 import { SearchField } from "../../ui/SearchField";
-
-const WAIT_MS = 250;
 
 function Row({
   bot,
@@ -44,16 +45,10 @@ function Row({
         />
         <span className="ph-text">
           <b>{bot.name}</b>
-          <span className="sub">
-            {bot.last_line
-              ? plainText(bot.last_line)
-              : t("shell.phone.neverChatted")}
-          </span>
+          <BotLine bot={bot} empty={t("shell.phone.neverChatted")} />
         </span>
         <span className="ph-meta">
-          <span className="sub">
-            {bot.last_active_ms ? ago(bot.last_active_ms) : ""}
-          </span>
+          <BotTime bot={bot} />
           <span className="dot-slot">
             <BotDot bot={bot} />
           </span>
@@ -61,30 +56,6 @@ function Row({
       </a>
     </li>
   );
-}
-
-/** Conversations whose title or text matches the words typed. */
-function useHits(q: string): SearchHit[] {
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  useEffect(() => {
-    const text = q.trim();
-    if (text === "") {
-      setHits([]);
-      return;
-    }
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      api
-        .search(text)
-        .then((r) => alive && setHits(r))
-        .catch(() => {});
-    }, WAIT_MS);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [q]);
-  return hits;
 }
 
 /** The phone's home: every Bot as a row, like a chat list; the tab bar below. */
@@ -103,9 +74,9 @@ export function PhoneHome({
   const install = useInstall();
   const [q, setQ] = useState("");
   const [making, setMaking] = useState(false);
-  const hits = useHits(q);
+  const found = useFound(q);
+  useMinute();
   const rows = filterRows(byActivity(bots), q);
-  const name = (id: number) => bots.find((b) => b.id === id)?.name ?? "";
   return (
     <div className="ph">
       <header className="ph-head">
@@ -122,7 +93,7 @@ export function PhoneHome({
           label={t("shell.add")}
         />
       </header>
-      <SearchField label={t("shell.phone.search")} value={q} onChange={setQ} />
+      <SearchField label={t("shell.find.label")} value={q} onChange={setQ} />
       <div className="ph-list">
         {bots.length === 0 ? (
           <p className="empty">{t("shell.phone.noBots")}</p>
@@ -133,29 +104,10 @@ export function PhoneHome({
             ))}
           </ul>
         )}
-        {hits.length > 0 ? (
-          <>
-            <h2 className="ph-sec">{t("shell.phone.threads")}</h2>
-            <ul aria-label={t("shell.phone.results")}>
-              {hits.map((h) => (
-                <li key={`${h.thread_id}-${h.seq}`}>
-                  <a
-                    className="ph-hit"
-                    href={`#/chat/${h.bot_id}/${h.thread_id}${h.seq ? `/${h.seq}` : ""}`}
-                  >
-                    <b>
-                      {name(h.bot_id)} ／ {h.thread_title}
-                    </b>
-                    <span className="sub">{plainText(h.snippet)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
+        <FoundThreads found={found} bots={bots} others={rows.length > 0} />
       </div>
       <InstallCard install={install} />
-      <PhoneTabs on="chat" />
+      <PhoneTabs on="bots" />
       <InstallDialog install={install} />
       {making ? (
         <NewDialog
