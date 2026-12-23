@@ -82,6 +82,7 @@ export const machines = {
   devices: {
     title: "登入過的裝置",
     current: "這台",
+    unknown: "未命名的裝置",
     signOut: "登出",
     signOutAll: "全部登出",
     signOutAllTitle: "全部登出？",

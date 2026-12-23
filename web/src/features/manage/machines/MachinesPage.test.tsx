@@ -226,6 +226,22 @@ describe("管理 › 機器", () => {
 
 describe("登入過的裝置", () => {
   // FR-mach-17, FR-set-20
+  it("names_a_device_nobody_named_by_its_system_and_browser", async () => {
+    const mac =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/143.0 Safari/537.36";
+    const row = (id: string, user_agent: string) => ({
+      ...DEVICES.devices[1],
+      id,
+      name: "",
+      user_agent,
+    });
+    setup([HOST], {
+      "GET /devices": { devices: [row("a", mac), row("b", "")] },
+    });
+    expect(await screen.findByText("Mac · Chrome")).toBeTruthy();
+    expect(screen.getByText(t("machines.devices.unknown"))).toBeTruthy();
+  });
+
   it("lists_devices_with_ip_and_last_use_and_signs_one_out", async () => {
     const api = setup();
     api.on("DELETE /devices/:id", { ok: true });

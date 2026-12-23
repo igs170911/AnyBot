@@ -101,5 +101,17 @@ describe("deviceLabel", () => {
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36";
     expect(deviceLabel(mac, true)).toBe("Mac · Chrome（已安裝成 App）");
     expect(deviceLabel(mac, false)).toBe("Mac · Chrome");
+    const ios = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    const phone = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) ${ios}`;
+    expect(deviceLabel(`${phone} Version/18.0 Safari/604.1`, false)).toBe(
+      "iPhone · Safari",
+    );
+    expect(deviceLabel(`${phone} FxiOS/130.0 Safari/604.1`, false)).toBe(
+      "iPhone · Firefox",
+    );
+    const pad = `Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) ${ios}`;
+    expect(deviceLabel(`${pad} CriOS/130.0 Safari/604.1`, false)).toBe(
+      "iPad · Chrome",
+    );
   });
 });

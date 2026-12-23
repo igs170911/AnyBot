@@ -3,6 +3,15 @@
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
 
+## 待搬：登入過的裝置每台都叫「未命名的裝置」、IP 不是現在的（12-23）
+
+<p><b>來源</b>：使用者 12-23 附「登入過的裝置」的截圖：「這個的計算好像有點問題」。他沒說是哪個值，以下是查程式找到、確定錯的。</p>
+<p><b>改了</b>：<code>crates/store</code>（<code>0086_device_ip.sql</code>、<code>auth.rs</code>）、<code>crates/server/src/auth</code>（<code>session.rs</code>、<code>guard.rs</code>、<code>devices.rs</code>）、<code>DevicesCard.tsx</code>、<code>notifyCore.ts</code>。</p>
+<p><b>決定</b>：①登入頁從來沒送名字，所以沒名字的用瀏覽器自己的說明顯示「系統 · 瀏覽器」，以前登入的也適用，不加「取名字」的功能。②IP 改記最後使用的位址（跟最後使用時間一起，最多 30 秒寫一次），舊的先填登入時的。③圖示分電腦和手機平板。④清單仍只列還在登入的，登出的不列。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：store auth 和 db、server auth 和 machines、網頁相關測試都過；<code>machine.spec.ts</code> 5 過；1280×800 深色錄影看過。</p>
+<p><b>沒驗證</b>：iPad 的 Safari 預設自稱 Mac，會顯示成 Mac；使用者主機的真資料。</p>
+
 ## 待搬：省 token（M6-省token）
 
 <p><b>來源</b>：使用者 12-15：「請幫我好好修正，我需要最省 token 最省錢的方式，但是現在的功能全部不能被閹割，準度也不能下降」。</p>
