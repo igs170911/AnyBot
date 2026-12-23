@@ -69,7 +69,7 @@ mod cli {
         let hash = db.password_hash().await.unwrap().unwrap();
         assert!(hash.starts_with("$argon2"), "{hash}");
         assert!(db.list_devices().await.unwrap().is_empty());
-        assert!(db.device_by_token("token-a").await.unwrap().is_none());
+        assert!(db.device_by_token("token-a", None).await.unwrap().is_none());
         let events = db.read_since(0, 100).await.unwrap();
         assert!(events.iter().any(|e| e.data.kind == "auth.password_reset"));
         assert!(
