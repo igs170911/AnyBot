@@ -35,7 +35,7 @@ const HITS = {
       kind: "title",
       bot_id: 1,
       thread_id: 8,
-      thread_title: "",
+      thread_title: "Rome again",
       seq: null,
       snippet: "",
     },
@@ -100,7 +100,10 @@ describe("the search at the top of the rail", () => {
     const hit = (await screen.findByText("go to Rome")).closest("a");
     expect(hit?.getAttribute("href")).toBe("#/chat/2/7/4");
     expect(screen.getByText("Beta · Trip")).toBeTruthy();
-    const named = screen.getByText(t("shell.find.titleMatch")).closest("a");
+    const named = screen.getByText("Rome again").closest("a");
+    expect(named?.textContent).toContain(
+      `Alpha · ${t("shell.find.titleMatch")}`,
+    );
     expect(named?.getAttribute("href")).toBe("#/chat/1/8");
     const asked = api.called("GET /search")[0].url.searchParams;
     expect(asked.get("q")).toBe("report");

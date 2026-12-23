@@ -34,12 +34,17 @@ export function FoundThreads(props: {
           <li key={`${h.kind}-${h.thread_id}-${h.seq}`}>
             <a className="hit" href={hitHref(h)} onClick={props.done}>
               <span className="hit-where">
-                {[name(h.bot_id), h.thread_title].filter(Boolean).join(" · ")}
+                {[
+                  name(h.bot_id),
+                  h.kind === "title"
+                    ? t("shell.find.titleMatch")
+                    : h.thread_title,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
               <span className="hit-text">
-                {h.kind === "title"
-                  ? t("shell.find.titleMatch")
-                  : plainText(h.snippet)}
+                {h.kind === "title" ? h.thread_title : plainText(h.snippet)}
               </span>
             </a>
           </li>
