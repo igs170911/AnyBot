@@ -38,7 +38,7 @@ async function say(context: BrowserContext, thread: number, text: string) {
 const row = (page: Page, name: string) =>
   page.locator(".rail li").filter({ hasText: name });
 
-test("the dot of a Bot opens the conversation it is about, and the answer ends it", async ({
+test("a Bot that waits says so, opens the conversation it is about, and the answer ends it", async ({
   page,
   context,
 }) => {
@@ -52,9 +52,9 @@ test("the dot of a Bot opens the conversation it is about, and the answer ends i
   await say(context, newer, "別的事");
   await page.goto(`/#/chat/${bot}/${newer}`);
   await expect(page.getByText("別的事做好了。").first()).toBeVisible();
-  const dot = row(page, "報價員").getByRole("img", { name: "等你回答" });
-  // the Bot is open, but on another conversation: the dot stays
-  await expect(dot).toBeVisible();
+  const says = row(page, "報價員").getByText("等你回答");
+  // the Bot is open, but on another conversation: it still says so
+  await expect(says).toBeVisible();
   await page.goto("/#/outputs");
   await page.screenshot({ path: `${SCREENS}/never-miss-dot.png` });
 
@@ -64,13 +64,13 @@ test("the dot of a Bot opens the conversation it is about, and the answer ends i
   await page.screenshot({ path: `${SCREENS}/never-miss-card.png` });
   await page.getByRole("button", { name: "陳小姐" }).click();
   await expect(page.getByText("好，寄給陳小姐了。").first()).toBeVisible();
-  await expect(dot).toHaveCount(0);
+  await expect(says).toHaveCount(0);
   await expect(page.getByText("還沒有回覆")).toHaveCount(0);
   await page.screenshot({ path: `${SCREENS}/never-miss-answered.png` });
   await svc.stop();
 });
 
-test("a Bot that could not finish has a red dot until it is looked at", async ({
+test("a Bot that could not finish says so until it is looked at", async ({
   page,
   context,
 }) => {
@@ -81,13 +81,13 @@ test("a Bot that could not finish has a red dot until it is looked at", async ({
   await page.goto("/#/outputs");
   const thread = await newThread(context, bot);
   await say(context, thread, "做這件");
-  const dot = row(page, "壞掉的").getByRole("img", { name: "沒做完" });
-  await expect(dot).toBeVisible();
+  const says = row(page, "壞掉的").getByText("沒做完");
+  await expect(says).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/never-miss-failed.png` });
   await row(page, "壞掉的").getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/chat/${bot}/${thread}$`));
   await page.goto("/#/outputs");
-  await expect(dot).toHaveCount(0);
+  await expect(says).toHaveCount(0);
   await svc.stop();
 });
 

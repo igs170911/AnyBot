@@ -1,6 +1,7 @@
 /* under 140px only faces and icons: names are the tooltips, every action stays (menus, right click) */
 .rail.compact .rail-label,
 .rail.compact .bot-row-text,
+.rail.compact .bot-time,
 .rail.compact .pinned-grid .name {
   display: none;
 }
@@ -21,10 +22,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.rail.compact .pinned-grid li:last-child:nth-child(odd) {
-  width: 100%;
-}
-
 .rail.compact .pinned-grid a {
   padding: calc(var(--s1) / 2) 0;
 }
@@ -36,6 +33,7 @@
 
 .rail.compact .group-head {
   justify-content: center;
+  padding: 0;
 }
 
 .rail.compact .group-toggle {
@@ -75,8 +73,9 @@
   padding: var(--s1) 0 var(--s2);
 }
 
-.rail.compact button.me {
-  padding: 2px;
+.rail.compact .rail-foot .manage-link {
+  flex: none;
+  padding: 0 var(--s1);
 }
 
 .rail.compact .now-entry a {

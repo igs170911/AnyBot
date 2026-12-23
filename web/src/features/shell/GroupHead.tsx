@@ -1,8 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
-  ChevronRight,
   type LucideIcon,
   MoreHorizontal,
   Pencil,
@@ -17,6 +15,7 @@ import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
 import { usePopover } from "../../ui/usePopover";
+import { FoldButton } from "./FoldButton";
 import { useCompactRail } from "./railCompact";
 
 /** The small title of a section: click folds it; the "..." menu manages it. */
@@ -91,9 +90,9 @@ export function GroupHead({
           }}
         />
       ) : (
-        <RowButton
-          className="group-toggle"
-          aria-expanded={!collapsed}
+        <FoldButton
+          name={group.name}
+          folded={collapsed}
           title={compact ? group.name : t("shell.group.renameHint")}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -107,10 +106,7 @@ export function GroupHead({
             setDraft(group.name);
             setEditing(true);
           }}
-        >
-          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-          <span className="rail-label">{group.name}</span>
-        </RowButton>
+        />
       )}
       <RowButton
         className="more-btn"

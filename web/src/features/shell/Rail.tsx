@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { isEnter, isEscape } from "../../lib/ime";
 import { useInstall } from "../../lib/install";
+import { MOD } from "../../lib/modKey";
 import { openPalette } from "../../lib/paletteStore";
 import { go } from "../../lib/router";
 import { useUpdateAvailable } from "../../lib/updateDot";
@@ -15,6 +16,7 @@ import { Splitter, useSideSplit } from "../../ui/Splitter";
 import { RAIL } from "../../ui/sideWidth";
 import { AddMenu } from "./AddMenu";
 import { BotGroups } from "./BotGroups";
+import { BotHead } from "./BotHead";
 import type { NewGroup } from "./BotMenu";
 import { PinnedCell } from "./BotRow";
 import { GroupNameDialog } from "./GroupNameDialog";
@@ -24,12 +26,14 @@ import { NowEntry } from "./NowEntry";
 import { RailEntries } from "./RailEntries";
 import { firstFound, RailFound } from "./RailFound";
 import { CompactRail } from "./railCompact";
+import { sectionsOf, useFolds } from "./railState";
 import type { Answering } from "./useAnswering";
 import { useFound } from "./useFound";
 import { useMinute } from "./useMinute";
 import { YouMenu } from "./YouMenu";
 import "./shell.css";
 import "./railCompact.css";
+import "./railTouch.css";
 
 export function Rail(props: {
   view: string;
@@ -64,10 +68,12 @@ export function Rail(props: {
   }
   const found = useFound(q, everywhere ? undefined : current);
   useMinute();
+  const folds = useFolds();
   const split = useSideSplit("rail");
   const compact = split !== null && split.value < RAIL.compact;
   const looking = q.trim() !== "" && !compact;
   const shared = { bots, answering, groups, changed, newGroup, current };
+  const add = <AddMenu newGroup={newGroup} bots={bots} changed={changed} />;
   return (
     <>
       {open && (
@@ -94,6 +100,8 @@ export function Rail(props: {
               ) : (
                 <SearchField
                   label={t("shell.find.label")}
+                  placeholder={t("shell.find.short")}
+                  keys={`${MOD} K`}
                   value={q}
                   onChange={setQ}
                   onKeyDown={(e) => {
@@ -103,13 +111,21 @@ export function Rail(props: {
                   }}
                 />
               )}
-              <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
+              {compact ? add : null}
             </div>
             <NowEntry
               on={props.view === "now"}
               compact={compact}
               close={close}
             />
+            {compact || looking ? null : (
+              <BotHead
+                folds={folds}
+                loose={sectionsOf(bots, groups).loose.length > 0}
+              >
+                {add}
+              </BotHead>
+            )}
           </div>
           <div className="rail-scroll">
             {looking ? (
@@ -141,7 +157,7 @@ export function Rail(props: {
                     ))}
                   </ul>
                 )}
-                <BotGroups {...shared} open={props.thread} />
+                <BotGroups {...shared} open={props.thread} folds={folds} />
               </>
             )}
           </div>
@@ -150,7 +166,6 @@ export function Rail(props: {
           {/* only faces: no room for the card; 「你」 › 安裝成 App still installs */}
           {compact ? null : <InstallCard install={install} />}
           <div className="rail-foot">
-            <YouMenu install={install} loggedOut={props.onLoggedOut} />
             <RowButton
               className="manage-link"
               title={compact ? t("shell.manage") : undefined}
@@ -164,6 +179,7 @@ export function Rail(props: {
               <span className="rail-label">{t("shell.manage")}</span>
               {update ? <Dot label={t("update.dot")} /> : null}
             </RowButton>
+            <YouMenu install={install} loggedOut={props.onLoggedOut} />
           </div>
           {split ? <Splitter {...split} /> : null}
         </CompactRail.Provider>

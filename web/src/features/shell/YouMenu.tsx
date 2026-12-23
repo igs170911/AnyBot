@@ -13,7 +13,6 @@ import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
 import { usePopover } from "../../ui/usePopover";
 import type { Install } from "./InstallCard";
-import { useCompactRail } from "./railCompact";
 
 const USER_NAME_KEY = "anybot.user.name";
 
@@ -34,8 +33,7 @@ export function YouMenu({
   loggedOut: () => void;
 }) {
   const t = useT();
-  const pop = usePopover({ align: "start" });
-  const compact = useCompactRail();
+  const pop = usePopover({ align: "end" });
   const notify = useNotify();
   const [notifying, setNotifying] = useState(false);
   const [customName, setCustomName] = useState(readUserName);
@@ -70,14 +68,14 @@ export function YouMenu({
       <RowButton
         className="me"
         aria-haspopup="menu"
-        title={compact ? displayName : undefined}
+        aria-label={displayName}
+        title={displayName}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
         <i className="me-dot" aria-hidden="true">
           {initial ? initial : <User size={14} />}
         </i>
-        <span className="rail-label">{displayName}</span>
       </RowButton>
       {pop.open ? (
         <div className={`${MENU} you-pop`} ref={pop.popRef} role="menu">

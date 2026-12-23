@@ -56,6 +56,7 @@ export const shell: Messages["shell"] = {
   filter: "Find a Bot",
   find: {
     label: "Search Bots and chats",
+    short: "Search",
     scope: "Search in",
     thisBot: "This Bot",
     allBots: "All Bots",

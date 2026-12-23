@@ -11,6 +11,7 @@ import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
 import { BotGroups } from "./BotGroups";
+import { useFolds } from "./railState";
 
 beforeEach(() => {
   localStorage.clear();
@@ -34,6 +35,19 @@ const GROUPS = [
 ];
 const BOTS = [bot(1, { name: "Alpha", group_id: 1 }), bot(2, { name: "Beta" })];
 
+function List({ changed }: { changed: () => void }) {
+  return (
+    <BotGroups
+      bots={BOTS}
+      answering={{}}
+      groups={GROUPS}
+      changed={changed}
+      newGroup={() => {}}
+      folds={useFolds()}
+    />
+  );
+}
+
 function setup(extra: Record<string, unknown> = {}) {
   const api = fakeApi({
     "PUT /groups/:id": {},
@@ -42,15 +56,7 @@ function setup(extra: Record<string, unknown> = {}) {
     ...extra,
   });
   const changed = vi.fn();
-  render(
-    <BotGroups
-      bots={BOTS}
-      answering={{}}
-      groups={GROUPS}
-      changed={changed}
-      newGroup={() => {}}
-    />,
-  );
+  render(<List changed={changed} />);
   return { api, changed };
 }
 const head = (name: string) =>

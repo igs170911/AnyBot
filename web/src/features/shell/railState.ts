@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Bot, Group } from "../../lib/api";
 
 /** Most recently active first; Bots with no message keep their own order, last. */
@@ -48,6 +49,25 @@ export function saveCollapsed(keys: Set<string>) {
   } catch {
     /* private window: the choice just is not remembered */
   }
+}
+
+export type Folds = {
+  has: (key: string) => boolean;
+  flip: (key: string) => void;
+};
+
+/** The folded sections, and how to fold or unfold one. */
+export function useFolds(): Folds {
+  const [keys, setKeys] = useState(readCollapsed);
+  return {
+    has: (key) => keys.has(key),
+    flip: (key) => {
+      const next = new Set(keys);
+      if (!next.delete(key)) next.add(key);
+      saveCollapsed(next);
+      setKeys(next);
+    },
+  };
 }
 
 /** The Bots in the order the rail shows them: pinned, the "Bot" block, then each section. */

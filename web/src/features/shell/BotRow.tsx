@@ -9,7 +9,7 @@ import { RowButton } from "../../ui/RowButton";
 import { deleteBot } from "../../ui/undoDelete";
 import { usePopover } from "../../ui/usePopover";
 import { BotDot } from "./BotDot";
-import { BotLine, BotTime } from "./BotLine";
+import { BotLine, BotTime, saysWhy } from "./BotLine";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
 
@@ -17,6 +17,9 @@ import type { Answering } from "./useAnswering";
 
 /** Faces in the faces-only list: the picture (with its margin) fits the 40px column of a 64px list. */
 const COMPACT_SCALE = 1.4;
+
+/** A pinned face: the picture with its margin is 36px wide. */
+const PINNED_SCALE = 36 / 28;
 
 type Shared = {
   /** Every Bot, to find a group chat's members. */
@@ -59,17 +62,23 @@ function BotCell({
   open,
   scale,
   text,
+  end,
   title,
   li,
   done,
+  dotless = false,
 }: Shared & {
   bot: Bot;
   scale: number;
   text: ReactNode;
+  /** At the right, in the middle of the row. */
+  end?: ReactNode;
   title?: string;
   li?: HTMLAttributes<HTMLLIElement>;
   /** It was opened. */
   done?: () => void;
+  /** The words say what the dot would. */
+  dotless?: boolean;
 }) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
@@ -99,7 +108,8 @@ function BotCell({
           mood={answering[bot.id]?.mood}
         />
         {text}
-        <BotDot bot={bot} open={open} />
+        {end}
+        {dotless && !compact ? null : <BotDot bot={bot} open={open} />}
       </a>
       <RowButton
         className="more-btn"
@@ -133,7 +143,8 @@ export function BotRow({
     <BotCell
       bot={bot}
       {...rest}
-      scale={1.5}
+      scale={1}
+      dotless={saysWhy(bot)}
       li={{
         className: "bot-row",
         draggable: true,
@@ -142,13 +153,11 @@ export function BotRow({
       }}
       text={
         <span className="bot-row-text">
-          <span className="bot-row-head">
-            <span className="name">{bot.name}</span>
-            <BotTime bot={bot} />
-          </span>
+          <span className="name">{bot.name}</span>
           <BotLine bot={bot} />
         </span>
       }
+      end={<BotTime bot={bot} />}
     />
   );
 }
@@ -159,7 +168,7 @@ export function PinnedCell({ bot, ...rest }: Shared & { bot: Bot }) {
     <BotCell
       bot={bot}
       {...rest}
-      scale={3}
+      scale={PINNED_SCALE}
       title={bot.name}
       text={<span className="name">{bot.name}</span>}
     />
