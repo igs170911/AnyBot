@@ -16,6 +16,7 @@ import { shootAll, writeOverviews } from "./pagesShots";
 const ROUTES: { name: string; hash: string }[] = [
   { name: "chat", hash: "/" },
   { name: "now", hash: "/now" },
+  { name: "more", hash: "/more" },
   { name: "memory", hash: "/memory" },
   { name: "files", hash: "/outputs" },
   { name: "schedule", hash: "/schedule" },

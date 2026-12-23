@@ -120,11 +120,8 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await answered(page);
     await expect.poll(() => page.title(), { timeout: 60_000 }).not.toBe(titled);
     // two characters, in another thread
-    await rail(page).getByRole("button", { name: "搜尋", exact: true }).click();
-    await page.getByLabel("搜尋對話").fill("天氣");
-    const all = page
-      .getByRole("list", { name: "搜尋結果" })
-      .getByRole("button");
+    await page.getByLabel("搜尋 Bot 和對話").fill("天氣");
+    const all = page.getByRole("list", { name: "搜尋結果" }).getByRole("link");
     // the model's own answer may repeat the word, and the thread's title
     // (shown on every hit of the thread, and as a title hit) may hold my
     // words too: pick the hit whose snippet is my message
@@ -145,14 +142,12 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await expect(page.locator(".msg-row.marked")).toContainText(
       "今天的天氣真好",
     );
-    await expect(page.getByLabel("搜尋對話")).toHaveCount(0);
-    await rail(page).getByRole("button", { name: "搜尋", exact: true }).click();
-    await expect(page.getByLabel("搜尋對話")).toHaveValue("");
-    await page.getByLabel("搜尋對話").fill("沒有這句話");
+    await expect(page.getByLabel("搜尋 Bot 和對話")).toHaveValue("");
+    await page.getByLabel("搜尋 Bot 和對話").fill("沒有這句話");
     await expect(page.getByText("沒有找到")).toBeVisible();
     // the thread's name matches too, listed with the note
     const named = (await page.title()).split(" · ")[0] ?? "";
-    await page.getByLabel("搜尋對話").fill(named);
+    await page.getByLabel("搜尋 Bot 和對話").fill(named);
     await expect(all.first()).toContainText("對話名字相符");
   } finally {
   }

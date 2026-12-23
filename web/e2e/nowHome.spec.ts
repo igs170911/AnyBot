@@ -208,11 +208,18 @@ test("a phone has the same page one tap away, with everything on it big enough",
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: `${SCREENS}/now-phone.png` });
+  const tabs = page.locator(".ph-tabs");
+  await tabs.getByRole("link", { name: "Bot", exact: true }).tap();
+  // the list says it waits, with a dot that has a size
+  const waits = page.locator(".ph-row").getByRole("img", { name: "等你回答" });
+  await expect
+    .poll(async () => (await waits.boundingBox())?.width ?? 0)
+    .toBe(8);
+  await tabs.getByRole("link", { name: /^現在/ }).tap();
   await question.getByRole("button", { name: "陳小姐" }).tap();
   await expect(question).toHaveCount(0);
 
-  const tabs = page.locator(".ph-tabs");
-  await tabs.getByRole("link", { name: "聊天" }).tap();
+  await tabs.getByRole("link", { name: "Bot", exact: true }).tap();
   // going there by hand stays there, though something still waits
   await expect(page).toHaveURL(/#\/$/);
   await expect(page.getByText("報價員").first()).toBeVisible();

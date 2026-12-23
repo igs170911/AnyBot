@@ -178,15 +178,6 @@ async function railCases(page: Page, tag: string) {
   await page.getByRole("menuitem", { name: "新增 Bot" }).click();
   await newDialogCases(page, tag, add);
 
-  const search = rail.getByRole("button", { name: "搜尋", exact: true });
-  await search.click();
-  await page.getByLabel("搜尋對話").fill("排");
-  const panel = page.locator(".search-panel");
-  await expect(panel.getByRole("list", { name: "搜尋結果" })).toBeVisible();
-  await expand(page, `${tag}-rail-search`, panel, search);
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
-
   const row = rail.locator(".bot-row").first();
   await row.hover();
   const botMore = rail.getByRole("button", { name: /夥伴\S+ 選項/ }).last();
