@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, phoneHome, SCREENS } from "./helpers";
 
 test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
   try {
@@ -71,7 +71,7 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
 test("palette_fits_phone", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#/");
+  await phoneHome(page);
   await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const pal = page.getByRole("dialog", { name: "快速跳轉" });

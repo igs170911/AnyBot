@@ -367,6 +367,13 @@ export const stopButton = (page: Page) =>
 export const switcher = (page: Page) =>
   page.getByRole("dialog", { name: "切換對話" });
 
+/** The phone's Bot list, gone to by hand: opened first, AnyBot shows 「現在」 while something waits. */
+export async function phoneHome(page: Page) {
+  await page.goto("/#/now");
+  await expect(page.getByRole("heading", { name: "現在" })).toBeVisible();
+  await page.goto("/#/");
+}
+
 /** Open the title switcher if it is not open yet. */
 export async function openSwitcher(page: Page) {
   if ((await switcher(page).count()) === 0)
