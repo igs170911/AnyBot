@@ -61,6 +61,11 @@ describe("plainDoing", () => {
     });
   });
 
+  it("a path that is just the end of the full one is not offered as more", () => {
+    const c = card("read", "a.md", [act("file", "read", "/w/a.md")]);
+    expect(plainDoing(c, "B").raw).toBeNull();
+  });
+
   it("sending a file is said as sending, not as reading", () => {
     const c = card("send_file", 'send_file {"path":"a.md"}', [
       act("file", "read", "/w/a.md"),

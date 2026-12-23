@@ -105,6 +105,7 @@ export function plainDoing(card: ApprovalCardData, bot: string): Doing {
   return {
     title: t("gate.card.title", { bot, doing }),
     object,
-    raw: whole || object === card.shown ? null : card.shown,
+    // `a.md` under `/w/a.md` tells nothing new
+    raw: whole || object?.endsWith(card.shown) ? null : card.shown,
   };
 }
