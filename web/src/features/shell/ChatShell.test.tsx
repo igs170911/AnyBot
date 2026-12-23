@@ -74,6 +74,8 @@ function shell(
     view: p.view ?? "",
     botId: p.botId,
     threadId: p.threadId,
+    landing: false,
+    onLanded: vi.fn(),
     onLoggedOut: vi.fn(),
     rail: { search: () => <i data-testid="search-slot" /> },
     chat: (b: Bot, th?: number, seq?: number) => (

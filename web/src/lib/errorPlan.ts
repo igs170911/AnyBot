@@ -1,7 +1,7 @@
-import { t } from "../../i18n";
-import type { PlanRow, Provider } from "../../lib/api";
-import { codedText } from "../../lib/codedText";
-import { resetClock } from "../../lib/planReset";
+import { t } from "../i18n";
+import type { PlanRow, Provider } from "./api";
+import { codedText } from "./codedText";
+import { resetClock } from "./planReset";
 
 /** The buttons a failed answer can offer. */
 export type CardAction =

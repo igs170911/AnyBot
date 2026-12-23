@@ -1,6 +1,7 @@
 import { MessageCircleQuestion, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
+import { describeError } from "../../lib/errorPlan";
 import { isEnter, isEscape } from "../../lib/ime";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
@@ -10,7 +11,6 @@ import { Markdown } from "../../ui/markdown/Markdown";
 import { Skeleton } from "../../ui/Skeleton";
 import { TextField } from "../../ui/TextField";
 import type { ErrorEnv } from "./ErrorCard";
-import { describeError } from "./errorPlan";
 import type { Aside, Btw } from "./useBtw";
 import "./btw.css";
 

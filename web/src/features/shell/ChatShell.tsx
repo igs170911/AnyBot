@@ -17,9 +17,11 @@ import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { useLastBot } from "./lastBot";
 import { PhoneHome } from "./PhoneHome";
+import { PhoneTabs } from "./PhoneTabs";
 import { Rail, VIEWS } from "./Rail";
 import { railOrder } from "./railState";
 import { useAnswering } from "./useAnswering";
+import { useLanding } from "./useLanding";
 
 const SETTLE_MS = 250;
 
@@ -33,6 +35,10 @@ export function ChatShell(props: {
   detail?: boolean;
   threadId?: number;
   seq?: number;
+  /** AnyBot was just opened and no page is chosen yet: open 「現在」 when something waits. */
+  landing: boolean;
+  /** A page is chosen (or there was nothing to choose). */
+  onLanded: () => void;
   onLoggedOut: () => void;
   rail: RailSlots;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
@@ -151,13 +157,13 @@ export function ChatShell(props: {
     return () => document.removeEventListener("keydown", onKey);
   }, [bots, groups]);
   const bot = bots?.find((b) => b.id === props.botId);
+  const atHome =
+    props.botId === undefined && (props.view === "" || props.view === "chat");
+  useLanding({ want: props.landing, atHome, landed: props.onLanded });
   useLastBot({
     bots,
     open: bot?.id,
-    want:
-      !phone &&
-      props.botId === undefined &&
-      (props.view === "" || props.view === "chat"),
+    want: !phone && atHome && !props.landing,
   });
   const viewLabel = VIEWS.find(
     (v) =>
@@ -182,7 +188,7 @@ export function ChatShell(props: {
       </div>
     );
   // a phone with no chat open shows the Bot list instead of an empty page
-  if (phone && !bot && (props.view === "" || props.view === "chat") && bots) {
+  if (phone && !bot && atHome && bots) {
     return (
       <div className="app">
         <main className="main">
@@ -196,6 +202,7 @@ export function ChatShell(props: {
       </div>
     );
   }
+  const tab = phone && props.view === "now";
   return (
     <div className="app">
       <Rail
@@ -217,7 +224,7 @@ export function ChatShell(props: {
       />
       <main className="main">
         {/* a page has its own header: on a computer this row would only be an empty band */}
-        {!props.detail && (
+        {!props.detail && !tab && (
           <header className={bot || !page ? "top" : "top page-top"}>
             <RowButton
               className="menu-btn"
@@ -236,6 +243,7 @@ export function ChatShell(props: {
           </header>
         )}
         {center}
+        {tab ? <PhoneTabs on="now" /> : null}
       </main>
     </div>
   );
