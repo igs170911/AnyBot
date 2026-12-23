@@ -55,7 +55,10 @@ test("the question card waits for a choice and the Bot goes on with it", async (
 });
 
 // FR-chat-16
-test("on a phone the answer can be typed", async ({ page, context }) => {
+test("on a phone the answer is typed in the chat's own box, the only one", async ({
+  page,
+  context,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const svc = await loopService(asking);
   await login(context);
@@ -65,13 +68,21 @@ test("on a phone the answer can be typed", async ({ page, context }) => {
   const card = page.getByRole("region", { name: "手機小幫手 問你" });
   await expect(card).toBeVisible();
   await expect(page.locator(".mood")).toContainText("等你回答");
-  await card.getByRole("textbox", { name: "自己回答" }).fill("先備份");
+  await expect(page.getByRole("textbox")).toHaveCount(1);
+  const box = page.getByLabel("訊息");
+  await expect(box).toHaveAttribute("placeholder", "回答 手機小幫手");
+  await box.fill("先備份");
   await page.screenshot({ path: `${SCREENS}/ask-card-phone.png` });
-  await card.getByRole("button", { name: "送出" }).click();
+  await page.getByRole("button", { name: "回答", exact: true }).click();
   await expect(page.locator(".reply .text").last()).toContainText(
     "照你說的：先備份",
   );
   await expect(card).toHaveCount(0);
   expect(svc.seen[1]?.toolOut).toContain("使用者回答：先備份");
+  // what was said stays in the conversation, also after a reload
+  await page.reload();
+  await expect(
+    page.getByRole("list", { name: "你回答過的問題" }),
+  ).toContainText("要部署到哪裡？ 你回答：先備份");
   await svc.stop();
 });

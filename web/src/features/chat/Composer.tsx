@@ -21,6 +21,7 @@ import { SlashList } from "./SlashList";
 import {
   applySlash,
   btwQuestion,
+  isCommand,
   matchSkills,
   type SlashQuery,
   slashQuery,
@@ -53,6 +54,11 @@ export function Composer(props: {
     mode: "queue" | "now",
     files: AttachmentInfo[],
   ) => void;
+  /**
+   * The Bot is waiting for an answer: what is typed here is that answer (there
+   * is no second box in the card). `false` when it did not get there.
+   */
+  onAnswer?: (text: string) => Promise<boolean>;
   onStop: () => void;
   /** `/btw …` asks beside the chat (the server says why a group cannot). `false` when it cannot be asked yet. */
   onAside?: (question: string) => boolean;
@@ -117,6 +123,12 @@ export function Composer(props: {
     });
   };
 
+  // files and commands are messages of their own, also while a question is open
+  const answers =
+    props.onAnswer !== undefined &&
+    att.files.length === 0 &&
+    !isCommand(text, skills);
+
   const submit = (mode: "queue" | "now") => {
     if (!has || att.busy) return;
     const typed = text.trim();
@@ -125,6 +137,11 @@ export function Composer(props: {
     if (aside !== null) {
       // files stay: a side question takes none along
       if (btwQuestion(typed) === "" || !props.onAside?.(aside)) return;
+    } else if (answers) {
+      props.onAnswer?.(whole).then((ok) => {
+        // never lose the words: they go back before whatever was typed since
+        if (!ok) setText((now) => [whole, now].filter(Boolean).join("\n"));
+      });
     } else {
       props.onSend(whole, mode, att.files);
       att.clear();
@@ -202,7 +219,12 @@ export function Composer(props: {
           onPaste={paste}
           rows={1}
           value={text}
-          placeholder={t("chat.composer.placeholder", { name: props.botName })}
+          placeholder={t(
+            props.onAnswer
+              ? "chat.composer.answerTo"
+              : "chat.composer.placeholder",
+            { name: props.botName },
+          )}
           aria-label={t("chat.composer.label")}
           onChange={(e) => {
             setText(e.target.value);
@@ -277,6 +299,7 @@ export function Composer(props: {
         ) : null}
         <SendButtons
           running={props.running}
+          answering={answers}
           has={has && !att.busy}
           onSend={submit}
           onStop={props.onStop}

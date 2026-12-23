@@ -3,6 +3,7 @@ import { type KeyboardEvent, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { ApprovalCardData } from "../../lib/chatTypes";
 import { type CardChoice, type CardRule, gateApi } from "../../lib/gateApi";
+import { otherActions, plainDoing } from "../../lib/gatePlain";
 import {
   gateError,
   machineText,
@@ -15,12 +16,10 @@ import {
 } from "../../lib/gateText";
 import { machineOptions, useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
-import { StatusPill } from "../../ui/StatusPill";
+import { Disclosure } from "../../ui/Disclosure";
 import "./gateCard.css";
 import { Select } from "../../ui/Select";
 import { TextField } from "../../ui/TextField";
-
-const OUTCOME = { block: "error", ask: "wait", allow: "ok" } as const;
 
 /** Enter must not press a button of this card (FR-gate-13): only a click does. */
 function noEnter(e: KeyboardEvent) {
@@ -85,9 +84,9 @@ function Drafts(props: {
 }
 
 /**
- * The permission gate asks whether a call may run (FR-gate-12 to 14): which
- * Bot, which machine, the exact command or path, why it asks, and four
- * buttons. The 「always」 buttons first show the drafted rule to edit.
+ * The permission gate asks whether a call may run (FR-gate-12 to 14): a
+ * sentence that says what the Bot wants to do, the exact command or path,
+ * which machine, why it asks, and four buttons. The 「always」 buttons first show the drafted rule to edit.
  */
 export function ApprovalCard(props: {
   card: ApprovalCardData;
@@ -115,6 +114,8 @@ export function ApprovalCard(props: {
     }
   }
 
+  const doing = plainDoing(card, botName);
+  const others = otherActions(card);
   const keys = card.drafts.map((d) => `${d.category}|${d.action}|${d.target}`);
   const phishing =
     card.warning === "phishing" || card.warning === "unknown_site";
@@ -132,35 +133,39 @@ export function ApprovalCard(props: {
             )}
           </p>
         ) : null}
-        <b>{t("gate.card.title", { bot: botName })}</b>
+        <b>{doing.title}</b>
+        {doing.object ? (
+          <code className="gate-shown">{doing.object}</code>
+        ) : null}
         <dl className="gate-facts">
-          <dt>{t("gate.card.doing")}</dt>
-          <dd>
-            <code className="gate-shown">{card.shown}</code>
-            {card.actions.length > 0 ? (
-              <ul className="gate-actions">
-                {card.actions.map((a) => (
-                  <li key={`${a.category}|${a.action}|${a.target}`}>
-                    <StatusPill
-                      status={OUTCOME[a.outcome as keyof typeof OUTCOME]}
-                    >
-                      {t(`gate.result.${a.outcome as "ask"}`)}
-                    </StatusPill>
-                    <span className="gate-what">
-                      {whatText(a.category, a.action)}
-                    </span>
-                    <code>{a.target}</code>
-                    {a.text ? <code>{`"${a.text}"`}</code> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </dd>
+          {others.length > 0 ? (
+            <>
+              <dt>{t("gate.card.parts")}</dt>
+              <dd>
+                <ul className="gate-actions">
+                  {others.map((a) => (
+                    <li key={`${a.category}|${a.action}|${a.target}`}>
+                      <span className="gate-what">
+                        {whatText(a.category, a.action)}
+                      </span>
+                      <code>{a.target}</code>
+                      {a.text ? <code>{`"${a.text}"`}</code> : null}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </>
+          ) : null}
           <dt>{t("gate.card.where")}</dt>
           <dd>{machineText(card.machine)}</dd>
           <dt>{t("gate.card.why")}</dt>
           <dd>{whyText(card)}</dd>
         </dl>
+        {doing.raw ? (
+          <Disclosure title={t("gate.card.raw")}>
+            <code className="gate-shown">{doing.raw}</code>
+          </Disclosure>
+        ) : null}
         {drafting ? (
           <div className="gate-draft">
             <b>{t("gate.card.draftTitle")}</b>

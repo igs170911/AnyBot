@@ -2,6 +2,7 @@ import { ArrowUp, ChevronDown, Clock, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import { isEscape } from "../../lib/ime";
+import { Button } from "../../ui/Button";
 import { MENU, MenuItem } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
@@ -20,6 +21,8 @@ type Mode = "queue" | "now";
 export function SendButtons(props: {
   running: boolean;
   has: boolean;
+  /** The Bot asked something and the text is the answer: one button that says so. */
+  answering?: boolean;
   onSend: (mode: Mode) => void;
   onStop: () => void;
 }) {
@@ -46,7 +49,8 @@ export function SendButtons(props: {
     };
   }, [open]);
 
-  const interjecting = running && has;
+  const answering = has && props.answering === true;
+  const interjecting = running && has && !answering;
   const press = (e: React.PointerEvent) => {
     long.current = false;
     if (!interjecting || e.pointerType === "mouse") return;
@@ -59,6 +63,11 @@ export function SendButtons(props: {
 
   return (
     <>
+      {answering ? (
+        <Button variant="primary" onClick={() => onSend("now")}>
+          {t("chat.composer.answer")}
+        </Button>
+      ) : null}
       {interjecting ? (
         <span ref={box} className="send-split">
           <RowButton

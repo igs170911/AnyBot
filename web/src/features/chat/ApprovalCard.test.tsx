@@ -170,7 +170,14 @@ describe("ApprovalCard", () => {
     expect(
       screen.getByText("shop", { selector: "code.gate-shown" }),
     ).not.toBeNull();
-    expect(screen.getByText('"pay now"')).not.toBeNull();
+    expect(
+      screen.getByText(
+        t("gate.doing.screen_operate_text", { text: "pay now" }),
+        {
+          exact: false,
+        },
+      ),
+    ).not.toBeNull();
   });
 
   // the next card can take the last one's place with nothing drawn between them

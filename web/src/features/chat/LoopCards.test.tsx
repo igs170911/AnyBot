@@ -87,6 +87,24 @@ describe("the question card", () => {
     });
   });
 
+  it("in the chat there is no second box: the card points at the one below", () => {
+    const draw = (choices: string[]) => (
+      <TurnCard
+        card={ask(choices)}
+        turnId={1}
+        botName="小幫手"
+        boxBelow
+        onDecide={() => {}}
+      />
+    );
+    const { rerender } = render(draw([]));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText(t("chat.loop.askBelowOnly"))).not.toBeNull();
+    rerender(draw(["好", "不要"]));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText(t("chat.loop.askBelow"))).not.toBeNull();
+  });
+
   it("Enter sends the own answer, Shift+Enter only breaks the line", () => {
     const onDecide = vi.fn();
     render(

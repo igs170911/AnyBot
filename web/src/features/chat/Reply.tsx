@@ -6,6 +6,7 @@ import { codedText } from "../../lib/codedText";
 import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { RowButton } from "../../ui/RowButton";
+import { AnsweredLine } from "./AnsweredLine";
 import { AskedLine } from "./AskedLine";
 import { stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
@@ -119,6 +120,7 @@ export function Reply(props: {
           ) : null}
         </div>
       ) : null}
+      <AnsweredLine steps={shown.steps} />
       {parts.live ? (
         <div className="reply-live" data-live>
           <Markdown text={parts.live} streaming />
@@ -155,6 +157,7 @@ export function Reply(props: {
           threadId={props.threadId}
           botName={props.who?.name ?? props.botName ?? ""}
           onDecide={ops.onDecide}
+          boxBelow
         />
       ) : null}
       {shown.status === "interrupted" && props.latest ? (

@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { answerNow, fakeService, login, makeBot, SCREENS } from "./helpers";
+import {
+  answerNow,
+  fakeService,
+  login,
+  makeBot,
+  phoneHome,
+  SCREENS,
+} from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
@@ -122,7 +129,7 @@ test("tap_interjects_and_long_press_waits_for_the_turn", async ({
     await login(context);
     await makeBot(context, "按甲", [svc]);
     const page = await context.newPage();
-    await page.goto("/#/");
+    await phoneHome(page);
     await page.getByRole("link", { name: /按甲/ }).click();
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
     await box(page).fill("慢慢說");

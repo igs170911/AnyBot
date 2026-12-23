@@ -35,7 +35,7 @@ function Destination({
   const Where = p.locality === "cloud" ? Cloud : Cpu;
   return (
     <p className="sub sends-to">
-      <Where size={13} />
+      <Where size={13} className="sends-icon" />
       {sendsTo(p)}
     </p>
   );

@@ -70,10 +70,14 @@ export function ChatView({
       if (back.length > 0)
         draft.set((prev) => [...back, prev].filter(Boolean).join("\n"));
     });
+  const waiting = waitingCard(chat.state.items);
+  const asked = waiting === "ask";
+  const answer = (text: string) => chat.decide({ decision: "answer", text });
   const voice = useVoiceChat({
     threadId: chat.threadId,
     running: chat.state.running || chat.state.queued,
-    onSend: (text, mode) => void chat.send(text, mode, [], true),
+    onSend: (text, mode) =>
+      void (asked ? answer(text) : chat.send(text, mode, [], true)),
     onStop: () => void stopTurn(),
   });
   const btw = useBtw(chat.threadId);
@@ -182,9 +186,9 @@ export function ChatView({
               })
             : ""
         }`
-      : waitingCard(state.items) === "ask"
+      : asked
         ? t("shell.dot.waiting")
-        : waitingCard(state.items)
+        : waiting
           ? t("chat.status.decide")
           : step
             ? activityText(step)
@@ -374,6 +378,7 @@ export function ChatView({
             voiceActive={voice.active}
             onToggleVoice={isGroup ? undefined : voice.toggle}
             onSend={(t, m, f) => chat.send(t, m, f, voice.active)}
+            onAnswer={asked ? answer : undefined}
             onStop={stopTurn}
             onAside={btw.ask}
           />

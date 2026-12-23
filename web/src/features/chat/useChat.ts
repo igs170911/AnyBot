@@ -127,12 +127,15 @@ export function useChat(botId: number, threadId?: number) {
   /** Read the conversation again after it could not be read. */
   const reload = useCallback(() => again.current(), []);
 
+  /** Run it, and show why when it fails. `false` when it did. */
   const guard = useCallback(async (f: () => Promise<unknown>) => {
     setError("");
     try {
       await f();
+      return true;
     } catch (e) {
       setError(message(e));
+      return false;
     }
   }, []);
 
@@ -185,7 +188,7 @@ export function useChat(botId: number, threadId?: number) {
     thread ? guard(() => api.resend(thread.id, fallback)) : null;
   /** Answer the step-limit card or the stuck card. */
   const decide = (d: Decision) =>
-    thread ? guard(() => loopApi.decide(thread.id, d)) : null;
+    thread ? guard(() => loopApi.decide(thread.id, d)) : Promise.resolve(false);
   /** 「繼續」 an interrupted turn. */
   const resume = () => (thread ? guard(() => loopApi.resume(thread.id)) : null);
   const { nextBefore } = state;

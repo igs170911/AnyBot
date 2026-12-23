@@ -72,8 +72,10 @@ export function actionText(a: string): string {
     : a;
 }
 
-/** 「檔案・讀」 */
+/** 「檔案・讀」; a kind that has only one action is just named: 「指令」. */
 export function whatText(category: string, action: string): string {
+  if (actionsOf(category).length === 1 && actionsOf(category)[0] === action)
+    return categoryText(category);
   return `${categoryText(category)}${t("common.dot")}${actionText(action)}`;
 }
 

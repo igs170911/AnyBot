@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +27,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Host(props: { askable?: { id: number; name: string }[] }) {
+type Props = Partial<React.ComponentProps<typeof Composer>>;
+function Host(props: Props) {
   const [text, setText] = useState("");
   return (
     <Composer
@@ -81,5 +83,69 @@ describe("the line under an answer", () => {
   it("shows_nothing_when_nothing_was_asked", () => {
     const { container } = render(<AskedLine steps={[]} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+/** Emptied after a send, like the real draft. */
+function Emptied() {
+  const [text, setText] = useState("");
+  return (
+    <Host
+      running
+      text={text}
+      setText={setText}
+      clearDraft={() => setText("")}
+      onAnswer={async () => false}
+    />
+  );
+}
+
+describe("the Bot waits for an answer", () => {
+  const answer = () =>
+    screen.queryByRole("button", { name: t("chat.composer.answer") });
+
+  it("the_chat_box_is_the_answer_and_its_button_says_so", async () => {
+    const onAnswer = vi.fn(async () => true);
+    const onSend = vi.fn();
+    render(<Host running onAnswer={onAnswer} onSend={onSend} />);
+    expect(box().placeholder).toBe(
+      t("chat.composer.answerTo", { name: "Ada" }),
+    );
+    expect(answer()).toBeNull();
+    fireEvent.change(box(), { target: { value: "Friday" } });
+    // one way to send it: no 「插話」, no arrow with more ways
+    expect(
+      screen.queryByRole("button", { name: t("chat.composer.interject") }),
+    ).toBeNull();
+    fireEvent.click(answer() as HTMLElement);
+    expect(onAnswer).toHaveBeenCalledWith("Friday");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("enter_answers_too", () => {
+    const onAnswer = vi.fn(async () => true);
+    render(<Host running onAnswer={onAnswer} />);
+    fireEvent.change(box(), { target: { value: "Friday" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onAnswer).toHaveBeenCalledWith("Friday");
+  });
+
+  it("an_answer_that_did_not_get_there_comes_back_into_the_box", async () => {
+    render(<Emptied />);
+    fireEvent.change(box(), { target: { value: "Friday" } });
+    fireEvent.click(answer() as HTMLElement);
+    expect(box().value).toBe("");
+    await waitFor(() => expect(box().value).toBe("Friday"));
+  });
+
+  it("a_command_is_still_a_command", () => {
+    const onAnswer = vi.fn(async () => true);
+    const onSend = vi.fn();
+    render(<Host running onAnswer={onAnswer} onSend={onSend} />);
+    fireEvent.change(box(), { target: { value: "/goal ship it" } });
+    expect(answer()).toBeNull();
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(onSend).toHaveBeenCalledWith("/goal ship it", "now", []);
   });
 });

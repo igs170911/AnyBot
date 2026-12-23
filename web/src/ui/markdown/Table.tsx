@@ -23,6 +23,7 @@ const cellText = (c: HTMLTableCellElement) => c.textContent ?? "";
 
 /** A header cell that sorts its column when pressed. */
 export function Th({ children }: { children?: ReactNode }) {
+  const t = useT();
   const { sort, press } = useContext(SortContext);
   const ref = useRef<HTMLTableCellElement>(null);
   const col = () => ref.current?.cellIndex ?? 0;
@@ -34,7 +35,12 @@ export function Th({ children }: { children?: ReactNode }) {
         mine ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined
       }
     >
-      <button type="button" className="md-sort" onClick={() => press(col())}>
+      <button
+        type="button"
+        className="md-sort"
+        title={t("ui.md.tableSort")}
+        onClick={() => press(col())}
+      >
         {children}
         <span className={mine ? "md-arrow on" : "md-arrow"}>
           {mine && sort?.dir === "desc" ? (
@@ -123,7 +129,7 @@ export function Table({ children }: { children?: ReactNode }) {
       <div className="md-table-bar">
         <span className="md-table-title">
           <Table2 size={14} />
-          {t("ui.md.table")}
+          {t("ui.md.tableRows", { rows: rowCount })}
         </span>
         <span className="md-table-tools">
           <CopyButton getText={() => toTsv(grid())} className="md-table-copy" />
@@ -137,9 +143,6 @@ export function Table({ children }: { children?: ReactNode }) {
         <SortContext.Provider value={{ sort, press }}>
           <table ref={ref}>{children}</table>
         </SortContext.Provider>
-      </div>
-      <div className="md-table-foot">
-        {t("ui.md.tableFoot", { rows: rowCount })}
       </div>
     </div>
   );

@@ -338,6 +338,31 @@
   cursor: default;
 }
 
+.answered {
+  display: grid;
+  gap: var(--s1);
+  margin: 0 0 var(--s1);
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.answered li {
+  display: flex;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}
+
+.answered-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.answered b {
+  color: var(--ink);
+}
+
 .asked-line {
   display: flex;
   flex-wrap: wrap;

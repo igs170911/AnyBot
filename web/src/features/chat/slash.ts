@@ -36,6 +36,15 @@ export function withCommands(skills: SlashSkill[]): SlashSkill[] {
   return [btw, ...rest].sort((a, b) => rank(a) - rank(b));
 }
 
+/** The text starts with one of the commands, or with a skill of the Bot: it is no answer to its question. */
+export function isCommand(text: string, skills: SlashSkill[]): boolean {
+  const name = /^\/([^\s/]+)(?:\s|$)/.exec(text.trim())?.[1]?.toLowerCase();
+  if (!name) return false;
+  return (
+    FIRST.includes(name) || skills.some((s) => s.name.toLowerCase() === name)
+  );
+}
+
 /** What `/btw …` asks (empty when nothing follows it); null when the text is something else. */
 export function btwQuestion(text: string): string | null {
   const m = /^\/btw(?:\s+([\s\S]*))?$/i.exec(text.trim());

@@ -39,7 +39,7 @@ test("a call nobody covers asks; Enter does nothing; allow once runs it", async 
   await page.goto(`/#/chat/${bot}`);
   await say(page, "現在幾點");
   await expect(card(page)).toBeVisible();
-  await expect(card(page)).toContainText("守門甲");
+  await expect(card(page)).toContainText("守門甲 想看現在的時間");
   await expect(card(page)).toContainText("全部問我");
   await expect(card(page)).toContainText("主機");
   await expect(page.locator(".mood")).toContainText("等你決定");

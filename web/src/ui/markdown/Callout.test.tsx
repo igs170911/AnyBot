@@ -60,7 +60,7 @@ describe("rich replies", () => {
     expect(order()).toEqual(["丙", "甲", "乙"]);
     fireEvent.click(th);
     expect(order()).toEqual(["甲", "乙", "丙"]);
-    expect(container.querySelector(".md-table-foot")?.textContent).toContain(
+    expect(container.querySelector(".md-table-title")?.textContent).toContain(
       "3 列",
     );
   });

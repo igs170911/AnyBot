@@ -92,8 +92,8 @@ export const ui = {
     viewSource: "看原始碼",
     diagram: "圖",
     source: "原始碼",
-    table: "表格",
-    tableFoot: "{rows} 列 · 點欄位標題排序",
+    tableRows: "{rows} 列",
+    tableSort: "按一下排序",
   },
   zoom: { in: "放大", out: "縮小", fit: "符合畫面", now: "縮放比例" },
   ability: {
