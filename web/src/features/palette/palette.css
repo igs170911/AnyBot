@@ -31,8 +31,11 @@
   color: var(--sub);
 }
 
-.pal-input input {
+.pal-input .ui-field {
   flex: 1;
+}
+
+.pal-input input {
   min-width: 0;
   border: 0;
   outline: 0;
