@@ -116,8 +116,7 @@ export const ui: Messages["ui"] = {
     toggledOff: "{label} off",
     title: "What it can do",
     permission: "Permissions",
-    bundlesHint:
-      "Picking a capability level updates both the tool switch and its matching rules together",
+    loadFailed: "Couldn't read what it can do",
     levelOff: "Off",
     levelRead: "Read",
     levelWorkspace: "Workspace",

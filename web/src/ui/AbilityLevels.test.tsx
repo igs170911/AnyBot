@@ -76,6 +76,32 @@ describe("ability levels", () => {
     expect(picked("瀏覽器 權限")).toEqual(["互動"]);
   });
 
+  it("a tool is set in one place: its level; only 管理 AnyBot is a switch", async () => {
+    open([
+      cap("files", "develop"),
+      cap("browser", "read"),
+      cap("manage", "on"),
+    ]);
+    await screen.findByRole("group", { name: "檔案與指令 權限" });
+    expect(
+      screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label")),
+    ).toEqual(["管理 AnyBot"]);
+  });
+
+  it("levels that cannot be read say so, and 重試 reads them again", async () => {
+    const api = fakeApi({
+      "GET /gate/capabilities": () => reply(500, { error: "x" }),
+    });
+    render(<AbilityCards settings={{}} set={vi.fn()} capBot={3} />);
+    expect(await screen.findByText("讀不到能做什麼")).toBeTruthy();
+    api.on("GET /gate/capabilities", () => ({
+      capabilities: [cap("browser", "read")],
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => expect(picked("瀏覽器 權限")).toEqual(["唯讀"]));
+    expect(screen.queryByText("讀不到能做什麼")).toBeNull();
+  });
+
   it("a rule or switch changed in another tab shows here; another Bot's change does not ask again", async () => {
     const api = open([cap("browser", "read")]);
     await waitFor(() => expect(picked("瀏覽器 權限")).toEqual(["唯讀"]));

@@ -235,8 +235,10 @@ export function ModelCard({
           onCancel={() => setTyping(null)}
         />
       )}
-      <div className="model-sub">
-        <span className="model-cap">{t("ui.model.thinking")}</span>
+      <div className="model-row">
+        <div className="model-lab">
+          <span>{t("ui.model.thinking")}</span>
+        </div>
         <Segmented
           label={t("ui.model.thinking")}
           value={thinking}
@@ -246,7 +248,18 @@ export function ModelCard({
       </div>
       {(ranked.length > 0 || models.main) && (
         <div className="model-sub">
-          <span className="model-cap">{t("ui.model.fallback")}</span>
+          <div className="model-row">
+            <div className="model-lab">
+              <span>{t("ui.model.fallback")}</span>
+              <span className="sub">{t("ui.model.fallbackHelp")}</span>
+            </div>
+            {models.main && models.fallbacks.length < 3 && (
+              <Button onClick={addFallback}>
+                <Plus size={15} />
+                {t("ui.model.addFallback")}
+              </Button>
+            )}
+          </div>
           {ranked.map(({ f, rank }) => (
             <Fragment key={rank}>
               <div className="backup">
@@ -282,13 +295,6 @@ export function ModelCard({
               )}
             </Fragment>
           ))}
-          {models.main && models.fallbacks.length < 3 && (
-            <Button onClick={addFallback}>
-              <Plus size={15} />
-              {t("ui.model.addFallback")}
-            </Button>
-          )}
-          <p className="sub">{t("ui.model.fallbackHelp")}</p>
         </div>
       )}
       {error && <p className="msg bad">{error}</p>}

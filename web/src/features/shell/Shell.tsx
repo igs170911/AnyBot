@@ -91,7 +91,9 @@ export function Shell(props: {
         props.manage(
           route.item,
           route.sub,
-          phone && !route.sub ? <PhoneTabs on="more" /> : null,
+          phone && !(route.sub && OPENED.includes(route.item)) ? (
+            <PhoneTabs on="more" />
+          ) : null,
         )
       ) : (
         <ChatShell
@@ -112,6 +114,9 @@ export function Shell(props: {
     </>
   );
 }
+
+/** Sections of 管理 whose `sub` is one thing opened from the list, not a part of the page. */
+const OPENED = ["bot", "skills"];
 
 /** Focus is in a box the user types into. */
 function typing(target: EventTarget | null): boolean {

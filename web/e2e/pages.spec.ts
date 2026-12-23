@@ -25,11 +25,15 @@ const ROUTES: { name: string; hash: string }[] = [
   { name: "usage", hash: "/usage" },
   { name: "manage-bots", hash: "/manage/bot" },
   { name: "manage-bot", hash: "/manage/bot/default" },
+  { name: "manage-bot-rules", hash: "/manage/bot/default/rules" },
+  { name: "manage-bot-more", hash: "/manage/bot/default/more" },
   { name: "manage-models", hash: "/manage/models" },
   { name: "manage-skills", hash: "/manage/skills" },
   { name: "manage-skills-add", hash: "/manage/skills/add" },
   { name: "manage-machines", hash: "/manage/machines" },
   { name: "manage-security", hash: "/manage/security" },
+  { name: "manage-security-rules", hash: "/manage/security/rules" },
+  { name: "manage-security-browser", hash: "/manage/security/browser" },
   { name: "manage-system", hash: "/manage/system" },
   { name: "faces", hash: "/faces" },
   { name: "design", hash: "/design" },
@@ -257,6 +261,7 @@ test("manage_pages_expanded_states", async ({ page, context }) => {
       await shot("bot-menu");
       await page.keyboard.press("Escape");
       // the rules: add dialog with its Select opened
+      await page.goto(`/#/manage/bot/${bot}/rules`);
       await page.getByRole("button", { name: "新增規則" }).click();
       const dlg = page.getByRole("dialog", { name: "新增規則" });
       await dlg.getByRole("button", { name: "類別" }).click();

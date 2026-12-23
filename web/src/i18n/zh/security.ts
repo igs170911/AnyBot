@@ -1,5 +1,7 @@
 /** Manage › Security: secrets and the recovery key. */
 export const security = {
+  pages: { secrets: "秘密", rules: "規則", browser: "瀏覽器" },
+  pagesLabel: "安全分頁",
   tabs: {
     all: "全部",
     service_key: "服務金鑰",

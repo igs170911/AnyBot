@@ -108,7 +108,7 @@ export const ui = {
     toggledOff: "{label}關閉",
     title: "能做什麼",
     permission: "權限",
-    bundlesHint: "調整能力等級會一次同步工具開關與對應權限規則",
+    loadFailed: "讀不到能做什麼",
     levelOff: "關閉",
     levelRead: "唯讀",
     levelWorkspace: "工作區",

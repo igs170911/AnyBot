@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
-import { go } from "../../../lib/router";
+import { go, useRoute } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
@@ -9,6 +9,7 @@ import { ErrorNote } from "../../../ui/ErrorNote";
 import { ModelCard } from "../../../ui/ModelCard";
 import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
+import { Segmented } from "../../../ui/Segmented";
 import { Skeleton } from "../../../ui/Skeleton";
 import { TextArea } from "../../../ui/TextArea";
 import { reasonOf, saving } from "../../../ui/toastStore";
@@ -37,7 +38,7 @@ function Instructions({
         className="serif"
         aria-label={t("bots.instructions")}
         value={text}
-        rows={4}
+        rows={3}
         onChange={(e) => type(e.target.value)}
         onBlur={() => {
           if (text === value) return;
@@ -49,34 +50,58 @@ function Instructions({
   );
 }
 
-function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
+/** The settings of a Bot by how often they are needed. */
+type Tab = "main" | "rules" | "more";
+const TABS: Tab[] = ["main", "rules", "more"];
+
+/** The open tab is in the address (`#/manage/bot/3/rules`), so a link and 「上一頁」 keep it. */
+function useTab(who: string): [Tab, (tab: Tab) => void] {
+  const route = useRoute();
+  const at = route.page === "manage" ? route.tab : undefined;
+  return [
+    TABS.find((x) => x === at) ?? "main",
+    (tab) => go(`#/manage/bot/${who}${tab === "main" ? "" : `/${tab}`}`),
+  ];
+}
+
+function Cards({
+  who,
+  isDefault,
+  tab,
+}: {
+  who: string;
+  isDefault: boolean;
+  tab: Tab;
+}) {
   const { settings, error, set, reset, reload } = useBotSettings(who);
   const gateBot = isDefault ? 0 : Number(who);
   return (
     <>
-      {settings && (
+      {settings && tab === "main" ? (
         <AbilityCards
           settings={settings}
           set={set}
           botId={isDefault ? undefined : Number(who)}
           capBot={gateBot}
         />
-      )}
-      {settings && <MachinesCard settings={settings} set={set} />}
-      {settings && (
+      ) : null}
+      {settings && tab === "rules" ? (
         <RulesPanel
           bot={gateBot}
           mode={String(settings["bot.permission_mode"]?.value ?? "rules")}
         />
-      )}
-      {settings && (
-        <AdvancedCard
-          settings={settings}
-          isDefault={isDefault}
-          set={set}
-          reset={reset}
-        />
-      )}
+      ) : null}
+      {settings && tab === "more" ? (
+        <>
+          <AdvancedCard
+            settings={settings}
+            isDefault={isDefault}
+            set={set}
+            reset={reset}
+          />
+          <MachinesCard settings={settings} set={set} />
+        </>
+      ) : null}
       {error ? <ErrorNote text={error} retry={reload} /> : null}
     </>
   );
@@ -102,6 +127,7 @@ function GroupBody({ chat }: { chat: BotDetail }) {
 /** One Bot, or the shared default when `who` is `default`. */
 export function BotPage({ who }: { who: string }) {
   useT();
+  const [tab, setTab] = useTab(who);
   const isDefault = who === "default";
   const [bot, setBot] = useState<BotDetail | null>(null);
   const [error, setError] = useState("");
@@ -137,6 +163,8 @@ export function BotPage({ who }: { who: string }) {
     );
   }
 
+  // a group chat has members instead of settings of its own
+  const single = bot && bot.kind !== "group" ? bot : null;
   return (
     <Page kind="settings" back={{ label: "Bot", href: "#/manage/bot" }}>
       <div className="bot-page">
@@ -161,30 +189,42 @@ export function BotPage({ who }: { who: string }) {
         {!isDefault && !bot && !error ? <Skeleton rows={4} /> : null}
         {error ? <ErrorNote text={error} retry={loadBot} /> : null}
         {bot?.kind === "group" && <GroupBody chat={bot} />}
-        {bot && bot.kind !== "group" && (
+        {isDefault || single ? (
+          <Segmented<Tab>
+            label={t("bots.tabsLabel")}
+            value={tab}
+            options={TABS.map((x) => ({
+              value: x,
+              label: t(`bots.tabs.${x}`),
+            }))}
+            onChange={setTab}
+          />
+        ) : null}
+        {single && tab === "main" ? (
           <Instructions
-            value={bot.instructions}
+            value={single.instructions}
             save={(instructions) => save({ instructions })}
           />
-        )}
-        {bot && bot.kind !== "group" && (
-          <ModelCard id={bot.id} initial={bot.models} />
-        )}
-        {(isDefault || (bot && bot.kind !== "group")) && (
-          <Cards key={rev} who={who} isDefault={isDefault} />
-        )}
-        {bot && bot.kind !== "group" && (
+        ) : null}
+        {single && tab === "main" ? (
+          <ModelCard id={single.id} initial={single.models} />
+        ) : null}
+        {isDefault || single ? (
+          <Cards key={rev} who={who} isDefault={isDefault} tab={tab} />
+        ) : null}
+        {single && tab === "more" ? (
           <ChangeHistory
-            load={() => api.botHistory(bot.id)}
+            shown
+            load={() => api.botHistory(single.id)}
             reverted={() => {
               setRev((n) => n + 1);
               api
-                .bot(bot.id)
+                .bot(single.id)
                 .then(setBot)
                 .catch(() => {});
             }}
           />
-        )}
+        ) : null}
         {face && bot && (
           <FaceDialog
             face={bot.face}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, settingsTab } from "./helpers";
 import { newBotByHand } from "./newBot";
 
 // FR-bot-5
@@ -72,36 +72,31 @@ test("bot_setting_override_and_reset", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
   await newBotByHand(page, "空白", "設定測試");
-  const advanced = page.getByRole("button", { name: /進階/ });
-  await advanced.click();
+  await settingsTab(page, "進階");
   const steps = page.getByLabel("步數上限", { exact: true });
   await expect(steps).toHaveValue("8000");
   await steps.fill("5");
   await steps.blur();
-  await expect(advanced).toContainText("有 1 項跟預設不同");
+  await expect(page.getByText("有 1 項跟預設不同")).toBeVisible();
+  // the tab is in the address: a reload stays on it
   await page.reload();
-  await page.getByRole("button", { name: /進階/ }).click();
   await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "還原 步數上限" }).click();
   await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue(
     "8000",
   );
-  await expect(page.getByRole("button", { name: /進階/ })).not.toContainText(
-    "跟預設不同",
-  );
+  await expect(page.getByText(/跟預設不同/)).toHaveCount(0);
 
   try {
     // the shared default is inherited until the Bot sets its own value
     await page.goto("/#/manage/bot/default");
-    await page.getByRole("button", { name: /進階/ }).click();
+    await settingsTab(page, "進階");
     await page.getByLabel("步數上限", { exact: true }).fill("2");
     await page.getByLabel("步數上限", { exact: true }).blur();
-    await expect(page.getByRole("button", { name: /進階/ })).toContainText(
-      "有 1 項改過",
-    );
+    await expect(page.getByText("有 1 項改過")).toBeVisible();
     await page.goto("/#/manage/bot");
     await page.getByRole("link", { name: "設定測試" }).click();
-    await page.getByRole("button", { name: /進階/ }).click();
+    await settingsTab(page, "進階");
     await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("2");
   } finally {
     // the default is shared by every later spec: put it back

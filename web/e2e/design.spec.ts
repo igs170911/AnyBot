@@ -1,7 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
-
-const advanced = (page: Page) => page.getByRole("button", { name: /進階/ });
+import { expect, test } from "@playwright/test";
+import { login, SCREENS, settingsTab } from "./helpers";
 
 // FR-set-11
 test("design_sheet_and_font_slices", async ({ page, context }) => {
@@ -51,7 +49,7 @@ test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   await login(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/manage/bot/default");
-  await advanced(page).click();
+  await settingsTab(page, "進階");
   const steps = page.getByLabel("步數上限", { exact: true });
   await steps.fill("4");
   await steps.blur();
@@ -79,6 +77,5 @@ test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   await toast.getByRole("button", { name: "重試" }).click();
   await expect(toast).toContainText("已儲存");
   await page.reload();
-  await advanced(page).click();
   await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("6");
 });

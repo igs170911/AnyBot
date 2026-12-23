@@ -135,7 +135,7 @@ test("the rules page filters by moment, shows candidates, hits and versions, and
     },
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/#/manage/bot/${bot}`);
+  await page.goto(`/#/manage/bot/${bot}/rules`);
   const list = page.getByRole("region", { name: "規則清單" });
   await expect(list.getByText("回答一律轉成繁體")).toBeVisible();
   await expect(list.getByText("第 2 版")).toBeVisible();

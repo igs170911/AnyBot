@@ -41,6 +41,11 @@ function setup(extra: Record<string, unknown> = {}) {
     ...extra,
   });
 }
+/** The Bot's page opened at one tab. */
+function openTab(sub: string, tab: "rules" | "more") {
+  window.location.hash = `#/manage/bot/${sub}/${tab}`;
+  return render(<BotsPage newBot={noNew} sub={sub} />);
+}
 const openMenu = async () =>
   fireEvent.click(await screen.findByLabelText(t("common.more")));
 
@@ -177,7 +182,7 @@ describe("BotPage body", () => {
   });
 
   // FR-bot-17
-  it("tool_toggles_and_permission_mode_put_bot_settings", async () => {
+  it("the_switch_for_anybot_itself_and_the_permission_mode_put_bot_settings", async () => {
     const api = setup({
       "PUT /settings/:key": (b: unknown) => ({
         value: (b as { value: unknown }).value,
@@ -186,22 +191,28 @@ describe("BotPage body", () => {
     });
     render(<BotsPage newBot={noNew} sub="1" />);
     fireEvent.click(
-      await screen.findByRole("switch", { name: t("ui.ability.files") }),
+      await screen.findByRole("switch", { name: t("ui.ability.manage") }),
     );
     await waitFor(() =>
       expect(api.called("PUT /settings/:key")).toHaveLength(1),
     );
     const call = api.called("PUT /settings/:key")[0];
-    expect(call.path).toBe("/settings/bot.tools.files");
+    expect(call.path).toBe("/settings/bot.tools.manage");
     expect(call.url.searchParams.get("bot")).toBe("1");
-    expect(call.body).toEqual({ value: false });
+    expect(call.body).toEqual({ value: true });
     fireEvent.click(screen.getByLabelText(t("ui.ability.allowAll")));
     await waitFor(() =>
       expect(api.called("PUT /settings/:key")[1]?.body).toEqual({
         value: "allow_all",
       }),
     );
+    // the rules are a tab of their own, and say what that choice makes of them
+    fireEvent.click(screen.getByLabelText(t("bots.tabs.rules")));
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/manage/bot/1/rules"),
+    );
     expect(await screen.findByText(t("gate.rules.modeAllowAll"))).toBeTruthy();
+    expect(screen.queryByLabelText(t("bots.instructions"))).toBeNull();
   });
 
   // FR-bot-13
@@ -213,12 +224,10 @@ describe("BotPage body", () => {
       }),
       "DELETE /settings/:key": { value: 3, source: "default" },
     });
-    render(<BotsPage newBot={noNew} sub="1" />);
-    const head = await screen.findByRole("button", {
-      name: new RegExp(t("bots.advanced")),
-    });
-    expect(head.textContent).toContain(t("bots.changedBot", { n: 1 }));
-    fireEvent.click(head);
+    openTab("1", "more");
+    expect(
+      await screen.findByText(new RegExp(t("bots.changedBot", { n: 1 }))),
+    ).toBeTruthy();
     const steps = screen.getByLabelText(
       t("ui.advanced.maxSteps"),
     ) as HTMLInputElement;
@@ -247,8 +256,6 @@ describe("BotPage body", () => {
         "/settings/bot.max_steps",
       ),
     );
-    fireEvent.click(head);
-    expect(screen.queryByLabelText(t("ui.advanced.maxSteps"))).toBeNull();
   });
 
   // FR-mem-28
@@ -259,13 +266,8 @@ describe("BotPage body", () => {
         source: "bot",
       }),
     });
-    render(<BotsPage newBot={noNew} sub="1" />);
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: new RegExp(t("bots.advanced")),
-      }),
-    );
-    const sw = screen.getByRole("switch", {
+    openTab("1", "more");
+    const sw = await screen.findByRole("switch", {
       name: t("ui.advanced.memoryCurate"),
     });
     expect(sw.getAttribute("aria-checked")).toBe("true");
@@ -295,8 +297,8 @@ describe("BotPage body", () => {
       },
       "POST /history/:seq/revert": { ok: true },
     });
-    render(<BotsPage newBot={noNew} sub="1" />);
-    fireEvent.click(await screen.findByText(t("ui.history.title")));
+    openTab("1", "more");
+    await screen.findByTitle(t("ui.history.restore"));
     const before = api.called("GET /bots/:id").length;
     const settingsBefore = api.called("GET /settings").length;
     fireEvent.click(await screen.findByTitle(t("ui.history.restore")));
@@ -317,7 +319,7 @@ describe("BotPage body", () => {
     expect(api.called("GET /settings")[0].url.searchParams.get("bot")).toBe(
       "default",
     );
-    // the rules list loads on its own, after the title can already be seen
+    fireEvent.click(screen.getByLabelText(t("bots.tabs.rules")));
     await waitFor(() =>
       expect(api.called("GET /gate/rules")).not.toHaveLength(0),
     );

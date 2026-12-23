@@ -403,7 +403,7 @@ for (const [tag, size] of [
       await gate.getByRole("button", { name: "返回" }).click();
       await gate.getByRole("button", { name: "這次拒絕" }).click();
       await expect(gate).toHaveCount(0);
-      await page.goto(`/#/manage/bot/${bot}`);
+      await page.goto(`/#/manage/bot/${bot}/rules`);
       await page.getByRole("button", { name: "新增規則" }).click();
       const dlg = page.getByRole("dialog", { name: "新增規則" });
       await expand(page, `${tag}-gate-rule-dialog`, dlg);

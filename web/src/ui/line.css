@@ -8,6 +8,14 @@
   border-top: 1px solid var(--line);
 }
 
+/* a choice too wide for what is left of the row goes under its label instead of over the edge */
+@media (max-width: 720px) {
+  .line:has(> .seg) {
+    flex-wrap: wrap;
+    padding: var(--s1) 0;
+  }
+}
+
 .line > :first-child {
   flex: none;
   min-width: 96px;

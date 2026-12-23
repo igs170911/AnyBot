@@ -5,6 +5,7 @@ import {
   type Draft,
   draftProblem,
   filterSecrets,
+  isSystemKey,
   lastUsedText,
   toggleBot,
 } from "./secrets";
@@ -39,6 +40,18 @@ describe("filterSecrets", () => {
     expect(filterSecrets(all, "all", " git ")).toEqual([base]);
     expect(filterSecrets(all, "all", "github_token")).toEqual([base]);
     expect(filterSecrets(all, "command_key", "openai")).toEqual([]);
+  });
+});
+
+describe("isSystemKey", () => {
+  it("is a key AnyBot made for itself, not one a service uses", () => {
+    const by = (code: string) => `@i18n:{"code":"${code}","params":{}}`;
+    expect(isSystemKey({ ...svc, used_by: [by("used_by_https")] })).toBe(true);
+    expect(isSystemKey({ ...svc, used_by: [by("used_by_push")] })).toBe(true);
+    expect(isSystemKey({ ...svc, used_by: [by("used_by_service")] })).toBe(
+      false,
+    );
+    expect(isSystemKey(svc)).toBe(false);
   });
 });
 

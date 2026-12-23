@@ -70,6 +70,11 @@
   flex-wrap: wrap;
 }
 
+/* the tabs are as wide as their words, not as the page */
+.bot-page > .seg {
+  align-self: flex-start;
+}
+
 .card h3 + .line {
   border-top: 0;
 }

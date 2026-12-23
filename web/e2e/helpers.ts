@@ -367,6 +367,14 @@ export const stopButton = (page: Page) =>
 export const switcher = (page: Page) =>
   page.getByRole("dialog", { name: "切換對話" });
 
+/** Open a tab of a settings page (管理 › Bot, 管理 › 安全). */
+export async function settingsTab(page: Page, name: string) {
+  await page
+    .getByRole("group", { name: /^(設定|安全)分頁$/ })
+    .getByText(name, { exact: true })
+    .click();
+}
+
 /** The phone's Bot list, gone to by hand: opened first, AnyBot shows 「現在」 while something waits. */
 export async function phoneHome(page: Page) {
   await page.goto("/#/now");

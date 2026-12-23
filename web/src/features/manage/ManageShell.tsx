@@ -66,7 +66,7 @@ export function ManageShell({
         ) : current?.id === "system" ? (
           <SystemPage sub={sub} />
         ) : current?.id === "security" ? (
-          <SecurityPage />
+          <SecurityPage sub={sub} />
         ) : current?.id === "models" ? (
           <ModelsPage sub={sub} />
         ) : current?.id === "skills" ? (

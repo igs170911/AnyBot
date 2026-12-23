@@ -159,7 +159,7 @@ test("the rules page: list, add, switch off, delete, and 試試看", async ({
   const svc = await loopService(ask("好了。"));
   await login(context);
   const bot = await loopBot(context, "守門戊", svc);
-  await page.goto(`/#/manage/bot/${bot}`);
+  await page.goto(`/#/manage/bot/${bot}/rules`);
   const panel = page.getByRole("region", { name: "規則清單" });
   await expect(panel).toBeVisible();
   await expect(panel.locator(".gate-rule").first()).toBeVisible();

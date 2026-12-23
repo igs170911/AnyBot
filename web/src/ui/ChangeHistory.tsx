@@ -13,14 +13,17 @@ import "./history.css";
  * page to read its own values again.
  */
 export function ChangeHistory({
+  shown = false,
   load,
   reverted,
 }: {
+  /** Open from the start: the page was opened for this. */
+  shown?: boolean;
   load: () => Promise<Change[]>;
   reverted: () => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(shown);
   const [list, setList] = useState<Change[] | null>(null);
   const [failed, setFailed] = useState(false);
   const read = useCallback(() => {
