@@ -126,7 +126,10 @@ test("on_a_phone_every_page_is_reached_by_tapping", async ({ browser }) => {
     ] as const) {
       await tabs.getByRole("link", { name: "更多" }).tap();
       await expect(page.locator(".pg-head h1")).toHaveText("更多");
-      await page.getByRole("link", { name, exact: true }).tap();
+      await page
+        .getByRole("main")
+        .getByRole("link", { name, exact: true })
+        .tap();
       await expect(page.locator(".pg-head h1")).toHaveText(title);
       // still one tap from everything else
       await expect(tabs).toBeInViewport({ ratio: 1 });
