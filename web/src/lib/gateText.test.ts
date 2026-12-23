@@ -28,7 +28,7 @@ describe("gate text", () => {
     expect(whatText("file", "*")).toBe("檔案・全部");
     expect(
       ruleName({ category: "command", action: "run", target: "git commit" }),
-    ).toBe("指令・執行 git commit");
+    ).toBe("指令 git commit");
     expect(machineText("*")).toBe("全部機器");
     expect(machineText("m2")).toBe("m2");
     expect(noteText("@private")).toBe("私密檔案");

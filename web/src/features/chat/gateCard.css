@@ -48,6 +48,9 @@
 
 .gate-shown {
   display: block;
+  margin-top: var(--s1);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-caption);
   padding: var(--s1) var(--s2);
   border-radius: var(--r1);
   background: var(--card);
