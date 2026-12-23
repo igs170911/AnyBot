@@ -90,6 +90,19 @@
   color: var(--sub);
 }
 
+.ui-select-btn.soft {
+  padding: 0 var(--s2) 0 var(--s1);
+  border-color: transparent;
+  background: var(--raise);
+  font-weight: 600;
+}
+
+.ui-search-key {
+  flex: none;
+  font-family: inherit;
+  font-size: var(--fs-caption);
+}
+
 .ui-select-list {
   min-width: 160px;
   max-width: 320px;

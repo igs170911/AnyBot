@@ -1,6 +1,7 @@
 import { type Key, useT } from "../i18n";
 import { Button } from "./Button";
 import { DesignExtra } from "./DesignExtra";
+import { DesignLists } from "./DesignLists";
 import { DesignMore } from "./DesignMore";
 import { DesignParts } from "./DesignParts";
 import { DesignRich } from "./DesignRich";
@@ -100,6 +101,7 @@ export function DesignSheet() {
           </div>
         </section>
         <DesignParts />
+        <DesignLists />
         <DesignExtra />
         <DesignMore />
         <DesignRich />

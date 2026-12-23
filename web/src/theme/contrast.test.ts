@@ -32,10 +32,10 @@ const PAIRS: [string, string[]][] = [
   ["ink", ["paper", "card", "raise"]],
   ["sub", ["paper", "card", "raise"]],
   ["st-ok", ["st-ok-bg", "card"]],
-  ["st-wait", ["st-wait-bg", "amberbg", "card", "paper"]],
-  ["st-error", ["st-error-bg", "card", "paper"]],
+  ["st-wait", ["st-wait-bg", "amberbg", "card", "paper", "raise"]],
+  ["st-error", ["st-error-bg", "card", "paper", "raise"]],
   ["st-untested", ["st-untested-bg", "card"]],
-  ["st-running", ["st-running-bg", "card"]],
+  ["st-running", ["st-running-bg", "card", "paper", "raise"]],
   ...["comment", "keyword", "string", "number", "title", "type"].map(
     (n): [string, string[]] => [`syn-${n}`, ["raise"]],
   ),

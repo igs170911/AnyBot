@@ -18,6 +18,7 @@ import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
 import { composing, isEnter, isEscape } from "../../lib/ime";
+import { MOD } from "../../lib/modKey";
 import { onOpenPalette } from "../../lib/paletteStore";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
@@ -33,11 +34,6 @@ import { usePaletteData } from "./usePaletteData";
 import "./palette.css";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
-
-const MAC =
-  typeof navigator !== "undefined" &&
-  /Mac|iPhone|iPad/.test(navigator.platform);
-const MOD = MAC ? "⌘" : "Ctrl";
 
 const ICONS: Record<Icon, ReactNode> = {
   plus: <Plus size={16} />,

@@ -1,5 +1,5 @@
-import { Check, ChevronsUpDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { composing, isEnter, isEscape } from "../lib/ime";
 import { MENU } from "./Menu";
@@ -10,6 +10,8 @@ import "./form.css";
 export type SelectOption<T extends string> = {
   value: T;
   label: string;
+  /** A picture before the words (a Bot's face). */
+  lead?: ReactNode;
   /** Listed but not pickable; `note` says why. */
   disabled?: boolean;
   note?: string;
@@ -29,6 +31,7 @@ export function Select<T extends string>({
   onChange,
   placeholder,
   search = false,
+  soft = false,
 }: {
   label: string;
   value: T;
@@ -38,7 +41,10 @@ export function Select<T extends string>({
   placeholder?: string;
   /** A search box at the top of the list that narrows it. */
   search?: boolean;
+  /** Grey and without a frame, for one that sits inside another box. */
+  soft?: boolean;
 }) {
+  const Arrow = soft ? ChevronDown : ChevronsUpDown;
   const t = useT();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -114,14 +120,15 @@ export function Select<T extends string>({
       <button
         type="button"
         ref={btn}
-        className="ui-select-btn"
+        className={`ui-select-btn${soft ? " soft" : ""}`}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openList())}
       >
+        {current?.lead}
         <span>{current?.label ?? placeholder ?? ""}</span>
-        <ChevronsUpDown size={16} aria-hidden="true" />
+        <Arrow size={16} aria-hidden="true" />
       </button>
       {open ? (
         <div
@@ -159,6 +166,7 @@ export function Select<T extends string>({
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o)}
             >
+              {o.lead}
               <span className="ui-select-text">
                 <span className="ui-menu-label">{o.label}</span>
                 {o.note ? (

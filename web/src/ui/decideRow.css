@@ -1,0 +1,84 @@
+.ui-decide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+}
+
+.ui-decide > .ui-list-row {
+  grid-row: 1;
+  padding: 0;
+}
+
+.ui-decide-do {
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  gap: var(--s1);
+}
+
+/* under the words, not under the face */
+.ui-decide-body {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+  /* the 32px of the face and the gap after it */
+  padding-left: calc(var(--s3) * 2 + var(--s2));
+}
+
+.ui-decide-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.ui-decide-choices > .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.ui-decide .btn {
+  font-weight: 600;
+}
+
+/* leads away from here: words only, so it does not look like one more answer */
+.ui-decide-open {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--s1) var(--s3);
+  color: var(--sub);
+  text-decoration: none;
+}
+
+.ui-decide-open:hover {
+  color: var(--ink);
+}
+
+/* a phone: the buttons at the bottom, as wide as the card; the words themselves lead to the chat */
+@media (max-width: 720px) {
+  .ui-decide-body {
+    padding-left: 0;
+  }
+
+  .ui-decide > .ui-list-row {
+    grid-column: 1 / -1;
+  }
+
+  .ui-decide-do {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .ui-decide-do > .btn {
+    flex: 1;
+  }
+
+  .ui-decide-open {
+    display: none;
+  }
+}
