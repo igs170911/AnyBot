@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { DRAFT_SAVE_MS, useDraft } from "./useDraft";
@@ -20,6 +21,24 @@ describe("useDraft", () => {
     fakeApi(routes("half written"));
     const { result } = renderHook(() => useDraft(7));
     await waitFor(() => expect(result.current.text).toBe("half written"));
+  });
+
+  it("what_is_typed_the_moment_the_box_appears_is_kept", async () => {
+    fakeApi(routes());
+    const { result, rerender } = renderHook(
+      ({ id }: { id: number | null }) => {
+        const draft = useDraft(id);
+        const { set } = draft;
+        // the box is on the page now, the effects that run later have not
+        useLayoutEffect(() => set("again"), [set]);
+        return draft;
+      },
+      { initialProps: { id: null as number | null } },
+    );
+    expect(result.current.text).toBe("again");
+    // and it goes with the conversation once that is read
+    rerender({ id: 7 });
+    expect(result.current.text).toBe("again");
   });
 
   it("typing_saves_after_a_pause_with_one_request", async () => {
