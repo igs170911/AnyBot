@@ -9,6 +9,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::access::Switch;
 use crate::catalog::Lang;
+use crate::host;
+use crate::links;
 use crate::notify;
 use crate::setup::{self, Reply};
 use crate::tray;
@@ -97,6 +99,7 @@ fn open_window<R: Runtime>(
     app: &AppHandle<R>,
     visible: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = config_dir(app);
     WebviewWindowBuilder::new(
         app,
         MAIN,
@@ -104,6 +107,7 @@ fn open_window<R: Runtime>(
     )
     .title("AnyBot")
     .initialization_script(notify::BRIDGE)
+    .on_new_window(move |url, _| links::answer(&url, host::load(&dir).as_ref()))
     .inner_size(1280.0, 840.0)
     .min_inner_size(420.0, 560.0)
     .visible(visible)

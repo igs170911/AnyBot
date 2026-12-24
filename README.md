@@ -1,45 +1,100 @@
 <div align="center">
 
+<img src="web/public/icon-192.png" alt="" width="88">
+
 # AnyBot
 
-**在自己的電腦上，養一個會動手幫你做事的 AI 助理。**
+### 會自己動手的 AI 助理，住在你自己的電腦裡。
 
-🇹🇼 台灣製造 · Made in Taiwan
+操作瀏覽器和桌面、整理檔案、跑指令、照時間上工。<br>
+遇到刪除、付款、送出，停下來問你。
 
-[第一次使用](#start) · [看懂它怎麼運作](#how) · [給 Agent](#agent) · [English](README.en.md)
+[**開始安裝**](#start) · [能做什麼](#features) · [安全](#safety) · [開發](#dev) · [English](README.en.md)
 
-<img src="docs/readme/hero.webp" alt="AnyBot 的聊天畫面：Bot 回答裡有可以直接操作的互動卡片" width="900">
+🇹🇼 台灣製造 · macOS · Linux · Windows
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
+  <img src="docs/readme/hero.webp" alt="AnyBot 的聊天畫面：回答裡有數字卡、長條圖，還有可以直接按的下一步" width="900">
+</picture>
 
 </div>
 
-## AnyBot 是什麼？
+## 交代一句，它去做完
 
-```mermaid
-flowchart LR
-  you(["🙋 你"]) -->|打字、按按鈕| web["網頁或桌面程式"]
-  web <--> host["🏠 你的主機<br/>Bot、對話、記憶、工作流<br/>全部存在這台"]
-  host <-->|問問題| model["🧠 模型服務<br/>OpenAI、Claude、Ollama…"]
-  host <-->|動手| tools["🧰 工具<br/>讀檔、瀏覽器、指令、螢幕"]
-  host <-.->|配對後| hand["💻 別台電腦（手腳）"]
-```
+一般的聊天 AI 告訴你怎麼做，AnyBot 直接打開程式去做。你可以這樣說：
 
-- **你**用網頁或桌面程式跟 Bot 說話。
-- **主機**是你自己的電腦，對話、記憶、設定都存在這台。
-- **模型服務**負責「想」，AnyBot 負責「做」：讀檔、查網頁、跑指令、操作螢幕。每個動作做不做，由你定的規則決定。
+> 「把下載資料夾照類型分好，重複的列出來給我看。」
+>
+> 「打開這個網站，把三款產品的規格整理成 Excel。」
+>
+> 「每週五下午五點整理這週業績，寫成週報，先給我看草稿。」
 
-> 用雲端模型時，送給模型的內容（包含它要看的檔案內容）會離開這台電腦。第一次試用建議用公開資料。
+| | 一般的聊天 AI | AnyBot |
+|---|---|---|
+| **做事** | 給你步驟，你自己操作 | 自己操作瀏覽器、桌面程式、檔案和終端機 |
+| **時間** | 你問，它才答 | 照排程上工，做完或卡住時通知你 |
+| **資料** | 對話放在服務商的帳號裡 | 對話、記憶、設定存在你的主機 |
+| **模型** | 用那一家的 | 雲端、本機 Ollama 或你訂閱的 Claude Code、Codex，自己選 |
+| **權限** | 看各家產品 | 每個 Bot 一套規則，哪些能做、哪些要問、哪些禁止 |
 
-## 可以做什麼？
+<a id="features"></a>
+## 能做什麼
+
+### 操作瀏覽器和整台電腦
+
+Bot 有自己的 Chromium，會開網頁、點擊、填表、上傳和下載。你可以在旁邊看著它做，隨時接手，再交還給它。
+
+桌面程式也能操作：看畫面、點按鈕、打字、拖曳、開程式。**你一動滑鼠或鍵盤，它就讓開**，等你停手才繼續。Linux 上裝了 Xvfb，還能給 Bot 一個自己的桌面，幾個 Bot 同時做事也不用搶你的螢幕。
+
+<img src="docs/readme/browser.webp" alt="左邊是對話，右邊是 Bot 瀏覽器的即時畫面" width="900">
+
+### 一頁看完，哪件事在等你
+
+「現在」把等你決定、正在做、剛做完的事放在同一頁。要選哪一位客戶、能不能刪檔，在這裡直接按。手機瀏覽器打開也一樣。
+
+<table>
+<tr>
+<td width="74%"><img src="docs/readme/now.webp" alt="「現在」頁：兩件事等你決定，一件正在做"></td>
+<td width="26%"><img src="docs/readme/phone.webp" alt="手機上的「現在」頁"></td>
+</tr>
+</table>
+
+### 排好時間，自己上工
+
+把步驟排成一張圖：讀資料、判斷、交給另一個 Bot、等你確認、通知。可以手動跑、照時間跑，也可以讓別的系統用 Webhook 叫它跑。主機中途重開，會從斷掉的地方接著做。
+
+<img src="docs/readme/automation.webp" alt="每週五業績週報的工作流畫布" width="900">
+
+### 記得你說過的事
+
+聊完以後，它會把值得留的寫成筆記，下次用得到時自己帶上。每一則都看得到、改得了、刪得掉，而且留有舊版本。搜尋同時看關鍵字和意思，繁體簡體都找得到。
+
+<img src="docs/readme/memory.webp" alt="記憶頁：人、專案和主題的筆記" width="900">
+
+### 還有這些
 
 | | |
-|:-:|:-:|
-| <img src="docs/readme/chat.webp" alt="對話裡的比較表和試算" width="420"><br/>**回答會動**：比較表、待辦、試算可以直接按 | <img src="docs/readme/approval.webp" alt="Bot 要動手前跳出核准卡" width="420"><br/>**動手前先問你**：危險的動作要你按「允許」 |
-| <img src="docs/readme/automation.webp" alt="工作流畫布" width="420"><br/>**排成工作流**：每週五自動整理、先給你看草稿 | <img src="docs/readme/memory.webp" alt="記憶筆記" width="420"><br/>**會記事情**：筆記存起來，以後問得到 |
+|---|---|
+| **回答可以按** | 圖表、表單、試算、比較卡直接出現在對話裡 |
+| **做到驗收通過** | `/goal` 訂下完成條件，做完另外驗收一次，沒過就繼續改；`/plan` 先給你看計畫再動手 |
+| **Bot 團隊** | 一個 Bot 可以找另一個幫忙，也可以拉成群組，用 @ 點名 |
+| **辦公文件** | 內建做 Word、Excel、PowerPoint、PDF 的技能，也有深度研究和網頁設計 |
+| **越用越熟** | 做完一件步驟多的事，會把做法存成技能；也能從 GitHub、網址或 zip 安裝技能 |
+| **接上你的工具** | 支援 MCP，本機指令和網址兩種都可以 |
+| **好幾台一起用** | 把別台電腦配對成「手腳」，Bot 就能到那台做事 |
+| **隨時插話** | 做到一半可以補充或喊停；`/btw` 順便問一句，不打斷它 |
+| **語音聊天** | 用說的，它唸給你聽（看瀏覽器支不支援） |
+| **知道花了多少** | 每個 Bot、每個服務用了多少 token 和費用 |
 
 <a id="start"></a>
-## 第一次使用：三步
+## 三步開始用
 
-**① 安裝**：在 Mac 或 Linux 打開終端機，貼上：
+> 目前要從原始碼建置，第一次會花幾分鐘。需要的工具，安裝程式會列出來幫你裝。
+
+**1. 安裝**
+
+macOS、Linux，在終端機貼上：
 
 ```sh
 git clone https://github.com/igs170911/AnyBot.git
@@ -47,95 +102,102 @@ cd AnyBot
 sh install.sh app
 ```
 
-**② 設定**：從應用程式打開 **AnyBot**，設一組密碼，再接上一個模型服務。
+Windows，在 PowerShell 貼上：
 
-| 設密碼 | 接模型 |
-|:-:|:-:|
-| <img src="docs/readme/setup-password.webp" alt="設定密碼畫面" width="420"> | <img src="docs/readme/setup-model.webp" alt="接模型畫面" width="420"> |
-
-**③ 說第一句話**：試試「把買牛奶、寄包裹、訂車票整理成待辦清單」。
-
-想讓 Bot 操作另一台電腦？在那台跑 `anybot join <主機> <配對碼>` 就好，詳見[流程圖：配對手腳](docs/FLOWS.md#hand)。
-Windows、`.pkg`、`.deb`、`.rpm` 安裝包見 [docs/INSTALL.md](docs/INSTALL.md)。
-
-<a id="how"></a>
-## 看懂它怎麼運作
-
-### 一則訊息的一生
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor 你
-  participant 畫面
-  participant 主機
-  participant 模型
-  你->>畫面: 打字、按送出
-  畫面->>主機: 送出訊息
-  主機->>主機: 記進日記本（事件表）
-  主機->>模型: 把對話、記憶、可用工具交給它
-  模型-->>主機: 「我想用工具讀這個檔案」
-  主機->>主機: 權限閘檢查（見下一張圖）
-  主機->>模型: 把讀到的內容交回去
-  模型-->>主機: 一個字一個字寫回答
-  主機-->>畫面: 即時推送，字一邊長出來
-  畫面-->>你: 看到回答和互動卡片
+```powershell
+git clone https://github.com/igs170911/AnyBot.git
+cd AnyBot
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-**白話**：主機像一本**日記本**，每件事（你說的話、Bot 想做什麼、做的結果）都照順序寫下來。畫面只是把日記本「念」出來，所以關掉網頁再打開，內容還在；換一台手機打開，看到的也一樣。
+macOS 要先裝好 [Homebrew](https://brew.sh)。想先看它會做什麼，在 macOS、Linux 執行 `sh install.sh app --dry-run`。
 
-### Bot 想動手時
+**2. 打開 AnyBot，設密碼、接模型**
+
+從應用程式選單打開 **AnyBot**，或用瀏覽器開 `http://localhost:7700`。照畫面走完三步，最後把還原金鑰抄下來，換電腦時會用到。
+
+| 你有什麼 | 選這個 |
+|---|---|
+| 自己跑的 [Ollama](https://ollama.com) | **區網 Ollama**，會自動找這台和同網段的 |
+| API 金鑰 | **雲端 API**：OpenAI、Claude、Gemini、xAI、OpenRouter，或任何相容 OpenAI 的網址 |
+| Claude Code 或 Codex 的訂閱 | **Claude Code / Codex**，用這台已經登入的帳號 |
+
+Gemini CLI、Cursor、OpenCode、Grok Build 也能接，進去之後在「管理 → 模型」加。主要模型出錯時，可以自動換到你設好的後備模型。
+
+**3. 說第一句話**
+
+> 把買牛奶、寄包裹、訂車票整理成待辦清單。
+
+要讓 Bot 讀寫檔案、跑指令，在它的設定裡打開「檔案」。
+
+其他裝法（安裝包、伺服器、手腳、移除）見 [安裝說明](docs/INSTALL.md)。
+
+<a id="safety"></a>
+## 敢讓它動手，是因為有這些
+
+<img src="docs/readme/approval.webp" alt="核准卡：Bot 想刪檔案，寫明指令、位置和原因，等你按允許或拒絕" width="900">
+
+- **先問再做。** 每個 Bot 可以選「全部問我」「照規則」「全部放行」，預設照規則。照規則時，刪檔案，或是按下付款、刪除、送出這類按鈕，都會先問你。
+- **有些地方一開始就關上。** SSH 金鑰、`.env`、`sudo` 預設禁止。AnyBot 自己的資料庫、金鑰和權限規則，就算選「全部放行」也碰不到。
+- **指令關在沙盒裡。** Linux 用 Landlock，macOS 用 sandbox-exec，規則擋下的位置，指令也讀不到。Windows 還沒有沙盒，所以「照規則」時每個指令都會問你。
+- **秘密不外流。** 密碼和金鑰加密存放，工具輸出裡出現時會遮掉。送出螢幕畫面前，也會盡量遮住卡號和驗證碼。
+- **做過什麼都查得到。** 每一步都有紀錄。預設每天自動備份。
+
+> **使用前要知道**
+> - 用雲端模型時，送給模型的內容會離開你的電腦，包含它要讀的檔案和畫面。想全部留在自己的網路裡，請接 Ollama。
+> - AnyBot 預設讓同一個網路裡的裝置連得到，靠密碼保護。只想自己這台用，到「管理 → 系統」改掉。不要直接把它開到公開的網路上。
+> - AI 會出錯。第一次交辦重要的事，請用「全部問我」，並留好備份。
+
+## 它怎麼運作
 
 ```mermaid
-flowchart TD
-  want["Bot 想做一件事<br/>例如：刪掉一個檔案"] --> gate{"權限閘<br/>看你定的規則"}
-  gate -->|在黑名單| no["❌ 擋下<br/>告訴 Bot 為什麼"]
-  gate -->|在白名單| yes["✅ 直接做"]
-  gate -->|沒把握| ask["🙋 跳出卡片問你"]
-  ask -->|你按允許| yes
-  ask -->|你按拒絕| no
-  yes --> run["在沙盒裡做<br/>只碰得到允許的資料夾"]
-  run --> back["結果交回 Bot"]
-  no --> back
+flowchart LR
+  you(["你<br/>桌面程式、瀏覽器、手機"]) <--> host["你的主機<br/>Bot、對話、記憶、工作流"]
+  host <-->|想| model["模型<br/>Ollama、雲端 API、<br/>Claude Code、Codex"]
+  host -->|要動手| gate{"權限閘<br/>你的規則"}
+  gate -->|允許| tools["瀏覽器、桌面、<br/>檔案、指令、MCP"]
+  gate -->|要問| you
+  gate -->|禁止| stop["擋下，告訴 Bot 原因"]
+  tools -.->|配對後| hand["別台電腦（手腳）"]
 ```
 
-每個 Bot 有三種模式：**全部問我**、**照規則**、**全部放行**。不管哪一種，AnyBot 自己的資料夾（資料庫、金鑰、權限規則）一律碰不到。
+主機是一個執行檔，網頁也包在裡面，資料放在這台的 SQLite，不用另外架資料庫。一則訊息怎麼走、記憶怎麼找、更新怎麼驗證，都畫在 [流程圖](docs/FLOWS.md)。
 
-更多流程（定時工作流、記憶、配對手腳、自動更新）都畫在 **[docs/FLOWS.md](docs/FLOWS.md)**。
+<a id="dev"></a>
+## 開發
 
-<a id="agent"></a>
-## 給 Agent
+後端是 Rust，網頁是 React 和 TypeScript，桌面程式是 Tauri。
 
-> **先讀 [`AGENTS.md`](AGENTS.md)**，它是開發規範的唯一來源：關卡、寫法、資料夾結構、commit 格式都在裡面。
+```sh
+make hooks        # clone 後跑一次：每次 commit 前自動檢查
+make run          # 建網頁，用測試資料起伺服器
+cargo test -p <套件> <名稱>                 # 只跑你改到的
+cd web && npm exec --no -- vitest run <檔>  # 網頁測試
+./scripts/e2e.sh <規格>.spec.ts             # 只跑你的端對端測試
+```
 
-**幫使用者安裝**（在 repo 根目錄）：
+| 想找 | 看這裡 |
+|---|---|
+| 開發規則、檢查、commit 格式 | [`AGENTS.md`](AGENTS.md)（人和 AI agent 都先讀這份） |
+| 模組怎麼接、一個請求怎麼走 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| 一定要成立的規則，每條都有測試 | [`docs/INVARIANTS.md`](docs/INVARIANTS.md) |
+| 畫面規則 | [`docs/UI.md`](docs/UI.md) |
+
+<details>
+<summary><b>讓 AI agent 幫你安裝</b></summary>
+
+在 repo 根目錄：
 
 ```sh
 sh install.sh --print          # 看這台缺什麼（JSON：os、arch、missing、recommended）
 sh install.sh app --dry-run    # 預演，不動手
-sh install.sh app --yes        # 這台當主機（含桌面程式）
+sh install.sh app --yes        # 這台當主機
 sh install.sh hands <主機> <配對碼> --yes   # 這台當手腳，連到現有主機
 ```
 
 配對碼和金鑰不要寫進 repo 或報告。`--print` 只檢查環境，不代表服務已經啟動。
 
-**開發**：
-
-```sh
-make hooks        # clone 後跑一次：每次 commit 自動跑靜態檢查
-make run          # 建網頁，用 target/dev-data 起伺服器
-cargo test -p <套件> <名稱>                # 只跑你改到的
-cd web && npm exec --no -- vitest run <檔>  # 網頁測試
-./scripts/e2e.sh <規格>.spec.ts            # 只跑你的 e2e
-```
-
-| 想找… | 看這裡 |
-|---|---|
-| 規則、關卡、commit 格式 | [`AGENTS.md`](AGENTS.md) |
-| 模組怎麼接、一個請求怎麼走 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| 畫面規則（範本、元件、間距） | [`docs/UI.md`](docs/UI.md) |
-| 一定要成立的規則和測試 | [`docs/INVARIANTS.md`](docs/INVARIANTS.md) |
-| 流程圖 | [`docs/FLOWS.md`](docs/FLOWS.md) |
+</details>
 
 <details>
 <summary><b>資料夾地圖</b></summary>
@@ -189,3 +251,11 @@ docs/            規範、架構說明、流程圖、安裝包說明
 ```
 
 </details>
+
+<div align="center">
+
+有問題或想法，歡迎開 [Issue](https://github.com/igs170911/AnyBot/issues)。
+
+<sub>圖片是 AnyBot 的實際畫面，裡面的人名、數字和商店是示範資料。</sub>
+
+</div>

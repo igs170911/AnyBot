@@ -1,4 +1,11 @@
-# AnyBot one-step install on Windows (the same as `sh install.sh app` on Linux and macOS): what building
+# AnyBot one-step install on Windows. Without the source code (nothing to build, a minute or two):
+#
+#   irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+#
+# gets the published AnyBot-Setup, checks its SHA-256, installs and opens it. With -Hands <host> <code>:
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1))) -Hands <host> <code>
+#
+# From the source folder (the same as `sh install.sh app` on Linux and macOS): what building
 # needs comes by itself (winget: Rust, Node.js, Visual Studio's C++ tools), AnyBot and its desktop window are
 # built from this folder and put in %LOCALAPPDATA%\AnyBot2, "AnyBot" goes in the Start menu and starts at
 # login (in the tray, it starts the host). Run it again to update.
@@ -12,7 +19,10 @@ param(
   [string]$Code
 )
 $ErrorActionPreference = 'Stop'
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+# empty when the script came from the web
+$here = $PSScriptRoot
+# where AnyBot's releases are published (.github/workflows/release.yml)
+$published = 'https://github.com/igs170911/AnyBot/releases/latest/download'
 $lib = Join-Path $env:LOCALAPPDATA 'AnyBot2'
 $programs = [Environment]::GetFolderPath('Programs')
 $startMenu = Join-Path $programs 'AnyBot.lnk'
@@ -49,6 +59,47 @@ if ($Uninstall) {
   [Environment]::SetEnvironmentVariable('Path', (User-Path-Without $lib), 'User')
   Say 'AnyBot removed. Your Bots and chats stay.'
   exit 0
+}
+
+# the published installer, checked against the release list, put in without questions
+function Install-Published {
+  $ProgressPreference = 'SilentlyContinue'  # drawing the bar makes Windows PowerShell many times slower
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('anybot-' + [Guid]::NewGuid())
+  New-Item -ItemType Directory $tmp | Out-Null
+  try {
+    $list = Join-Path $tmp 'latest.json'
+    Invoke-WebRequest -UseBasicParsing "$published/latest.json" -OutFile $list
+    # an ARM computer runs the x86_64 one too
+    $entry = (Get-Content $list -Raw | ConvertFrom-Json).files |
+      Where-Object { $_.os -eq 'windows-setup' -and $_.arch -eq 'x86_64' } | Select-Object -First 1
+    if (-not $entry) { throw 'the release list has no program for Windows' }
+    Say "downloading AnyBot ($([math]::Round($entry.size / 1MB)) MB)"
+    $setup = Join-Path $tmp 'AnyBot-Setup.exe'
+    Invoke-WebRequest -UseBasicParsing $entry.url -OutFile $setup
+    if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $entry.sha256) {
+      throw 'the download does not match the release list'
+    }
+    Stop-Own
+    Say 'installing AnyBot'
+    $p = Start-Process $setup -ArgumentList '/SILENT', '/NORESTART' -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "installing AnyBot failed ($($p.ExitCode))" }
+  } finally {
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  if ($Hands) {
+    Say "pairing with $Hands"
+    & (Join-Path $lib 'anybot.cmd') join $Hands $Code
+    return
+  }
+  Start-Process $shell_exe
+  Say 'done: "AnyBot" is open, in the Start menu, and starts at login. Set a password, then connect a model'
+}
+
+if (-not $here -or -not (Test-Path (Join-Path $here 'crates\app\Cargo.toml'))) {
+  if ($Hands -and -not $Code) { throw '-Hands needs the pairing code too: -Hands <host> <code>' }
+  Install-Published
+  return
 }
 
 function Refresh-Path {
