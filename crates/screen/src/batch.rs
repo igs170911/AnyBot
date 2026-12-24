@@ -294,6 +294,10 @@ mod tests {
             "meta+l",
             "win+r",
             "alt-tab",
+            // written in a way no key is known by, but still meant to switch
+            "super+左",
+            "windows+箭頭",
+            "alt+shift+tab+左",
         ] {
             assert!(switches_programs(k), "{k}");
         }
@@ -304,6 +308,8 @@ mod tests {
             "ctrl+tab",
             "shift+down",
             "ctrl+alt+t",
+            "alt+左邊",
+            "左+tab",
         ] {
             assert!(!switches_programs(k), "{k}");
         }

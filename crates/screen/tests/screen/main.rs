@@ -19,6 +19,7 @@ mod more;
 mod native;
 mod native_find;
 mod native_more;
+mod native_windows;
 mod observe;
 mod peek;
 mod person;
