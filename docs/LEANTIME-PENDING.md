@@ -384,6 +384,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：25,000 件任務、62 萬筆事件、4 核心雲端主機，正式版、同一份資料、同一支腳本，4 個請求同時讀加上一直有人寫，p95 毫秒，修改前 → 修改後：Bot 清單 576 → 10、搜尋很常見的詞 3111 → 24、搜尋找不到的兩個字 1502 → 25、記憶清單 314 → 49、記憶搜尋 319 → 79、打開最長的對話 301 → 139，結論是變快。立即備份、檢查資料庫 0.6 毫秒就回（背後各做 10.9、5.4 秒，期間其他請求最多 34 毫秒）。限制：假資料、每項只量 1 秒多、沒有真的模型。可重跑：<code>cargo test --release -p anybot-store -- --ignored --nocapture a_year_of</code>。</p>
 <p><b>沒驗證</b>：依意思搜尋記憶（這台下載不到模型）、真的資料、Mac、<code>make check-all</code>。</p>
 
+## 待搬：每個套件的測試覆蓋率都到 95%（12-24）
+
+<p><b>來源</b>：使用者 12-24 同意的三條目標的第①條：每個套件和網頁的行覆蓋率都 ≥ 95%。</p>
+<p><b>改了</b>：<code>crates/app</code>、<code>browser</code>、<code>embed</code>、<code>flows</code>、<code>machine</code>、<code>server</code>、<code>stream</code> 的測試；門檻從 85 改成 95（<code>scripts/check-coverage.mjs</code>、<code>scripts/coverage-floor.json</code>、<code>scripts/coverage.sh</code>、<code>Makefile</code>、<code>AGENTS.md</code> 第五節）。補測試時找到並修好：①手腳斷線後，正在看它畫面的人停在最後一張（<code>crates/machine/src/hub.rs</code>，INV-live-2）；②瀏覽器自己關掉之後，下一步要等滿 30 秒才知道（<code>crates/browser/src/cdp.rs</code>，INV-br-1）；③合併後固定提示詞超過預算 1 個 token（<code>crates/flows/src/tool_words.rs</code>）。</p>
+<p><b>決定</b>：①沒有放寬「不算」的檔案清單，也沒有加忽略。②<code>stream</code> 的測試多用 <code>anybot-store</code>、<code>anybot-update</code> 的測試輔助（只在 dev-dependencies）：要假的下載伺服器和暫存資料夾。③手腳那一端在主機的測試裡用同一套協定假扮（<code>crates/server/src/test_support/hand.rs</code>），不起真的第二台。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：整個專案量一次（修改前 → 修改後，行覆蓋率）：app 90.0 → 95.8、stream 91.3 → 95.5、machine 91.7 → 96.0、browser 92.0 → 95.6、server 93.7 → 95.5、embed 94.2 → 97.9、flows 94.3 → 96.8；沒補的裡面最低是 sandbox 95.2、memory 95.2；網頁 95.9。</p>
+<p><b>限制</b>：這台雲端主機沒有 IPv6，<code>stream/src/session.rs</code> 走 IPv6 的約 20 行量不到，在有 IPv6 的電腦上會再高一點。</p>
+
 ## 待搬：用量頁漏算的模型用量（12-24）
 
 <p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
