@@ -215,10 +215,11 @@ test("export_download_delete_and_recently_deleted", async ({
   await expect(page).toHaveURL(/#\/manage\/skills$/);
   await expect(page.getByText("最近刪除")).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/skills-deleted.png` });
-  await page.getByRole("button", { name: "復原" }).first().click();
-  // back in the list, and gone from 最近刪除 (for a moment both lists may show it)
+  // other specs leave skills there too
   const rows = page.locator(".ui-list-row", { hasText: "e2e-gone" });
   const deleted = rows.filter({ hasText: "30 天內可以復原" });
+  await deleted.getByRole("button", { name: "復原" }).click();
+  // back in the list, and gone from 最近刪除 (for a moment both lists may show it)
   await expect(deleted).toHaveCount(0);
   await expect(rows).toBeVisible();
   expect((await names(page)).some((s) => s.name === "e2e-gone")).toBe(true);

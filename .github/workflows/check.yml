@@ -48,7 +48,9 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libdbus-1-dev xvfb
-      # Ubuntu 24.04 lets only the browsers it knows make their own sandbox; the runner's Chromium is not one
+      # the runner's Chromium plays no H.264, which the live picture of a screen is; Chrome is here too
+      - run: sudo rm -f /usr/bin/chromium /usr/bin/chromium-browser
+      # Ubuntu 24.04 lets only the browsers it knows make their own sandbox
       - run: sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
       - id: cache
         uses: actions/cache/restore@v5
@@ -67,6 +69,11 @@ jobs:
             ~/.cargo/registry
             target/debug
           key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: What the failed pages showed
+        if: failure() && startsWith(matrix.name, 'e2e')
+        run: |
+          for f in target/e2e-results/*/error-context.md; do echo "== $f"; head -c 6000 "$f"; done
+          tail -n 60 target/e2e-server.log
       - if: failure() && startsWith(matrix.name, 'e2e')
         uses: actions/upload-artifact@v7
         with:
