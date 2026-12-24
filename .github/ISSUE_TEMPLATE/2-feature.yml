@@ -1,0 +1,20 @@
+name: 功能建議 / Feature request
+description: 想讓 AnyBot 多做什麼，或做得更順。 Something AnyBot should do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想完成什麼事 / What you want to get done
+      description: 說說情境，以及現在卡在哪裡。 Describe the situation and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望它怎麼做 / How it should work
+  - type: textarea
+    id: now
+    attributes:
+      label: 現在怎麼解決 / What you do today
+      description: 用別的工具或繞路的做法，也可以附連結或截圖。 Other tools or workarounds, with links or screenshots if you have them.
