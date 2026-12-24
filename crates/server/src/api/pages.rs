@@ -255,4 +255,71 @@ mod tests {
             StatusCode::NOT_FOUND
         );
     }
+
+    // a page that is not there, or not a page, is refused and leaves the others as they were
+    #[tokio::test]
+    async fn a_page_without_a_name_too_large_or_not_there_is_refused() {
+        let mut c = Client::fresh("pages_refused");
+        c.post("/api/auth/setup", json!({"password": "longenough"}))
+            .await;
+        let large = "x".repeat(super::MAX_CODE_BYTES + 1);
+        let page = |title: &str, code: &str| json!({ "title": title, "summary": "", "code": code });
+        for (body, why) in [
+            (page("  ", "a"), "page_title_empty"),
+            (page("Big", &large), "page_too_large"),
+        ] {
+            let r = c.post("/api/pages", body).await;
+            assert_eq!(
+                (r.status, &r.json["code"]),
+                (StatusCode::BAD_REQUEST, &json!(why))
+            );
+        }
+        let made = c.post("/api/pages", page("One", "a")).await;
+        let id = made.json["id"].as_str().unwrap().to_owned();
+        let one = format!("/api/pages/{id}");
+        let gone = "/api/pages/none";
+        for (method, path, body, want) in [
+            (
+                Method::PUT,
+                one.as_str(),
+                json!({ "code": large }),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                Method::PUT,
+                gone,
+                json!({ "code": "b" }),
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                Method::PUT,
+                gone,
+                json!({ "title": "b" }),
+                StatusCode::NOT_FOUND,
+            ),
+            (Method::DELETE, gone, json!(null), StatusCode::NOT_FOUND),
+            (
+                Method::POST,
+                "/api/pages/none/versions/1/restore",
+                json!({}),
+                StatusCode::NOT_FOUND,
+            ),
+        ] {
+            let r = c.send(method, path, Some(body), &[]).await;
+            assert_eq!(r.status, want, "{path}");
+        }
+        // only the name changes: no new version
+        let named = c
+            .send(Method::PUT, &one, Some(json!({ "title": "Two" })), &[])
+            .await;
+        assert_eq!(
+            (&named.json["title"], &named.json["version"]),
+            (&json!("Two"), &json!(1))
+        );
+        let read = c.get(&one).await;
+        assert_eq!(
+            (&read.json["title"], &read.json["code"]),
+            (&json!("Two"), &json!("a"))
+        );
+    }
 }

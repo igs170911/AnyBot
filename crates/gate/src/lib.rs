@@ -403,6 +403,7 @@ mod bot_rules_tests;
 #[cfg(test)]
 mod no_sandbox_tests;
 
+#[cfg(unix)]
 #[cfg(test)]
 mod bypass_tests;
 

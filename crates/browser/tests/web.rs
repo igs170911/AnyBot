@@ -26,6 +26,8 @@ mod post;
 mod real_download;
 #[path = "web/real_sites.rs"]
 mod real_sites;
+#[path = "web/refused.rs"]
+mod refused;
 #[path = "web/search.rs"]
 mod search;
 #[path = "web/secrets.rs"]

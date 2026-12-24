@@ -143,8 +143,8 @@ impl Peer {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .process_group(0)
             .kill_on_drop(true);
+        own_group(&mut cmd);
         for var in KEY_VARS {
             cmd.env_remove(var);
         }
@@ -262,8 +262,34 @@ impl Peer {
     }
 }
 
+/// The program leads its own group, so ending the group reaches all it starts.
+#[cfg(unix)]
+fn own_group(cmd: &mut Command) {
+    cmd.process_group(0);
+}
+
+/// Windows: there are no groups ([`kill_group`] ends the tree); the program gets no window.
+#[cfg(not(unix))]
+fn own_group(cmd: &mut Command) {
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+}
+
+/// End the program `pid` and all below it.
+#[cfg(not(unix))]
+fn kill_group(pid: Option<u32>) {
+    if let Some(pid) = pid {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
 /// Send KILL to the process group led by `pid` (the program is its own
 /// group leader, so this reaches what it started too).
+#[cfg(unix)]
 fn kill_group(pid: Option<u32>) {
     if let Some(pid) = pid {
         let _ = std::process::Command::new("kill")

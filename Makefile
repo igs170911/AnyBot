@@ -62,7 +62,7 @@ real-desktop:
 paid:
 	./scripts/paid-tests.sh
 
-# Line coverage per crate and web, each >= 85% and >= scripts/coverage-floor.json.
+# Line coverage per crate and web, each >= 95% and >= scripts/coverage-floor.json.
 coverage:
 	@./scripts/coverage.sh
 

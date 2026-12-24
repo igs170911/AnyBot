@@ -121,4 +121,36 @@ mod cli {
         drop(lock);
         unchanged(&d).await;
     }
+
+    // FR-set-2: at a terminal, what is typed is not shown
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn at_a_terminal_the_password_is_not_shown() {
+        let d = with_devices("reset-tty").await;
+        let line = format!("{ANYBOT} reset-password --data {}", d.display());
+        // `script` gives the program a terminal of its own
+        let mut child = Command::new("script")
+            .args(["-qec", &line, "/dev/null"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (mut keys, mut screen) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
+        let mut shown = String::new();
+        let mut buf = [0u8; 256];
+        for asked in ["New password: ", "Type it again: "] {
+            while !shown.ends_with(asked) {
+                let n = std::io::Read::read(&mut screen, &mut buf).unwrap();
+                assert!(n > 0, "ended early: {shown}");
+                shown.push_str(&String::from_utf8_lossy(&buf[..n]));
+            }
+            // the echo is switched off right after the question
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            keys.write_all(b"new-password-1\n").unwrap();
+        }
+        std::io::Read::read_to_string(&mut screen, &mut shown).unwrap();
+        assert!(child.wait().unwrap().success(), "{shown}");
+        assert!(shown.contains("Password changed"), "{shown}");
+        assert!(!shown.contains("new-password-1"), "{shown}");
+    }
 }

@@ -52,6 +52,7 @@
 - **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
 - **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。
 - **INV-path-3**：不往上爬（沒有 `..`）的相對路徑，解出來一定還在工作資料夾裡面。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`、`inside`。
+- **INV-path-4**：Windows 上同一個檔案不管怎麼寫（`\`、`\\?\C:\…`、`C:x`、`\\localhost\C$\…`、`x::$DATA`、結尾的點和空格、大小寫），解出來都是同一條 `C:/…` 路徑，保護它的規則一定對得到。在哪裡成立：`crates/tools/src/paths/windows.rs` 的 `plain`、`crates/core/src/sandbox.rs` 的 `path_text`。
 - **INV-proj-1**：人送出的每一則訊息，在聊天畫面裡剛好出現一次、順序不變，整個畫面照 seq 排。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-2**：後來才到的事件不會改寫已經定下來的部分：切點之前的訊息是之後那份的開頭，已結束的那一輪文字不變（逐步投影＝一次投影）。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見（按「立刻插話」時換到佇列的新位置並標成立刻，先寫新的再拿掉舊的）；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。
@@ -70,6 +71,7 @@
 - **INV-watch-2**：盯著的網頁沒有算數的變化，就不會開始執行，也不會問模型；第一次看只記住樣子。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
 - **INV-watch-3**：看到變化但當時排不進去執行，下一次看仍會找到同一個變化，不會漏掉。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
 - **INV-flow-1**：工作流等你確認時，你按的「繼續」或「停止」一定會生效，就算剛好按在引擎收尾的那一瞬間。在哪裡成立：`crates/flows/src/engine.rs` 的 `Flows::ended`。
+- **INV-flow-2**：Bot 用 `workflow` 工具怎麼改（刪步驟、拿掉線、連線，任何順序），改得成的圖一定守畫布的規則，觸發一定還在。在哪裡成立：`crates/flows/src/tool/edit.rs` 的 `remove`、`disconnect`、`connect`（測試在 `tool/words_tests.rs`）。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。
 - **INV-secret-2**：秘密的值（新增或改過）不會出現在資料庫檔案和新增、修改時寫的任何事件裡（檔案裡只有加密過的），過濾器一定遮得掉它。在哪裡成立：`crates/store/src/secrets/records.rs`、`crates/store/src/secrets/redact.rs`。
 - **INV-screen-1**：螢幕元件的編號一定是「點下去會落在它身上」的：前景視窗以外，任何可能疊在上面的視窗（沒給上下順序的都算可能）蓋住中心的元件不給編號；前景視窗的元件只有桌面明說在它上面的視窗才算蓋住；編號最多 150 個，超過時先留按鈕、欄位、連結這類能操作的，再留有字的，最後才是只裝東西的空殼（12-12：Proton 信箱的標題和空白 list item 佔滿，寫信視窗的 Send 被擠掉）；捲到看不見的地方的元件（驅動程式標 off-screen）不給編號，它的位置會落在瀏覽器工具列或別的區塊上（12-24：捲過的頁面點「B5」會按到分頁列）；程式不說位置、把元件全疊在同一點的（這裡的 GTK 4 檔案管理員全在螢幕左上角），用名字找也不給（12-24：會點到桌面卻說點了）。在哪裡成立：`crates/screen/src/gather.rs` 的 `gather`、`piles`，`native/read.rs` 的 `named_in`，`native/windows.rs` 的 `out_of_sight`。
@@ -154,6 +156,7 @@
 - **INV-job-3**：跟著 AnyBot 重新啟動一起停掉的背景指令（這台跑的；手腳上的看 INV-job-2），重啟後一律在紀錄裡記成結束，並告訴等它的 Bot 一次「沒有做完」：一天內開始、本來會自己結束的會叫醒 Bot（跟這個討論串同時等著的其他事合成一輪，見 INV-turn-7），互動終端機和更早開始的只寫進提醒、不叫醒；指令本身絕不自動重跑。在哪裡成立：`crates/agent/src/control/auto_resume.rs` 的 `go_on_after_restart`、`crates/agent/src/jobs.rs` 的 `end_lost_jobs`、`tell_ended_jobs`（測試在 `control/auto_resume/left_tests.rs`）。
 - **INV-chat-1**：人送出的訊息，在伺服器收下之前一直留在這個瀏覽器：送失敗、切到別的對話、重新載入頁面都還在（顯示「沒送出去」，可以重送或刪除），收下了就不再出現；重送用同一個 `client_id`，伺服器只存一次。在哪裡成立：`web/src/features/chat/outbox.ts`（測試 `outbox.test.tsx`、`useChatUnsent.test.tsx`）。
 - **INV-undo-1**：不先問就刪的東西一定拿得回來：`undoDelete` 刪成功才離開頁面並給「復原」，刪失敗或復原失敗都說原因、可以再試；接著出現的其他訊息不會把還沒過時的「復原」擠掉（最多同時三個）。在哪裡成立：`web/src/ui/undoDelete.ts`、`web/src/ui/toastStore.ts` 的 `show`（測試 `undoDelete.test.ts`、`toastStore.test.ts`）。
+- **INV-br-1**：跟瀏覽器的連線斷了之後，每個指令馬上回「關了」，不會等到逾時（30 秒）。在哪裡成立：`crates/browser/src/cdp.rs` 的 `call`、`fail_all`（測試 `cdp/tests.rs`、`sys/odd_tests.rs`）。
 - **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
 - **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。
 - **INV-live-3**：走 WebSocket 的影片，網路慢就少送幾張，不會越排越多；少送之後一定從 key 重新開始，不會送一張接不上的。在哪裡成立：`crates/stream/src/pace.rs`、`crates/server/src/api/screen/video.rs`（屬性測試在 `pace.rs`）。

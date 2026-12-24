@@ -197,3 +197,22 @@ fn certificate_errors_become_a_code_and_a_detail() {
     assert_eq!(config.parts().0, "tls_config");
     assert!(!config.to_string().is_empty());
 }
+
+// After a restart the saved key cannot be opened: https stays off and says so, so the page is still reachable over http
+#[tokio::test]
+async fn https_whose_key_cannot_be_opened_stays_off_and_says_so() {
+    let db = temp_db("tls-lost-key");
+    let vault = vault_of(&db);
+    let tls = super::Tls::with_names(names(&["anybot.test"]));
+    let on = serde_json::json!(true);
+    db.set_setting("server.https", anybot_store::Target::System, on, "user")
+        .await
+        .unwrap();
+    tls.refresh(&db, &vault).await.unwrap();
+    assert!(tls.enabled());
+    std::fs::write(db.data_dir().join("master.key"), "ab".repeat(32)).unwrap();
+    let tls = super::Tls::with_names(names(&["anybot.test"]));
+    assert!(tls.refresh(&db, &vault_of(&db)).await.is_err());
+    assert!(!tls.enabled());
+    assert!(format!("{tls:?}").contains("enabled: false"));
+}

@@ -10,6 +10,7 @@
 
 use std::path::Path;
 
+use anybot_core::path_text;
 use anybot_tools::paths::{CASE_INSENSITIVE_FS, inside};
 
 use super::extract::{Action, Where};
@@ -66,7 +67,7 @@ pub fn closed_for_writing(path: &str, home: &Path, fold: bool) -> bool {
     let home_file = |name: &str| {
         let f = home.join(name);
         if fold {
-            path.to_lowercase() == f.to_string_lossy().to_lowercase()
+            path.to_lowercase() == path_text(&f).to_lowercase()
         } else {
             p == f
         }

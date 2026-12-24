@@ -1,5 +1,7 @@
 //! Helpers shared by the tests of this crate: a temp database and a fake browser.
 
+pub mod hand;
+
 use std::path::Path;
 
 use anybot_store::{Db, FileSource, Vault};

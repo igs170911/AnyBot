@@ -41,7 +41,7 @@ pub const ARG_TIDY: &str = "re-layout, only when asked";
 pub const ARG_SCHEDULE: &str = "timed trigger (local clock; minutes every>=5; nth.week 1-4|-1)";
 /// Help of `watch`.
 pub const ARG_WATCH: &str =
-    "{url, words}: run when page changes (only lines with words); schedule: how often";
+    "{url, words}: run when page changes (lines with words); schedule: how often";
 /// Help of `manual_only`.
 pub const ARG_MANUAL: &str = "edit: drop schedule";
 

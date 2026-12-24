@@ -133,9 +133,7 @@ impl FileSource {
         let Some(dir) = self.path.parent() else {
             return Ok(());
         };
-        std::fs::File::open(dir)
-            .and_then(|d| d.sync_all())
-            .map_err(|e| Error::io(dir, e))
+        crate::backup::sync_dir(dir)
     }
 }
 

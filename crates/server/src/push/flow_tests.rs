@@ -209,3 +209,36 @@ async fn an_output_cards_notice_reaches_the_devices() {
     handle(&state, &e).await;
     assert_eq!(fake.count(), 1);
 }
+
+// FR-wf-15, FR-sch-11: what a workflow says by itself is sent as it is, and what nobody is told about stays quiet
+#[tokio::test]
+async fn a_workflows_own_words_are_sent_and_quiet_events_are_not() {
+    let (state, flow) = rig("push-flow-words").await;
+    let said = json!({ "flow_id": flow, "text": "x".repeat(300) });
+    let e = ev(&state, "flow.notice", said).await;
+    let (kind, body, url, _) = told(&state, &e).await.unwrap();
+    assert!(matches!(kind, PushKind::Done));
+    assert_eq!((body.len(), url), (200, format!("#/automation/{flow}")));
+    // a workflow deleted meanwhile has no name left
+    let e = ev(
+        &state,
+        "flow.notice",
+        json!({ "flow_id": 999, "text": "a" }),
+    )
+    .await;
+    assert_eq!(notice_for(&state, &e).await.unwrap().title, "AnyBot");
+    let quiet = [
+        ("flow.changed", json!({ "flow_id": flow })),
+        ("flow.schedule", json!({ "flow_id": flow, "paused": false })),
+        ("flow.run", json!({ "flow_id": flow, "state": "running" })),
+        ("flow.run", json!({ "run_id": 999, "state": "failed" })),
+        (
+            "flow.step",
+            json!({ "run_id": 999, "node": 3, "state": "waiting" }),
+        ),
+    ];
+    for (kind, body) in quiet {
+        let e = ev(&state, kind, body.clone()).await;
+        assert!(notice_for(&state, &e).await.is_none(), "{kind} {body}");
+    }
+}

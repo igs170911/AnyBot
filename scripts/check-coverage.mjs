@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const MIN = 85;
+const MIN = 95;
 const root = path.resolve(import.meta.dirname, "..");
 const floorFile = path.join(root, "scripts", "coverage-floor.json");
 const rustFile = path.join(root, "target", "cov", "rust.json");

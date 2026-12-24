@@ -285,10 +285,17 @@ async fn a_codex_like_agent_is_put_in_workspace_mode_and_its_own_command_is_coun
     let (req, calls) = request("check the disk", Vec::new());
     let (said, seen, all) = run(&acp, req, calls, |_| true).await;
     assert!(said.contains("mode=workspace-write;disk ok;"), "{said}");
-    assert_eq!(
-        seen,
-        vec![("acted:shell:own".to_owned(), "df -h".to_owned())]
-    );
+    // where its sandbox cannot start (no bubblewrap here), nothing keeps it in: the rules judge it
+    let bwrap = std::process::Command::new("bwrap")
+        .args(["--unshare-net", "--ro-bind", "/", "/", "true"])
+        .output();
+    let confined = !cfg!(target_os = "linux") || bwrap.is_ok_and(|o| o.status.success());
+    let how = if confined {
+        "acted:shell:own"
+    } else {
+        "acted:shell"
+    };
+    assert_eq!(seen, vec![(how.to_owned(), "df -h".to_owned())]);
     assert!(matches!(all.last(), Some(Event::Done { .. })), "{all:?}");
 }
 

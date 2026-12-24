@@ -108,10 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
 
-  # off until the program itself builds on Windows and its file rules know `C:\` paths: when it does, take
-  # out this `if`, put `windows` back in publish's `needs`, and the stop out of install.ps1
   windows:
-    if: false
     needs: plan
     runs-on: windows-2022
     steps:
@@ -141,9 +138,12 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           Invoke-Expression $script
           Stop-Process -Id $web.Id
-          Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data"
+          Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data" `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\host.log" -RedirectStandardError "$env:RUNNER_TEMP\host-error.log"
           curl.exe -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
-          if ($LASTEXITCODE) { throw 'AnyBot does not answer' }
+          $failed = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\host.log", "$env:RUNNER_TEMP\host-error.log"
+          if ($failed) { throw 'AnyBot does not answer' }
       - run: |
           New-Item -ItemType Directory out\windows-setup\x86_64 | Out-Null
           Copy-Item target\native\AnyBot-Setup.exe out\windows-setup\x86_64
@@ -151,7 +151,7 @@ jobs:
         with: { name: windows-x86_64, path: out, if-no-files-found: error }
 
   publish:
-    needs: [plan, mac, linux]
+    needs: [plan, mac, linux, windows]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

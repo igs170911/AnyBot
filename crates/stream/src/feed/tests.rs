@@ -196,3 +196,52 @@ async fn the_video_is_made_for_the_slowest_line_and_better_again_once_it_left() 
     }
     task.abort();
 }
+
+/// Encodes the first picture, fails the second, and breaks down at the third.
+struct Breaking(u32);
+impl Encoder for Breaking {
+    fn encode(&mut self, _: &I420, _: bool) -> Result<Vec<u8>, crate::Error> {
+        self.0 += 1;
+        match self.0 {
+            1 => Ok(Fixed::AU.to_vec()),
+            2 => Err(crate::Error::Encode("a bad picture".to_owned())),
+            _ => panic!("made up for the test"),
+        }
+    }
+}
+struct Breaker;
+impl Make for Breaker {
+    fn make(&self, _: &Rate) -> Result<Box<dyn Encoder>, crate::Error> {
+        Ok(Box::new(Breaking(0)))
+    }
+}
+
+/// A new picture whenever the test hands one over.
+struct Handed(tokio::sync::mpsc::Receiver<Raster>);
+impl Grab for Handed {
+    fn look(&mut self, _: Duration) -> BoxFuture<'_, Look> {
+        Box::pin(async { self.0.recv().await.map_or(Look::Blind, Look::Now) })
+    }
+}
+
+#[tokio::test]
+async fn a_picture_that_fails_is_said_and_an_encoder_that_breaks_ends_the_loop() {
+    let out = Out::default();
+    let mut rx = out.subscribe();
+    let (hand, screen) = tokio::sync::mpsc::channel(1);
+    let task = tokio::spawn(run(Handed(screen), Arc::new(Breaker), out.clone()));
+    hand.send(raster(1)).await.unwrap();
+    assert!(rx.recv().await.is_ok_and(|a| a.key));
+    assert_eq!(out.error(), None);
+    // what follows is taken only once the one before was dealt with
+    out.want_key();
+    hand.send(raster(2)).await.unwrap();
+    hand.send(raster(3)).await.unwrap();
+    let ended = tokio::time::timeout(Duration::from_secs(5), task).await;
+    assert!(ended.is_ok_and(|r| r.is_ok()), "the loop ends by itself");
+    assert_eq!(out.error().as_deref(), Some("the encoder stopped"));
+    assert!(
+        rx.try_recv().is_err(),
+        "nothing sent for a picture that failed"
+    );
+}

@@ -97,7 +97,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 每條 FR 對到測試 | 規格頁 01～05、09～12、15、16、20、21 上排在 M0～M2.5 的每條 FR／NFR，至少一個測試用註解點名它（例如 `// FR-gate-16`，標在真的證明它的測試旁邊）；還沒有測試的逐條寫原因放 `untested`，只能減少；排到後面里程碑的放 `later`。規格頁的編號用 `python3 -I scripts/fr-scope.py` 更新（只在 `make check`） | `scripts/check-fr.mjs`、`scripts/fr-scope.json` |
 | 修 bug 附測試 | commit 訊息開頭「修正」或帶「修正：」，暫存的檔案裡要有測試檔（`*_tests.rs`、`tests.rs`、`crates/*/tests/`、`*.test.ts(x)`、`web/e2e/*.spec.ts`、`proptest-regressions/`）；合併不查（第四節 13） | `scripts/commit-msg`（`make hooks` 裝） |
 | 不變量有測試 | `docs/INVARIANTS.md` 的每條 `INV-<區>-<n>` 至少一個測試用註解點名；測試點名了文件沒有的編號也擋（第四節 14） | `scripts/check-invariants.mjs` |
-| 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`，以及只能連真桌面的 `screen/src/wlr.rs`（含 `wlr/`）、`portal.rs`（含 `portal/`）、`wlr_shot.rs`、`mac_shot.rs`、`x11.rs`（含 `x11/`）、`desktop.rs`、`atspi.rs`（連真桌面的無障礙匯流排）、`xvfb_desk.rs`（起真的 Xvfb；它的設定檔邏輯在 `xvfb_desk/bus.rs` 照算）：靠 `real_screen.rs`、`real_look.rs`、`computer_eval` 手動跑，使用者 12-04；和只能載 Cisco 現成程式的 `stream/src/encoder.rs`：靠 `real_encoder` 手動跑）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
+| 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`，以及只能連真桌面的 `screen/src/wlr.rs`（含 `wlr/`）、`portal.rs`（含 `portal/`）、`wlr_shot.rs`、`mac_shot.rs`、`x11.rs`（含 `x11/`）、`desktop.rs`、`atspi.rs`（連真桌面的無障礙匯流排）、`xvfb_desk.rs`（起真的 Xvfb；它的設定檔邏輯在 `xvfb_desk/bus.rs` 照算）：靠 `real_screen.rs`、`real_look.rs`、`computer_eval` 手動跑，使用者 12-04；和只能載 Cisco 現成程式的 `stream/src/encoder.rs`：靠 `real_encoder` 手動跑）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 95%（使用者 12-24 同意，原本 85%），而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
 
 **全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
 
@@ -197,7 +197,7 @@ web/src/
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），打開主機網站；`make desktop` 建置，主機程式 `anybot-host` 放在殼旁邊，這台沒有 AnyBot 在跑時殼自己啟動它（使用者 12-06：桌面版不用連別台也能用）
   src/catalog/               殼自己的字（設定小頁、系統匣），zh-TW／en
-.github/workflows/release.yml  在 Mac、Linux 打包、試裝、發佈成 GitHub Release（Windows 關著，等主程式能編譯）
+.github/workflows/release.yml  在 Mac、Windows、Linux 打包、試裝、發佈成 GitHub Release
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```

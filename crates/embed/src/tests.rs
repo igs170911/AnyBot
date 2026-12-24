@@ -51,6 +51,12 @@ fn input(name: &str, elem: i32, dims: &[&str]) -> pb::ValueInfoProto {
 /// An ONNX model whose token vectors are rows of a table: "phone" and
 /// "number" point the same way, "cat" and "vaccine" another, "coffee" a third.
 fn model() -> Vec<u8> {
+    model_of("position_ids", "input_ids")
+}
+
+/// The same, with a third input called `third`; the table is read by `by` ("" leaves the model without tokens:
+/// it answers with the table itself).
+fn model_of(third: &str, by: &str) -> Vec<u8> {
     let rows: [[f32; 3]; 6] = [
         [0.1, 0.1, 0.1],
         [1.0, 0.1, 0.0],
@@ -67,9 +73,13 @@ fn model() -> Vec<u8> {
         ..Default::default()
     };
     let gather = pb::NodeProto {
-        input: vec!["table".into(), "input_ids".into()],
+        input: if by.is_empty() {
+            vec!["table".into()]
+        } else {
+            vec!["table".into(), by.into()]
+        },
         output: vec!["hidden".into()],
-        op_type: "Gather".into(),
+        op_type: if by.is_empty() { "Identity" } else { "Gather" }.into(),
         ..Default::default()
     };
     let ids = ["batch_size", "sequence_length"];
@@ -80,12 +90,16 @@ fn model() -> Vec<u8> {
         input: vec![
             input("input_ids", 7, &ids),
             input("attention_mask", 7, &ids),
-            input("token_type_ids", 7, &ids),
+            input(third, 7, &ids),
         ],
         output: vec![input(
             "hidden",
             1,
-            &["batch_size", "sequence_length", "dim"],
+            if by.is_empty() {
+                &["words", "dim"]
+            } else {
+                &["batch_size", "sequence_length", "dim"]
+            },
         )],
         ..Default::default()
     };
@@ -194,6 +208,32 @@ async fn a_file_that_is_not_a_model_does_not_load() {
     let err = e.ready().await.unwrap_err();
     assert!(matches!(err, Error::Load(_)), "{err}");
     assert!(format!("{e:?}").contains("tiny"));
+}
+
+fn loaded(name: &str, model: &[u8]) -> Result<Loaded> {
+    let dir = anybot_store::scratch::dir("embed-tests", name);
+    std::fs::write(dir.join("model.onnx"), model).unwrap();
+    std::fs::write(dir.join("tokenizer.json"), tokenizer()).unwrap();
+    Loaded::load(&dir, &spec("", model, &tokenizer()))
+}
+
+// FR-mem-10
+#[test]
+fn a_text_without_words_or_a_model_of_another_shape_is_an_error_not_a_wrong_vector() {
+    let good = loaded("words", &model_of("token_type_ids", "input_ids")).unwrap();
+    assert_eq!(good.embed("cat").unwrap().len(), 3);
+    assert_eq!(format!("{good:?}"), "Loaded");
+    let e = good.embed("").unwrap_err();
+    assert!(e.to_string().contains("no tokens"), "{e}");
+    let odd = loaded("shape", &model_of("token_type_ids", "")).and_then(|m| m.embed("cat"));
+    assert!(matches!(&odd, Err(Error::Load(_))), "{odd:?}");
+}
+
+// FR-mem-10
+#[test]
+fn the_built_in_model_says_from_where_on_two_texts_have_to_do_with_each_other() {
+    let e = LocalEmbedder::new(std::path::Path::new("nowhere"));
+    assert!(e.unrelated_below().is_some_and(|b| b > 0.0 && b < 1.0));
 }
 
 // FR-mem-10: the real model from Hugging Face (free, about 95 MB the first time)

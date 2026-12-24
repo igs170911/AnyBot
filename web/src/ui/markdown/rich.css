@@ -47,6 +47,18 @@
   color: var(--sub);
 }
 
+.md .md-table table {
+  overflow-wrap: break-word;
+}
+
+.md td[data-num="1"] {
+  white-space: nowrap;
+}
+
+.md td[data-long="1"] {
+  min-width: 12em;
+}
+
 .md td:first-child {
   min-width: 6.5em;
   font-weight: 600;

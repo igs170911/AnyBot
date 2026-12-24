@@ -289,6 +289,24 @@ mod tests {
         }
     }
 
+    // the common way (a doubled screen): it must give what averaging each four pixels gives
+    #[test]
+    fn half_the_size_is_the_average_of_each_four_pixels() {
+        let grey = |i: usize| [[0u8, 100, 200, 40, 60, 80, 20, 220][i % 8]; 3];
+        let src = raster((4, 4), 8, true, grey);
+        let mut got = I420::new(2, 2);
+        convert(&src, &mut got, 1);
+        let at = |x: usize, y: usize| u32::from(grey(y * 4 + x)[0]);
+        let mean = |x: usize, y: usize| {
+            let sum = at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1);
+            [u8::try_from((sum + 2) / 4).unwrap(); 3]
+        };
+        let small = raster((2, 2), 0, true, |i| mean(i % 2 * 2, i / 2 * 2));
+        let mut want = I420::new(2, 2);
+        convert(&small, &mut want, 1);
+        assert_eq!(got, want);
+    }
+
     #[test]
     fn shrinking_averages_the_block_it_covers() {
         // left half black, right half white, shrunk 4x2 -> 2x2: one black, one white column

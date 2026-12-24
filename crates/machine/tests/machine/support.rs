@@ -3,15 +3,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anybot_machine::{Hub, Identity, Timing, link_of};
+use anybot_machine::{Hub, Identity, Msg, Timing, link_of};
 use anybot_store::Db;
 use rcgen::{
     BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
     KeyUsagePurpose, SanType,
 };
-use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::{ServerConfig, SupportedProtocolVersion};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
@@ -61,7 +61,7 @@ pub fn certs(cn: &str) -> Certs {
     }
 }
 
-fn server_config(c: &Certs) -> Arc<ServerConfig> {
+fn server_config(c: &Certs, versions: &[&'static SupportedProtocolVersion]) -> Arc<ServerConfig> {
     let chain: Vec<CertificateDer<'static>> = ok(
         CertificateDer::pem_slice_iter(c.site_pem.as_bytes()).collect::<Result<_, _>>(),
         "chain",
@@ -72,13 +72,62 @@ fn server_config(c: &Certs) -> Arc<ServerConfig> {
     );
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = ok(
-        ServerConfig::builder_with_provider(provider).with_safe_default_protocol_versions(),
+        ServerConfig::builder_with_provider(provider).with_protocol_versions(versions),
         "tls versions",
     );
     Arc::new(ok(
         builder.with_no_client_auth().with_single_cert(chain, key),
         "server config",
     ))
+}
+
+/// What the host of [`scripted`] does with one connection after its first message.
+#[derive(Clone)]
+pub enum Then {
+    /// Say these texts and go on listening.
+    Say(Vec<String>),
+    /// Close the line.
+    Close,
+}
+
+/// A host on this computer that does not follow the rules: what it says to its first, second… connection is given
+/// (the last one goes on), over TLS of `versions`. Its address, and the first message of every connection.
+pub async fn scripted(
+    c: &Certs,
+    versions: &[&'static SupportedProtocolVersion],
+    script: Vec<Then>,
+) -> (String, tokio::sync::mpsc::UnboundedReceiver<Option<Msg>>) {
+    let listener = ok(TcpListener::bind("127.0.0.1:0").await, "bind");
+    let addr = ok(listener.local_addr(), "addr").to_string();
+    let acceptor = TlsAcceptor::from(server_config(c, versions));
+    let (tx, heard) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        let mut n = 0;
+        while let Ok((tcp, _)) = listener.accept().await {
+            let Ok(tls) = acceptor.accept(tcp).await else {
+                continue;
+            };
+            let Ok(ws) = tokio_tungstenite::accept_async(tls).await else {
+                continue;
+            };
+            let mut link = link_of(ws);
+            let first = link.rx.recv().await;
+            if tx.send(first.as_deref().and_then(Msg::parse)).is_err() {
+                return;
+            }
+            let then = script.get(n).or(script.last()).cloned();
+            n += 1;
+            if let Some(Then::Say(texts)) = then {
+                tokio::spawn(async move {
+                    for t in texts {
+                        let _ = link.tx.send(t).await;
+                    }
+                    while link.rx.recv().await.is_some() {}
+                });
+            }
+        }
+    });
+    (addr, heard)
 }
 
 /// A running host.
@@ -116,7 +165,7 @@ pub async fn rig_on(db: Db, c: &Certs, timing: Timing, port: u16) -> Rig {
     );
     let listener = ok(TcpListener::bind(("127.0.0.1", port)).await, "bind");
     let addr = ok(listener.local_addr(), "addr").to_string();
-    let acceptor = TlsAcceptor::from(server_config(c));
+    let acceptor = TlsAcceptor::from(server_config(c, rustls::DEFAULT_VERSIONS));
     let ident = Identity {
         root_pem: c.root_pem.clone(),
         name: "main".into(),

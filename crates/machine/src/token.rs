@@ -204,4 +204,24 @@ mod tests {
         check.end();
         assert!(check.verify("shell", &args, &c).is_err());
     }
+
+    // FR-mach-8: a permit whose words were made up, and a key longer than one block
+    #[test]
+    fn a_signed_text_that_is_no_permit_is_forged_and_the_key_is_never_shown() {
+        let key = "k".repeat(100);
+        let args = json!({"command": "ls"});
+        let good = sign(&key, 1, "c1", "shell", &args, now_ms());
+        assert!(check(&key, &good, "shell", &args, &ctx(""), now_ms()).is_ok());
+        let other = "k".repeat(99);
+        assert!(check(&other, &good, "shell", &args, &ctx(""), now_ms()).is_err());
+
+        let body = b"only|three|parts";
+        let odd = format!("{}.{}", hex(body), hex(&mac(key.as_bytes(), body)));
+        let why = check(&key, &odd, "shell", &args, &ctx(""), now_ms());
+        assert_eq!(why, Err("forged"));
+
+        let session = SessionCheck::default();
+        session.begin("secret-key".to_owned());
+        assert!(!format!("{session:?}").contains("secret-key"));
+    }
 }

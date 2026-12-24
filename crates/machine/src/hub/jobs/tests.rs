@@ -118,3 +118,23 @@ async fn an_end_with_no_known_start_never_keeps_the_seq_of_the_hands_log() {
     let b: Value = serde_json::from_str(&got[0].data.body).unwrap();
     assert_eq!(b["started_seq"], Value::Null);
 }
+
+// INV-job-2: what the host can do nothing with is taken off the hand's hands, so it is not sent for ever
+#[tokio::test]
+async fn an_event_that_says_nothing_is_not_sent_again() {
+    let db = setup("machine-hub-jobs-odd", 0).await.db;
+    let hub = Hub::new(db, Arc::new(AcceptAll), Timing::default());
+    let say = |kind: &str| json!({ "kind": kind, "hand_seq": 9, "body": {} }).to_string();
+    for (id, data, want) in [
+        ("1:1", say("tool.progress"), Some(9)),
+        ("nobody", say("job.started"), Some(9)),
+        (
+            "1:1",
+            json!({ "kind": "job.started", "hand_seq": 9 }).to_string(),
+            Some(9),
+        ),
+        ("1:1", "not json".to_owned(), None),
+    ] {
+        assert_eq!(deliver(&hub.inner, 2, id, &data).await, want, "{data}");
+    }
+}

@@ -26,6 +26,7 @@ mod describe;
 mod embed;
 mod fills;
 mod gate;
+pub mod group;
 mod items;
 mod machines;
 pub mod needs;

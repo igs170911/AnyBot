@@ -50,7 +50,7 @@ function axis(ink: string, sub: string, line: string, split: boolean) {
   return {
     axisLine: { lineStyle: { color: line } },
     axisTick: { lineStyle: { color: line } },
-    axisLabel: { color: sub },
+    axisLabel: { color: sub, hideOverlap: true },
     splitLine: { show: split, lineStyle: { color: line } },
     nameTextStyle: { color: sub },
     axisPointer: { lineStyle: { color: sub }, label: { color: ink } },
@@ -70,7 +70,8 @@ export function echartsTheme(theme: string): Record<string, unknown> {
   const fontFamily = cssVar("--font-ui") || "sans-serif";
   return {
     darkMode: theme === "dark",
-    color: palette(theme),
+    // past the last colour, the same ones again but lighter: many slices stay apart
+    color: [...palette(theme), ...palette(theme).map((c) => alpha(c, 0.5))],
     backgroundColor: "transparent",
     textStyle: { color: ink, fontFamily },
     title: {
@@ -108,6 +109,21 @@ export function echartsTheme(theme: string): Record<string, unknown> {
     },
     logAxis: axis(ink, sub, line, true),
     timeAxis: axis(ink, sub, line, false),
+    radar: {
+      axisName: { color: ink },
+      axisLine: { lineStyle: { color: line } },
+      splitLine: { lineStyle: { color: line } },
+      splitArea: { show: false },
+      radius: "62%",
+    },
+    gauge: {
+      axisLine: { lineStyle: { color: [[1, line]] } },
+      axisLabel: { color: sub },
+      axisTick: { lineStyle: { color: sub } },
+      splitLine: { lineStyle: { color: sub } },
+      title: { color: sub },
+      detail: { color: ink },
+    },
     dataZoom: {
       borderColor: line,
       backgroundColor: "transparent",

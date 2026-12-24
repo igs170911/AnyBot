@@ -225,3 +225,52 @@ async fn the_browser_page_reports_when_sandbox_blocks_startup() {
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json["blocked"], json!("userns_blocked"));
 }
+
+// INV-show-1: the person shows the Bot a job in its tab: each thing they do is a step, in their order
+#[tokio::test]
+async fn what_the_person_does_in_the_tab_while_showing_is_written_down() {
+    let db = temp_db("browser_show");
+    let state = AppState::new(db.clone(), vault_of(&db));
+    if state.browser().executable().is_none() {
+        eprintln!("skipping: no Chromium found");
+        return;
+    }
+    let mut c = Client::with_state(db, state.clone());
+    c.post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    let bot = c.post("/api/bots", json!({"name": "Learner"})).await.json["id"].clone();
+    let t = c.post(&format!("/api/bots/{bot}/threads"), json!({})).await;
+    let thread = t.json["id"].as_i64().unwrap();
+    let url = format!("/api/threads/{thread}/show");
+    let on = c.send(Method::PUT, &url, Some(json!({})), &[]).await;
+    assert_eq!(
+        (on.status, &on.json["on"]),
+        (StatusCode::OK, &json!(true)),
+        "{}",
+        on.text
+    );
+    let page = state.browser().live_page(thread).await.unwrap();
+    page.evaluate("document.body.innerHTML = '<input id=i aria-label=City style=\"position:fixed;left:0;top:0;width:300px;height:100px\">'")
+        .await
+        .unwrap();
+    let press = |kind: &str| json!({"type": kind, "x": 50, "y": 50, "button": "left", "count": 1});
+    for input in [
+        press("move"),
+        press("down"),
+        press("up"),
+        json!({"type": "text", "text": "Taipei"}),
+        json!({"type": "key", "key": "Enter"}),
+        json!({"type": "nav", "op": "reload"}),
+    ] {
+        let done = super::control::apply_input(&state, thread, input.clone()).await;
+        assert!(done.is_ok(), "{input}");
+    }
+    let steps = c.get(&url).await.json["steps"].to_string();
+    assert!(
+        steps.contains("City") && steps.contains("Taipei"),
+        "{steps}"
+    );
+    let off = c.send(Method::DELETE, &url, None, &[]).await;
+    assert_eq!(off.json["on"], false);
+    state.browser().shutdown_all().await;
+}

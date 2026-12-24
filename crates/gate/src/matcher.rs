@@ -8,7 +8,7 @@ use anybot_store::GateRule;
 use super::extract::Action;
 use super::path::expand_pattern;
 use super::shell::{fold, program};
-use anybot_core::{glob_match, name_match};
+use anybot_core::{glob_match, name_match, path_text, slashed};
 
 /// What the rules say about one action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,8 +146,8 @@ fn path_matches(pattern: &str, path: &str, base: &Base<'_>) -> bool {
 
 pub(super) fn path_matches_case(pattern: &str, path: &str, base: &Base<'_>, fold: bool) -> bool {
     if fold {
-        let h = base.home.to_string_lossy().to_lowercase();
-        let w = base.work.to_string_lossy().to_lowercase();
+        let h = path_text(base.home).to_lowercase();
+        let w = path_text(base.work).to_lowercase();
         let low = Base {
             home: Path::new(&h),
             work: Path::new(&w),
@@ -155,11 +155,12 @@ pub(super) fn path_matches_case(pattern: &str, path: &str, base: &Base<'_>, fold
         let (p, t) = (pattern.to_lowercase(), path.to_lowercase());
         return path_matches_case(&p, &t, &low, false);
     }
+    let pattern = slashed(pattern);
     if !pattern.contains('/') {
         let name = path.rsplit('/').next().unwrap_or(path);
-        return name_match(pattern, name);
+        return name_match(&pattern, name);
     }
-    glob_match(&expand_pattern(pattern, base.home, base.work), path)
+    glob_match(&expand_pattern(&pattern, base.home, base.work), path)
 }
 
 /// `domain` or `domain text:word|word`: the words are looked for in the

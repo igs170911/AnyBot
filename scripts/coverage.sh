@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # `make coverage`: line coverage of every crate's src (cargo llvm-cov) and of
 # web/src (vitest + @vitest/coverage-v8), then scripts/check-coverage.mjs
-# fails under 85% or under the ratchet in scripts/coverage-floor.json.
+# fails under 95% or under the ratchet in scripts/coverage-floor.json.
 #   scripts/coverage.sh            measure and check
 #   scripts/coverage.sh --check    only check the last measurement in target/cov
 set -eu

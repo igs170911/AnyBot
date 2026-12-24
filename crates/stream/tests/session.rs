@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use anybot_stream::{Fixed, Out, Producer, Streams, answer};
 use anybot_tools::BoxFuture;
 use str0m::change::SdpAnswer;
-use str0m::media::{Direction, MediaKind};
+use str0m::media::{Direction, KeyframeRequestKind, MediaKind};
 use str0m::net::{Protocol, Receive};
 use str0m::rtp::Extension;
 use str0m::{Candidate, Event, Input, Output, Rtc};
@@ -245,4 +245,158 @@ async fn a_viewer_never_starts_on_a_delta_frame_after_a_pre_connect_keyframe() {
         "first picture delivered to viewer was not an IDR keyframe: {:?}",
         &got[0][..got[0].len().min(16)]
     );
+}
+
+#[cfg(test)]
+mod staying {
+    use super::*;
+
+    /// Notes how often a picture to start from was asked for; sends as many at once as the second says (at least one).
+    #[derive(Default)]
+    struct Asked(std::sync::atomic::AtomicUsize, usize);
+    impl Producer for Asked {
+        fn run(self: Arc<Self>, out: Out) -> BoxFuture<'static, ()> {
+            Box::pin(async move {
+                loop {
+                    let key = out.take_key();
+                    self.0
+                        .fetch_add(usize::from(key), std::sync::atomic::Ordering::SeqCst);
+                    for _ in 0..self.1.max(1) {
+                        out.send(anybot_stream::Au {
+                            data: Fixed::AU.to_vec(),
+                            key: true,
+                            at: Instant::now(),
+                        });
+                    }
+                    tokio::time::sleep(Duration::from_millis(33)).await;
+                }
+            })
+        }
+    }
+
+    /// A browser that stays `stay` after its first picture and asks for a new one to start from; how many it got.
+    async fn stays(streams: &Streams, make: Arc<Asked>, stay: Duration) -> usize {
+        str0m::crypto::from_feature_flags().install_process_default();
+        let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let local = socket.local_addr().unwrap();
+        let mut rtc = Rtc::builder().build(Instant::now());
+        rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
+        let mut api = rtc.sdp_api();
+        let mid = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+        let (offer, pending) = api.apply().unwrap();
+        let viewer = streams.join(20, || make);
+        // an address found on two interfaces is offered once
+        let ips = [IpAddr::V4(Ipv4Addr::LOCALHOST); 2];
+        let sdp = answer(&offer.to_sdp_string(), viewer, &ips).await.unwrap();
+        assert_eq!(sdp.matches("typ host").count(), 1, "{sdp}");
+        rtc.sdp_api()
+            .accept_answer(pending, SdpAnswer::from_sdp_string(&sdp).unwrap())
+            .unwrap();
+        let (mut got, mut buf) = (0usize, vec![0u8; 2000]);
+        let mut end = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < end {
+            let wake = loop {
+                match rtc.poll_output().unwrap() {
+                    Output::Timeout(t) => break t,
+                    Output::Transmit(t) => {
+                        let _ = socket.send_to(&t.contents, t.destination).await;
+                    }
+                    Output::Event(Event::MediaData(_)) => {
+                        got += 1;
+                        if got == 1 {
+                            end = Instant::now() + stay;
+                            let mut w = rtc.writer(mid).unwrap();
+                            w.request_keyframe(None, KeyframeRequestKind::Pli).unwrap();
+                        }
+                    }
+                    Output::Event(_) => {}
+                }
+            };
+            let input = tokio::select! {
+                r = socket.recv_from(&mut buf) => {
+                    let (n, source) = r.unwrap();
+                    Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination: local, contents: (&buf[..n]).try_into().unwrap() })
+                }
+                () = tokio::time::sleep_until(tokio::time::Instant::from_std(wake)) => Input::Timeout(Instant::now()),
+            };
+            rtc.handle_input(input).unwrap();
+        }
+        got
+    }
+
+    // FR-scr-14
+    #[tokio::test]
+    async fn a_browser_can_ask_to_start_over_and_is_let_go_when_it_falls_silent() {
+        let (streams, asked) = (Streams::default(), Arc::new(Asked::default()));
+        let got = stays(&streams, asked.clone(), Duration::from_millis(2500)).await;
+        assert!(got > 20, "got {got} pictures");
+        // joining and connecting each ask once; the browser's own asking came on top
+        let n = asked.0.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(n >= 3, "asked {n} times");
+        assert_eq!(streams.viewers(20), 1);
+        // it closed without a word: the session ends by itself, and with it the producer
+        let left = Instant::now();
+        while streams.viewers(20) > 0 {
+            assert!(left.elapsed() < Duration::from_secs(15), "still held");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn without_an_address_to_send_from_the_offer_is_refused() {
+        str0m::crypto::from_feature_flags().install_process_default();
+        let mut rtc = Rtc::builder().build(Instant::now());
+        let mut api = rtc.sdp_api();
+        api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+        let (offer, _) = api.apply().unwrap();
+        let streams = Streams::default();
+        let viewer = streams.join(21, || Arc::new(Loop));
+        let e = answer(&offer.to_sdp_string(), viewer, &[])
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("no address"), "{e}");
+        assert_eq!(streams.viewers(21), 0);
+    }
+
+    // FR-scr-14: pictures that came faster than the line took them are skipped, and it goes on from a new one
+    #[tokio::test]
+    async fn a_viewer_left_behind_goes_on_from_a_new_picture() {
+        let (streams, asked) = (
+            Streams::default(),
+            Arc::new(Asked(std::sync::atomic::AtomicUsize::new(0), 40)),
+        );
+        let got = stays(&streams, asked.clone(), Duration::from_millis(500)).await;
+        assert!(got > 5, "got {got} pictures");
+        let n = asked.0.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(n > 5, "asked {n} times");
+    }
+
+    /// A producer that breaks the first time it is started.
+    struct Breaks(Arc<std::sync::atomic::AtomicUsize>);
+    impl Producer for Breaks {
+        fn run(self: Arc<Self>, _: Out) -> BoxFuture<'static, ()> {
+            let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Box::pin(async move {
+                assert!(n > 0, "broken for the test");
+                std::future::pending::<()>().await;
+            })
+        }
+    }
+
+    // INV-live-2
+    #[tokio::test]
+    async fn a_producer_that_broke_is_started_again_for_the_next_viewer() {
+        let (streams, runs) = (Streams::default(), Arc::default());
+        let make = || Arc::new(Breaks(Arc::clone(&runs))) as Arc<dyn Producer>;
+        let first = streams.join(30, make);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let second = streams.join(30, make);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // the one of before leaving does not take the new producer from who watches now
+        drop(first);
+        assert_eq!(streams.viewers(30), 1);
+        drop(second);
+        assert_eq!(streams.viewers(30), 0);
+    }
 }

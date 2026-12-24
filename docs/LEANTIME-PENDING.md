@@ -385,6 +385,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/figures.spec.ts</code>（真的讀 nodejs.org、圖片直接顯示，桌面淺色、手機深色各一張截圖）、<code>rich</code>、<code>widget</code>、<code>friendly</code> 的 e2e 通過；圖片的單元測試含轉址到內部位址、SVG、太大都不給。</p>
 <p><b>沒驗證</b>：真的模型會不會挑對圖、放對位置（這台沒有 husky）；<code>make check-all</code>。</p>
 
+## 待搬：圖文回答合併後檢查，修七個顯示問題（12-24）
+
+<p><b>來源</b>：使用者 12-24：「手邊沒電腦，你都幫我檢查ok先放上去了」。</p>
+<p><b>改了</b>：<code>web/src/ui/markdown</code>（<code>diagram/chartDress.ts</code>、<code>chartOption.ts</code>、<code>tokens.ts</code>、<code>flowLayout.ts</code>、<code>FlowChart.tsx</code>、<code>Table.tsx</code>、<code>rich.css</code>）。</p>
+<p><b>決定</b>：①深色的雷達圖和儀表用主題的字色；儀表改成一條進度弧加數字。②往回走的線從節點側邊進出，不穿過節點。③座標數字會重疊就跳著顯示。④表格的數字不拆行，長說明欄至少 12 個字寬。⑤圖的副標題跟標題一起放在卡片上方。⑥圓餅圖百分比最多一位小數。⑦超過六項時，後面的顏色用淺一階，不重複。另外 31 個點以內的圖不放縮放條。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：新測試在修之前失敗、修之後通過；十種圖在桌面淺色和手機深色各看過一次截圖。表格不拆行和座標不重疊只在截圖上看過。</p>
+<p><b>沒驗證</b>：真的模型。</p>
+
 ## 待搬：工作流的觸發加「網頁有變化」（12-24）
 
 <p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>
@@ -401,6 +410,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：①讀取連線用 <code>mmap</code>：加大快取沒有用，因為每次寫入快取就整個作廢。代價是讀檔時硬碟真的壞掉，程式會直接結束，而不是回錯誤（INV-db-1）。②活動搜尋從最新的事件找起，湊滿一頁就停；兩個字的詞改用索引裡「用這兩個字開頭的片段」找。③「立即備份」「檢查資料庫」回 202，網頁自己問做完沒。④匯出 1,000 件任務和下載備份是產生檔案，不算一般請求。</p>
 <p><b>驗證</b>：25,000 件任務、62 萬筆事件、4 核心雲端主機，正式版、同一份資料、同一支腳本，4 個請求同時讀加上一直有人寫，p95 毫秒，修改前 → 修改後：Bot 清單 576 → 10、搜尋很常見的詞 3111 → 24、搜尋找不到的兩個字 1502 → 25、記憶清單 314 → 49、記憶搜尋 319 → 79、打開最長的對話 301 → 139，結論是變快。立即備份、檢查資料庫 0.6 毫秒就回（背後各做 10.9、5.4 秒，期間其他請求最多 34 毫秒）。限制：假資料、每項只量 1 秒多、沒有真的模型。可重跑：<code>cargo test --release -p anybot-store -- --ignored --nocapture a_year_of</code>。</p>
 <p><b>沒驗證</b>：依意思搜尋記憶（這台下載不到模型）、真的資料、Mac、<code>make check-all</code>。</p>
+
+## 待搬：每個套件的測試覆蓋率都到 95%（12-24）
+
+<p><b>來源</b>：使用者 12-24 同意的三條目標的第①條：每個套件和網頁的行覆蓋率都 ≥ 95%。</p>
+<p><b>改了</b>：<code>crates/app</code>、<code>browser</code>、<code>embed</code>、<code>flows</code>、<code>machine</code>、<code>server</code>、<code>stream</code> 的測試；門檻從 85 改成 95（<code>scripts/check-coverage.mjs</code>、<code>scripts/coverage-floor.json</code>、<code>scripts/coverage.sh</code>、<code>Makefile</code>、<code>AGENTS.md</code> 第五節）。補測試時找到並修好：①手腳斷線後，正在看它畫面的人停在最後一張（<code>crates/machine/src/hub.rs</code>，INV-live-2）；②瀏覽器自己關掉之後，下一步要等滿 30 秒才知道（<code>crates/browser/src/cdp.rs</code>，INV-br-1）；③合併後固定提示詞超過預算 1 個 token（<code>crates/flows/src/tool_words.rs</code>）。</p>
+<p><b>決定</b>：①沒有放寬「不算」的檔案清單，也沒有加忽略。②<code>stream</code> 的測試多用 <code>anybot-store</code>、<code>anybot-update</code> 的測試輔助（只在 dev-dependencies）：要假的下載伺服器和暫存資料夾。③手腳那一端在主機的測試裡用同一套協定假扮（<code>crates/server/src/test_support/hand.rs</code>），不起真的第二台。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：整個專案量一次（修改前 → 修改後，行覆蓋率）：app 90.0 → 95.8、stream 91.3 → 95.5、machine 91.7 → 96.0、browser 92.0 → 95.6、server 93.7 → 95.5、embed 94.2 → 97.9、flows 94.3 → 96.8；沒補的裡面最低是 sandbox 95.2、memory 95.2；網頁 95.9。</p>
+<p><b>限制</b>：這台雲端主機沒有 IPv6，<code>stream/src/session.rs</code> 走 IPv6 的約 20 行量不到，在有 IPv6 的電腦上會再高一點。</p>
 
 ## 待搬：用量頁漏算的模型用量（12-24）
 
@@ -424,6 +442,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>Windows 還差什麼</b>：①編譯：<code>tools</code>（<code>needs.rs</code>、<code>watchdog.rs</code>）、<code>provider/acp/wire.rs</code>、<code>files</code>（<code>jobs.rs</code>、<code>watch.rs</code>、<code>precheck.rs</code>、<code>shell/pipe.rs</code>）、<code>browser</code>（<code>sys.rs</code>、<code>launch.rs</code>）、<code>app/main.rs</code> 用了只有 Unix 有的程序群組和訊號。②安全：<code>tools/paths.rs</code> 的 <code>real_path</code> 會丟掉磁碟代號，也不認得 <code>\</code>，保護 <code>~/.ssh</code> 這類規則會對不到；檔名大小寫也要當成一樣。③<code>shell</code> 工具固定用 <code>/bin/sh</code>。④沒有釘好的 Windows 版 Chromium，「這台電腦缺什麼」的清單是空的。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：GitHub Actions 的 Release（PR 74 那次）：Linux x86_64、arm64 裝起來有回應；Windows 編譯失敗；這次的結果看 PR。</p>
+
+## 待搬：Windows 版能裝能用（12-24）
+
+<p><b>來源</b>：使用者 12-24 選「先發 Mac 和 Linux」，Windows 接著另外做。</p>
+<p><b>改了</b>：<code>crates/core/src/sandbox.rs</code>（<code>path_text</code>、<code>slashed</code>、<code>CASE_INSENSITIVE_FS</code>）、<code>crates/tools</code>（新的 <code>paths/windows.rs</code>、<code>group.rs</code>，<code>paths.rs</code>、<code>needs.rs</code>、<code>watchdog.rs</code>）、<code>crates/files</code>（新的 <code>group.rs</code>，<code>shell.rs</code>、<code>jobs.rs</code>、<code>watch.rs</code>、<code>precheck.rs</code>、<code>words.rs</code>）、<code>crates/gate</code>、<code>crates/sandbox/src/jail.rs</code>、<code>crates/browser</code>、<code>provider/acp/wire.rs</code>、<code>server</code>（<code>installed.rs</code>）、<code>store/backup.rs</code>、<code>app/main.rs</code>；發佈流程、<code>install.ps1</code> 和說明的 Windows 段落放回來。</p>
+<p><b>決定</b>：①Windows 的路徑一律解成 <code>C:/a/b</code> 再對規則，同一個檔的各種寫法都一樣（INV-path-4）。②<code>shell</code> 工具在 Windows 用內建的 PowerShell。沒有沙盒，照規則時每個指令都會問。③沒有程序群組，停止指令用 <code>taskkill /T</code>；AnyBot 自己被強制結束時，還在跑的指令不會跟著結束。④瀏覽器用電腦上的 Chrome，沒有就用 Edge。⑤外接 Agent 只認 <code>.exe</code>，npm 裝的 <code>.cmd</code> 還叫不起來。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：交叉編譯和 clippy 過；在 Wine 9 起得來，<code>/api/auth/state</code> 有回應；路徑規則的測試在 Wine 裡過。真的 Windows 看這個 PR 的試裝。</p>
+<p><b>沒驗證</b>：真的 Windows 上的 shell 工具、瀏覽器、螢幕操作、外接 Agent、開機登入啟動。</p>
 
 ## 待搬：一鍵連接 App（12-24）
 

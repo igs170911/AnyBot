@@ -12,24 +12,29 @@ Mac、Linux，在「終端機」貼上：
 curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
 ```
 
-Windows 版還在做，現在還不能裝。
+Windows，在「PowerShell」貼上：
+
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
 
 **或下載安裝檔，雙擊打開**：
 
 | 你的電腦 | 下載 |
 |---|---|
+| Windows 10／11 | [.exe](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-windows-setup-x86_64.exe) |
 | Mac（M1 以後） | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-aarch64.pkg) |
 | Mac（Intel） | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-x86_64.pkg) |
 | Ubuntu／Debian 桌面 | [.deb](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-deb-x86_64.deb) |
 | Fedora 桌面 | [.rpm](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-rpm-x86_64.rpm) |
 | 伺服器、ARM Linux | [全部檔案](https://github.com/igs170911/AnyBot/releases/latest) |
 
-安裝檔還沒有付費的簽章，Mac 第一次打開會被系統擋下來：到「系統設定 → 隱私權與安全性」按「仍要打開」。用貼一行的方式不會遇到。
+安裝檔還沒有付費的簽章，第一次打開會被系統擋下來：Windows 按「其他資訊 → 仍要執行」；Mac 到「系統設定 → 隱私權與安全性」按「仍要打開」。用貼一行的方式不會遇到。
 
 - 裝好會自己打開，之後開機登入就在。沒有桌面的 Linux 會印出要用瀏覽器打開的網址，**馬上打開設密碼**（設好之前，同一個網路的人都能設）。
 - Linux 需要 Ubuntu 22.04、Debian 12、Fedora 36 或更新的版本。
 - 更新：再貼一次同一行（Mac 先結束 AnyBot）。對話和設定都會留著。
-- 移除：用一行裝的 Linux 和 Mac 執行 `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`。
+- 移除：Windows 在「設定 → 應用程式」；用一行裝的 Linux 和 Mac 執行 `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`。
 - LibreOffice、Python 等少數工作才用到的工具不會一起裝，之後在「管理 → 系統 → 這台電腦」按安裝。
 - 讓這台當另一台 AnyBot 的手腳：`curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <主機> <配對碼>`。
 
@@ -59,7 +64,7 @@ flowchart TD
 | `--yes` | 不再一一確認 |
 | `--bin <執行檔>`／`--from <發行網址>` | 用現成的執行檔，或從發行來源下載（讀和自動更新同一份 `latest.json`，核對 SHA-256） |
 
-Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 的 `install.ps1` 要等 Windows 版做好才能用。
+Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 用 `install.ps1`。
 `make desktop` 只建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），在 `target/desktop/release/`，旁邊放主機程式 `anybot-host`：這台沒有 AnyBot 在跑時，桌面程式會自己啟動它。
 需要的工具清單在 `crates/core/src/needs.rs`，改了要跑 `make gen-types` 更新 `install.sh` 裡那一段。
 
@@ -88,7 +93,7 @@ Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟�
 
 ### 發行者
 
-平常發佈只要在 GitHub 按一下：三個檔的版本（`Cargo.toml`、`desktop/Cargo.toml`、`desktop/tauri.conf.json`）改成新的，合進 main 後到 [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml) 按「Run workflow」。它在 Mac、Linux 各自打包（Windows 等主程式能在 Windows 編譯再打開）、裝起來確認有回應，再發佈成 GitHub Release（標籤就是版本，例如 `0.1.0`），上面的一行指令和下載連結就會拿到新的。改到打包的 PR 會先跑同一套，但不發佈。
+平常發佈只要在 GitHub 按一下：三個檔的版本（`Cargo.toml`、`desktop/Cargo.toml`、`desktop/tauri.conf.json`）改成新的，合進 main 後到 [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml) 按「Run workflow」。它在 Mac、Windows、Linux 各自打包、裝起來確認有回應，再發佈成 GitHub Release（標籤就是版本，例如 `0.1.0`），上面的一行指令和下載連結就會拿到新的。改到打包的 PR 會先跑同一套，但不發佈。
 
 AnyBot 自己的「更新」要簽章：把 `base64 -w0 ~/.config/anybot-dev/release.key` 的輸出存成 repo 的 Actions secret `ANYBOT_RELEASE_KEY`，更新來源填 `https://github.com/igs170911/AnyBot/releases/latest/download`。沒有這個 secret 也能發佈和安裝，只是 AnyBot 不能自己更新。
 

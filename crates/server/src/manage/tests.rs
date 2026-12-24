@@ -135,3 +135,16 @@ async fn the_tool_is_hidden_from_a_bot_until_its_switch_is_on() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.json);
     assert!(names(&state).await.contains(&"anybot".to_owned()));
 }
+
+// What is written after `?` goes to the page asked, and the path is cleaned the same way with or without it
+#[tokio::test]
+async fn a_question_in_the_address_is_kept() {
+    let (mut c, state) = with_state("manage_query").await;
+    let made = c.post("/api/bots", json!({"name": "A"})).await;
+    let bot = made.json["id"].as_i64().unwrap();
+    let args = json!({"method": "GET", "path": "/api/settings?bot=1"});
+    let out = call(&state, bot, args).await;
+    assert!(!out.is_error, "{}", out.text);
+    assert_eq!(super::with_query(" bots?x=1 "), "/bots?x=1");
+    assert_eq!(super::with_query("/api/bots"), "/bots");
+}

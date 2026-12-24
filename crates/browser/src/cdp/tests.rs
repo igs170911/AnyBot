@@ -81,3 +81,24 @@ async fn a_lost_connection_fails_waiting_commands_and_marks_it_closed() {
     let e = cdp.call("Anything", json!({}), None).await.unwrap_err();
     assert!(matches!(e, Error::Closed));
 }
+
+// INV-br-1: every command after the end is told so at once, not after the longest wait
+#[tokio::test]
+async fn after_the_connection_ended_no_command_is_waited_for() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (sock, _) = listener.accept().await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(sock).await.unwrap();
+        let _ = ws.next().await;
+    });
+    let cdp = Cdp::connect(&format!("ws://{addr}")).await.unwrap();
+    assert!(cdp.call("Echo", json!({}), None).await.is_err());
+    for _ in 0..3 {
+        let said = tokio::time::timeout(
+            Duration::from_secs(2),
+            cdp.call("Echo", json!({}), Some("S")),
+        );
+        assert!(matches!(said.await, Ok(Err(Error::Closed))));
+    }
+}
