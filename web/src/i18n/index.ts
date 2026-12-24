@@ -4,11 +4,11 @@
  * The language is the device setting `appearance.language` (FR-set-13).
  */
 import { useSyncExternalStore } from "react";
-import { en } from "./en";
 import { type Messages, zhTW } from "./zh-TW";
 
 export type Lang = "zh-TW" | "en";
-const TABLES: Record<Lang, Messages> = { "zh-TW": zhTW, en };
+/** The languages on this page: Chinese comes with it (it also fills in for a missing text), English only when it is chosen. */
+const tables: Partial<Record<Lang, Messages>> = { "zh-TW": zhTW };
 
 /** "a.b.c" for every leaf of the message tree. */
 type Leaves<T, P extends string = ""> = {
@@ -19,10 +19,27 @@ type Leaves<T, P extends string = ""> = {
 export type Key = Leaves<Messages>;
 
 let lang: Lang = "zh-TW";
+/** The language chosen last: shown once its texts are here. */
+let wanted: Lang = lang;
 const listeners = new Set<() => void>();
+
+/** Fetch the English texts, once. */
+export async function loadEnglish() {
+  tables.en ??= (await import("./en")).en;
+}
 
 export function setLang(next: string) {
   const l: Lang = next === "en" ? "en" : "zh-TW";
+  wanted = l;
+  if (tables[l]) return show(l);
+  loadEnglish().then(
+    () => show(wanted),
+    // offline: the page stays as it is until the language is set again
+    () => {},
+  );
+}
+
+function show(l: Lang) {
   if (l === lang) return;
   lang = l;
   document.documentElement.lang = l === "en" ? "en" : "zh-Hant";
@@ -44,7 +61,7 @@ function lookup(table: Messages, key: string): string | undefined {
 
 /** The text for `key` in the current language, with `{name}` filled in. */
 export function t(key: Key, params?: Record<string, string | number>): string {
-  const raw = lookup(TABLES[lang], key) ?? lookup(zhTW, key) ?? key;
+  const raw = lookup(tables[lang] ?? zhTW, key) ?? lookup(zhTW, key) ?? key;
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (m, name: string) =>
     name in params ? String(params[name]) : m,
