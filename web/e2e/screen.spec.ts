@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import {
   freshDir,
@@ -10,10 +10,12 @@ import {
 
 /**
  * The screen tool's state on 管理 › 機器 (FR-scr-24): the host and a real
- * second `anybot` say 「螢幕操作還沒準備好」 with the reason, and 「重試螢幕操作」
- * asks again (the other computer too). This build pins no driver yet, so
- * after a retry the reason is that there is none. The cover for card numbers
- * is a switch on the same page (FR-scr-4).
+ * second `anybot` check by themselves (when the program starts, when the hand
+ * connects) and say 「螢幕操作還沒準備好」 with the reason; 「重試螢幕操作」 asks
+ * again (the other computer too). The end-to-end build pins no driver on
+ * purpose (`screen_here.rs`: it never downloads one), so the reason is always
+ * that there is none. The cover for card numbers is a switch on the same page
+ * (FR-scr-4).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -44,7 +46,7 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
   await login(ctx);
   hand = await joinHand(ctx, server.url, freshDir("e2e-screen-hand"));
   const list = (await (await ctx.request.get("/api/machines")).json()) as {
-    machines: { caps: { screen: boolean } | null }[];
+    machines: { id: number; caps: { screen: boolean } | null }[];
   };
   test.skip(
     !list.machines[0]?.caps?.screen,
@@ -54,28 +56,33 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
   await page.goto("/#/manage/machines");
   const rows = page.locator(".ui-list-row");
   const host = rows.nth(0);
-  await expect(
-    page.getByText(/螢幕操作還沒準備好：還沒檢查過/).first(),
-  ).toBeVisible();
-  await shot(page, "screen-machines-not-checked");
-
-  // the host: 重試螢幕操作 from the menu
-  await host.getByRole("button", { name: "更多" }).click();
-  await shot(page, "screen-machines-menu");
-  await page.getByRole("menuitem", { name: "重試螢幕操作" }).click();
-  await expect(
-    page.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/).first(),
-  ).toBeVisible();
+  // nobody pressed anything: both computers checked on their own and say why
+  const noDriver = /螢幕操作還沒準備好：這個版本還沒有可用的底層/;
+  await expect(page.getByText(noDriver)).toHaveCount(2);
   await shot(page, "screen-machines-no-driver");
 
+  // 重試螢幕操作 in a row's menu asks that computer again and shows its answer
+  const retry = async (row: Locator, id: number, menuShot?: string) => {
+    await row.getByRole("button", { name: "更多" }).click();
+    const item = page.getByRole("menuitem", { name: "重試螢幕操作" });
+    await expect(item).toBeVisible();
+    if (menuShot) await shot(page, menuShot);
+    const answer = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === `/api/machines/${id}/screen/retry`,
+    );
+    await item.click();
+    const res = await answer;
+    expect(res.status()).toBe(200);
+    expect((await res.json()).caps.screen_state).toMatchObject({
+      ready: false,
+      code: "no_driver",
+    });
+    await expect(page.getByText(noDriver)).toHaveCount(2);
+  };
+  const [hostId, handId] = list.machines.map((m) => m.id) as [number, number];
+  await retry(host, hostId, "screen-machines-menu");
   // the other computer: asked over the line, it answers with its own state
-  const other = rows.nth(1);
-  await expect(page.getByText(/螢幕操作還沒準備好/).last()).toBeVisible();
-  await other.getByRole("button", { name: "更多" }).click();
-  await page.getByRole("menuitem", { name: "重試螢幕操作" }).click();
-  await expect(
-    page.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/),
-  ).toHaveCount(2);
+  await retry(rows.nth(1), handId);
 
   // the cover for card numbers and codes: on, and a switch
   const card = page.locator(".ui-section", { hasText: "螢幕操作" }).last();
