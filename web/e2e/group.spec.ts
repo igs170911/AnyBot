@@ -277,7 +277,8 @@ test("a_group_needs_two_bots", async ({ browser }) => {
     await dlg.getByRole("checkbox", { name: "甲", exact: true }).click();
     await expect(dlg.getByRole("button", { name: /開始聊天/ })).toBeDisabled();
     await expect(dlg.getByText("至少選兩個 Bot")).toBeVisible();
-    await expect(page).toHaveURL(/#\/$/);
+    // no conversation was made: still where a device that has opened no Bot starts
+    await expect(page).toHaveURL(/#\/now$/);
   } finally {
     await page.close();
     await server.stop();
