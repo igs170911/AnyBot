@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type Key, t } from "../i18n";
 import { emit } from "../lib/events.testutil";
 import { fakeApi, reply } from "../lib/fakeApi.testutil";
 import { currentToasts, resetToasts } from "./toastStore";
@@ -74,6 +75,40 @@ describe("ability levels", () => {
       screen.queryByRole("group", { name: "管理 AnyBot 權限" }),
     ).toBeNull();
     expect(picked("瀏覽器 權限")).toEqual(["互動"]);
+  });
+
+  it("says in plain words what each chosen level lets the Bot do, only while the rules decide", async () => {
+    const caps = [
+      cap("files", "off"),
+      cap("browser", "interact"),
+      cap("screen", "look"),
+    ];
+    open(caps);
+    await screen.findByText(t("ui.ability.say.files_off"));
+    expect(screen.getByText(t("ui.ability.say.browser_interact"))).toBeTruthy();
+    expect(screen.getByText(t("ui.ability.say.screen_look"))).toBeTruthy();
+    cleanup();
+    // 「全部放行」: 「會先問你」 would not be true; what is off stays off
+    fakeApi({ "GET /gate/capabilities": { capabilities: caps } });
+    render(
+      <AbilityCards
+        settings={{
+          "bot.permission_mode": { value: "allow_all", source: "bot" },
+        }}
+        set={vi.fn()}
+        capBot={3}
+      />,
+    );
+    await screen.findByText(t("ui.ability.say.files_off"));
+    expect(screen.queryByText(t("ui.ability.say.screen_look"))).toBeNull();
+  });
+
+  it("every level of every ability has its words", () => {
+    for (const id of ["files", "browser", "screen"] as const)
+      for (const level of LEVELS[id]) {
+        const key = `ui.ability.say.${id}_${level}`;
+        expect(t(key as Key)).not.toBe(key);
+      }
   });
 
   it("a tool is set in one place: its level; only 管理 AnyBot is a switch", async () => {

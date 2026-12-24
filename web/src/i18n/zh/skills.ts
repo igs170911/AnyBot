@@ -4,6 +4,21 @@ export const skills = {
   },
   used: "用了技能 {name}",
   open: "打開技能頁",
+  /** 內建技能給人看的名字；Bot 和「/」用的還是英文名。 */
+  builtin: {
+    "bot-designer": "設計 Bot",
+    "browser-automation": "操作網頁和 App",
+    check: "回頭檢查",
+    "deep-research": "深入研究",
+    docx: "Word 文件",
+    goal: "做到達標",
+    pdf: "PDF 文件",
+    plan: "先規劃再做",
+    pptx: "簡報",
+    "skill-creator": "製作技能",
+    "web-design": "做網頁",
+    xlsx: "試算表",
+  },
   mine: {
     title: "會的技能",
     all: "全部",

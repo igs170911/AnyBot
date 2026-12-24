@@ -62,7 +62,9 @@ describe("Steps", () => {
       />,
     );
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText("shell")).toBeTruthy();
+    const what = screen.getByText(t("chat.steps.tool.shell"));
+    // the name in the program is still there to find, on hover
+    expect(what.closest("button")?.title.startsWith("shell")).toBe(true);
   });
 
   // the Bot's picture opens from the status line and the drawer, not from a step

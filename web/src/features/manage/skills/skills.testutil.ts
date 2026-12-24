@@ -8,7 +8,7 @@ export const info = (
   id,
   name,
   description: `${name} what for`,
-  source: "builtin",
+  source: "manual",
   enabled: true,
   version: 2,
   uses: 3,

@@ -332,6 +332,25 @@ pub fn bots_section(lines: &str) -> String {
     }
     format!("【可以找的 Bot】需要別的 Bot 幫忙時，呼叫 ask_bot（bot 填名字）：\n{lines}")
 }
+/// Section of the prompt: what is switched off for the Bot `bot` (`Toolbox::switched_off`), so it
+/// says what to open and gives the link instead of only refusing.
+pub fn switched_off_section(off: &[&str], bot: i64) -> String {
+    let names: Vec<&str> = off
+        .iter()
+        .map(|c| match *c {
+            "files" => "檔案與指令",
+            "browser" => "瀏覽器",
+            _ => "螢幕",
+        })
+        .collect();
+    if names.is_empty() {
+        return String::new();
+    }
+    format!(
+        "【沒打開的能力】{}。只有事情非用它不可時才提：說缺哪一個，附上連結 [去設定](#/manage/bot/{bot}/can)，請使用者在「能做什麼」打開後回來說一聲。不要只說做不到，也不要叫他自己動手做。",
+        names.join("、")
+    )
+}
 pub const ASK_BOT_NAME: &str = "要找的 Bot 的名字";
 pub const ASK_BOT_QUESTION: &str = "要它做的事或問題，連它需要的背景一起寫";
 pub const ASK_BOT_FRESH: &str =
@@ -468,27 +487,5 @@ pub fn figure_gone(kind: &str, title: &str, chars: usize, id: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn durations_read_in_seconds_then_whole_minutes() {
-        assert!(job_ended(3, 0, 59, "x", "").contains("花了 59 秒"));
-        assert!(job_ended(3, 0, 61, "x", "").contains("花了 2 分鐘"));
-        let with_tail = job_ended(3, 0, 12, "x", "saved /tmp/a.wav");
-        assert!(with_tail.contains("最後輸出：\nsaved /tmp/a.wav"));
-    }
-
-    #[test]
-    fn refusals_for_the_model_are_machine_readable() {
-        assert!(several_args(3).contains("\"count\":3"));
-        let bad = invalid_arguments("lines", "integer");
-        assert!(bad.contains("\"field\":\"lines\"") && bad.contains("\"expected\":\"integer\""));
-    }
-
-    #[test]
-    fn running_commands_are_listed_by_number() {
-        let t = jobs_running(&[(1, "a".into()), (4, "b c".into())]);
-        assert!(t.contains("#1 a、#4 b c"));
-    }
-}
+#[path = "words_tests.rs"]
+mod tests;

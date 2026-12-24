@@ -95,6 +95,8 @@ export const ui: Messages["ui"] = {
     viewSource: "View source",
     diagram: "Diagram",
     source: "Source",
+    tickedSend: "Send ticked ({n})",
+    tickedHead: "I ticked:",
     tableRows: "{rows} rows",
     tableSort: "Click to sort",
   },
@@ -126,6 +128,22 @@ export const ui: Messages["ui"] = {
     levelOperate: "Operate",
     levelOn: "On",
     levelSaved: "{label} set to “{level}”",
+    say: {
+      files_off: "Can't reach the files on this computer",
+      files_read: "Can read files in its work folder; asks before changing any",
+      files_workspace:
+        "Can change and delete in its work folder; asks anywhere else",
+      files_develop:
+        "Can change and delete in its work folder and run developer commands; asks for the rest",
+      browser_off: "Can't open web pages",
+      browser_read: "Can open and read pages; asks before clicking or typing",
+      browser_interact: "Can click and type on pages; asks before paying",
+      screen_off: "Can't see your screen",
+      screen_look:
+        "Can see your screen; asks before using the mouse or keyboard",
+      screen_operate: "Can use the mouse and keyboard; asks before paying",
+    },
+    askAllSay: "Whatever is chosen above, it asks before it acts",
     align: "Align rules",
     mismatchNoRules: "Tool is on, but it has no matching allow rules",
     mismatchDeleteAsk:
@@ -321,6 +339,7 @@ export const ui: Messages["ui"] = {
     morePill: "Bot capsule",
     moreChoices: "Pick an answer",
     moreHistory: "Change history",
+    moreChips: "What to do next",
     moreModels: "Model choice",
     moreModelService: "Sample service",
     mdTitle: "Rich text",

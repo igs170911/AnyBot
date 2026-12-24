@@ -15,7 +15,8 @@ export const flows = {
   oneFailed: "Couldn't load this workflow",
   runsFailed: "Couldn't load the runs",
   versionsFailed: "Couldn't load the versions",
-  empty: "No workflows yet",
+  empty:
+    "No workflows yet. String together steps you do often and let them run.",
   phoneNote: "The canvas is on computers only; edit there, or ask a Bot.",
   canvas: "Canvas",
   runs: "Run log",

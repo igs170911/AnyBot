@@ -45,6 +45,27 @@ const skills = [
 ];
 
 describe("SkillList", () => {
+  it("a built_in_skill_has_a_name_a_person_reads_and_is_found_by_either", async () => {
+    fakeApi({
+      "GET /skills": (_b: unknown, _p: unknown, url: URL) => ({
+        skills:
+          url.searchParams.get("deleted") === "true"
+            ? []
+            : [info(1, "docx", { source: "builtin" }), info(2, "other")],
+      }),
+    });
+    render(<SkillList />);
+    const title = t("skills.builtin.docx");
+    expect(await screen.findByText(title)).toBeTruthy();
+    for (const q of [title, "docx"]) {
+      fireEvent.change(screen.getByLabelText(t("skills.list.search")), {
+        target: { value: q },
+      });
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.queryByText("other")).toBeNull();
+    }
+  });
+
   // FR-skill-21
   it("lists_name_facts_and_source_and_searches", async () => {
     fakeApi({ "GET /skills": library });

@@ -31,6 +31,7 @@ import { SafeLink } from "./Linkify";
 import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { remarkReading } from "./remarkReading";
 import { Table, Th } from "./Table";
+import { TickedSend } from "./TickedSend";
 import { Widget } from "./widget/Widget";
 import { WidgetDrawing } from "./widget/WidgetDrawing";
 import { wrapLooseWidgets } from "./wrapLooseWidgets";
@@ -96,6 +97,15 @@ function textOf(node: unknown): string {
   return (n.children ?? []).map(textOf).join("");
 }
 
+/** The words of a checklist's line, without the lines nested under it. */
+function lineOf(node: unknown): string {
+  const kids = (node as { children?: unknown[] } | undefined)?.children ?? [];
+  const own = kids.filter(
+    (k) => !["ul", "ol"].includes((k as { tagName?: string }).tagName ?? ""),
+  );
+  return own.map(textOf).join("").trim();
+}
+
 /** Where the arriving text ends; read while rendering, so the parts below stay the same functions. */
 type Arriving = { current: { live: boolean; total: number } };
 
@@ -117,7 +127,7 @@ function makeComponents(at: Arriving, bots: MentionBot[]): Components {
       if (task?.type !== "element" || task.tagName !== "input")
         return <li className={className}>{children}</li>;
       const rest = Children.toArray(children).slice(1);
-      const text = textOf(node).trim();
+      const text = lineOf(node);
       return (
         <li className={className} key={text}>
           <input
@@ -240,6 +250,7 @@ export const Markdown = memo(function Markdown(props: {
           {rendered}
         </ReactMarkdown>
       </GalleryContext.Provider>
+      {streaming ? null : <TickedSend root={root} />}
       {box ? (
         <Lightbox
           srcs={box.srcs}

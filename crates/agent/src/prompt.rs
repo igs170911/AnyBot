@@ -94,7 +94,7 @@ fn speaker_of(e: &Event) -> Option<i64> {
 
 /// What the chat screen can draw, so models use it instead of drawing with
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
-pub const RENDER_NOTE: &str = "【顯示方式】預設圖形化為主,圖文穿插、內容豐富不生硬,忌純文字牆:先結論+視覺總覽,再以 ## 分節、短段粗體、> [!TIP]/[!NOTE]/[!WARNING] 框與圖卡展開脈絡與實例.不要用 ASCII;簡答、純文字要求不畫;只用真資料.\
+pub const RENDER_NOTE: &str = "【顯示方式】預設圖形化為主,圖文穿插,忌純文字牆:先結論+視覺總覽,再以 ## 分節、> [!TIP]/[!NOTE]/[!WARNING] 框展開.不要用 ASCII;簡答、純文字要求不畫;只用真資料.有下一步→文末```next,一行一句使用者會說的話(≤3).\
 比較→表;趨勢/占比→```chart;流程/架構→```mermaid;心智圖→```markmap;出處→表(來源|重點|日期|連結);長報告→page;圖卡/互動→```widget(自由版禁連網,var(--ink/--sub/--card/--line/--acc/--ok/--bad),button.primary,anybot.send(\"字\"),標籤做不到才用).\
 僅限 ```widget:總覽<ab-grid cols><ab-card title tone><ab-stat label value delta><ab-badge tone><ab-progress value max label><ab-sparkline>[1,2,3] 比較<ab-diff><ab-tabs><section title><ab-collapse title open><ab-filter all>(data-tag)<ab-table search sort export><ab-carousel><section> 步驟<ab-steps><ab-timeline><li date><ab-checklist><li> 圖/選<ab-chart type=bar|line|pie|donut title export><ab-choice title send><ab-quiz label>(correct feedback) \
 <ab-form send> name/label/value:<ab-input><ab-textarea><ab-number><ab-date><ab-time><ab-color><ab-switch><ab-rating><ab-slider min max step unit><ab-stepper min max step> option:<ab-select><ab-radio><ab-multi>\
@@ -230,6 +230,7 @@ fn system_text(instructions: &str, replay: &Replay<'_>) -> String {
     parts.extend(memory.as_deref());
     let bots = replay.bots.map(crate::words::bots_section);
     parts.extend(bots.as_deref());
+    parts.extend(replay.closed);
     parts.join("\n\n")
 }
 

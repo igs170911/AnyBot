@@ -44,7 +44,7 @@ export const memory: Messages["memory"] = {
     showLabel: "Show",
     show: { all: "All", pinned: "Pinned", deleted: "Recently deleted" },
     search: "Search memory",
-    empty: "No memory yet",
+    empty: "No memory yet. Say “remember…” in a chat, or write one above.",
     emptyFiltered: "No note matches",
     leftOut: "No room",
     used: "Brought in {n} times",

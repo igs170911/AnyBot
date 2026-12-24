@@ -214,6 +214,12 @@ describe("ChatShell", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/chat/2"));
   });
 
+  it("a device that has opened no Bot yet starts on 現在, not on an empty page", async () => {
+    routes(BOTS, { "GET /settings/:key": { value: 0, source: "default" } });
+    shell({ view: "" });
+    await waitFor(() => expect(window.location.hash).toBe("#/now"));
+  });
+
   it("opening a Bot remembers it as this device's last one", async () => {
     const api = routes();
     shell({ botId: 1, view: "chat" });
@@ -236,6 +242,15 @@ describe("ChatShell", () => {
     expect(document.querySelector("nav.rail.open")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: t("shell.closeMenu") }));
     expect(document.querySelector("nav.rail.open")).toBeNull();
+  });
+
+  it("on a phone nothing of the computer's layout shows while the Bot list is read", async () => {
+    phone = true;
+    routes(BOTS, { "GET /bots": () => new Promise<Response>(() => {}) });
+    shell({ view: "" });
+    await act(async () => {});
+    // its search box took the first letters typed and then went away with them
+    expect(screen.queryByLabelText(t("shell.find.label"))).toBeNull();
   });
 
   it("on a phone the back button goes home from a chat, and home is the Bot list", async () => {

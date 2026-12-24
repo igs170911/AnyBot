@@ -39,7 +39,7 @@ export const tasks = {
   noPrice: "沒有設價格",
   openChat: "打開這段對話",
   loadFailed: "載入失敗",
-  empty: "還沒有任務",
+  empty: "還沒有任務。你交代 Bot 的每件事都會記在這裡。",
   emptyFiltered: "沒有符合的任務",
   stuck: "可能卡住",
   dur: { s: "{n} 秒", m: "{m} 分 {s} 秒", h: "{h} 小時 {m} 分" },

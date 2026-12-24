@@ -17,23 +17,6 @@
   font-size: var(--fs-body);
 }
 
-.empty-chips {
-  display: flex;
-  flex-wrap: wrap;
+.empty-chat .send-chips {
   justify-content: center;
-  gap: var(--s1);
-  margin-top: var(--s1);
-}
-
-.empty-chips button {
-  padding: var(--s1) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--rpill);
-  background: var(--card);
-  color: var(--ink);
-  font-size: var(--fs-body);
-}
-
-.empty-chips button:hover {
-  background: var(--raise);
 }

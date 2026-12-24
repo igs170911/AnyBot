@@ -31,7 +31,9 @@ pub(crate) async fn run(
     let set = LoopSettings::load(db, agent.tuning(), who)
         .await
         .for_model(models.first().map(|m| m.model.as_str()));
-    let (tools, bots) = offered(agent, who, voice.is_some() || voice_chat).await?;
+    let words_only = voice.is_some() || voice_chat;
+    let (tools, bots) = offered(agent, who, words_only).await?;
+    let closed = closed(agent, who, words_only).await;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let zone = anybot_tools::zone(db).await;
     let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
@@ -61,6 +63,7 @@ pub(crate) async fn run(
         skills,
         memory,
         bots,
+        closed,
         zone,
         tracker: Tracker::new(set.stuck_count),
         steps: std::sync::Mutex::new(super::step_log::StepLog::default()),
@@ -135,6 +138,15 @@ async fn offered(
     Ok((tools, bots))
 }
 
+/// What is switched off for the Bot, for its prompt; a turn of words only has no tools to miss.
+async fn closed(agent: &Agent, who: i64, words_only: bool) -> String {
+    if words_only {
+        return String::new();
+    }
+    let off = agent.toolbox().switched_off(agent.db(), who).await;
+    crate::words::switched_off_section(&off, who)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +179,27 @@ mod tests {
         assert!(
             matches!(group, Base::Group { instructions, me, .. } if me == l.bot && instructions.contains("team"))
         );
+    }
+
+    // INV-ability-1
+    #[tokio::test]
+    async fn the_prompt_names_what_is_switched_off_and_links_to_where_it_is_opened() {
+        let files = Probe::in_category("read_file", "files");
+        let l = lp("start-closed", vec![files], None, |_| Reply::text("ok")).await;
+        let link = format!("(#/manage/bot/{}/can)", l.bot);
+        let first = closed(&l.agent, l.bot, false).await;
+        assert!(
+            first.contains("檔案與指令") && first.contains(&link),
+            "{first}"
+        );
+        assert_eq!(closed(&l.agent, l.bot, true).await, "");
+        let on = l.db.set_setting(
+            "bot.tools.files",
+            anybot_store::Target::Bot(l.bot),
+            serde_json::json!(true),
+            "test",
+        );
+        on.await.unwrap();
+        assert_eq!(closed(&l.agent, l.bot, false).await, "");
     }
 }

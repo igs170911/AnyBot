@@ -238,7 +238,7 @@ describe("MemoryPage", () => {
   it("an_empty_memory_says_so", async () => {
     setup([]);
     render(<MemoryPage />);
-    expect(await screen.findByText("還沒有記憶")).toBeTruthy();
+    expect(await screen.findByText(/還沒有記憶/)).toBeTruthy();
   });
 });
 

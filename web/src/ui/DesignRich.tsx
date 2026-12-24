@@ -19,6 +19,7 @@ import { Markdown } from "./markdown/Markdown";
 import { Table, Th } from "./markdown/Table";
 import { kitSample } from "./markdown/widget/kit/sample";
 import { Widget } from "./markdown/widget/Widget";
+import { WidgetActions } from "./markdown/widget/WidgetActions";
 import { WidgetDrawing } from "./markdown/widget/WidgetDrawing";
 import { McpAppFrame } from "./mcpApp/McpAppFrame";
 import { SAMPLE_PAGE, sampleCall } from "./mcpApp/sample";
@@ -46,6 +47,10 @@ export function DesignRich() {
       <section className="ds-card ds-wide">
         <h2>{t("ui.design.mdTitle")}</h2>
         <Markdown text={t("ui.design.mdSample")} />
+        {/* ticking a line of a checklist brings up its button (TickedSend) */}
+        <WidgetActions.Provider value={{ send: () => undefined }}>
+          <Markdown text={`- [ ] ${t("ui.design.optionA")}`} />
+        </WidgetActions.Provider>
         <h2>{t("ui.design.mdPieces")}</h2>
         <CodeBlock code={"fn main() {}"} lang="rust" />
         <Table>

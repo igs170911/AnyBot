@@ -366,3 +366,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>順便修的錯</b>：看過沒做完的對話後，左欄還一直寫「沒做完」，要等別的事發生才更新。測試 <code>what this device has just read is asked for again</code> 修之前失敗、修之後通過。</p>
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
+
+## 待搬：更符合人性、聊天互動更豐富（12-24）
+
+<p><b>來源</b>：使用者 12-24：「UI UX 做得更好更符合人性使用」「聊天視窗裡面的互動要更豐富一點，可以主動使用的，但是要兼顧 token 效率，不要送太多」。</p>
+<p><b>改了</b>：<code>crates/tools/src/toolbox.rs</code>（<code>switched_off</code>）、<code>crates/agent</code>（<code>words.rs</code>、<code>prompt.rs</code>、<code>turn/start.rs</code>）、網頁的 <code>nextSteps.ts</code>、<code>ui/SendChips</code>、<code>TickedSend</code>、<code>AbilityCards</code>、<code>lib/toolName.ts</code>、<code>lib/skillTitle.ts</code>、<code>lastBot.ts</code>、空頁的字；<code>docs/UI.md</code>、<code>INVARIANTS.md</code>（INV-ability-1）。</p>
+<p><b>決定</b>：①「下一步」是文末一個 <code>next</code> 區塊，一行一句，最多三顆按鈕，只在最後一則；不做成工具（工具每輪都要帶說明）。②勾選清單的「送出勾選的」全在網頁做，不花 token。③說明用的字從「顯示方式」裡刪掉重複的補回來，提示詞上限沒有調高。④「沒打開的能力」只有關著時才放進提示詞，全開的 Bot 一個字都不多；管理 AnyBot 不列，Bot 不該主動要這個權限。⑤等級的白話說明只在「照規則」時顯示，其他模式下「會先問你」不是真的。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>friendly.spec.ts</code>（桌面、手機）：按下一步會送出、勾選的送回去、關著檔案權限時給連結並捲到那一格、打開後就做得到。順手修：手機剛打開時電腦版的搜尋框會閃一下，把先打的字吃掉（<code>phone_list_finds_by_description</code> 修之前 5 次壞 2 次，修之後 10 次全過）。</p>
+<p><b>沒驗證</b>：真的模型（這台沒有 husky）會不會在對的時候寫下一步、會不會照著給連結；<code>neverMiss.spec.ts</code> 的「沒做完」那一項在 main 上也時好時壞（3 次壞 2 次），沒動它。</p>
