@@ -10,6 +10,9 @@ const AT: Partial<Record<BotNeed, { look: string; label: Key }>> = {
   running: { look: "running", label: "shell.dot.running" },
 };
 
+/** The line under the name says what the Bot is at, in its colour: a dot would say it twice. */
+export const saysWhy = (bot: Bot) => Boolean(bot.state && AT[bot.state.need]);
+
 /** The grey line under a Bot's name: what it is at, else the last thing said. */
 export function BotLine({ bot, empty }: { bot: Bot; empty?: string }) {
   const t = useT();

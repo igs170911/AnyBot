@@ -198,6 +198,10 @@ export const ui = {
     paused: "已暫停",
   },
   design: {
+    lists: "標題在卡片上面的清單、等你決定的一列",
+    askTitle: "這份報價要寄給哪一位？",
+    softLabel: "放在別的框裡的選單",
+    keysLabel: "有快捷鍵的搜尋",
     splitter: "分隔線",
     splitterHint: "左右拖或按方向鍵，雙擊回到預設寬度",
     pickList: "選一列再確定",

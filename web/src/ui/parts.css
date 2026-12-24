@@ -116,6 +116,16 @@
   white-space: nowrap;
 }
 
+.ui-list-title.whole {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ui-list-problem {
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
 .ui-list-meta,
 .ui-list-time {
   color: var(--sub);

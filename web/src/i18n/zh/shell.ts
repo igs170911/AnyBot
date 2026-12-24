@@ -54,6 +54,7 @@ export const shell = {
   filter: "找 Bot",
   find: {
     label: "搜尋 Bot 和對話",
+    short: "搜尋",
     scope: "搜尋範圍",
     thisBot: "這個 Bot",
     allBots: "全部 Bot",

@@ -12,6 +12,7 @@ export const gateEn: Shape<typeof gateZh> = {
     unknownSite:
       "No address to check: AnyBot cannot tell which site is on the screen. Look for yourself before you allow it",
     title: "{bot} wants to {doing}",
+    ask: "Is it OK to {doing}?",
     raw: "The original call",
     parts: "What needs your yes",
     where: "On which machine",
@@ -19,6 +20,8 @@ export const gateEn: Shape<typeof gateZh> = {
     allowOnce: "Allow once",
     allowAlways: "Always allow this kind",
     denyOnce: "Refuse once",
+    deny: "Refuse",
+    details: "Details",
     denyAlways: "Always block this kind",
     timeout: "No answer in {min} minutes counts as a refusal",
     draftTitle: "Which rule to save?",

@@ -34,15 +34,7 @@ async function bot(ctx: Ctx, name: string, pinned: boolean) {
   return id;
 }
 
-/** How far the centre of the grid's last cell is from the centre of the grid. */
-async function lastOffCentre(page: Page) {
-  const grid = await rail(page).locator(".pinned-grid").boundingBox();
-  const last = await rail(page).locator(".pinned-grid li").last().boundingBox();
-  if (!grid || !last) throw new Error("no pinned grid");
-  return Math.abs(last.x + last.width / 2 - (grid.x + grid.width / 2));
-}
-
-test("pinned_grid_centres_the_odd_one", async ({ browser }) => {
+test("pinned_bots_stand_three_in_a_row", async ({ browser }) => {
   const { server, ctx } = await start(browser);
   try {
     const first = await bot(ctx, "小研", true);
@@ -51,25 +43,28 @@ test("pinned_grid_centres_the_odd_one", async ({ browser }) => {
     await page.goto(`/#/chat/${first}`);
     const cells = rail(page).locator(".pinned-grid li");
     await expect(cells).toHaveCount(1);
-    expect(await lastOffCentre(page)).toBeLessThanOrEqual(1);
+    const alone = await cells.first().boundingBox();
     await rail(page).screenshot({ path: `${SCREENS}/railmenu-pinned-1.png` });
 
-    await bot(ctx, "寫作", true);
+    for (const name of ["寫作", "程式", "翻譯"]) await bot(ctx, name, true);
     await page.reload();
-    await expect(cells).toHaveCount(2);
-    // two side by side: the second sits right of the middle
-    expect(await lastOffCentre(page)).toBeGreaterThan(20);
-
-    await bot(ctx, "程式", true);
-    await page.reload();
-    await expect(cells).toHaveCount(3);
-    expect(await lastOffCentre(page)).toBeLessThanOrEqual(1);
-    const [a, c] = [
-      await cells.first().boundingBox(),
-      await cells.last().boundingBox(),
-    ];
-    expect(c?.width).toBeCloseTo(a?.width ?? 0, 0);
-    await page.screenshot({ path: `${SCREENS}/railmenu-pinned-3.png` });
+    await expect(cells).toHaveCount(4);
+    const at = await Promise.all(
+      (await cells.all()).map((c) => c.boundingBox()),
+    );
+    const [a, b, c, d] = at.map((box) => ({
+      x: Math.round(box?.x ?? -1),
+      y: Math.round(box?.y ?? -1),
+    }));
+    // more pinned ones never move the first
+    expect(a).toEqual({
+      x: Math.round(alone?.x ?? 0),
+      y: Math.round(alone?.y ?? 0),
+    });
+    expect([b?.y, c?.y]).toEqual([a?.y, a?.y]);
+    expect(d?.x).toBe(a?.x);
+    expect(d?.y).toBeGreaterThan(a?.y ?? 0);
+    await page.screenshot({ path: `${SCREENS}/railmenu-pinned-4.png` });
   } finally {
     await ctx.close();
     await server.stop();

@@ -1,0 +1,23 @@
+/* A finger cannot hover: the "⋯" always shows, and everything around it makes room for its 44px. */
+@media (hover: none) {
+  .rail .more-btn {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+    opacity: 1;
+  }
+
+  /* it stands where the time would, or a name has two characters left */
+  .rail:not(.compact) .bot-row .bot-time {
+    display: none;
+  }
+
+  /* two in a row, or it covers the face */
+  .rail:not(.compact) .pinned-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rail .entries a,
+  .rail .rail-foot .manage-link {
+    min-height: var(--field-h);
+  }
+}

@@ -11,7 +11,9 @@ export function ListRow({
   icon: Icon,
   lead,
   title,
+  whole = false,
   meta,
+  problem,
   status,
   time,
   actions,
@@ -22,7 +24,11 @@ export function ListRow({
   icon?: LucideIcon;
   lead?: ReactNode;
   title: string;
+  /** A title that has to be read to the end (a question): it wraps instead of being cut. */
+  whole?: boolean;
   meta?: (string | undefined | false)[];
+  /** Why it did not work, in red under the title. */
+  problem?: string;
   status?: ReactNode;
   time?: string;
   actions?: ReactNode;
@@ -34,7 +40,8 @@ export function ListRow({
   const facts = (meta ?? []).filter(Boolean).join(" · ");
   const text = (
     <>
-      <b className="ui-list-title">{title}</b>
+      <b className={`ui-list-title${whole ? " whole" : ""}`}>{title}</b>
+      {problem ? <span className="ui-list-problem">{problem}</span> : null}
       {facts ? <span className="ui-list-meta">{facts}</span> : null}
     </>
   );

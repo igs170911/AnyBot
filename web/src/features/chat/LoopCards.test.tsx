@@ -66,34 +66,12 @@ describe("the question card", () => {
     expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: send });
   });
 
-  it("takes an answer in the user's own words, not an empty one", () => {
-    const onDecide = vi.fn();
-    render(
-      <TurnCard
-        card={ask([])}
-        turnId={1}
-        botName="小幫手"
-        onDecide={onDecide}
-      />,
-    );
-    const send = screen.getByRole("button", { name: t("chat.loop.send") });
-    expect((send as HTMLButtonElement).disabled).toBe(true);
-    const box = screen.getByRole("textbox", { name: t("chat.loop.askOwn") });
-    fireEvent.change(box, { target: { value: "先備份再說" } });
-    fireEvent.click(send);
-    expect(onDecide).toHaveBeenCalledWith({
-      decision: "answer",
-      text: "先備份再說",
-    });
-  });
-
-  it("in the chat there is no second box: the card points at the one below", () => {
+  it("there is no second box: the card points at the one below", () => {
     const draw = (choices: string[]) => (
       <TurnCard
         card={ask(choices)}
         turnId={1}
         botName="小幫手"
-        boxBelow
         onDecide={() => {}}
       />
     );
@@ -103,26 +81,6 @@ describe("the question card", () => {
     rerender(draw(["好", "不要"]));
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText(t("chat.loop.askBelow"))).not.toBeNull();
-  });
-
-  it("Enter sends the own answer, Shift+Enter only breaks the line", () => {
-    const onDecide = vi.fn();
-    render(
-      <TurnCard
-        card={ask([])}
-        turnId={1}
-        botName="小幫手"
-        onDecide={onDecide}
-      />,
-    );
-    const box = screen.getByRole("textbox", { name: t("chat.loop.askOwn") });
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(onDecide).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: "好" } });
-    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
-    expect(onDecide).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: "好" });
   });
 });
 

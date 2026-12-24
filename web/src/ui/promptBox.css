@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--s1);
-  padding: var(--s1);
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--r3);
   background: var(--card);
@@ -16,7 +16,7 @@
 .ui-prompt textarea {
   grid-column: 1 / -1;
   max-height: 30vh;
-  padding: var(--s1) var(--s2);
+  padding: var(--s1) 0;
   border: 0;
   outline: 0;
   resize: none;
@@ -40,18 +40,19 @@
   height: var(--field-h);
   padding: 0;
   justify-content: center;
+  border-radius: var(--rpill);
 }
 
 /* one line: what goes with it, the words, the button */
 @media (max-width: 720px) {
   .ui-prompt {
     grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: var(--s1);
   }
 
   .ui-prompt textarea {
     grid-column: 2;
     grid-row: 1;
-    padding: var(--s1) 0;
   }
 
   .ui-prompt-with {

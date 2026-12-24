@@ -9,11 +9,14 @@ export function SearchField({
   value,
   onChange,
   placeholder,
+  keys,
   ...rest
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "aria-label"> & {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** The keys that open the same search from anywhere, shown while the box is empty. */
+  keys?: string;
 }) {
   const t = useT();
   return (
@@ -37,6 +40,10 @@ export function SearchField({
         >
           <X size={16} aria-hidden="true" />
         </button>
+      ) : keys ? (
+        <span className="ui-search-key" aria-hidden="true">
+          {keys}
+        </span>
       ) : null}
     </label>
   );

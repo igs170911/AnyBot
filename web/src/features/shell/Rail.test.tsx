@@ -112,18 +112,23 @@ describe("Rail", () => {
     expect(
       screen.getByRole("link", { name: "Gamma" }).getAttribute("aria-current"),
     ).toBe("page");
-    expect(
-      screen.getAllByRole("img", { name: t("shell.dot.waiting") }),
-    ).toHaveLength(1);
+    // a row says it in words; only the new reply, which has none, is a dot
+    expect(screen.getByText(t("shell.dot.waiting")).className).toContain(
+      "at-wait",
+    );
     expect(
       screen.getAllByRole("img", { name: t("shell.dot.unread") }),
     ).toHaveLength(1);
-    expect(
-      screen.getAllByRole("img", { name: t("shell.dot.failed") }),
-    ).toHaveLength(1);
+    expect(screen.getByText(t("shell.dot.failed")).className).toContain(
+      "at-failed",
+    );
+    expect(screen.getByText(t("shell.dot.running")).className).toContain(
+      "at-running",
+    );
+    expect(screen.getAllByRole("img", { name: /./ })).toHaveLength(1);
   });
 
-  it("another conversation of the bot in view that waits still has its dot, and its row leads there", () => {
+  it("another conversation of the bot in view that waits still says so, and its row leads there", () => {
     setup(
       [bot(1, { name: "Alpha", state: { need: "waiting", thread_id: 12 } })],
       {
@@ -131,12 +136,27 @@ describe("Rail", () => {
         thread: 11,
       },
     );
-    expect(
-      screen.getByRole("img", { name: t("shell.dot.waiting") }),
-    ).toBeTruthy();
+    expect(screen.getByText(t("shell.dot.waiting"))).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Alpha" }).getAttribute("href"),
     ).toBe("#/chat/1/12");
+  });
+
+  // a pinned Bot has only its name: the dot says the rest
+  it("a pinned bot that waits has a dot", () => {
+    setup([
+      bot(1, {
+        name: "Alpha",
+        pinned: true,
+        state: { need: "waiting", thread_id: 11 },
+      }),
+    ]);
+    expect(
+      screen.getByRole("img", { name: t("shell.dot.waiting") }),
+    ).toBeTruthy();
+    // no Bot below it to fold: the title is only a title, and 「＋」 stays
+    expect(screen.queryByRole("button", { name: "Bot" })).toBeNull();
+    expect(screen.getByRole("button", { name: t("shell.add") })).toBeTruthy();
   });
 
   it("an empty rail says so", () => {

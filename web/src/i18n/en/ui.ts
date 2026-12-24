@@ -208,6 +208,10 @@ export const ui: Messages["ui"] = {
     paused: "Paused",
   },
   design: {
+    lists: "Lists with the title above the card, and a row that waits for you",
+    askTitle: "Who should get this quote?",
+    softLabel: "A menu inside another box",
+    keysLabel: "A search with a shortcut",
     splitter: "Splitter",
     splitterHint:
       "Drag or use the arrow keys; double-click for the default width",

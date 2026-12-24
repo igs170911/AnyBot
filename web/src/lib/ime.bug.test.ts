@@ -46,7 +46,7 @@ describe("ime properties", () => {
       // gets `composing()` from its caller
       "src/features/chat/keys.ts",
       // stops every Enter on a button on purpose (FR-gate-13)
-      "src/features/chat/ApprovalCard.tsx",
+      "src/features/chat/approvalParts.tsx",
       // runs inside the widget's frame, on cells and choices nobody types in
       "src/ui/markdown/widget/kit/interactive.ts",
       "src/ui/markdown/widget/kit/parts.ts",
