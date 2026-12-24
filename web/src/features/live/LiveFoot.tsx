@@ -56,8 +56,24 @@ export function LiveFoot({
   const [done, setDone] = useState<Showing | null>(null);
   const change = (next: Promise<Showing>) =>
     void next.then(setShowing).catch((e) => toast.failed(reasonOf(e)));
-  if (thread === undefined || !(here || showing))
-    return taken ? <Takeover take={take} /> : null;
+  if (thread === undefined) return taken ? <Takeover take={take} /> : null;
+  // it outlives the showing: the steps are over once the draft is made, and the draft waits to be kept
+  const teach = done ? (
+    <TeachDialog
+      key="teach"
+      thread={thread}
+      showing={done}
+      close={() => setDone(null)}
+      learned={() => setShowing({ on: false, steps: [], full: false })}
+    />
+  ) : null;
+  if (!(here || showing))
+    return (
+      <>
+        {taken ? <Takeover take={take} /> : null}
+        {teach}
+      </>
+    );
   if (!showing) {
     const start = (
       <Button
@@ -68,7 +84,12 @@ export function LiveFoot({
         {t("threads.live.show.start")}
       </Button>
     );
-    return taken ? <Takeover take={take} more={start} /> : start;
+    return (
+      <>
+        {taken ? <Takeover take={take} more={start} /> : start}
+        {teach}
+      </>
+    );
   }
   const finish = () => {
     // the dialog would be behind a picture in full screen
@@ -95,14 +116,7 @@ export function LiveFoot({
           {t("threads.live.show.done")}
         </Button>
       </span>
-      {done ? (
-        <TeachDialog
-          thread={thread}
-          showing={done}
-          close={() => setDone(null)}
-          learned={() => setShowing({ on: false, steps: [], full: false })}
-        />
-      ) : null}
+      {teach}
     </>
   );
 }

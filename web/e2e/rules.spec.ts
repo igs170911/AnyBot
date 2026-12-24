@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { login, makeBot, SCREENS, seeHow } from "./helpers";
+import { login, makeBot, SCREENS, seeHow, seeHowUntil } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
@@ -237,9 +237,9 @@ test("an answer after a change nobody checked is marked", async ({
   await page.goto(`/#/chat/${bot}`);
   await say(page, "寫個檔");
   await expect(page.locator(".reply .text").last()).toContainText("改好了");
-  await seeHow(page);
-  await expect(page.locator(".reply .note").last()).toContainText(
-    "這一輪沒有驗證",
+  await seeHowUntil(
+    page,
+    page.locator(".reply .note", { hasText: "這一輪沒有驗證" }).last(),
   );
   await page.screenshot({ path: `${SCREENS}/rules-unverified-1440.png` });
 });

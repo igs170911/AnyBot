@@ -239,8 +239,10 @@ mod tests {
             "mac_permission",
             json!({"missing": ["accessibility"]}),
         )));
-        let c = caps_after_retry(true, &fake).await;
-        let state = c.screen_state.unwrap();
+        // as on a computer with a desktop, whether or not the one running this has one
+        let mut caps = caps_here(true);
+        caps.screen = true;
+        let state = with_state(caps, fake.recheck().await).screen_state.unwrap();
         assert!(!state.ready);
         assert_eq!(state.code, "mac_permission");
     }

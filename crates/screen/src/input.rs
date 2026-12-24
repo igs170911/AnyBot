@@ -114,6 +114,16 @@ pub trait Input: Send + Sync {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_button_nobody_knows_is_the_left_one() {
+        let of = |name| Button::named(Some(name));
+        assert_eq!(
+            [of("middle"), of("right"), of("left"), of("nonsense")],
+            [Button::Middle, Button::Right, Button::Left, Button::Left]
+        );
+        assert_eq!(Button::named(None), Button::Left);
+    }
+
     // FR-scr-15: measured in Chromium on Sway, where 10 units scroll 120 pixels whatever the pointer says it is
     #[test]
     fn a_touchpad_goes_as_far_as_a_wheel_that_turned_as_much() {

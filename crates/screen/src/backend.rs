@@ -376,5 +376,17 @@ mod tests {
         assert_eq!(b.peek().await, status);
         assert_eq!(b.recheck().await, status);
         assert_eq!(b.revive().await, status);
+        // the live video has the look's pixels
+        let raw = b.look(Duration::ZERO).await.unwrap().unwrap();
+        assert_eq!((raw.w, raw.h), (4, 2));
+        // what this desktop cannot tell or do is said so: no windows, no one watched, no key kept down
+        let front = App::default();
+        assert_eq!(b.front_rect(&front).await, None);
+        assert!(b.user_activity().is_none());
+        assert!(!b.holds("shift"));
+        assert!(b.windows().await.is_empty());
+        assert_eq!(b.raise(&WindowInfo::default()).await, Ok(false));
+        assert!(b.find("Send").await.is_empty());
+        assert!(b.beyond("Send").await.is_empty());
     }
 }

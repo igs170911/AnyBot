@@ -176,6 +176,7 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
     await shootAll(page, "face-editor", async () => {
       // the editor is open from the last look: leave the page to close it
       await page.goto("/#/faces");
+      await expect(page.getByRole("dialog", { name: "捏臉" })).toHaveCount(0);
       await page.goto(`/#/manage/bot/${bot}`);
       await page.getByRole("button", { name: "捏臉" }).click();
       await expect(page.getByRole("dialog", { name: "捏臉" })).toBeVisible();

@@ -247,3 +247,81 @@ async fn a_field_the_secret_has_not_is_refused_and_no_address_still_types_after_
     let asked = fill_asked(&r.judge).unwrap_or_default();
     assert_eq!(asked["listed"], json!(false));
 }
+
+/// One saved card (number 8) and one address (9).
+struct Wallet;
+
+impl Fills for Wallet {
+    fn info<'a>(
+        &'a self,
+        _ctx: &'a ToolContext,
+        id: i64,
+    ) -> BoxFuture<'a, Result<Option<FillInfo>, String>> {
+        Box::pin(async move {
+            let kind = if id == 8 { "card" } else { "contact" };
+            Ok(Some(FillInfo {
+                name: "我的".into(),
+                kind: kind.into(),
+                sites: Vec::new(),
+            }))
+        })
+    }
+
+    fn reveal<'a>(
+        &'a self,
+        _ctx: &'a ToolContext,
+        _id: i64,
+        field: &'a str,
+        _purpose: &'a str,
+    ) -> BoxFuture<'a, Result<Option<String>, String>> {
+        Box::pin(async move { Ok(Some(format!("value of {field}"))) })
+    }
+}
+
+/// Fill the saved `secret` on `fake` with `args`, after a look.
+async fn fill_from_wallet(name: &str, fake: &FakeScreen, args: Value) -> ToolOutput {
+    let judge = Arc::new(Judge::default());
+    let screen = Screen::new(Arc::new(fake.clone()), judge)
+        .with_settle(Duration::ZERO)
+        .with_fills(Arc::new(Wallet));
+    let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+    let tool = screen.tools(&check).remove(0);
+    let s = setup(name, 0).await;
+    let (ctx, _stop) = s.ctx("c1");
+    tool.run(json!({"action": "screenshot"}), ctx.clone()).await;
+    tool.run(args, ctx).await
+}
+
+// FR-sec-15: each kind of secret has its own fields, and which one is meant is not guessed
+#[tokio::test]
+async fn a_card_and_an_address_give_only_their_own_fields() {
+    let fake = FakeScreen::new(&scene("shop.example"));
+    let user = "Mobile number, username or email";
+    for (secret, theirs, not) in [(8, "holder", "phone"), (9, "phone", "holder")] {
+        let args =
+            |field: &str| json!({"action": "type", "name": user, "secret": secret, "field": field});
+        let out = fill_from_wallet("screen-fill-wrong", &fake, args(not)).await;
+        assert!(out.is_error && out.text.contains(not), "{}", out.text);
+        let out = fill_from_wallet("screen-fill-right", &fake, args(theirs)).await;
+        assert!(!out.is_error, "{}", out.text);
+        assert!(fake.typed("user").ends_with(&format!("value of {theirs}")));
+    }
+    let unsaid = json!({"action": "type", "name": user, "secret": 8});
+    let out = fill_from_wallet("screen-fill-unsaid", &fake, unsaid).await;
+    assert!(out.is_error, "{}", out.text);
+}
+
+// FR-scr-16: a saved value is not a way around the code only a person may read
+#[tokio::test]
+async fn a_secret_is_not_typed_into_the_field_of_a_picture_code() {
+    let fake = FakeScreen::demo();
+    fake.show("code");
+    let args = json!({"action": "type", "name": "驗證碼", "secret": 9, "field": "phone"});
+    let out = fill_from_wallet("screen-fill-code", &fake, args).await;
+    assert!(
+        out.is_error && out.text.contains("hand_over_computer"),
+        "{}",
+        out.text
+    );
+    assert!(fake.acts().is_empty());
+}

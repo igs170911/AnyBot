@@ -210,8 +210,9 @@ mod fake {
         let c = Computer::new("run-noshell", "/no/such/shell");
         plant_programs(&c);
         let out = launch(&c);
+        // the folder is looked in; this computer's own /etc/profile may put another claude before it
         assert!(
-            out.contains(&format!("claude={}/.local/bin/claude", c.home.display())),
+            out.contains(&format!(":{}/.local/bin:", c.home.display())),
             "{out}"
         );
         assert!(out.contains("fromlogin=\n"), "{out}");

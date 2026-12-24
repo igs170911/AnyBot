@@ -21,6 +21,15 @@ async fn began(l: &L, id: u64, on: Option<i64>) {
     l.db.append(e).await.unwrap();
 }
 
+/// The AnyBot before the restart is gone afterwards: in these tests it is still in memory, so it is kept from
+/// hearing of the commands and waking the Bot itself, first. Call it before the first turn.
+fn will_restart(l: &L) {
+    l.agent
+        .inner
+        .watching
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// AnyBot started again on the same data.
 async fn restarted(l: &L) -> crate::Agent {
     tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -48,6 +57,7 @@ async fn a_bot_that_waited_for_a_command_hears_that_the_restart_ended_it() {
         })
     };
     let l = lp("auto-resume-job", vec![], None, rule).await;
+    will_restart(&l);
     l.say("c1", "算圖，好了跟我說").await;
     l.wait("turn.ended", 1).await;
     l.idle().await;
@@ -150,6 +160,7 @@ fn whatever_a_conversation_waited_for_a_restart_begins_one_turn_and_tells_each_t
         let k = n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         rt.block_on(async {
             let l = lp(&format!("auto-resume-any{k}"), vec![], None, plain).await;
+            will_restart(&l);
             leave(&l, left).await;
             let again = restarted(&l).await;
             let went = again.resume_interrupted(0).await.unwrap();

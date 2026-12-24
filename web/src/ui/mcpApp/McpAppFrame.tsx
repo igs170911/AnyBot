@@ -2,7 +2,14 @@
  * The screen of an MCP App (`io.modelcontextprotocol/ui`): the server's page in a sandboxed, opaque-origin
  * iframe with the CSP it declared, talking to AnyBot through `AppHost`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useT } from "../../i18n";
 import { type McpAppPage, mcpAppApi } from "../../lib/api/mcpApp";
 import { ApiError } from "../../lib/request";
@@ -181,7 +188,8 @@ export function McpAppFrame(props: {
     return new AppHost(deps);
   }, [page, live]);
 
-  useEffect(() => {
+  // before the browser can run the page: its first words come only once
+  useLayoutEffect(() => {
     if (!host) return;
     const onMessage = (e: MessageEvent) => host.receive(e.source, e.data);
     window.addEventListener("message", onMessage);

@@ -174,3 +174,66 @@ async fn with_no_place_named_the_card_opens_where_the_bot_acted_last() {
     let out = run.await.unwrap();
     assert!(out.text.contains("我完成了"), "{}", out.text);
 }
+
+/// Note that the Bot last used the screen of machine `m`.
+async fn used_machine(w: &crate::support::World, m: &str) {
+    let body =
+        json!({"id": "c1", "name": "computer", "args": {"action": "screenshot", "machine": m}});
+    let mut e = anybot_store::NewEvent::new("tool.call", "bot", body.to_string());
+    e.thread_id = Some(w.setup.thread);
+    assert!(w.setup.db.append(e).await.is_ok());
+}
+
+// FR-scr-13: another machine's screen is not read from here, so only the person's button says the step is done
+#[tokio::test]
+async fn a_step_on_another_machine_waits_for_the_person_and_brings_no_picture_of_this_one() {
+    let w = open_world("screen-hand-other").await;
+    used_machine(&w, "2").await;
+    let q = Questions::default();
+    let run = handing(
+        &w,
+        &q,
+        json!({"instruction": "請登入", "where": "screen", "done_when": "report.txt"}),
+    );
+    card_shown(&w).await;
+    let card = w.setup.bodies("loop.paused").await.remove(0);
+    assert_eq!(card["show"], "screen:2");
+    // this computer shows what was waited for, which says nothing of the other one
+    w.fake.show("files");
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(!run.is_finished());
+    assert!(q.answer(w.setup.thread, "我完成了".into()));
+    let out = run.await.unwrap();
+    assert!(!out.is_error && out.detail.is_none(), "{}", out.text);
+}
+
+// FR-scr-13
+#[tokio::test]
+async fn a_screen_that_went_away_while_the_person_worked_still_gives_their_answer() {
+    let w = open_world("screen-hand-gone").await;
+    w.shot().await;
+    let q = Questions::default();
+    let args = json!({"instruction": "請登入", "where": "screen", "done_when": "report.txt"});
+    let run = handing(&w, &q, args);
+    card_shown(&w).await;
+    w.fake.break_with(Some("the screen is gone"));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(!run.is_finished());
+    assert!(q.answer(w.setup.thread, "我完成了".into()));
+    let out = run.await.unwrap();
+    assert!(!out.is_error && out.detail.is_none(), "{}", out.text);
+    assert!(out.text.contains("我完成了"), "{}", out.text);
+}
+
+// FR-scr-13: a rule that forbids looking at the program in front holds for the look after the step too
+#[tokio::test]
+async fn a_look_the_rules_forbid_is_not_taken_when_the_person_is_done() {
+    let w = crate::support::world("screen-hand-forbidden").await;
+    *w.judge.deny.lock().unwrap() = Some("不准看".into());
+    let q = Questions::default();
+    let run = handing(&w, &q, json!({"instruction": "請登入", "where": "screen"}));
+    card_shown(&w).await;
+    assert!(q.answer(w.setup.thread, "我完成了".into()));
+    let out = run.await.unwrap();
+    assert!(!out.is_error && out.detail.is_none(), "{}", out.text);
+}

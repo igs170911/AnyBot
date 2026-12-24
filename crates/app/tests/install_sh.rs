@@ -82,12 +82,22 @@ mod fake {
                 .args(["--root", &self.root.display().to_string()])
                 .args(["--data", &self.data.display().to_string()])
                 .env_clear()
-                .env("PATH", "/usr/bin:/bin")
+                .env("PATH", format!("{}:/usr/bin:/bin", self.id_bin().display()))
                 .env("HOME", &self.home)
                 // temporary files stay in the test's folder
                 .env("TMPDIR", self.root.parent().unwrap())
                 .output()
                 .unwrap()
+        }
+
+        /// An `id` that says an ordinary person runs this: as root (a cloud container) nothing would ask for `sudo`.
+        fn id_bin(&self) -> PathBuf {
+            let bin = self.script.with_file_name("id-bin");
+            write_program(
+                &bin.join("id"),
+                "[ \"$*\" = -u ] && { echo 1000; exit 0; }\nexec /usr/bin/id \"$@\"",
+            );
+            bin
         }
 
         fn calls(&self) -> String {

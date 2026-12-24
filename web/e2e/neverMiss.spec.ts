@@ -86,6 +86,9 @@ test("a Bot that could not finish says so until it is looked at", async ({
   await page.screenshot({ path: `${SCREENS}/never-miss-failed.png` });
   await row(page, "壞掉的").getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/chat/${bot}/${thread}$`));
+  // looked at: the conversation is on the screen, not only its address
+  await expect(page.locator(".bubble")).toHaveText("做這件");
+  await expect(says).toHaveCount(0);
   await page.goto("/#/outputs");
   await expect(says).toHaveCount(0);
   await svc.stop();

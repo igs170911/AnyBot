@@ -65,7 +65,10 @@ it("starts, is checked step by step, and becomes a draft to keep", async () => {
       now = { on: true, steps: STEPS, full: false };
       return now;
     },
-    "POST /threads/:id/show/learn": CARD,
+    "POST /threads/:id/show/learn": () => {
+      now = none;
+      return CARD;
+    },
   });
   foot({ machine: 1 });
   fireEvent.click(button(t("threads.live.show.start")));
@@ -93,6 +96,13 @@ it("starts, is checked step by step, and becomes a draft to keep", async () => {
     goal: "匯出訂單",
     keep: [0, 1, 2],
   });
+  // the steps are over once the draft is made: told so, the draft still waits for the person's answer
+  await screen.findByRole(
+    "button",
+    { name: t("threads.live.show.start") },
+    { timeout: 5_000 },
+  );
+  screen.getByRole("dialog", { name: "shop 匯出" });
 });
 
 it("keeps the steps when the model does not answer, and can be forgotten", async () => {

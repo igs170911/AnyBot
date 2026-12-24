@@ -93,6 +93,8 @@ export function useChat(botId: number, threadId?: number) {
     };
     let reading = false;
     const start = () => {
+      // Read, but not drawn again yet: what was sent in that moment is still waiting.
+      if (ready && threadId !== undefined) postWaiting(botId, threadId);
       if (reading || ready) return;
       reading = true;
       setLoadError("");
