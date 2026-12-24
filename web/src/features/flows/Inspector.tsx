@@ -10,6 +10,7 @@ import { reasonOf, toast } from "../../ui/toastStore";
 import { CardFields } from "./CardFields";
 import { iconOf } from "./cardText";
 import { HookField } from "./HookField";
+import { WatchFields } from "./WatchFields";
 
 /** Only these can be tried alone (FR-wf-10). */
 export const TRIABLE = new Set(["bot", "model", "check"]);
@@ -95,6 +96,14 @@ export function Inspector({
         />
         {node.type === "trigger" && node.on === "webhook" ? (
           <HookField flowId={flowId} />
+        ) : null}
+        {node.type === "trigger" && node.on === "watch" ? (
+          <WatchFields
+            flowId={flowId}
+            watch={node.watch ?? { url: "", words: "" }}
+            rule={node.rule}
+            patch={patch}
+          />
         ) : null}
         {TRIABLE.has(node.type) ? (
           <Button onClick={tryIt} disabled={trying} aria-busy={trying}>

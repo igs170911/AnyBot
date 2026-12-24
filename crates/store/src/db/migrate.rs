@@ -332,6 +332,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0086_device_ip",
         sql: include_str!("../../migrations/0086_device_ip.sql"),
     },
+    Migration {
+        name: "0087_flow_watches",
+        sql: include_str!("../../migrations/0087_flow_watches.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

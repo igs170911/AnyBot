@@ -20,6 +20,9 @@ use crate::ua;
 use crate::words;
 
 mod browser;
+mod plain;
+
+pub use plain::Unread;
 
 /// Most redirects followed.
 const MAX_REDIRECTS: usize = 10;
@@ -38,15 +41,25 @@ const ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,text
 /// A page that could not be read, and whether a real browser may do better.
 struct Miss {
     why: String,
-    /// The site refused or throttled a program (403, 429, 503).
-    browser_may_help: bool,
+    /// What the site answered, when that is why.
+    status: Option<u16>,
+    /// Where the page moved to, when that is another site a look without a Bot does not follow.
+    moved: Option<String>,
+}
+
+impl Miss {
+    /// The site refused or throttled a program.
+    fn browser_may_help(&self) -> bool {
+        matches!(self.status, Some(403 | 429 | 503))
+    }
 }
 
 impl From<String> for Miss {
     fn from(why: String) -> Self {
         Self {
             why,
-            browser_may_help: false,
+            status: None,
+            moved: None,
         }
     }
 }
@@ -133,10 +146,40 @@ impl WebFetch {
         }
     }
 
-    /// Follow the address (and its redirects) and read the page.
-    async fn get(&self, start: &str, ctx: &ToolContext) -> Result<Fetched, Miss> {
+    /// Whether a redirect to another site is followed: the Bot's gate says,
+    /// or, without a Bot, only the same site with or without `www.`.
+    async fn leave(
+        &self,
+        from: &url::Url,
+        to: &url::Url,
+        ctx: Option<&ToolContext>,
+    ) -> Result<(), Miss> {
+        if to.host_str() == from.host_str() {
+            return Ok(());
+        }
+        let Some(ctx) = ctx else {
+            let bare = |u: &url::Url| {
+                let h = u.host_str().unwrap_or_default();
+                h.strip_prefix("www.").unwrap_or(h).to_owned()
+            };
+            if bare(from) == bare(to) {
+                return Ok(());
+            }
+            return Err(Miss {
+                why: String::new(),
+                status: None,
+                moved: Some(to.to_string()),
+            });
+        };
+        let asked = self.ask(ctx, to.as_str()).await;
+        asked.map_err(|why| words::fetch_redirect_blocked(to.as_str(), &why).into())
+    }
+
+    /// Follow the address (and its redirects) and read the page; `ctx` is
+    /// the Bot that reads it, if one does.
+    async fn get(&self, start: &str, ctx: Option<&ToolContext>) -> Result<Fetched, Miss> {
         let mut url = url::Url::parse(start).map_err(|_| words::BAD_URL.to_owned())?;
-        let jar = self.jar(ctx.bot_id);
+        let jar = ctx.map_or_else(Arc::default, |c| self.jar(c.bot_id));
         for hop in 0..=MAX_REDIRECTS {
             let addrs = self.check(&url).await.map_err(|why| {
                 if hop == 0 {
@@ -168,11 +211,7 @@ impl WebFetch {
                     .and_then(|v| v.to_str().ok())
                     .and_then(|l| url.join(l).ok())
                     .ok_or_else(|| words::fetch_status(resp.status().as_u16()))?;
-                if to.host_str() != url.host_str() {
-                    self.ask(ctx, to.as_str())
-                        .await
-                        .map_err(|why| words::fetch_redirect_blocked(to.as_str(), &why))?;
-                }
+                self.leave(&url, &to, ctx).await?;
                 url = to;
                 continue;
             }
@@ -180,7 +219,8 @@ impl WebFetch {
                 let code = resp.status().as_u16();
                 return Err(Miss {
                     why: words::fetch_status(code),
-                    browser_may_help: matches!(code, 403 | 429 | 503),
+                    status: Some(code),
+                    moved: None,
                 });
             }
             let kind = resp
@@ -217,9 +257,9 @@ impl WebFetch {
     /// The page, read plainly; or in the browser when the site refuses a
     /// program or the page is empty until its scripts run.
     async fn read_page(&self, url: &str, ctx: &ToolContext) -> Result<(Fetched, bool), String> {
-        let plain = match tokio::time::timeout(MAX_TIME, self.get(url, ctx)).await {
+        let plain = match tokio::time::timeout(MAX_TIME, self.get(url, Some(ctx))).await {
             Err(_) => return Err(words::FETCH_TOO_SLOW.to_owned()),
-            Ok(Err(miss)) if !miss.browser_may_help => return Err(miss.why),
+            Ok(Err(miss)) if !miss.browser_may_help() => return Err(miss.why),
             Ok(r) => r,
         };
         let thin = match &plain {

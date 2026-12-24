@@ -114,7 +114,10 @@ fn only_the_elements_piled_in_one_place_are_dropped() {
         .collect();
     list.push(el("push button", "placed", 40, 50, 20, 20));
     list.push(el("label", "also placed", 90, 50, 20, 20));
-    assert_eq!(names(&unpiled(list)), ["placed", "also placed"]);
+    assert_eq!(
+        names(&unpiled(list.clone(), &piles(&list))),
+        ["placed", "also placed"]
+    );
 }
 
 #[test]
@@ -128,7 +131,7 @@ fn holders_stacked_in_one_corner_and_exact_repeats_are_not_a_pile() {
         el("push button", "Close", 0, 0, 30, 30),
         el("push button", "Close", 0, 0, 30, 30),
     ];
-    assert_eq!(unpiled(list).len(), 5);
+    assert_eq!(unpiled(list.clone(), &piles(&list)).len(), 5);
 }
 
 #[test]

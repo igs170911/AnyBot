@@ -22,6 +22,12 @@ const SWITCHING: &[&str] = &["super", "meta", "win", "windows", "cmd", "command"
 
 /// Whether pressing `combo` could switch programs (alt+tab, super…).
 pub fn switches_programs(combo: &str) -> bool {
+    use crate::keys::{ALT, SUPER, parse_combo};
+    // the way it is pressed counts, however it is written (`alt-tab`)
+    if let Some(c) = parse_combo(combo) {
+        let away = matches!(c.keysym, 0xff09 | 0xff1b);
+        return c.mods & SUPER != 0 || c.keysym == 0xffeb || (c.mods & ALT != 0 && away);
+    }
     let low = combo.to_lowercase();
     let parts: Vec<&str> = low.split('+').map(str::trim).collect();
     parts.iter().any(|p| SWITCHING.contains(p))
@@ -141,7 +147,7 @@ impl Run<'_> {
                 return Ok(());
             }
         };
-        let (mut told, seen) = s.after(ctx, what, one).await?;
+        let (mut told, mut seen) = s.after(ctx, what, one).await?;
         // the steps were written from one picture; what a step did itself is no reason to refuse the next (3a)
         s.note_given(ctx.bot_id, &seen.shot.frame);
         // the program in front and the list are told once, at the end
@@ -149,11 +155,20 @@ impl Run<'_> {
         told.now = None;
         told.list = None;
         self.lines.push(words::step_ok(n, &told.text()));
-        self.stopped = told.failed() || (told.idle() && crate::idle::stops_batch(one));
+        let mut want = text(one, "expect").filter(|w| !shows(&seen.shot, w));
+        // a page answers when it answers: what the step should bring is waited for, not looked for once
+        if let Some(w) = want
+            && !told.failed()
+            && let Some(later) = crate::wait::shows_up(s, ctx, w).await?
+        {
+            seen = later;
+            s.note_given(ctx.bot_id, &seen.shot.frame);
+            want = None;
+        }
+        let came = text(one, "expect").is_some() && want.is_none();
+        self.stopped = told.failed() || (told.idle() && !came && crate::idle::stops_batch(one));
         let now = seen.shot.front.program.clone();
-        let want = text(one, "expect")
-            .filter(|w| !shows(&seen.shot, w))
-            .map(str::to_owned);
+        let want = want.map(str::to_owned);
         self.last = Some(seen);
         if now != self.start {
             self.lines.push(words::batch_front(n, &self.start, &now));
@@ -278,6 +293,7 @@ mod tests {
             "ctrl+alt+esc",
             "meta+l",
             "win+r",
+            "alt-tab",
         ] {
             assert!(switches_programs(k), "{k}");
         }

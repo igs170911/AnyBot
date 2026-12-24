@@ -171,12 +171,12 @@ pub(crate) async fn aim(
     let before = s.numbers(ctx.bot_id);
     let seen = s.look_again(ctx).await?;
     crate::stale::check(&before, &seen, args)?;
-    let (seen, (hit, to)) = match both(&seen) {
-        Ok(found) => (seen, found),
+    let (seen, (hit, to)) = match found(s, ctx, seen, args, two, &both).await {
+        Ok(f) => f,
         Err(why) => {
-            let seen = deeper(s, ctx, seen, args, two).await.ok_or(why)?;
-            let found = both(&seen)?;
-            (seen, found)
+            scrolled_to(s, ctx, args, two, why).await?;
+            let seen = s.look_again(ctx).await?;
+            found(s, ctx, seen, args, two, &both).await?
         }
     };
     if !spot_ok(&hit, &seen.shot.frame) {
@@ -185,6 +185,44 @@ pub(crate) async fn aim(
         return Err(format!("{why}\n{}", crate::report::element_lines(&seen)));
     }
     Ok((seen, hit, to))
+}
+
+type Points = (Hit, Option<Hit>);
+
+/// Where the arguments point in `seen`, or in it with what a deeper look finds by their names.
+async fn found(
+    s: &Screen,
+    ctx: &ToolContext,
+    seen: Seen,
+    args: &Value,
+    two: bool,
+    both: &(impl Fn(&Seen) -> Result<Points, String> + Sync),
+) -> Result<(Seen, Points), String> {
+    match both(&seen) {
+        Ok(points) => Ok((seen, points)),
+        Err(why) => {
+            let seen = deeper(s, ctx, seen, args, two).await.ok_or(why)?;
+            let points = both(&seen)?;
+            Ok((seen, points))
+        }
+    }
+}
+
+/// The element named is not on the screen (`why`): when it is scrolled out of sight the page is scrolled to it.
+async fn scrolled_to(
+    s: &Screen,
+    ctx: &ToolContext,
+    args: &Value,
+    two: bool,
+    why: String,
+) -> Result<(), String> {
+    let name = text(args, "name").filter(|_| !two && args.get("id").is_none());
+    let Some(name) = name else { return Err(why) };
+    match super::reach::reach(s, ctx, name).await? {
+        super::Reach::There => Ok(()),
+        super::Reach::Stuck(below) => Err(words::out_of_sight(name, below)),
+        super::Reach::No => Err(why),
+    }
 }
 
 /// The look with the elements a name the arguments give is found as through the window's whole tree, put first so they

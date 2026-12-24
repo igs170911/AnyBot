@@ -367,6 +367,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
 
+## 待搬：工作流的觸發加「網頁有變化」（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>
+<p><b>改了</b>：<code>crates/flows</code>（新 <code>watching.rs</code>、<code>graph/watch.rs</code>、<code>timer/watch.rs</code>、<code>tool/trigger.rs</code>）、<code>crates/store</code>（遷移 0087、<code>flows/watches.rs</code>）、<code>crates/browser/src/fetch/plain.rs</code>（新）、<code>crates/server</code>（<code>api/flow_watch.rs</code>、<code>flow_hands.rs</code>）、<code>web/src/features/flows/WatchFields.tsx</code>（新）、<code>lib/api/flowWatch.ts</code>（新）、INV-watch-1～3。</p>
+<p><b>決定</b>：①做成觸發卡片的第四種，沿用同一個定時器和引擎，不另外開頁面。②沒有變化完全不問模型。③順序、日期、「幾分鐘前」不算變化；可以填字，只比對含那些字的行和下一行。④只用一般的 HTTP 讀，不開瀏覽器、不帶登入，只看公開位址：要登入、靠程式才有內容、擋程式的頁盯不了，按「現在看一次」會說原因。⑤最快 15 分鐘看一次。⑥連續三次以上、超過六小時讀不到就暫停並說原因，改網址會自己接著盯。⑦Bot 也能用 workflow 工具設，設之前過權限閘。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：flows、browser、store、server 相關測試和 vitest 過；<code>e2e/watch.spec.ts</code> 用真的 Chromium 盯真的公開網頁（nodejs.org），看得到內容、第一次只記住、沒有執行；它抓到「剛打完字就按現在看一次沒反應」，已修並補測試。</p>
+<p><b>沒驗證</b>：真的網頁變化後由真的模型接著做（這台連不到 husky；用假的內容測過）、<code>make check-all</code>。</p>
+
 ## 待搬：用量頁漏算的模型用量（12-24）
 
 <p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
@@ -381,3 +390,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>改了</b>：<code>install.sh</code>、<code>install.ps1</code>、<code>scripts/native/release.py</code>、<code>scripts/uninstall-mac.sh</code>、<code>crates/update</code>（<code>sign_tool.rs</code>、<code>fetch.rs</code>）、新的 <code>.github/workflows/release.yml</code>、<code>scripts/native/release-notes.md</code>、<code>desktop/src/links.rs</code>、<code>features/setup</code>（<code>StepModel</code>、<code>setupState</code>）、<code>docs/INSTALL.md</code>。</p>
 <p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+
+## 待搬：computer use 更好用（12-24）
+
+<p><b>來源</b>：使用者 12-24：「computer use 的部分有沒有可以修正的地方，我要他超級好用」。</p>
+<p><b>改了</b>：<code>crates/screen</code>（<code>prepared.rs</code>、<code>native</code> 的 <code>read.rs</code> 和新的 <code>windows.rs</code>、<code>gather.rs</code>、<code>keys.rs</code>、<code>batch.rs</code>、<code>wait.rs</code>、<code>typed.rs</code>、<code>table.rs</code>、<code>frame.rs</code>、<code>native_act.rs</code>、新的 <code>act/switch.rs</code>、<code>act/reach.rs</code>、<code>screen/given.rs</code>）、<code>docs/INVARIANTS.md</code>（改 INV-screen-1、5，新增 9、10）、新的真桌面情境 <code>tests/computer_eval/everyday.rs</code>。</p>
+<p><b>決定</b>：①正式程式的螢幕包了一層，漏轉交「使用者正在動」和視窗清單，所以 INV-screen-6 的讓手以前只在評測裡有效；現在全部轉交。②<code>open_app</code> 不寫檔案時，先切回這個 Bot 動過的視窗，或標題就是那個字的視窗；使用者自己開的、Bot 沒動過的，只有寫標題才切過去。③用名字點捲到看不見的東西，自己捲過去再點；捲不到就說在上面還是下面，不亂點。④點擊和開程式多等約 1.2 秒才說「沒效果」；batch 的 <code>expect</code> 最多等 4 秒。⑤<code>ctrl+S</code> 就是 ctrl 加 s，要 shift 得寫出來。⑥沒有加新的動作，只多一個用法：<code>key</code> 可以用 <code>amount</code> 重複按（會送出的組合鍵一律只按一次）。固定提示詞沒有超過預算。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：虛擬桌面（Xvfb、openbox、真的 Chrome 和 cua-driver）上同一套 28 步，改前改後各跑一次：在開著的 Chrome 開網址 8.7 → 0.8 秒、切回 Chrome 9.0 → 0.6 秒、切回記事本 9.4 → 0.6 秒（以前還會多開一個空白的）；<code>ctrl+S</code>、<code>alt</code>、<code>Page Down</code>、兩行文字、慢 1.5 秒的頁面、頁面底下的按鈕由失敗變成功。限制：各量一次，在這台容器。把修正逐項拿掉時 17 條新測試會失敗，放回來全部通過。評測情境：瀏覽、滾輪、每個字元、複製貼上、開檔對話框、註冊、長按、文書、試算表、登入、購物、重複回覆都過。</p>
+<p><b>沒過、沒驗證</b>：<code>files_are_made…</code>（這裡的 Nautilus 46 不說元件在哪，情境靠名字點就做不下去；使用者的電腦上要再跑一次）；<code>real_desktop_a_bot_works_on_a_desktop_of_its_own</code> 打字存檔都對，最後「數視窗」那一步在容器裡數到 0。要在使用者的電腦試的：真人動滑鼠時讓手、Mac 手腳、Wayland（GNOME／KDE／Hyprland）切視窗、husky 和 Grok 自己操作、<code>make real-desktop</code>、<code>make check-all</code>。</p>

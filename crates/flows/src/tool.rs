@@ -11,34 +11,41 @@ mod layout;
 #[cfg(test)]
 mod run_tests;
 mod schema;
+mod trigger;
 
 use std::sync::{Arc, OnceLock};
 
 use anybot_store::{Db, Flow, FlowBy};
-use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Gate, Tool, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use crate::engine::{By, Flows};
 use crate::error::Error;
-use crate::graph::{Graph, Kind, NodeId, On};
+use crate::graph::{Graph, NodeId};
 use anybot_core::Zone;
 
-use crate::schedule::Rule;
 use crate::timer::{Clock, SystemClock};
 use crate::tool_words as w;
 use edit::{Who, txt};
+use trigger::trigger;
 
 /// The tool. The engine is handed over with [`WorkflowTool::bind`] once it is
 /// made (it needs the agent, whose toolbox holds this tool).
 #[derive(Clone, Default)]
 pub struct WorkflowTool {
     flows: Arc<OnceLock<Flows>>,
+    gate: Arc<OnceLock<Arc<dyn Gate>>>,
 }
 
 impl WorkflowTool {
     /// Give the tool the engine that runs and stops workflows.
     pub fn bind(&self, flows: Flows) {
         let _ = self.flows.set(flows);
+    }
+
+    /// Give the tool the gate that says which web pages a Bot may have watched.
+    pub fn guard(&self, gate: Arc<dyn Gate>) {
+        let _ = self.gate.set(gate);
     }
 }
 
@@ -111,46 +118,6 @@ fn name_of(v: &Value) -> Option<String> {
 /// What the chat shows under the call: the workflow and whether it is a schedule.
 fn detail(id: i64, g: &Graph) -> Value {
     json!({ "kind": "flow", "flow_id": id, "scheduled": g.schedule().is_some() })
-}
-
-/// Set the trigger from `schedule` or `manual_only`.
-fn trigger(
-    g: &mut Graph,
-    v: &Value,
-    touched: &mut Vec<NodeId>,
-    said: &mut Vec<String>,
-) -> Result<(), String> {
-    let new = if v["schedule"].is_object() {
-        let r: Rule = serde_json::from_value(v["schedule"].clone())
-            .map_err(|e| w::bad_schedule(&e.to_string()))?;
-        if let Some(p) = r.problem() {
-            return Err(w::bad_schedule(&p.to_string()));
-        }
-        said.push(w::said::scheduled(&w::rule(&r)));
-        Some(r)
-    } else if v["manual_only"].as_bool() == Some(true) {
-        said.push(w::said::MANUAL.to_owned());
-        None
-    } else {
-        return Ok(());
-    };
-    let Some(t) = g
-        .nodes
-        .iter_mut()
-        .find(|n| matches!(n.kind, Kind::Trigger { .. }))
-    else {
-        return Ok(());
-    };
-    if let Kind::Trigger { on, rule, .. } = &mut t.kind {
-        *on = if new.is_some() {
-            On::Schedule
-        } else {
-            On::Manual
-        };
-        *rule = new;
-    }
-    touched.push(t.id);
-    Ok(())
 }
 
 /// The picture keeps the rules, and a new time rule comes round (FR-sch-3).
@@ -308,6 +275,9 @@ impl WorkflowTool {
     async fn call(&self, v: Value, ctx: ToolContext) -> Result<Done, String> {
         let action = txt(&v, "action").to_lowercase();
         let db = ctx.db.clone();
+        if matches!(action.as_str(), "create" | "edit") {
+            trigger::may_watch(self.gate.get(), &v, &ctx).await?;
+        }
         match action.as_str() {
             "list" => list(&db).await,
             "show" => show(&db, &v, &who(&db, ctx.bot_id).await?).await,

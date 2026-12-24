@@ -42,6 +42,8 @@ pub enum By {
     Schedule,
     /// Its webhook was called.
     Webhook,
+    /// The page it watches changed.
+    Watch,
 }
 
 impl By {
@@ -51,12 +53,13 @@ impl By {
             Self::Bot(id) => format!("bot:{id}"),
             Self::Schedule => "schedule".into(),
             Self::Webhook => "webhook".into(),
+            Self::Watch => "watch".into(),
         }
     }
 
     /// Whether it waits in line when a run is going (FR-wf-15).
     fn waits(self) -> bool {
-        matches!(self, Self::Schedule | Self::Webhook)
+        matches!(self, Self::Schedule | Self::Webhook | Self::Watch)
     }
 }
 
@@ -107,6 +110,10 @@ impl Flows {
 
     pub(crate) fn db(&self) -> &Db {
         &self.inner.db
+    }
+
+    pub(crate) fn hands(&self) -> &dyn Hands {
+        self.inner.hands.as_ref()
     }
 
     fn live(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Live>> {

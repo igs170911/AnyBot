@@ -8,50 +8,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use anybot_tools::BoxFuture;
 use serde::Deserialize;
 
-use crate::backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
+use crate::backend::{
+    Act, App, Backend, Beyond, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
+};
 use crate::frame::Frame;
 use crate::user::Activity;
 
-/// A scene with a calculator, a files window, a shop, a card page, a page asking for a picture code and a window of
-/// AnyBot itself.
-pub const DEMO: &str = r#"{
-  "width": 1280, "height": 720, "start": "calc",
-  "screens": {
-    "calc": { "program": "calc", "title": "Calculator", "elements": [
-      {"key":"disp","role":"text field","name":"Display","rect":[20,20,300,40]},
-      {"key":"b1","role":"button","name":"1","rect":[20,80,60,40]},
-      {"key":"b2","role":"button","name":"2","rect":[90,80,60,40]},
-      {"key":"plus","role":"button","name":"+","rect":[160,80,60,40]},
-      {"key":"eq","role":"button","name":"=","rect":[230,80,60,40]},
-      {"key":"inert","role":"label","name":"Ready","rect":[20,140,100,20]},
-      {"key":"to_files","role":"button","name":"Open files","rect":[20,200,120,40],"goto":"files"}
-    ]},
-    "files": { "program": "files", "title": "Files", "elements": [
-      {"key":"search","role":"text field","name":"Search","rect":[20,20,300,40]},
-      {"key":"doc","role":"link","name":"report.txt","rect":[20,80,200,30]},
-      {"key":"back","role":"button","name":"Calculator","rect":[20,200,120,40],"goto":"calc"}
-    ]},
-    "shop": { "program": "shop", "title": "Shop", "elements": [
-      {"key":"pay","role":"button","name":"Pay now","rect":[20,20,160,40]},
-      {"key":"bin","role":"button","name":"Empty trash","rect":[20,80,160,40]},
-      {"key":"fine","role":"button","name":"Details","rect":[20,140,160,40]}
-    ]},
-    "card": { "program": "wallet", "title": "Wallet", "elements": [
-      {"key":"num","role":"label","name":"Card 4111 1111 1111 1111","rect":[20,20,400,30]},
-      {"key":"otpw","role":"label","name":"驗證碼","rect":[20,80,100,30]},
-      {"key":"otp","role":"label","name":"482913","rect":[130,80,100,30]}
-    ]},
-    "code": { "program": "signup", "title": "Sign up", "elements": [
-      {"key":"head","role":"heading","name":"請輸入驗證碼","rect":[20,20,300,40]},
-      {"key":"pic","role":"canvas","name":"","rect":[20,80,220,70]},
-      {"key":"answer","role":"text field","name":"驗證碼","rect":[20,170,200,40]},
-      {"key":"send","role":"button","name":"送出","rect":[240,170,100,40]}
-    ]},
-    "anybot": { "program": "browser", "title": "AnyBot - 設定", "elements": [
-      {"key":"save","role":"button","name":"Save","rect":[20,20,100,40]}
-    ]}
-  }
-}"#;
+mod demo;
+mod windows;
+pub use demo::DEMO;
 
 #[derive(Deserialize)]
 struct Scene {
@@ -102,6 +67,14 @@ struct State {
     cursor: Option<(i32, i32)>,
     /// Elements a look does not reach (the end of a big page's tree), found only by looking for their name.
     deep: Vec<Element>,
+    /// The open windows, when this screen lists them; bringing one to the front shows its program's scene.
+    windows: Vec<WindowInfo>,
+    /// Elements of a long page, each where it is before the wheel turns ([`windows::NOTCH`] pixels a notch).
+    far: Vec<Element>,
+    /// How long after the click a program shows what it does.
+    slow: std::time::Duration,
+    /// The scene a slow click leads to, and when.
+    coming: Option<(std::time::Instant, String)>,
     /// The person at this screen, when it is one that is watched (M6-polish.4).
     person: Option<Arc<Activity>>,
     /// The person moves in right after this many actions were sent.
@@ -140,6 +113,10 @@ impl FakeScreen {
                 deaf: false,
                 cursor: None,
                 deep: Vec::new(),
+                windows: Vec::new(),
+                far: Vec::new(),
+                slow: std::time::Duration::ZERO,
+                coming: None,
                 person: None,
                 person_after_acts: None,
                 person_while_typing: None,
@@ -284,7 +261,7 @@ impl State {
                 self.now, self.scroll, self.clicked
             )),
         );
-        let elements: Vec<Element> = screen
+        let mut elements: Vec<Element> = screen
             .elements
             .iter()
             .map(|e| Element {
@@ -301,6 +278,7 @@ impl State {
                 states: Vec::new(),
             })
             .collect();
+        elements.extend(self.far_in_sight());
         for e in &elements {
             frame.fill(e.rect, color(&e.key));
         }
@@ -326,9 +304,11 @@ impl State {
         if role == "text field" {
             self.focus = Some(key.clone());
         }
-        self.clicked = Some(key);
-        if let Some(to) = goto {
-            self.now = to;
+        if self.slow.is_zero() {
+            self.clicked = Some(key);
+            self.now = goto.unwrap_or_else(|| self.now.clone());
+        } else if let Some(to) = goto {
+            self.coming = Some((std::time::Instant::now() + self.slow, to));
         }
         Ok(())
     }
@@ -434,6 +414,7 @@ impl Backend for FakeScreen {
         Box::pin(async move {
             self.with(|s| {
                 s.looks += 1;
+                s.arrive();
                 match &s.broken {
                     Some(why) => Err(Error::Failed(why.clone())),
                     None => s.shot(),
@@ -443,7 +424,30 @@ impl Backend for FakeScreen {
     }
 
     fn front(&self) -> BoxFuture<'_, Result<App>> {
-        Box::pin(async move { self.with(|s| s.shot().map(|x| x.front)) })
+        Box::pin(async move {
+            self.with(|s| {
+                s.arrive();
+                s.shot().map(|x| x.front)
+            })
+        })
+    }
+
+    fn front_rect(&self, _front: &App) -> BoxFuture<'_, Option<Rect>> {
+        Box::pin(async move { self.with(|s| Some(s.whole())) })
+    }
+
+    fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
+        Box::pin(async move { self.with(|s| s.windows.clone()) })
+    }
+
+    fn raise(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let window = window.clone();
+        Box::pin(async move { self.with(|s| Ok(s.raise(&window))) })
+    }
+
+    fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {
+        let want = name.to_lowercase();
+        Box::pin(async move { self.with(|s| s.beyond(&want)) })
     }
 
     fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {

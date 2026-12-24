@@ -17,6 +17,8 @@ const MOVED: i32 = 2;
 const LOOK_AGAIN: Duration = Duration::from_millis(120);
 /// How long a pointer seen moving is given to come to rest before the Bot says a person is at it.
 const SETTLE_AGAIN: Duration = Duration::from_millis(400);
+/// How often the window in front is looked at while a program starts.
+const FRONT_EVERY: Duration = Duration::from_millis(100);
 /// Most action timings kept in memory when nobody drains them.
 const MAX_PRESSED: usize = 256;
 
@@ -367,11 +369,7 @@ impl Native {
         if let Some(f) = file {
             args["additional_arguments"] = json!([f]);
         }
-        match self.cua.call("launch_app", args).await {
-            Ok(_) => Ok(()),
-            Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
-            Err(e) => Err(e),
-        }
+        self.start(args).await
     }
 
     async fn launch(&self, name: &str, file: Option<&str>) -> Result<()> {
@@ -379,10 +377,31 @@ impl Native {
             Some(f) => json!({"name": name, "additional_arguments": [f]}),
             None => json!({"name": name}),
         };
-        match self.cua.call("launch_app", args).await {
-            Ok(_) => Ok(()),
-            Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
-            Err(e) => Err(e),
+        self.start(args).await
+    }
+
+    /// Have the driver start a program, until it says so or another window is in front, whichever is first: a program
+    /// that hands over to the copy already running shows its page at once, while the driver waits eight seconds more
+    /// for a window of the one it started. The driver finishes on a conversation of its own.
+    async fn start(&self, args: serde_json::Value) -> Result<()> {
+        let before = self.front_app().await.ok();
+        let cua = self.cua.twin();
+        let mut started = tokio::spawn(async move { cua.call("launch_app", args).await });
+        loop {
+            tokio::select! {
+                done = &mut started => return match done {
+                    Ok(Ok(_)) => Ok(()),
+                    Ok(Err(Error::Failed(why))) if why.contains("could not be confirmed") => Ok(()),
+                    Ok(Err(e)) => Err(e),
+                    Err(e) => Err(Error::Failed(e.to_string())),
+                },
+                () = tokio::time::sleep(FRONT_EVERY) => {
+                    let now = self.front_app().await.ok();
+                    if before.is_some() && now.is_some() && now != before {
+                        return Ok(());
+                    }
+                }
+            }
         }
     }
 }

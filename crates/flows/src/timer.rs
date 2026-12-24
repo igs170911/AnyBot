@@ -7,6 +7,9 @@ mod due;
 mod other;
 #[cfg(test)]
 mod tests;
+mod watch;
+#[cfg(test)]
+mod watch_tests;
 
 use std::sync::Arc;
 
@@ -100,7 +103,7 @@ impl Timer {
     }
 
     /// Bring the job table in line with the workflows: a new or changed rule
-    /// counts from now; a workflow deleted or no longer scheduled loses its row.
+    /// counts from now; a workflow deleted or no longer timed loses its row.
     pub async fn sync(&self) -> Result<(), Error> {
         let now = self.clock.now_ms();
         let zone = self.zone().await;
@@ -110,11 +113,16 @@ impl Timer {
             let Ok(g) = serde_json::from_str::<Graph>(&f.graph) else {
                 continue;
             };
-            let Some(rule) = g.schedule() else {
+            let Some(rule) = g.timed() else {
                 continue;
             };
             kept.push(f.id);
             let text = serde_json::to_string(rule)?;
+            if self.new_page(f.id, &g).await? {
+                // a new page is looked at right away: later looks compare with it
+                self.db().set_job(KIND, f.id, &text, now, Some(now)).await?;
+                continue;
+            }
             if jobs.iter().any(|j| j.ref_id == f.id && j.rule == text) {
                 continue;
             }
@@ -149,7 +157,7 @@ impl Timer {
         let (_, g) = self.flows.graph(flow).await?;
         let now = self.clock.now_ms();
         let zone = self.zone().await;
-        let next = g.schedule().and_then(|r| r.next(zone, job.anchor_ms, now));
+        let next = g.timed().and_then(|r| r.next(zone, job.anchor_ms, now));
         self.db()
             .resume_job(KIND, flow, next, schedule_event(flow, false, ""))
             .await?;

@@ -22,21 +22,37 @@ fn holds_text(e: &Element) -> bool {
             || role.contains("search"))
 }
 
+/// `text` as it is compared with what a field tells: a field of several lines tells them on one, one for a phone
+/// number or an amount writes its own separators, one for codes writes capitals. A dot and a leading minus change what
+/// a number is, so they count.
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        let between = c == '-' && out.chars().last().is_some_and(char::is_alphanumeric);
+        if !(c.is_whitespace() || between || matches!(c, ',' | '(' | ')' | '/')) {
+            out.extend(c.to_lowercase());
+        }
+    }
+    out
+}
+
 /// The text that did not get into its field, when the look shows that field and it lacks it; `None` when it is there or
 /// the look cannot tell (the field is gone, is not one whose value is told, or tells no value).
 pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
     let field = shot.elements.iter().find(|e| e.key == t.field)?;
-    let want = t.text.trim();
+    let want = plain(&t.text);
+    if want.is_empty() {
+        return None;
+    }
     // an empty value says nothing: cua-driver does not tell the text of a browser's or GTK's field at all (#538, measured)
     // unless the text is in another field: the click did not move the focus and the words replaced what the field
     // before held (Grok's 「Re: 週會」 for 主旨 went over 收件人, 12-11)
     let elsewhere = shot
         .elements
         .iter()
-        .any(|e| e.key != t.field && holds_text(e) && e.value.trim() == want);
+        .any(|e| e.key != t.field && holds_text(e) && plain(&e.value) == want);
     let told = !field.value.is_empty() || elsewhere;
-    (told && holds_text(field) && !want.is_empty() && !field.value.contains(want))
-        .then(|| t.text.clone())
+    (told && holds_text(field) && !plain(&field.value).contains(&want)).then(|| t.text.clone())
 }
 
 #[cfg(test)]

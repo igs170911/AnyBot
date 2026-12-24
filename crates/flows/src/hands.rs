@@ -59,11 +59,9 @@ pub struct OutputAsk {
 
 /// The engine's way to reach Bots and models.
 pub trait Hands: Send + Sync {
-    /// Open a new conversation of the Bot, send the message, and return the
-    /// conversation's id without waiting for the answer.
+    /// Send the message in a new conversation of the Bot; its id, not waiting for the answer.
     fn start_bot(&self, ask: BotAsk) -> BoxFuture<'_, Result<i64, Fail>>;
-    /// Wait until the conversation's turn is over — going on with one a
-    /// restart cut off — and give its answer.
+    /// Wait for the end of the turn (going on with one a restart cut off) and give its answer.
     fn bot_answer(&self, thread_id: i64) -> BoxFuture<'_, Result<Answer, Fail>>;
     /// Stop the conversation's turn.
     fn stop_bot(&self, thread_id: i64);
@@ -75,6 +73,8 @@ pub trait Hands: Send + Sync {
         system: String,
         prompt: String,
     ) -> BoxFuture<'_, Result<String, Fail>>;
+    /// The words a public web page shows now, one line per piece of text.
+    fn read_page(&self, url: String) -> BoxFuture<'_, Result<String, Fail>>;
     /// Put a result where an output card says.
     fn output(&self, out: OutputAsk) -> BoxFuture<'_, Result<(), Fail>>;
 }

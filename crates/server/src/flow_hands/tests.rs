@@ -22,6 +22,7 @@ fn hands(s: &AppState) -> super::AgentHands {
         db: s.db().clone(),
         agent: s.agent().clone(),
         ask: std::sync::Arc::new(anybot_agent::GatewayAsk::new(s.db().clone(), gateway)),
+        pages: s.watched_pages(),
     }
 }
 

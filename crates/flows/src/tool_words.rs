@@ -2,25 +2,25 @@
 //! each argument, and every answer and refusal. (Listed as model text in
 //! `scripts/check-i18n.mjs`.)
 
-use crate::graph::{Judge, Kind, On};
+use crate::graph::{Judge, Kind, On, Watch};
 use crate::schedule::{Day, Freq, Rule};
 
 /// The tool's description. The argument help below is in English: it costs
 /// a quarter of the tokens and every Bot reads it every turn.
-pub const DESC: &str = "管理自動化與工作流（會出現在「自動化」頁並由系統排程執行）。凡提到定時、每晚／每週幾點、提醒、工作流或畫布一律用此工具：單步排程直接 create + schedule + task；多步則給 steps。修改非剛建的工作流先 show 取編號。";
+pub const DESC: &str = "管理自動化與工作流（在「自動化」頁，系統按時執行）。提到定時、每晚／每週幾點、網頁有變化、提醒、工作流或畫布一律用此工具：單步 create + schedule（或 watch）+ task；多步給 steps。不是剛建的先 show 取編號再改。";
 
 /// Help of `action`.
-pub const ARG_ACTION: &str = "delete asks first and needs id";
+pub const ARG_ACTION: &str = "delete needs id, asks first";
 /// Help of `id`.
-pub const ARG_ID: &str = "workflow id (from list); default: latest";
+pub const ARG_ID: &str = "from list; default: latest";
 /// Help of `task`.
-pub const ARG_TASK: &str = "shortcut for one bot step when steps is omitted";
+pub const ARG_TASK: &str = "one bot step, instead of steps";
 /// Help of `steps`.
-pub const ARG_STEPS: &str = "ordered steps after trigger (create/edit)";
+pub const ARG_STEPS: &str = "in order, after trigger";
 /// Help of a step's `kind`.
 pub const ARG_KIND: &str = "prompt(text); material(files); bot(bot,task,hand_files); model(prompt,system,model,provider); check(bot,condition→yes/no); approve(prompt); output(bot,notify,save,text; {結果}=prev line)";
 /// Help of a step's `after`.
-pub const ARG_AFTER: &str = "edit: insert after step n (1=trigger)";
+pub const ARG_AFTER: &str = "edit: after step n (1=trigger)";
 /// Help of a step's `port`.
 pub const ARG_PORT: &str = "check exit";
 /// Help of a step's `branch`.
@@ -28,17 +28,20 @@ pub const ARG_BRANCH: &str = "edit: parallel branch beside after's next";
 /// Help of `change`.
 pub const ARG_CHANGE: &str = "edit: {step: n, ...fields}";
 /// Help of `remove`.
-pub const ARG_REMOVE: &str = "edit: step/note ids to remove";
+pub const ARG_REMOVE: &str = "edit: step/note ids";
 /// Help of `connect`.
 pub const ARG_CONNECT: &str = "edit: [from, to] or [from, to, \"yes\"|\"no\"]";
 /// Help of `disconnect`.
-pub const ARG_DISCONNECT: &str = "edit: [from, to] lines to remove";
+pub const ARG_DISCONNECT: &str = "edit: [from, to]";
 /// Help of `notes`.
-pub const ARG_NOTES: &str = "sticky notes (near: step n)";
+pub const ARG_NOTES: &str = "near: step n";
 /// Help of `tidy`.
-pub const ARG_TIDY: &str = "edit: re-layout (only when asked)";
+pub const ARG_TIDY: &str = "re-layout, only when asked";
 /// Help of `schedule`.
 pub const ARG_SCHEDULE: &str = "timed trigger (local clock; minutes every>=5; nth.week 1-4|-1)";
+/// Help of `watch`.
+pub const ARG_WATCH: &str =
+    "{url, words}: run when page changes (only lines with words); schedule: how often";
 /// Help of `manual_only`.
 pub const ARG_MANUAL: &str = "edit: drop schedule";
 
@@ -61,9 +64,9 @@ pub const NOTHING: &str = "還沒有工作流：用 create 做一個";
 /// Delete without an id.
 pub const DELETE_NEEDS_ID: &str = "delete 一定要給 id（list 看編號）";
 /// Edit with nothing to change.
-pub const NOTHING_TO_CHANGE: &str = "沒有要改的：給 name、schedule、manual_only、steps、change、remove、connect、disconnect、notes 或 tidy";
+pub const NOTHING_TO_CHANGE: &str = "沒有要改的：給 name、schedule、watch、manual_only、steps、change、remove、connect、disconnect、notes 或 tidy";
 /// The trigger is changed with schedule or manual_only.
-pub const TRIGGER_BY_SCHEDULE: &str = "觸發用 schedule 或 manual_only 改";
+pub const TRIGGER_BY_SCHEDULE: &str = "觸發用 schedule、watch 或 manual_only 改";
 /// The trigger cannot be taken away.
 pub const TRIGGER_STAYS: &str = "觸發不能刪：每個工作流都從它開始";
 
@@ -257,6 +260,18 @@ pub fn rule(r: &Rule) -> String {
     format!("{when} {}", r.time)
 }
 
+/// A watched page in words.
+pub fn watching(w: &Watch, r: &Rule) -> String {
+    let only = match w.words.trim() {
+        "" => String::new(),
+        x => format!("裡的「{x}」"),
+    };
+    format!("{}{only} 有變化時（{}看一次）", one_line(&w.url), rule(r))
+}
+
+/// The page to watch has no address that can be read.
+pub const WATCH_URL: &str = "watch.url 要是公開網頁的網址（http 或 https）";
+
 /// `s` on one line, at most 80 characters.
 pub fn one_line(s: &str) -> String {
     crate::words::clip(&s.split_whitespace().collect::<Vec<_>>().join(" "), 80)
@@ -273,6 +288,11 @@ pub fn card(k: &Kind, bot: &dyn Fn(i64) -> String) -> String {
         Kind::Trigger {
             on: On::Webhook, ..
         } => "觸發：Webhook（區網的服務打網址來觸發）".into(),
+        Kind::Trigger {
+            on: On::Watch,
+            rule: Some(r),
+            watch: Some(w),
+        } => format!("觸發：{}", watching(w, r)),
         Kind::Trigger { .. } => "觸發：手動".into(),
         Kind::Prompt { text } => format!("提示詞：{}", one_line(text)),
         Kind::Material { files } => format!("素材：{} 個檔案", files.len()),
