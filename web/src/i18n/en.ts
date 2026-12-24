@@ -79,6 +79,7 @@ export const en: Messages = {
     gotIt: "Got it",
     colon: ": ",
     comma: ", ",
+    listSep: ", ",
     dot: " · ",
   },
   tips: {

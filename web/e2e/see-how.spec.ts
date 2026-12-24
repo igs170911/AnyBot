@@ -62,7 +62,7 @@ for (const [w, h] of [
       // one line, nothing else above the answer
       const line = page
         .locator(".reply")
-        .getByRole("button", { name: "看過程", exact: true });
+        .getByRole("button", { name: /^看過程/ });
       await expect(line).toHaveCount(1);
       await expect(page.locator(".process")).toHaveCount(0);
       expect(await spills(page)).toEqual([]);

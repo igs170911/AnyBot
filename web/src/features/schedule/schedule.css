@@ -170,3 +170,34 @@
   height: 0;
   pointer-events: none;
 }
+
+/* no schedule yet: the line, then a few to start from */
+.sch-first {
+  width: 100%;
+  max-width: var(--col);
+  margin: 0 auto;
+}
+
+.sch-ideas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s2);
+}
+
+.sch-idea {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--s1) / 2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  text-align: left;
+}
+
+.sch-idea span {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}

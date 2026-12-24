@@ -13,7 +13,7 @@ export const models = {
   },
   detail: {
     runLogin: "請在主機上執行 {cmd}",
-    keySet: "api key 已設定",
+    keySet: "金鑰已設定",
     modelCount: "{n} 個模型",
   },
   plan: {

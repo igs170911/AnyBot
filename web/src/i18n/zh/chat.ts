@@ -34,6 +34,7 @@ export const chat = {
     count: "{n} 個步驟",
     process: "過程（{n} 個步驟）",
     running: "{n} 個執行中",
+    andMore: "{list}等",
     view: "看過程",
   },
   files: {
@@ -78,6 +79,10 @@ export const chat = {
     newChat: "新對話",
     summary: "較早的對話已整理成摘要",
     original: "顯示原文",
+    whole: "看全部",
+    less: "收起來",
+    toQuestion: "回到這個問題",
+    questions: "這段對話問過的",
     toBottom: "到最新",
   },
   status: {

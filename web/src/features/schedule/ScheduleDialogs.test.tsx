@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import type { Graph } from "../../lib/api/flows";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../../lib/fixtures.testutil";
@@ -115,6 +116,35 @@ describe("ScheduleForm", () => {
     ).toBe("整理客訴");
     expect(screen.getByRole("button", { name: "誰" }).textContent).toContain(
       "寫作夥伴",
+    );
+  });
+});
+
+describe("the page with no schedule yet", () => {
+  it("an_example_opens_the_form_with_its_words_its_time_and_the_only_bot", async () => {
+    const api = fakeApi();
+    api.on("GET /schedule", () => ({
+      now_ms: NOW,
+      schedules: [],
+      runs: [],
+    }));
+    api.on("POST /schedule/next", () => ({ next_ms: NOW + 3_600_000 }));
+    render(<SchedulePage bots={BOTS.slice(0, 1)} />);
+    fireEvent.click(await screen.findByText(t("schedule.idea.newsTitle")));
+    expect(
+      (
+        (await screen.findByRole("textbox", {
+          name: "做什麼",
+        })) as HTMLTextAreaElement
+      ).value,
+    ).toBe(t("schedule.idea.news"));
+    expect(screen.getByRole("button", { name: "誰" }).textContent).toContain(
+      BOTS[0]?.name,
+    );
+    await waitFor(() =>
+      expect(
+        JSON.stringify(api.called("POST /schedule/next").at(-1)?.body),
+      ).toMatch(/"days".*"08:00"/),
     );
   });
 });

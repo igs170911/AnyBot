@@ -319,6 +319,7 @@
 /* the folded steps of an answer: one line, unfold to see each tool */
 .steps-line {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: calc(var(--s1) / 2);
   margin: 0 0 var(--s1);

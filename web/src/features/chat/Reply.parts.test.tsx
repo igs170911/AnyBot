@@ -61,7 +61,10 @@ describe("an answer with steps", () => {
       <Shown margin={[note, { ...note, note_id: 4 }]} />,
     );
     const row = container.querySelector(".turn-folds");
-    expect(row?.textContent).toBe(t("chat.stepsLine.view"));
+    expect(row?.querySelectorAll("button")).toHaveLength(1);
+    expect(row?.textContent).toMatch(
+      new RegExp(`^${t("chat.stepsLine.view")}`),
+    );
     const text = container.querySelector(".text");
     expect(
       row &&

@@ -51,6 +51,11 @@ export const ui: Messages["ui"] = {
     memoryCurate: "Tidy memory in the background",
     postCheck: "Check before posting",
     postRules: "Rules for the check",
+    maxStepsSay: "The most actions it takes for one answer",
+    workDirSay: "Where it works and saves files",
+    memoryCurateSay: "Notes down what matters after a chat",
+    postCheckSay: "Reads a post or comment once more before it goes out",
+    postRulesSay: "What to look out for, such as phone numbers",
     loadFailed: "Couldn't load the settings",
   },
   md: {

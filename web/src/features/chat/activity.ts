@@ -65,3 +65,20 @@ export function stepsSummary(steps: StepLine[], said = 0): string {
     : t("chat.stepsLine.count", { n });
   return run ? `${count} · ${t("chat.stepsLine.running", { n: run })}` : count;
 }
+
+/** How many kinds of work the folded line names before it says 「等」. */
+const NAMED = 3;
+
+/** What an answer took, in words: 「上網搜尋、讀網頁」, each kind once and the first few only. */
+export function stepsDid(steps: StepLine[]): string {
+  const kinds = [
+    ...new Set(
+      steps
+        // a tool without words of its own says nothing to a person
+        .filter((s) => hasToolName(s.name))
+        .map((s) => toolName(s.name)),
+    ),
+  ];
+  const list = kinds.slice(0, NAMED).join(t("common.listSep"));
+  return kinds.length > NAMED ? t("chat.stepsLine.andMore", { list }) : list;
+}

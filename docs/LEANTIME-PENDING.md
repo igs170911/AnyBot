@@ -495,3 +495,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：①第一個 Bot 預設叫「小幫手」，不叫「空白」。②貼上的金鑰自動選服務；只有 <code>sk-</code> 開頭的看不出來，不動。③跟 FR-set-29 不一樣：還原金鑰可以「稍後再抄」，不算抄過，「現在」頁一直留一行提醒。④「現在」頁四段都空時給六個點子。⑤需要補內容的建議先放進輸入框。⑥等第一個字時在回答的位置顯示等待。⑦內建技能的說明另寫給人看的，原本那份是寫給模型的，沒改。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>沒驗證</b>：真的模型、使用者自己的資料（這台連不到）；<code>setup.spec.ts</code> 需要 husky，這台跑不了。</p>
+
+## 待搬：全面提升使用體驗，第二批：長對話和管理頁（12-24）
+
+<p><b>來源</b>：同第一批。</p>
+<p><b>改了</b>：<code>web/src/features/chat</code>（新增 <code>follow.ts</code>、<code>QuestionBar.tsx</code>、<code>questions.ts</code>、<code>LongText.tsx</code>）、<code>features/schedule</code>（新增 <code>scheduleIdeas.ts</code>）、<code>features/manage</code>、<code>ui/ListRow</code>、<code>ui/FieldRow</code>、<code>ui/TileCard</code>、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①修正：第二則訊息以後，畫面停在原地，新回答在看不到的地方。原因是內容變短時瀏覽器自己把畫面往上移，程式當成人往上捲；現在只有內容沒變短的往上移才算人捲的，自己送出訊息一定回到最下面。②長回答的右上角浮出那一題和問過的清單；問題看得到時不出現。③貼上的長文字收起來。④「看過程」旁邊寫用了哪幾種工具。⑤手機的資料列、設定列能放同一行就放同一行。⑥Bot 的「進階」每項多一行白話；沒打開「發布前檢查」就不顯示「檢查規則」。⑦還沒有排程時給三個例子。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：①的 e2e（<code>to-bottom.spec.ts</code>「every new answer is in view」）修之前失敗、修之後過，另有屬性測試 <code>follow.test.ts</code>；其餘結果寫在 PR。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e（包含 <code>paging.spec.ts</code> 的往上載入）、使用者自己的資料、<code>make check-all</code>。</p>

@@ -2,6 +2,7 @@ import { Check, Pencil, Trash2, Undo2, X } from "lucide-react";
 import { getLang, t } from "../../../i18n";
 import { type GateRule, gateApi } from "../../../lib/gateApi";
 import {
+  categoryText,
   condLine,
   howText,
   machineText,
@@ -36,9 +37,12 @@ function hitsText(rule: GateRule): string {
 function metaOf(rule: GateRule): (string | false)[] {
   if (rule.phase === "before") {
     return [
-      whatText(rule.category, rule.action),
-      machineText(rule.machine),
+      // why it is there comes first; every action and every machine go without saying
       rule.note ? noteText(rule.note) : "",
+      rule.action === "*"
+        ? categoryText(rule.category)
+        : whatText(rule.category, rule.action),
+      rule.machine !== "*" && machineText(rule.machine),
       hitsText(rule),
     ];
   }

@@ -9,7 +9,7 @@ import { RowButton } from "../../ui/RowButton";
 import { SendChips } from "../../ui/SendChips";
 import { AnsweredLine } from "./AnsweredLine";
 import { AskedLine } from "./AskedLine";
-import { stepsSummary } from "./activity";
+import { stepsDid, stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
 import { GoalVerdictLine } from "./GoalVerdictLine";
@@ -90,6 +90,7 @@ export function Reply(props: {
     summaries.length > 0 ||
     !!shown.original;
   const open = !!props.steps;
+  const did = stepsDid(shown.steps ?? []);
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -99,6 +100,9 @@ export function Reply(props: {
             {shown.status === "running" && parts.trail.length
               ? stepsSummary(shown.steps ?? [], parts.said)
               : t("chat.stepsLine.view")}
+            {shown.status !== "running" && did ? (
+              <span className="steps-what">{did}</span>
+            ) : null}
           </Fold>
         </div>
       ) : null}

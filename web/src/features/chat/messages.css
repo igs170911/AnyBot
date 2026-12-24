@@ -445,3 +445,24 @@
     transform: translateY(-3px);
   }
 }
+
+/* a pasted text: its beginning, fading out, and a way to the rest */
+.bubble-fold {
+  max-height: calc(8 * 1.55em);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, var(--ink) 70%, transparent);
+}
+
+.bubble-more {
+  padding: calc(var(--s1) / 2) 0;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+/* what was done to get to the answer, beside 「看過程」 */
+.steps-what {
+  margin-left: calc(var(--s1) / 2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

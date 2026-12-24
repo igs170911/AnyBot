@@ -17,9 +17,11 @@ import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
 import { lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
+import { followsAfter, type Place } from "./follow";
 import { GoalPlanBar } from "./GoalPlanBar";
 import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
+import { QuestionBar } from "./QuestionBar";
 import { QueueList } from "./QueueList";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
@@ -43,10 +45,6 @@ import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { PHONE, useMedia } from "../../ui/useMedia";
 
-/** How close to the bottom counts as "following" the newest text. */
-const FOLLOW_PX = 160;
-/** After the person scrolled up: how close to the bottom takes following back. */
-const NEAR_PX = 8;
 /** Screens above the bottom before 「到最新」 shows up. */
 const FAR_SCREENS = 1;
 
@@ -64,6 +62,13 @@ export function ChatView({
   // the Bot changes a workflow: the canvas opens with this chat beside it (FR-wf-22)
   useFollowFlows(bot.id, chat.threadId, !useMedia(PHONE));
   const draft = useDraft(chat.threadId);
+  const following = useRef(true);
+  const place = useRef<Place>({ top: 0, max: 0 });
+  // whoever sends wants to see the answer, wherever they had scrolled to
+  const send: typeof chat.send = (...message) => {
+    following.current = true;
+    return chat.send(...message);
+  };
   const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
   const stopTurn = () =>
@@ -79,7 +84,7 @@ export function ChatView({
     threadId: chat.threadId,
     running: chat.state.running || chat.state.queued,
     onSend: (text, mode) =>
-      void (asked ? answer(text) : chat.send(text, mode, [], true)),
+      void (asked ? answer(text) : send(text, mode, [], true)),
     onStop: () => void stopTurn(),
   });
   const btw = useBtw(chat.threadId);
@@ -99,8 +104,6 @@ export function ChatView({
       (m) => lastSpeaker?.kind === "bot" && m.id === lastSpeaker.speaker,
     ) ??
     members[0];
-  const following = useRef(true);
-  const lastTop = useRef(0);
   // scrolled a while up: a button takes the person back to the newest
   const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -220,15 +223,23 @@ export function ChatView({
         onScroll={(e) => {
           const el = e.currentTarget;
           const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-          // scrolling up, however slowly, lets go of the newest text; only the bottom takes it back
-          const up = el.scrollTop < lastTop.current - 1;
-          lastTop.current = el.scrollTop;
-          if (up) following.current = false;
-          else if (gap < (following.current ? FOLLOW_PX : NEAR_PX))
-            following.current = true;
+          const now = { top: el.scrollTop, max: el.scrollTop + gap };
+          following.current = followsAfter(
+            following.current,
+            place.current,
+            now,
+          );
+          place.current = now;
           setFar(gap > el.clientHeight * FAR_SCREENS);
         }}
       >
+        <QuestionBar
+          scroller={scroller}
+          items={state.items}
+          leave={() => {
+            following.current = false;
+          }}
+        />
         <div className="chat-col">
           {state.hasMore ? (
             <div ref={top} className="older">
@@ -275,7 +286,7 @@ export function ChatView({
           !state.forkedFrom ? (
             <EmptyState
               bot={bot}
-              send={(text) => chat.send(text, "queue")}
+              send={(text) => send(text, "queue")}
               fill={(text, select) => {
                 draft.set(text);
                 // after the box has drawn the new text
@@ -289,7 +300,7 @@ export function ChatView({
             />
           ) : null}
           <WidgetActions.Provider
-            value={{ send: (text) => void chat.send(text, "queue") }}
+            value={{ send: (text) => void send(text, "queue") }}
           >
             <Messages
               items={state.items}
@@ -366,7 +377,7 @@ export function ChatView({
             <GoalPlanBar
               workNotes={state.workNotes}
               running={state.running || state.queued}
-              onSend={(text) => chat.send(text, "queue", [])}
+              onSend={(text) => send(text, "queue", [])}
               onRevise={(prefix) =>
                 draft.set((prev) =>
                   prev.startsWith(prefix) ? prev : `${prefix}${prev}`,
@@ -393,7 +404,7 @@ export function ChatView({
             lastText={lastUserText(state.items, state.inherited)}
             voiceActive={voice.active}
             onToggleVoice={isGroup ? undefined : voice.toggle}
-            onSend={(t, m, f) => chat.send(t, m, f, voice.active)}
+            onSend={(t, m, f) => send(t, m, f, voice.active)}
             onAnswer={asked ? answer : undefined}
             onStop={stopTurn}
             onAside={btw.ask}

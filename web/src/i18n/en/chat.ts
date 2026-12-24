@@ -53,6 +53,10 @@ export const chat: Messages["chat"] = {
     newChat: "New chat",
     summary: "Earlier messages were summarized",
     original: "Show the original",
+    whole: "Show all",
+    less: "Show less",
+    toQuestion: "Back to this question",
+    questions: "What you asked here",
     toBottom: "Go to the newest",
   },
   status: {
@@ -277,6 +281,7 @@ export const chat: Messages["chat"] = {
     count: "{n} steps",
     process: "How it got there ({n} steps)",
     running: "{n} running",
+    andMore: "{list} and more",
     view: "See how",
   },
   goalPlan: {

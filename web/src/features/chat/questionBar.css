@@ -1,0 +1,76 @@
+/* the question a long answer belongs to, over the top of the conversation */
+.q-bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 0;
+  max-width: var(--col);
+  margin: 0 auto;
+}
+
+.q-bar-line {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+}
+
+.q-bar-now,
+.q-bar-all {
+  min-height: calc(var(--s4) + var(--s1));
+  padding: 0 var(--s2);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.q-bar-now {
+  min-width: 0;
+  max-width: 480px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-bar-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border-left: 1px solid var(--line);
+}
+
+.q-bar-now:hover,
+.q-bar-all:hover,
+.q-bar-all[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.q-bar-menu {
+  max-width: min(480px, calc(100vw - 2 * var(--s2)));
+  overflow-y: auto;
+}
+
+.q-bar-menu .ui-menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a finger: as tall as everything else it can press */
+@media (pointer: coarse) {
+  .q-bar-now,
+  .q-bar-all {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+    justify-content: center;
+  }
+}
+
+/* gone back to: the question keeps clear of the edge */
+.msg-row.user[data-seq] {
+  scroll-margin-top: var(--s2);
+}

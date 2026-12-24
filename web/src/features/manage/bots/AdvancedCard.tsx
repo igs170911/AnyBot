@@ -75,13 +75,23 @@ export function AdvancedCard({
     own === 0
       ? undefined
       : `${t(isDefault ? "bots.changedDefault" : "bots.changedBot", { n: own })}${t("common.dot")}${t(isDefault ? "bots.legendDefault" : "bots.legendBot")}`;
+  // the rules are for the check: without it they do nothing
+  const checks = settings["bot.browser.post_check"]?.value !== false;
+  const rows = ADVANCED.filter(
+    (a) => checks || a.key !== "bot.browser.post_rules",
+  );
   return (
     <Section title={t("bots.advanced")} hint={hint}>
-      {ADVANCED.map(({ key, label, kind }) => {
+      {rows.map(({ key, label, hint: say, kind }) => {
         const s = settings[key];
         const mine = s?.source === ownSource;
         return (
-          <FieldRow key={key} label={label} mode={mine ? "own" : "inherit"}>
+          <FieldRow
+            key={key}
+            label={label}
+            hint={say}
+            mode={mine ? "own" : "inherit"}
+          >
             <Control
               label={label}
               kind={kind}
