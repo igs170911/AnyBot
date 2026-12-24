@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::backend::{Act, App};
 use crate::clock::Phase;
 
+use self::reach::Reach;
 pub(crate) use self::target::{Hit, aim, facts, has_target, one_line, unchanged};
 use crate::screen::{Facts, Screen, Seen, said};
 use crate::words;
@@ -209,24 +210,31 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
 
 async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let combo = text(args, "key").ok_or(words::NEED_KEY)?.to_owned();
+    if crate::keys::parse_combo(&combo).is_none() {
+        return Err(words::unknown_key(&combo));
+    }
     let front = in_front(s, ctx).await?;
     ask_front(s, ctx, &front).await?;
     if crate::posting::send_key(&combo) {
         let seen = s.look(ctx).await?;
         crate::posting::before(s, ctx, &seen, true).await?;
     }
-    if let Err(why) = send(
-        s,
-        Act::Key {
+    // a key that may send is pressed once, whatever is asked
+    let times = if crate::posting::send_key(&combo) {
+        1
+    } else {
+        int(args, "amount").unwrap_or(1).clamp(1, MAX_SCROLL)
+    };
+    for _ in 0..times {
+        let one = Act::Key {
             combo: combo.clone(),
-        },
-    )
-    .await
-    {
-        s.posting().cancel(ctx.bot_id);
-        return Err(why);
+        };
+        if let Err(why) = send(s, one).await {
+            s.posting().cancel(ctx.bot_id);
+            return Err(why);
+        }
     }
-    Ok(words::done(&words::pressed(&combo, &front.program)))
+    Ok(words::done(&words::pressed(&combo, &front.program, times)))
 }
 
 /// Where to turn the wheel when nothing is named: the middle of the window in front (its biggest element, when that
@@ -288,6 +296,12 @@ async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String
 }
 
 async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
+    // a name scrolled out of sight says how far to go: there, and no further
+    if let Some(name) = text(args, "name").filter(|_| args.get("id").is_none())
+        && let Reach::There = reach::reach(s, ctx, name).await?
+    {
+        return Ok(words::done(&words::scrolled_to(name)));
+    }
     let (seen, hit) = if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
         (seen, hit)
@@ -360,6 +374,8 @@ pub(crate) async fn step(
 }
 
 mod open;
+mod reach;
+mod switch;
 mod target;
 #[cfg(test)]
 mod tests;

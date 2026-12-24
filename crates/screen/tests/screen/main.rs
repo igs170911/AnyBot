@@ -4,6 +4,7 @@ mod act;
 mod batch;
 mod batch_live;
 mod behind;
+mod better;
 mod captcha;
 mod clock;
 mod cua_used;

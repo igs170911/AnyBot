@@ -169,7 +169,11 @@ pub(crate) async fn report(
             .iter()
             .take(6)
             .map(|win| {
-                let mark = if win.active { "*" } else { "" };
+                let mark = match (win.active, win.away) {
+                    (true, _) => "*",
+                    (_, true) => words::PUT_AWAY,
+                    _ => "",
+                };
                 if win.title.is_empty() {
                     format!("{mark}{}", win.app)
                 } else {

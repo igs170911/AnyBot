@@ -86,7 +86,8 @@ impl Cua {
             exe: self.exe.clone(),
             env: self.env.clone(),
             conn: Mutex::new(None),
-            telemetry: Mutex::new(false),
+            // turned off by this one already: the program is not run once more for it
+            telemetry: Mutex::new(self.telemetry.try_lock().is_ok_and(|off| *off)),
             log: self.log.clone(),
         }
     }

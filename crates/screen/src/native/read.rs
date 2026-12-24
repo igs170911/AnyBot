@@ -4,14 +4,14 @@
 
 use serde_json::{Value, json};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::{Native, elements_of, lock, pick_window};
 use crate::backend::{App, Element, Rect};
 use crate::cua::Cua;
 use crate::frame::Frame;
-use crate::gather::{Read, Window, gather, unpiled};
+use crate::gather::{Read, Window, gather, piles, unpiled};
 
 /// The most elements one read of the window in front walks, and the most milliseconds it may take.
 const WALK_ELEMENTS: u32 = 400;
@@ -35,6 +35,8 @@ pub(crate) struct Behind {
     windows: HashMap<i64, (Rect, Vec<Element>)>,
     /// Windows that gave no elements (a terminal), and when.
     barren: HashMap<i64, Instant>,
+    /// The spots a window's program piled its elements up on, when it was read last.
+    piled: HashMap<i64, HashSet<(i32, i32)>>,
 }
 
 impl Behind {
@@ -167,9 +169,11 @@ pub(crate) fn named_in(
     window: &Window,
     name: &str,
     screen: (i32, i32),
+    piled: &HashSet<(i32, i32)>,
 ) -> Vec<Element> {
     let want = name.trim().to_lowercase();
-    let mut list: Vec<Element> = elements_of(state, app, screen)
+    // one of a pile has no place of its own: pressing it would press whatever is at that spot
+    let mut list: Vec<Element> = unpiled(elements_of(state, app, screen), piled)
         .into_iter()
         .filter(|e| !want.is_empty() && e.name.to_lowercase().contains(&want))
         .collect();
@@ -251,7 +255,10 @@ impl Native {
         };
         let offset = self.web_offset(w, app).await;
         shift_web_content(&mut state.data, offset);
-        let mut list = unpiled(elements_of(&state.data, app, screen));
+        let list = elements_of(&state.data, app, screen);
+        let piled = piles(&list);
+        let mut list = unpiled(list, &piled);
+        lock(&self.behind).piled.insert(w.id, piled);
         for e in &mut list {
             e.key = format!("{}#{}", w.id, e.key);
         }
@@ -354,7 +361,9 @@ impl Native {
             (0, _) | (_, 0) => (i32::MAX, i32::MAX),
             known => known,
         };
-        named_in(&state, &app, &top, name, screen)
+        let piled = lock(&self.behind).piled.get(&top.id).cloned();
+        let piled = piled.unwrap_or_default();
+        named_in(&state, &app, &top, name, screen, &piled)
     }
 
     /// The window in front, the program it is of, and what its whole tree holds of `name`.
