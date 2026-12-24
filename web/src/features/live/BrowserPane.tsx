@@ -10,8 +10,8 @@ import { useLiveView } from "../../lib/useLiveView";
 import { EmptyState } from "../../ui/EmptyState";
 import { BrowserToolbar } from "./BrowserToolbar";
 import { Frame } from "./Frame";
+import { LiveFoot } from "./LiveFoot";
 import { Shot } from "./Shot";
-import { Takeover } from "./Takeover";
 import { useDrive } from "./useDrive";
 
 /** 「Bot 的瀏覽器」: the live picture of the tab the Bot works in. */
@@ -43,9 +43,12 @@ export function BrowserPane({
       tools={switcher}
       standalone={standalone}
       foot={
-        state.live && taken ? (
-          <Takeover take={(on) => browserLiveApi.take(threadId, on)} />
-        ) : undefined
+        <LiveFoot
+          thread={threadId}
+          here={!state.away}
+          taken={taken}
+          take={(on) => browserLiveApi.take(threadId, on)}
+        />
       }
     >
       {state.live ? (
@@ -73,7 +76,10 @@ export function BrowserPane({
           )}
         </>
       ) : (
-        <EmptyState icon={Globe} text={t("threads.live.none")} />
+        <EmptyState
+          icon={Globe}
+          text={t(state.away ? "threads.live.none" : "threads.live.show.none")}
+        />
       )}
     </Frame>
   );

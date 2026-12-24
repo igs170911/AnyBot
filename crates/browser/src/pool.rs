@@ -18,31 +18,12 @@ use crate::instance::Instance;
 use crate::launch::{Display, StartBlocked};
 use crate::page::Page;
 
+mod own;
 mod popups;
 mod toolbar;
 mod turns;
-
-/// Whose tab it is: tabs belong to one turn of one thread.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Owner {
-    /// The Bot.
-    pub bot_id: i64,
-    /// The thread.
-    pub thread_id: i64,
-    /// The turn.
-    pub turn_id: i64,
-}
-
-impl Owner {
-    /// The owner of the tabs `ctx`'s call opens.
-    pub fn of(ctx: &ToolContext) -> Self {
-        Self {
-            bot_id: ctx.bot_id,
-            thread_id: ctx.thread_id,
-            turn_id: ctx.turn_id,
-        }
-    }
-}
+pub(crate) use own::Own;
+pub use turns::Owner;
 
 /// A tab with who opened it and when it was last used.
 struct Entry {

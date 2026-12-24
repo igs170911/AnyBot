@@ -7,7 +7,7 @@ use crate::schedule::{Day, Freq, Rule};
 
 /// The tool's description. The argument help below is in English: it costs
 /// a quarter of the tokens and every Bot reads it every turn.
-pub const DESC: &str = "管理自動化與工作流（在「自動化」頁，系統按時執行）。提到定時、每晚／每週幾點、網頁有變化、提醒、工作流或畫布一律用此工具：單步 create + schedule（或 watch）+ task；多步給 steps。不是剛建的先 show 取編號再改。";
+pub const DESC: &str = "管理自動化與工作流（在「自動化」頁，按時執行）。提到定時、每晚／每週幾點、網頁有變化、提醒、工作流或畫布一律用此工具：單步 create + schedule（或 watch）+ task；多步給 steps。不是剛建的先 show 取編號再改。";
 
 /// Help of `action`.
 pub const ARG_ACTION: &str = "delete needs id, asks first";

@@ -57,7 +57,7 @@ async fn a_machine_that_is_not_there_has_no_screen_to_take() {
     assert_eq!(put(&mut c, 99, true).await.0, StatusCode::NOT_FOUND);
 }
 
-pub(super) async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
+pub(in crate::api) async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
     let db = temp_db(name);
     let fake = FakeScreen::demo();
     let state =
@@ -68,6 +68,14 @@ pub(super) async fn login_with_screen(name: &str) -> (Client, AppState, FakeScre
         .await;
     assert_eq!(r.status, StatusCode::OK);
     (c, state, fake)
+}
+
+/// What the person does on the host's screen, seen in the conversation `thread`.
+pub(in crate::api) async fn drive(state: &AppState, thread: i64, inputs: Vec<Value>) {
+    let driver = super::input::Driver::new(state.db().clone(), 1, Some(thread));
+    for body in inputs {
+        assert!(driver.input(state, &body).await.is_ok(), "{body}");
+    }
 }
 
 /// What Chromium offers for a receive-only video, with a made-up certificate fingerprint.

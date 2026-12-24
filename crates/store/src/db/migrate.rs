@@ -337,8 +337,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0087_flow_watches.sql"),
     },
     Migration {
-        name: "0088_web_pictures",
-        sql: include_str!("../../migrations/0088_web_pictures.sql"),
+        name: "0088_mcp_sign_in",
+        sql: include_str!("../../migrations/0088_mcp_sign_in.sql"),
+    },
+    Migration {
+        name: "0089_web_pictures",
+        sql: include_str!("../../migrations/0089_web_pictures.sql"),
     },
 ];
 

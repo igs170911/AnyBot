@@ -10,6 +10,11 @@ use crate::error::{Error, Result};
 pub trait Secrets: Send + Sync {
     /// The value of secret `id`, or `None` when it is gone or cannot be opened.
     fn reveal<'a>(&'a self, db: &'a Db, id: i64) -> BoxFuture<'a, Option<String>>;
+
+    /// Put `value` in the place of secret `id` (tokens that were renewed); `false` when it was not kept.
+    fn keep<'a>(&'a self, _db: &'a Db, _id: i64, _value: String) -> BoxFuture<'a, bool> {
+        Box::pin(async { false })
+    }
 }
 
 /// Every `name: value` of `map` (an object) with the secrets opened.

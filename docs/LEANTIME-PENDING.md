@@ -379,7 +379,7 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 ## 待搬：回答圖文並茂（12-24）
 
 <p><b>來源</b>：使用者 12-24：「我指的聊天互動是像是，圖表呀，問問題ai會幫我做成圖文並茂，人類更好理解的樣子，圖片，圖表表格等東西那個意思」「或好看的排版更圖形化的」。</p>
-<p><b>改了</b>：<code>web/src/ui/markdown</code>（<code>diagram/chartDress.ts</code>、<code>chartOption.ts</code>、<code>tokens.ts</code>、<code>Frame.tsx</code>、<code>FlowChart.tsx</code>、<code>flowLayout.ts</code>、<code>tableData.ts</code>、<code>Image.tsx</code>、<code>widget/</code>）、<code>crates/browser</code>（<code>html/pictures.rs</code>、<code>fetch/picture.rs</code>）、<code>crates/store</code>（<code>web_pictures.rs</code>、遷移 0088）、<code>crates/server/src/api/pictures.rs</code>。</p>
+<p><b>改了</b>：<code>web/src/ui/markdown</code>（<code>diagram/chartDress.ts</code>、<code>chartOption.ts</code>、<code>tokens.ts</code>、<code>Frame.tsx</code>、<code>FlowChart.tsx</code>、<code>flowLayout.ts</code>、<code>tableData.ts</code>、<code>Image.tsx</code>、<code>widget/</code>）、<code>crates/browser</code>（<code>html/pictures.rs</code>、<code>fetch/picture.rs</code>）、<code>crates/store</code>（<code>web_pictures.rs</code>、遷移 0089）、<code>crates/server/src/api/pictures.rs</code>。</p>
 <p><b>決定</b>：①Bot 原本就會畫圖（提示詞已經要求），缺的是好看和網路圖片；好看由網頁做，固定提示詞一個字都沒加。②圖片用代號，不用網址：比較短，而且 Bot 編不出來（INV-pic-1）。③讀網頁有圖時才多幾行，最多四張。④主機去拿圖、瀏覽器快取一週，不存在主機；原網站刪掉後只剩說明文字。⑤手腳上的瀏覽器不列圖（它的資料庫不是聊天看的那一份）。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>e2e/figures.spec.ts</code>（真的讀 nodejs.org、圖片直接顯示，桌面淺色、手機深色各一張截圖）、<code>rich</code>、<code>widget</code>、<code>friendly</code> 的 e2e 通過；圖片的單元測試含轉址到內部位址、SVG、太大都不給。</p>
@@ -409,6 +409,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 
+## 待搬：一鍵連接 App（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 2 項。</p>
+<p><b>改了</b>：<code>crates/mcp</code>（新 <code>sign_in.rs</code>、<code>slot/http.rs</code>）、<code>crates/store</code>（遷移 0088、新 <code>secrets/sign_in.rs</code>）、<code>crates/server</code>（新 <code>api/mcp/sign_in.rs</code>、<code>/oauth/callback</code>）、<code>web/src/features/manage/skills</code>（新 <code>AppsDialog</code>、<code>SignInDialog</code>、<code>mcpApps.ts</code>）、INV-mcp-2、INV-mcp-3。</p>
+<p><b>決定</b>：①沿用原本的 MCP 連線，不另做一套整合；按「連接 App」選一個，到它的網頁登入，回來就好。②第一批只放任何程式都能自己登記的：Notion、Todoist、Jira／Confluence、Linear、Airtable、Miro、Sentry。GitHub、Google、Figma、Canva、Asana 要先向它們申請程式編號，monday 要管理員核准，這次不放。③回來的位址一律用 localhost（服務不收區網的 http 位址）；AnyBot 在別台時，把打不開的網址貼回對話框。④自己填網址的連線，遇到要登入的也會跳出同一個登入。⑤只有一個 Bot 時直接給它用，兩個以上讓人選。⑥新的直接依賴：<code>async-trait</code>（rmcp 的憑證介面是 async trait）、<code>reqwest</code>（要交給 rmcp 帶憑證的用戶端），兩個都已經在 rmcp 底下。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：mcp、store、server、core 相關測試和 vitest 過；<code>e2e/connect.spec.ts</code> 用真的 Chromium 對測試用的登入服務走完：登入、連好、憑證被收回後再要求登入。</p>
+<p><b>沒驗證</b>：七個服務真的登入（這台的網路連不到，也不能用使用者的帳號）、<code>make check-all</code>。</p>
+
 ## 待搬：computer use 更好用（12-24）
 
 <p><b>來源</b>：使用者 12-24：「computer use 的部分有沒有可以修正的地方，我要他超級好用」。</p>
@@ -417,3 +426,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：虛擬桌面（Xvfb、openbox、真的 Chrome 和 cua-driver）上同一套 28 步，改前改後各跑一次：在開著的 Chrome 開網址 8.7 → 0.8 秒、切回 Chrome 9.0 → 0.6 秒、切回記事本 9.4 → 0.6 秒（以前還會多開一個空白的）；<code>ctrl+S</code>、<code>alt</code>、<code>Page Down</code>、兩行文字、慢 1.5 秒的頁面、頁面底下的按鈕由失敗變成功。限制：各量一次，在這台容器。把修正逐項拿掉時 17 條新測試會失敗，放回來全部通過。評測情境：瀏覽、滾輪、每個字元、複製貼上、開檔對話框、註冊、長按、文書、試算表、登入、購物、重複回覆都過。</p>
 <p><b>沒過、沒驗證</b>：<code>files_are_made…</code>（這裡的 Nautilus 46 不說元件在哪，情境靠名字點就做不下去；使用者的電腦上要再跑一次）；<code>real_desktop_a_bot_works_on_a_desktop_of_its_own</code> 打字存檔都對，最後「數視窗」那一步在容器裡數到 0。要在使用者的電腦試的：真人動滑鼠時讓手、Mac 手腳、Wayland（GNOME／KDE／Hyprland）切視窗、husky 和 Grok 自己操作、<code>make real-desktop</code>、<code>make check-all</code>。</p>
+
+## 待搬：示範一次，Bot 就學會（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選了「三項都做，照順序」，這是第三項。</p>
+<p><b>改了</b>：<code>crates/skills</code>（新 <code>show.rs</code>、<code>words.rs</code>）、<code>crates/browser</code>（新 <code>spot.rs</code>、<code>js/spot.js</code>、<code>pool/own.rs</code>）、<code>crates/screen</code>（新 <code>lookout.rs</code>）、<code>crates/tools</code>（新 <code>spot.rs</code>）、<code>crates/server</code>（新 <code>shows.rs</code>、<code>api/show.rs</code>）、<code>web/src/features/live</code>（新 <code>LiveFoot</code>、<code>TeachDialog</code>）。</p>
+<p><b>決定</b>：①不錄影，記「點了什麼、填了什麼」的文字，任何模型都能用，也看得到記了什麼；②密碼、驗證碼、認不出的欄位一律不記（INV-show-1）；③草稿走原本的技能確認卡，不另做一套；④Bot 回答完分頁就關了，所以示範時幫使用者開一個，停在 Bot 最後那一頁，交還就關（INV-show-2）；使用者自己打的網址只看規則有沒有擋，不出核准卡；⑤只在主機的畫面能示範，手腳機器的畫面不顯示這個按鈕。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：core、tools、skills、browser、screen、agent、server 相關測試和 vitest 過；<code>e2e/show.spec.ts</code> 用真的 Chromium 從示範、拿掉一步、寫成技能到存檔走一次（模型是假的，會檢查送出去的內容沒有密碼），截圖在 <code>target/screens/show/</code>。</p>
+<p><b>沒驗證</b>：真的模型寫出來的技能好不好用（這台連不到 husky）、真桌面上的示範（用假螢幕測過）、<code>make check-all</code>。</p>

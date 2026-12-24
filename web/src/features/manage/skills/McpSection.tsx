@@ -1,7 +1,8 @@
-import { Pencil, Plug, Plus, Trash2, Zap } from "lucide-react";
+import { LogIn, Pencil, Plug, Plus, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot, type McpServer } from "../../../lib/api";
+import type { SignInFor } from "../../../lib/api/mcp";
 import { onServerEvent } from "../../../lib/eventStream";
 import { secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
@@ -15,9 +16,15 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { StatusPill } from "../../../ui/StatusPill";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
+import { AppsDialog } from "./AppsDialog";
 import { McpDialog } from "./McpDialog";
 import { type McpResult, McpTools } from "./McpTools";
+import { appOf } from "./mcpApps";
 import { failText, secretIds } from "./mcpForm";
+import { SignInDialog } from "./SignInDialog";
+
+/** The code of a server that wants the person to sign in. */
+const SIGN_IN = "mcp_sign_in";
 
 /** Where a server connects to: its command with arguments, or its address. */
 export function where(s: McpServer): string {
@@ -45,6 +52,11 @@ export function McpSection() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<McpServer | "new" | null>(null);
   const [asking, setAsking] = useState<McpServer | null>(null);
+  const [apps, setApps] = useState(false);
+  const [signing, setSigning] = useState<{
+    what: SignInFor;
+    label: string;
+  } | null>(null);
   const [testing, setTesting] = useState<number | null>(null);
   const [shown, setShown] = useState<{
     name: string;
@@ -67,12 +79,20 @@ export function McpSection() {
     });
   }, [reload]);
 
+  const signIn = (s: Pick<McpServer, "id" | "name">) =>
+    setSigning({ what: { id: s.id }, label: s.name });
+
   const test = async (s: Pick<McpServer, "id" | "name">) => {
     setTesting(s.id);
     let result: McpResult;
     try {
       result = { tools: (await api.mcp.test(s.id)).tools };
     } catch (e) {
+      if (e instanceof ApiError && e.code === SIGN_IN) {
+        setTesting(null);
+        void reload();
+        return signIn(s);
+      }
       result = { error: reasonOf(e) };
     }
     setTesting(null);
@@ -111,14 +131,20 @@ export function McpSection() {
       .join(tr("common.comma"));
 
   const add = (
-    <Button onClick={() => setEditing("new")}>
-      <Plus size={16} aria-hidden="true" />
-      {tr("mcp.add")}
-    </Button>
+    <div className="mcp-adds">
+      <Button variant="primary" onClick={() => setApps(true)}>
+        <Plug size={16} aria-hidden="true" />
+        {tr("mcp.connect")}
+      </Button>
+      <Button onClick={() => setEditing("new")}>
+        <Plus size={16} aria-hidden="true" />
+        {tr("mcp.add")}
+      </Button>
+    </div>
   );
   const empty = list !== null && list.length === 0;
   return (
-    <Section title={tr("mcp.title")} action={empty ? undefined : add}>
+    <Section title={tr("mcp.title")} action={list && !empty ? add : undefined}>
       {error ? <ErrorNote text={error} retry={() => void reload()} /> : null}
       {!list && !error ? <Skeleton rows={2} /> : null}
       {empty ? (
@@ -127,7 +153,7 @@ export function McpSection() {
       {(list ?? []).map((s) => (
         <ListRow
           key={s.id}
-          icon={Plug}
+          icon={appOf(s)?.icon ?? Plug}
           title={s.name}
           meta={[
             where(s),
@@ -145,12 +171,29 @@ export function McpSection() {
                   onChange={(on) => void turn(s, on)}
                 />
               }
-              primary={{
-                icon: Pencil,
-                label: tr("mcp.edit"),
-                onClick: () => setEditing(s),
-              }}
+              primary={
+                s.status.code === SIGN_IN
+                  ? {
+                      icon: LogIn,
+                      label: tr("mcp.signIn.go"),
+                      onClick: () => signIn(s),
+                    }
+                  : {
+                      icon: Pencil,
+                      label: tr("mcp.edit"),
+                      onClick: () => setEditing(s),
+                    }
+              }
               items={[
+                ...(s.status.code === SIGN_IN
+                  ? [
+                      {
+                        icon: Pencil,
+                        label: tr("mcp.edit"),
+                        onSelect: () => setEditing(s),
+                      },
+                    ]
+                  : []),
                 {
                   icon: Zap,
                   label: tr("mcp.test"),
@@ -167,6 +210,29 @@ export function McpSection() {
           }
         />
       ))}
+      {apps ? (
+        <AppsDialog
+          servers={list ?? []}
+          onClose={() => setApps(false)}
+          onPick={(app, id) => {
+            setApps(false);
+            setSigning({
+              what: id ? { id } : { name: app.key, url: app.url },
+              label: app.label,
+            });
+          }}
+        />
+      ) : null}
+      {signing ? (
+        <SignInDialog
+          {...signing}
+          bots={bots}
+          onClose={() => {
+            setSigning(null);
+            void reload();
+          }}
+        />
+      ) : null}
       {editing ? (
         <McpDialog
           server={editing === "new" ? null : editing}

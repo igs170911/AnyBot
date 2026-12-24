@@ -171,3 +171,26 @@
     opacity: 1;
   }
 }
+
+/* what was shown, step by step: it scrolls by itself, so the buttons stay in sight */
+.live-steps {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+/* a step is short and its ✕ stays beside it, also on a phone */
+.live-steps .ui-list-row {
+  flex-wrap: nowrap;
+}
+
+.live-steps .ui-list-text {
+  flex: 1;
+}
+
+/* the buttons of the foot, together at its end */
+.live-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: auto;
+}

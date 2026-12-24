@@ -29,8 +29,8 @@ import { IconButton } from "../../ui/IconButton";
 import { StatusPill } from "../../ui/StatusPill";
 import { saving } from "../../ui/toastStore";
 import { Frame } from "./Frame";
+import { LiveFoot } from "./LiveFoot";
 import { Shot } from "./Shot";
-import { Takeover } from "./Takeover";
 
 /** A desktop that is started again is back within this; the last picture stays meanwhile. */
 const BACK_WITHIN_MS = 8000;
@@ -85,10 +85,15 @@ export function ScreenPane({
   const full = useFullscreen(stage);
   // the keys are the picture's at once, not the button's that was pressed
   const typeThere = () => stage.current?.querySelector("textarea")?.focus();
-  const hands =
-    usable && taken ? (
-      <Takeover take={(on) => screenLiveApi.take(machine, on)} />
-    ) : undefined;
+  const hands = usable ? (
+    <LiveFoot
+      thread={thread}
+      machine={machine}
+      here={state?.is_host === true}
+      taken={taken}
+      take={(on) => screenLiveApi.take(machine, on)}
+    />
+  ) : undefined;
   /** What is seen is the last picture, not the screen now: the line is being made again, or the desktop is away. */
   const stale =
     video.size !== null && !(video.live && state?.screen && state.ready);
