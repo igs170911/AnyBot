@@ -1,7 +1,7 @@
 //! Unit tests for `needs_here`.
 use super::*;
 use anybot_tools::needs::{Found, State};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 fn found(id: &str, state: State) -> Found {
     Found {
@@ -54,6 +54,12 @@ fn fake(name: &str) -> (Probe, PathBuf, PathBuf) {
     (probe, dir.join("data"), calls)
 }
 
+/// Whether these tests run as root (a cloud container): root installs without asking, so there is
+/// no password and no command to copy. A file just made belongs to who runs the tests.
+fn as_root(calls: &Path) -> bool {
+    std::fs::metadata(calls.parent().unwrap()).unwrap().uid() == 0
+}
+
 // FR-set-34
 #[test]
 fn the_start_names_what_is_missing_and_says_nothing_when_all_is_there() {
@@ -87,7 +93,8 @@ async fn install_asks_for_the_password_once_on_a_desktop() {
     let o = install(&t).await;
     assert_eq!(o, Outcome::default());
     let c = std::fs::read_to_string(&calls).unwrap();
-    assert_eq!(c.matches("pkexec ").count(), 1, "{c}");
+    let asked = usize::from(!as_root(&calls));
+    assert_eq!(c.matches("pkexec ").count(), asked, "{c}");
     assert!(
         c.contains(
             "pacman -S --needed --noconfirm chromium libreoffice-fresh noto-fonts-cjk at-spi2-core"
@@ -121,16 +128,18 @@ async fn without_a_way_to_ask_the_command_to_copy_is_given() {
         ask_password: false,
     };
     let o = install(&t).await;
+    assert_eq!(o.failed, None);
+    let ran = std::fs::read_to_string(&calls).unwrap_or_default();
+    assert!(!ran.contains("pkexec"), "{ran}");
+    if as_root(&calls) {
+        assert_eq!(o.command, None);
+        assert!(ran.contains("pacman -S --needed"), "{ran}");
+        return;
+    }
     let cmd = o.command.unwrap();
     assert!(
         cmd.starts_with("sudo sh -c '") && cmd.contains("pacman -S --needed"),
         "{cmd}"
-    );
-    assert_eq!(o.failed, None);
-    assert!(
-        !std::fs::read_to_string(&calls)
-            .unwrap_or_default()
-            .contains("pkexec")
     );
 }
 

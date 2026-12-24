@@ -221,6 +221,8 @@ mod real {
     #[test]
     fn a_data_path_that_is_a_file_is_reported() {
         let d = dir("serve-file");
+        // on a fresh clone this may be the first test to use the group's folder
+        std::fs::create_dir_all(d.parent().unwrap()).unwrap();
         std::fs::write(&d, "x").unwrap();
         let o = run_args(&["--data", d.to_str().unwrap()], None);
         assert!(!o.status.success());
