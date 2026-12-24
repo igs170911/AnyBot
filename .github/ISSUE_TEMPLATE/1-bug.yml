@@ -1,0 +1,57 @@
+name: 錯誤回報 / Bug report
+description: 有東西壞了，或跟你想的不一樣。 Something is broken or behaves unexpectedly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        中文或英文都可以。這裡是公開的，請先遮掉金鑰、密碼和個人資料。
+        Chinese or English is fine. This is public, so remove keys, passwords, and personal data first.
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生什麼事 / What happened
+      description: 你看到什麼？原本以為會怎樣？ What did you see, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎麼重現 / Steps to reproduce
+      placeholder: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: AnyBot 裝在哪種電腦 / Where AnyBot runs
+      options:
+        - Windows
+        - macOS（Apple 晶片 / Apple silicon）
+        - macOS（Intel）
+        - Linux（有桌面 / desktop）
+        - Linux（伺服器 / server）
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 在「管理 → 系統 → 更新」；從原始碼建置的請寫 commit。 In Manage → System → Update, or the commit if you built from source.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: 模型 / Model
+      description: 跟 Bot 的回答或動作有關時請填。 If it concerns what a Bot said or did.
+      placeholder: Ollama、OpenAI、Claude Code…
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截圖或日誌 / Screenshots or logs
+      description: 用 Linux 安裝包的，可以用 `anybot logs` 看日誌。 With a Linux package, `anybot logs` shows the logs.
