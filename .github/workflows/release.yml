@@ -138,9 +138,12 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           Invoke-Expression $script
           Stop-Process -Id $web.Id
-          Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data"
+          Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data" `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\host.log" -RedirectStandardError "$env:RUNNER_TEMP\host-error.log"
           curl.exe -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
-          if ($LASTEXITCODE) { throw 'AnyBot does not answer' }
+          $failed = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\host.log", "$env:RUNNER_TEMP\host-error.log"
+          if ($failed) { throw 'AnyBot does not answer' }
       - run: |
           New-Item -ItemType Directory out\windows-setup\x86_64 | Out-Null
           Copy-Item target\native\AnyBot-Setup.exe out\windows-setup\x86_64

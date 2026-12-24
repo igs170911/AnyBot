@@ -47,6 +47,8 @@ pub fn open(dir: &Path) -> Result<DataDir, String> {
     let lock_path = dir.join("anybot.lock");
     let file = File::options()
         .create(true)
+        // Windows does not lock a file that is only open for appending
+        .read(true)
         .append(true)
         .open(&lock_path)
         .map_err(|e| format!("cannot open {}: {e}", lock_path.display()))?;

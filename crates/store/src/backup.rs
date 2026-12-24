@@ -77,7 +77,11 @@ pub(crate) fn sync_dir(dir: &Path) -> Result<()> {
 }
 
 fn sync_file(path: &Path) -> Result<()> {
-    std::fs::File::open(path)
+    std::fs::File::options()
+        .read(true)
+        // Windows only flushes a file that is open for writing
+        .write(cfg!(windows))
+        .open(path)
         .and_then(|f| f.sync_all())
         .map_err(|e| Error::io(path, e))
 }
