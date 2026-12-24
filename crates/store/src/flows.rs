@@ -12,10 +12,12 @@ mod runs;
 mod runs_tests;
 #[cfg(test)]
 mod tests;
+mod watches;
 
 pub use calendar::CalendarRun;
 pub use runs::{FlowRun, FlowStep};
 pub(crate) use runs::{apply, rebuild};
+pub use watches::FlowWatch;
 
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::{Value, json};

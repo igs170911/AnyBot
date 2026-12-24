@@ -153,9 +153,11 @@ pub(super) fn make_agent(
         db: db.clone(),
         agent: agent.clone(),
         ask,
+        pages: anybot_browser::WebFetch::new(Arc::new(gate.clone())),
     };
     let flows = Flows::new(db.clone(), Arc::new(hands));
     workflow.bind(flows.clone());
+    workflow.guard(Arc::new(gate.clone()));
     (agent, files, curation, flows)
 }
 

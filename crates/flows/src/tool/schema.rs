@@ -61,6 +61,7 @@ pub fn schema() -> Value {
             "name": { "type": "string" },
             "task": { "type": "string", "description": w::ARG_TASK },
             "schedule": schedule(),
+            "watch": { "type": "object", "description": w::ARG_WATCH },
             "manual_only": { "type": "boolean", "description": w::ARG_MANUAL },
             "steps": { "type": "array", "items": step(), "description": w::ARG_STEPS },
             "change": { "type": "array", "items": { "type": "object" }, "description": w::ARG_CHANGE },

@@ -67,7 +67,8 @@ fn row(r: &Row<'_>) -> rusqlite::Result<NowThread> {
     })
 }
 
-/// The newest event of a kind in the thread since `from`.
+/// The newest event of a kind in the thread since `from`; a call to a model only if it is a step of a turn
+/// (one with a `purpose`, like a summary, may end after the turn did).
 fn newest(
     conn: &Connection,
     thread: i64,
@@ -77,6 +78,7 @@ fn newest(
     let body: Option<String> = conn
         .prepare_cached(
             "SELECT body FROM events WHERE thread_id = ?1 AND kind = ?2 AND seq >= ?3
+               AND (kind != 'model.call' OR json_extract(body, '$.purpose') IS NULL)
              ORDER BY seq DESC LIMIT 1",
         )?
         .query_row(params![thread, kind, from], |r| r.get(0))

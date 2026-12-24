@@ -87,6 +87,10 @@ function output(
 export function cardText(n: FlowNode, bots: BotName[]): CardText {
   switch (n.type) {
     case "trigger": {
+      if (n.on === "watch") {
+        const url = n.watch?.url.trim().replace(/^https?:\/\//i, "");
+        return { title: triggerName(n.on), sub: url || t("flows.watchNoUrl") };
+      }
       const r = ruleOfNode(n);
       if (!r) return { title: triggerName(n.on), sub: triggerSub(n.on) };
       const time = r.freq === "minutes" ? "" : ` ${r.time ?? ""}`;

@@ -18,6 +18,7 @@ mod interject;
 mod jobs;
 mod looping;
 mod manage;
+mod meter;
 mod pause;
 #[cfg(test)]
 mod perf_tests;

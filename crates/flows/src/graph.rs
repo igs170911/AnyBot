@@ -4,6 +4,7 @@
 mod order;
 #[cfg(test)]
 mod tests;
+mod watch;
 
 use std::collections::BTreeSet;
 
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Invalid;
 use crate::schedule::Rule;
+pub use watch::Watch;
 
 /// A card's number (unique among the cards and notes of one workflow).
 pub type NodeId = u64;
@@ -56,6 +58,8 @@ pub enum On {
     Schedule,
     /// Its webhook is called (FR-wf-4); the run button works too.
     Webhook,
+    /// A web page it looks at now and then has changed; the run button works too.
+    Watch,
 }
 
 /// Who judges a condition.
@@ -85,9 +89,12 @@ pub enum Kind {
         /// What starts it.
         #[serde(default)]
         on: On,
-        /// When, for a scheduled one (FR-sch-2).
+        /// When, for a scheduled one (FR-sch-2); how often it looks, for one that watches a page.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<Rule>,
+        /// The page, for one that watches a page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        watch: Option<Watch>,
     },
     /// Words handed on to the next step.
     Prompt {
@@ -245,6 +252,7 @@ impl Graph {
                 kind: Kind::Trigger {
                     on: On::Manual,
                     rule: None,
+                    watch: None,
                 },
             }],
             ..Self::default()
@@ -269,6 +277,7 @@ impl Graph {
             Some(Kind::Trigger {
                 on: On::Schedule,
                 rule: Some(r),
+                ..
             }) => Some(r),
             _ => None,
         }
@@ -285,6 +294,11 @@ impl Graph {
                 Some(r) => r.problem(),
                 None => Some(Invalid::RuleMissing),
             },
+            Some(Kind::Trigger {
+                on: On::Watch,
+                rule,
+                ..
+            }) => watch::rule_problem(rule.as_ref()),
             _ => None,
         }
     }

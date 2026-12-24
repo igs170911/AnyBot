@@ -17,7 +17,7 @@ class Feed(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir="target/native") as tmp:
             out = Path(tmp)
             [artifact] = stage([spec], out)
-            path = out / f"anybot-macos-pkg-{arch}"
+            path = out / f"anybot-macos-pkg-{arch}.pkg"
             self.assertEqual(artifact, f"macos-pkg:{arch}:{path}")
             self.assertEqual(path.read_bytes(), package.read_bytes())
             with self.assertRaises(ValueError):

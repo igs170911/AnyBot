@@ -7,7 +7,6 @@ use anybot_store::BotModel;
 use serde_json::json;
 
 use super::Turn;
-use super::verify_look::ask_with_tools;
 use crate::error::Result;
 use crate::goal::digest;
 use crate::goal::verdict::{Ask, Verdict, parse};
@@ -127,16 +126,18 @@ impl Turn<'_> {
                 thinking: Thinking::Fast,
                 ..Request::ask(String::new(), String::new())
             };
-            let gateway = self.agent.inner.gateway.clone();
+            let meter = self.meter("verify");
             let mut stop = self.stop.clone();
             let got = tokio::select! {
                 biased;
                 _ = stop.wait_for(|v| *v) => return Ok(Checked::Stopped),
-                r = ask_with_tools(&gateway, m.provider_id, req) => r,
+                r = meter.ask(m.provider_id, req, None) => r,
             };
-            let Ok((text, calls)) = got else {
+            self.add_aux_usage(got.used);
+            if got.failed.is_some() {
                 return Ok(Checked::Unclear);
-            };
+            }
+            let (text, calls) = (got.text, got.calls);
             if calls.is_empty() || last {
                 return Ok(parse(&text).map_or(Checked::Unclear, Checked::Verdict));
             }

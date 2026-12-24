@@ -65,6 +65,10 @@ pub fn list_line(id: i64, name: &str, g: &Graph, last: Option<&str>) -> String {
         })
     );
     let when = match g.schedule() {
+        _ if g.watch().is_some() => g
+            .watch()
+            .map(|(p, r)| w::watching(p, r))
+            .unwrap_or_default(),
         Some(r) => w::rule(r),
         None if webhook => w::WEBHOOK.to_owned(),
         None => w::MANUAL.to_owned(),

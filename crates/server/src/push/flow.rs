@@ -121,10 +121,10 @@ async fn failed(state: &AppState, run: i64) -> Option<Notice> {
     Some(of_flow(state, r.flow_id, PushKind::Done, body).await)
 }
 
-/// A scheduled run is done: the answer's first line, opening its conversation.
+/// A scheduled run, or one a changed page started, is done: the answer's first line, opening its conversation.
 async fn answered(state: &AppState, run: i64) -> Option<Notice> {
     let (r, g) = run_and_graph(state, run).await?;
-    if r.by != "schedule" {
+    if !matches!(r.by.as_str(), "schedule" | "watch") {
         return None;
     }
     let mut steps = state.db().flow_steps(run).await.ok()?;

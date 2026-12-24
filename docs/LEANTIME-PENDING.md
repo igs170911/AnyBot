@@ -375,3 +375,27 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>friendly.spec.ts</code>（桌面、手機）：按下一步會送出、勾選的送回去、關著檔案權限時給連結並捲到那一格、打開後就做得到。順手修：手機剛打開時電腦版的搜尋框會閃一下，把先打的字吃掉（<code>phone_list_finds_by_description</code> 修之前 5 次壞 2 次，修之後 10 次全過）。</p>
 <p><b>沒驗證</b>：真的模型（這台沒有 husky）會不會在對的時候寫下一步、會不會照著給連結；<code>neverMiss.spec.ts</code> 的「沒做完」那一項在 main 上也時好時壞（3 次壞 2 次），沒動它。</p>
+
+## 待搬：工作流的觸發加「網頁有變化」（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>
+<p><b>改了</b>：<code>crates/flows</code>（新 <code>watching.rs</code>、<code>graph/watch.rs</code>、<code>timer/watch.rs</code>、<code>tool/trigger.rs</code>）、<code>crates/store</code>（遷移 0087、<code>flows/watches.rs</code>）、<code>crates/browser/src/fetch/plain.rs</code>（新）、<code>crates/server</code>（<code>api/flow_watch.rs</code>、<code>flow_hands.rs</code>）、<code>web/src/features/flows/WatchFields.tsx</code>（新）、<code>lib/api/flowWatch.ts</code>（新）、INV-watch-1～3。</p>
+<p><b>決定</b>：①做成觸發卡片的第四種，沿用同一個定時器和引擎，不另外開頁面。②沒有變化完全不問模型。③順序、日期、「幾分鐘前」不算變化；可以填字，只比對含那些字的行和下一行。④只用一般的 HTTP 讀，不開瀏覽器、不帶登入，只看公開位址：要登入、靠程式才有內容、擋程式的頁盯不了，按「現在看一次」會說原因。⑤最快 15 分鐘看一次。⑥連續三次以上、超過六小時讀不到就暫停並說原因，改網址會自己接著盯。⑦Bot 也能用 workflow 工具設，設之前過權限閘。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：flows、browser、store、server 相關測試和 vitest 過；<code>e2e/watch.spec.ts</code> 用真的 Chromium 盯真的公開網頁（nodejs.org），看得到內容、第一次只記住、沒有執行；它抓到「剛打完字就按現在看一次沒反應」，已修並補測試。</p>
+<p><b>沒驗證</b>：真的網頁變化後由真的模型接著做（這台連不到 husky；用假的內容測過）、<code>make check-all</code>。</p>
+
+## 待搬：用量頁漏算的模型用量（12-24）
+
+<p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
+<p><b>改了</b>：<code>crates/agent</code>（新的 <code>meter.rs</code>；<code>title.rs</code>、<code>ask.rs</code>、<code>control.rs</code>、<code>looping/context.rs</code>、<code>turn/context.rs</code>、<code>turn/pause.rs</code>、<code>turn/verify.rs</code>、<code>turn/verify_look.rs</code>）、<code>crates/store/src/threads/now.rs</code>、<code>docs/INVARIANTS.md</code>（INV-usage-4）。</p>
+<p><b>決定</b>：①這幾種呼叫都走 <code>Meter::ask</code>，每次剛好寫一筆 <code>model.call</code>，失敗或答案沒用上也寫。②用量頁只加 <code>model.call</code>，所以摘要事件和回合結束裡的用量不會重複算。③自動摘要、卡住分析、驗收算進任務；標題、手動摘要只算進 Bot 和服務。④分段摘要有一段失敗時，等其他段讀完再回報失敗，才知道用了多少。⑤「現在」頁找失敗的服務時跳過帶 <code>purpose</code> 的呼叫，不會被晚到的摘要弄錯。⑥以前漏掉的補不回來：舊的事件沒有記是哪個模型。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒有對照。</p>
+<p><b>驗證</b>：<code>meter::tests</code> 六個用量測試修正前全部失敗、修正後全部通過；<code>the_service_of_a_failure_is_the_one_of_the_turns_own_call</code> 同樣先失敗（8，應為 3）後通過。沒跑：<code>make check-all</code>、真的模型（這台連不到 husky）。</p>
+
+## 待搬：安裝不用原始碼，一行或雙擊就好（12-24）
+
+<p><b>來源</b>：使用者 12-24：「要解決部署問題，要非常簡單就可以使用，移除一般使用者對這個軟體的障礙」。</p>
+<p><b>改了</b>：<code>install.sh</code>、<code>install.ps1</code>、<code>scripts/native/release.py</code>、<code>scripts/uninstall-mac.sh</code>、<code>crates/update</code>（<code>sign_tool.rs</code>、<code>fetch.rs</code>）、新的 <code>.github/workflows/release.yml</code>、<code>scripts/native/release-notes.md</code>、<code>desktop/src/links.rs</code>、<code>features/setup</code>（<code>StepModel</code>、<code>setupState</code>）、<code>docs/INSTALL.md</code>。</p>
+<p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
