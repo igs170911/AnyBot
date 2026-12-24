@@ -54,14 +54,17 @@ pub(super) fn shown_text(v: &serde_json::Value) -> String {
 }
 
 impl Db {
-    /// The latest message (yours or the reply) of every Bot that has one.
+    /// The latest message (yours or the reply) of every Bot that has one: each conversation's
+    /// latest is one look in an index, however many messages there are.
     pub async fn bot_activity(&self) -> Result<Vec<BotActivity>> {
         self.read(|conn| {
             let mut stmt = conn.prepare_cached(
                 "SELECT t.bot_id, e.at_ms, e.body FROM events e JOIN threads t ON t.id = e.thread_id
                  WHERE e.seq IN (
-                     SELECT MAX(e2.seq) FROM events e2 JOIN threads t2 ON t2.id = e2.thread_id
-                     WHERE e2.kind IN ('chat.user', 'text.done', 'chat.imported') AND t2.deleted_ms IS NULL
+                     SELECT MAX(MAX(COALESCE((SELECT MAX(seq) FROM events WHERE thread_id = t2.id AND kind = 'chat.user'), 0),
+                             COALESCE((SELECT MAX(seq) FROM events WHERE thread_id = t2.id AND kind = 'text.done'), 0),
+                             COALESCE((SELECT MAX(seq) FROM events WHERE thread_id = t2.id AND kind = 'chat.imported'), 0)))
+                     FROM threads t2 WHERE t2.deleted_ms IS NULL
                      GROUP BY t2.bot_id)",
             )?;
             let rows = stmt.query_map([], |r| {

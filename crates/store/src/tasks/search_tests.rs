@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use rusqlite::params;
 use serde_json::json;
 
-use super::list::{MATCH_ANY, in_json};
+use super::{MATCH_ANY, start_of_piece};
+use crate::tasks::list::in_json;
 use crate::test_support::temp_dir;
 use crate::threads::like_pattern;
 use crate::{Db, NewEvent, TaskFilter};
@@ -13,6 +14,8 @@ use crate::{Db, NewEvent, TaskFilter};
 enum Op {
     /// A message that starts a task in thread 10 or 11.
     Start(i64, String),
+    /// The turn of the running task ended.
+    End(i64),
     /// A tool call of the running task with this text in it.
     Call(i64, String),
     /// A piece of streamed text (never searched).
@@ -36,12 +39,13 @@ fn long(w: &str) -> serde_json::Value {
 }
 
 fn words() -> impl Strategy<Value = String> {
-    "[abAä%_\\\\ ]{0,7}"
+    "[abAä中文%_\\\\ ]{0,7}"
 }
 
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         2 => (10i64..12, words()).prop_map(|(t, w)| Op::Start(t, w)),
+        3 => (10i64..12).prop_map(Op::End),
         4 => (10i64..12, words()).prop_map(|(t, w)| Op::Call(t, w)),
         1 => (10i64..12, words()).prop_map(|(t, w)| Op::Piece(t, w)),
         1 => (0usize..30, words()).prop_map(|(n, w)| Op::Change(n, w)),
@@ -80,6 +84,10 @@ async fn apply(db: &Db, op: Op) {
         Op::Start(t, w) => {
             ev(db, t, "chat.user", json!({ "text": w })).await;
             ev(db, t, "turn.started", json!({})).await;
+        }
+        Op::End(t) => {
+            let end = json!({ "reason": "done", "usage": {} });
+            ev(db, t, "turn.ended", end).await;
         }
         Op::Call(t, w) => {
             let call =
@@ -130,6 +138,24 @@ async fn scanned(db: &Db, q: &str) -> Vec<i64> {
     .unwrap()
 }
 
+/// The same search page by page, each page as short as `n`.
+async fn paged(db: &Db, q: &str, n: u32) -> Vec<i64> {
+    let (mut out, mut after) = (Vec::new(), None);
+    loop {
+        let f = TaskFilter {
+            query: Some(q.to_owned()),
+            after,
+            ..TaskFilter::default()
+        };
+        let rows = db.list_tasks(f, n).await.unwrap();
+        out.extend(rows.iter().map(|r| r.id));
+        after = rows.last().map(|r| (r.rank, r.id));
+        if rows.len() < n as usize {
+            return out;
+        }
+    }
+}
+
 // INV-event-8: the tasks the index finds are the tasks reading every body finds, whatever was
 // appended, changed, removed or compressed, for any text (wildcards, escapes, case, letters
 // beyond ASCII).
@@ -141,7 +167,8 @@ fn the_index_finds_the_same_tasks_as_reading_every_body() {
         .unwrap();
     proptest!(ProptestConfig::with_cases(48), |(
         ops in prop::collection::vec(op(), 1..30),
-        queries in prop::collection::vec("[abAä%_\\\\ ]{1,6}", 1..6),
+        queries in prop::collection::vec("[abAä中文%_\\\\ ]{1,6}", 1..6),
+        page in 1u32..4,
     )| {
         let db = Db::open(&temp_dir("task-search-prop")).unwrap();
         rt.block_on(async {
@@ -151,7 +178,9 @@ fn the_index_finds_the_same_tasks_as_reading_every_body() {
             for q in &queries {
                 let f = TaskFilter { query: Some(q.clone()), ..TaskFilter::default() };
                 let got: Vec<i64> = db.list_tasks(f, 1000).await.unwrap().iter().map(|r| r.id).collect();
-                assert_eq!(got, scanned(&db, q).await, "query {q:?}");
+                let all = scanned(&db, q).await;
+                assert_eq!(got, all, "query {q:?}");
+                assert_eq!(paged(&db, q, page).await, all, "query {q:?} by {page}");
             }
         });
     });
@@ -184,4 +213,44 @@ fn any_text_is_found_where_it_is_written_and_nowhere_else() {
         found.sort_unstable();
         prop_assert_eq!(found, vec![10, 11], "query {:?}", w);
     });
+}
+
+#[tokio::test]
+async fn the_other_filters_hold_for_a_word_that_is_everywhere() {
+    let db = Db::open(&temp_dir("task-search-filter")).unwrap();
+    for (thread, bot) in [(10, 1), (11, 2), (12, 1), (13, 2), (14, 1)] {
+        for (kind, body) in [
+            ("chat.user", json!({ "text": "go" })),
+            (
+                "tool.call",
+                json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": "資料整理" } }),
+            ),
+            ("turn.ended", json!({ "reason": "done", "usage": {} })),
+        ] {
+            let mut e = NewEvent::new(kind, "bot", body.to_string());
+            (e.bot_id, e.thread_id, e.turn_id) = (Some(bot), Some(thread), Some(1));
+            db.append(e).await.unwrap();
+        }
+    }
+    for q in ["資", "資料", "資料整理", "shell"] {
+        let f = TaskFilter {
+            bot_id: Some(1),
+            query: Some(q.to_owned()),
+            ..TaskFilter::default()
+        };
+        let rows = db.list_tasks(f, 2).await.unwrap();
+        let threads: Vec<i64> = rows.iter().map(|r| r.thread_id).collect();
+        assert_eq!(threads, [14, 12], "{q}: the Bot's own, newest first");
+    }
+}
+
+#[test]
+fn a_short_text_goes_to_the_index_only_when_every_place_of_it_starts_a_piece() {
+    assert_eq!(start_of_piece("資料").as_deref(), Some("資料"));
+    assert_eq!(start_of_piece("資").as_deref(), Some("資"));
+    assert_eq!(start_of_piece("Ab").as_deref(), Some("ab"));
+    // `1` can be the last but one character of a body, `}` the last; `Ä` is folded its own way
+    for q in ["1", "a", "a}", "Äb", "%a", "a ", ""] {
+        assert_eq!(start_of_piece(q), None, "{q}");
+    }
 }
