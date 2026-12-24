@@ -2,6 +2,7 @@
  * The ECharts option for a ```chart block (JSON) or a mermaid pie / xychart,
  * cleaned of anything that could run HTML or load outside files.
  */
+import { dressSeries, saysItsNames, TITLE_TOP } from "./chartDress";
 import { mermaidHead } from "./kind";
 
 export type Option = Record<string, unknown>;
@@ -90,7 +91,7 @@ export function pieOption(code: string): Option {
   if (!data.length) throw new ChartError(head);
   return {
     title: title ? { text: title } : undefined,
-    series: [{ type: "pie", radius: ["38%", "68%"], data }],
+    series: [{ type: "pie", data }],
   };
 }
 
@@ -185,11 +186,13 @@ export function finishOption(option: Option): Option {
   const series = seriesOf(option);
   if (!series.length) throw new ChartError("series");
   const cartesian = "xAxis" in option || "yAxis" in option;
-  const out: Option = { ...option };
+  const out: Option = { ...option, series: dressSeries(option, series) };
   out.tooltip ??= { trigger: cartesian ? "axis" : "item", confine: true };
   const pie = series.some((s) => s.type === "pie" || s.type === "funnel");
   if (!("legend" in option) && (series.length > 1 || pie))
-    out.legend = { type: "scroll", bottom: 0 };
+    out.legend = saysItsNames(series)
+      ? undefined
+      : { type: "scroll", bottom: 0 };
   if (cartesian && !("dataZoom" in option) && longest(series) > ZOOM_AFTER)
     out.dataZoom = [
       { type: "inside", zoomOnMouseWheel: "ctrl", moveOnMouseWheel: false },
@@ -199,7 +202,7 @@ export function finishOption(option: Option): Option {
     out.grid = {
       left: 8,
       right: 16,
-      top: option.title ? 48 : 24,
+      top: option.title ? TITLE_TOP : 24,
       bottom: (out.legend ? 32 : 8) + (out.dataZoom ? 28 : 0),
       containLabel: true,
     };

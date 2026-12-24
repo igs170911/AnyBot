@@ -49,7 +49,11 @@ function routes(problems: string[]) {
         },
       ],
     },
-    "POST /system/db-check": { ok: problems.length === 0, problems },
+    "POST /system/db-check": { running: true },
+    "GET /system/db-check": {
+      running: false,
+      result: { ok: problems.length === 0, problems },
+    },
   };
 }
 
@@ -95,5 +99,29 @@ describe("Diagnostics", () => {
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toContain("row 3"),
     );
+  });
+
+  // FR-set-28: a large database takes seconds: the button says so until the answer is there
+  it("the_check_shows_it_is_going_on_and_says_when_it_could_not_be_done", async () => {
+    let asked = 0;
+    fakeApi({
+      ...routes([]),
+      "GET /system/db-check": () =>
+        ++asked < 2
+          ? { running: true, result: null }
+          : { running: false, result: { ok: false, problems: null } },
+    });
+    show();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("system.diag.check") }),
+    );
+    const going = await screen.findByRole("button", {
+      name: t("system.diag.checking"),
+    });
+    expect(going).toHaveProperty("disabled", true);
+    expect((await screen.findByRole("status")).textContent).toBe(
+      t("system.diag.dbFailed"),
+    );
+    expect(asked).toBe(2);
   });
 });

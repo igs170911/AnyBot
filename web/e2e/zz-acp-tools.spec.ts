@@ -82,7 +82,7 @@ test("an agent calls an AnyBot tool over MCP: card, allow, step with result", as
   await expect(card(page)).toHaveCount(0);
   await openSteps(page);
   const line = page.locator(".step-line").first();
-  await expect(line).toContainText("now");
+  await expect(line).toContainText("看現在的時間");
   await expect(page.locator(".step-decision")).toContainText("這次允許");
   await page.screenshot({ path: `${SCREENS}/acp-steps.png` });
 });
@@ -187,5 +187,5 @@ test("a Codex-like agent that runs a command by itself is not cut off: the comma
     "mode=workspace-write",
   );
   await openSteps(page);
-  await expect(page.locator(".step-line").first()).toContainText("shell");
+  await expect(page.locator(".step-line").first()).toContainText("執行指令");
 });

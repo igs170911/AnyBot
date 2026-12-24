@@ -217,8 +217,13 @@ mod real {
         let mut s = start(&a, port_a);
         s.sign_in("/api/auth/setup");
         let made = s.post("/api/backups", &json!({}));
-        assert_eq!(made.status, 200);
-        let name = made.json()["name"].as_str().unwrap().to_owned();
+        assert_eq!(made.status, 202);
+        let mut list = s.get("/api/backups").json();
+        while list["running"] == true {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            list = s.get("/api/backups").json();
+        }
+        let name = list["last"]["detail"]["name"].as_str().unwrap().to_owned();
         let r = s.send(
             "PUT",
             "/api/settings/backup.time",

@@ -163,15 +163,10 @@ impl Toolbox {
             {
                 continue;
             }
-            if let Some(cat) = t.category() {
-                let ctx = ViewCtx {
-                    bot: Some(bot_id),
-                    device: None,
-                };
-                let on = db.get_setting(&format!("bot.tools.{cat}"), ctx).await;
-                if !on.is_ok_and(|(v, _)| v.as_bool() == Some(true)) {
-                    continue;
-                }
+            if let Some(cat) = t.category()
+                && switch(db, bot_id, cat).await != Some(true)
+            {
+                continue;
             }
             out.push(t.clone());
         }
@@ -184,6 +179,30 @@ impl Toolbox {
         }
         crate::describe::for_offered(out)
     }
+
+    /// The categories of 「能做什麼」 that are switched off for this Bot though this computer
+    /// could do them: the Bot tells the person which one to open instead of only refusing.
+    /// Managing AnyBot is left out: a Bot does not ask for that.
+    pub async fn switched_off(&self, db: &Db, bot_id: i64) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        for cat in ["files", "browser", "screen"] {
+            let able = |t: &Arc<dyn Tool>| t.category() == Some(cat) && t.ready();
+            if self.tools.iter().any(able) && switch(db, bot_id, cat).await == Some(false) {
+                out.push(cat);
+            }
+        }
+        out
+    }
+}
+
+/// Whether the switch `bot.tools.<cat>` is on for this Bot; `None` when it cannot be read.
+async fn switch(db: &Db, bot_id: i64, cat: &str) -> Option<bool> {
+    let ctx = ViewCtx {
+        bot: Some(bot_id),
+        device: None,
+    };
+    let read = db.get_setting(&format!("bot.tools.{cat}"), ctx).await;
+    read.ok().and_then(|(v, _)| v.as_bool())
 }
 
 #[cfg(test)]

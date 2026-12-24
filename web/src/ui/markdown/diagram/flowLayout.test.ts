@@ -1,7 +1,61 @@
 import { Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
-import { nodeSize, placeFlow, textWidth } from "./flowLayout";
+import {
+  nodeSize,
+  placeFlow,
+  type Route,
+  smoothPath,
+  textWidth,
+  turnFor,
+} from "./flowLayout";
 import { parseFlow } from "./flowParse";
+
+describe("turnFor", () => {
+  const dirOf = (code: string, room: number) => {
+    const flow = parseFlow(code);
+    if (!flow) throw new Error("parse");
+    return turnFor(flow, room).dir;
+  };
+  it("runs_a_long_sideways_flow_downwards_where_there_is_no_room", () => {
+    const long =
+      "graph LR\nA[量用電] --> B[比報價] --> C[申請補助] --> D[安裝]";
+    expect(dirOf(long, 340)).toBe("TB");
+    expect(dirOf(long, 2000)).toBe("LR");
+    expect(dirOf("graph LR\nA --> B", 340)).toBe("LR");
+    expect(dirOf(long.replace("LR", "RL"), 340)).toBe("BT");
+  });
+});
+
+describe("routes", () => {
+  it("keeps_the_words_of_a_line_off_the_boxes_it_passes", () => {
+    const flow = parseFlow(
+      "graph TD\nC -->|有| D[先申請]\nD --> E\nC -->|沒有| E",
+    );
+    if (!flow) throw new Error("parse");
+    const p = placeFlow(flow);
+    for (const e of p.edges) {
+      const words = (e.data as Route).words;
+      if (!words) continue;
+      for (const n of p.nodes) {
+        const { x, y } = n.position;
+        const inside =
+          words.x > x &&
+          words.x < x + (n.width ?? 0) &&
+          words.y > y &&
+          words.y < y + (n.height ?? 0);
+        expect(inside).toBe(false);
+      }
+    }
+  });
+  it("draws_a_line_through_its_bends", () => {
+    const at = (x: number, y: number) => ({ x, y });
+    expect(smoothPath([at(0, 0), at(0, 9)])).toBe("M0,0 L0,9");
+    expect(smoothPath([at(0, 0), at(4, 4), at(8, 0), at(8, 8)])).toBe(
+      "M0,0 Q4,4 6,2 Q8,0 8,4 L8,8",
+    );
+    expect(smoothPath([])).toBe("");
+  });
+});
 
 describe("placeFlow", () => {
   it("lays_out_top_down_with_handles_below_and_above", () => {

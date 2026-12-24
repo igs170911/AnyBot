@@ -73,6 +73,10 @@ pub(crate) struct Readers {
 
 const MAX_IDLE: usize = 4;
 
+/// The most of the file a reader maps into memory (the most SQLite takes); what is past it is
+/// read as usual.
+const MAPPED: i64 = 0x7fff_0000;
+
 impl Readers {
     pub(crate) fn new(path: PathBuf) -> Self {
         Self {
@@ -102,6 +106,10 @@ impl Readers {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // Pages are read where the system already keeps the file in memory. Copied in one by one
+        // (the default), each reader keeps 2 MB of them and drops them all at every write, and
+        // several readers at once spend their time waiting for each other.
+        conn.pragma_update(None, "mmap_size", MAPPED)?;
         crate::pack::register(&conn)?;
         Ok(conn)
     }

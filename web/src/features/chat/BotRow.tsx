@@ -4,6 +4,7 @@ import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
 import type { MarginNote, MemoryUse } from "../../lib/chatTypes";
 import { copyText } from "../../lib/clipboard";
+import { useWidgetActions } from "../../ui/markdown/widget/WidgetActions";
 import { metaLine } from "./chatState";
 import { type MenuItem, useLongPress } from "./MessageMenu";
 import {
@@ -44,6 +45,7 @@ export function BotRow(props: {
   const [stepsOpen, setStepsOpen] = useState(false);
   // which picker is open: the one by the hover buttons, or the one by the pills
   const [picker, setPicker] = useState<"hov" | "pills" | null>(null);
+  const chat = useWidgetActions();
   const press = useLongPress(() => setMenu(true));
   const all = [...item.versions, item];
   const at = Math.min(picked ?? all.length - 1, all.length - 1);
@@ -106,6 +108,7 @@ export function BotRow(props: {
         summaries={props.summaries}
         memory={props.memory}
         again={can ? ops.onRegenerate : undefined}
+        onNext={can ? chat?.send : undefined}
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
         steps={stepsOpen}

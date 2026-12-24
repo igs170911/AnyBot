@@ -81,7 +81,7 @@ export const machines: Messages["machines"] = {
   waiting: "Waiting for it to connect…",
   joined: "{name} joined",
   done: "Done",
-  empty: "No other machines yet",
+  empty: "No other machines yet. Add one and your Bots can work on it.",
   loadFailed: "Could not read the machines",
   codeFailed: "Could not make a pairing code",
   devices: {

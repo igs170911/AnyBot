@@ -100,6 +100,6 @@ test("the agent's file write and command each ask first, then run as AnyBot's to
   await page.locator(".msg-row:not(.user) .msg-more").first().click();
   await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
   await expect(page.locator(".step-line")).toHaveCount(2);
-  await expect(page.locator(".step-line").first()).toContainText("edit_file");
-  await expect(page.locator(".step-line").last()).toContainText("shell");
+  await expect(page.locator(".step-line").first()).toContainText("改檔案");
+  await expect(page.locator(".step-line").last()).toContainText("執行指令");
 });

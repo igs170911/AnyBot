@@ -65,9 +65,23 @@ async fn restart_asks_the_run_to_start_again_and_is_logged() {
 #[tokio::test]
 async fn the_database_check_says_it_is_sound() {
     let (mut c, _state) = signed_in("runtime-db-check").await;
+    let r = c.get("/api/system/db-check").await;
+    assert_eq!(r.json, json!({"running": false, "result": null}));
     let r = c.post("/api/system/db-check", json!({})).await;
-    assert_eq!(r.status, StatusCode::OK);
-    assert_eq!(r.json, json!({"ok": true, "problems": []}));
+    assert_eq!(r.status, StatusCode::ACCEPTED);
+    assert_eq!(r.json, json!({"running": true}));
+    let mut r = c.get("/api/system/db-check").await;
+    for _ in 0..500 {
+        if r.json["running"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        r = c.get("/api/system/db-check").await;
+    }
+    assert_eq!(
+        r.json,
+        json!({"running": false, "result": {"ok": true, "problems": []}})
+    );
 }
 
 // wiki 11 「磁碟滿了」

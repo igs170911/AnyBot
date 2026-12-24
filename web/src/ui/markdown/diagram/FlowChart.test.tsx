@@ -46,7 +46,7 @@ const flow =
 
 describe("flowchart", () => {
   // FR-chat-27
-  it("draws_nodes_with_their_shapes_and_a_minimap", async () => {
+  it("draws_nodes_with_their_shapes_and_no_map_over_a_small_one", async () => {
     const { container } = render(<Markdown text={flow} />);
     await waitFor(() =>
       expect(container.querySelectorAll(".flow-node")).toHaveLength(3),
@@ -57,9 +57,21 @@ describe("flowchart", () => {
     expect(container.querySelector(".flow-node.round")?.textContent).toBe(
       "Python",
     );
-    expect(container.querySelector(".react-flow__minimap")).not.toBeNull();
+    expect(container.querySelector(".react-flow__minimap")).toBeNull();
     expect(screen.getByRole("figure", { name: "流程圖" })).toBeTruthy();
     expect(mermaid.render).not.toHaveBeenCalled();
+  });
+
+  it("gives_a_big_chart_a_small_map", async () => {
+    const chain = Array.from({ length: 14 }, (_, i) => `N${i} --> N${i + 1}`);
+    const { container } = render(
+      <Markdown
+        text={`\`\`\`mermaid\ngraph TD\n${chain.join("\n")}\n\`\`\``}
+      />,
+    );
+    await waitFor(() =>
+      expect(container.querySelector(".react-flow__minimap")).not.toBeNull(),
+    );
   });
 
   it("zooms_and_fits_from_the_bar_and_refits_in_full_screen", async () => {

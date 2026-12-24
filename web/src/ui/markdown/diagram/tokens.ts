@@ -83,6 +83,10 @@ export function echartsTheme(theme: string): Record<string, unknown> {
       subtextStyle: { color: sub },
     },
     legend: {
+      icon: "roundRect",
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 16,
       textStyle: { color: sub },
       inactiveColor: line,
       pageTextStyle: { color: sub },
@@ -97,7 +101,11 @@ export function echartsTheme(theme: string): Record<string, unknown> {
       extraCssText: `border-radius: ${cssVar("--r1")}; box-shadow: ${cssVar("--pop-shadow")};`,
     },
     categoryAxis: axis(ink, sub, line, false),
-    valueAxis: axis(ink, sub, line, true),
+    valueAxis: {
+      ...axis(ink, sub, line, true),
+      axisLine: { show: false },
+      axisTick: { show: false },
+    },
     logAxis: axis(ink, sub, line, true),
     timeAxis: axis(ink, sub, line, false),
     dataZoom: {
@@ -113,6 +121,9 @@ export function echartsTheme(theme: string): Record<string, unknown> {
       },
     },
     line: { symbolSize: 6, lineStyle: { width: 2 } },
-    pie: { itemStyle: { borderColor: card, borderWidth: 2 } },
+    pie: {
+      itemStyle: { borderColor: card, borderWidth: 2 },
+      label: { color: ink, textBorderWidth: 0 },
+    },
   };
 }

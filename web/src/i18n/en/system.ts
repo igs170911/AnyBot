@@ -148,6 +148,7 @@ export const system: Messages["system"] = {
     days: "{d} days {h} h",
     db: "Database",
     check: "Check",
+    checking: "Checking…",
     dbOk: "Sound",
     dbFailed: "Could not check it",
     sep: "; ",

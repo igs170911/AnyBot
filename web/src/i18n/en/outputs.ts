@@ -9,7 +9,7 @@ export const outputs: Messages["outputs"] = {
   sent: "Put in the chat",
   seenBy: "Seen on",
   notSeen: "No device has opened it yet",
-  empty: "No files yet",
+  empty: "No files yet. What your Bots make and what you send lands here.",
   emptyFiltered: "No files match",
   fromYou: "from you",
   filter: {

@@ -1,0 +1,23 @@
+.send-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+  margin: var(--s1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.send-chips button {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--rpill);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  text-align: left;
+}
+
+.send-chips button:hover {
+  background: var(--raise);
+}

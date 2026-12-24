@@ -54,6 +54,9 @@ function Instructions({
 type Tab = "main" | "rules" | "more";
 const TABS: Tab[] = ["main", "rules", "more"];
 
+/** The end of a link to 「能做什麼」 (`#/manage/bot/3/can`): the first tab, scrolled to that card. */
+const CAN = "can";
+
 /** The open tab is in the address (`#/manage/bot/3/rules`), so a link and 「上一頁」 keep it. */
 function useTab(who: string): [Tab, (tab: Tab) => void] {
   const route = useRoute();
@@ -75,15 +78,23 @@ function Cards({
 }) {
   const { settings, error, set, reset, reload } = useBotSettings(who);
   const gateBot = isDefault ? 0 : Number(who);
+  const route = useRoute();
+  const wanted = route.page === "manage" && route.tab === CAN && !!settings;
+  const abilities = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wanted) abilities.current?.scrollIntoView({ block: "start" });
+  }, [wanted]);
   return (
     <>
       {settings && tab === "main" ? (
-        <AbilityCards
-          settings={settings}
-          set={set}
-          botId={isDefault ? undefined : Number(who)}
-          capBot={gateBot}
-        />
+        <div ref={abilities}>
+          <AbilityCards
+            settings={settings}
+            set={set}
+            botId={isDefault ? undefined : Number(who)}
+            capBot={gateBot}
+          />
+        </div>
       ) : null}
       {settings && tab === "rules" ? (
         <RulesPanel

@@ -17,7 +17,7 @@ const skill = (id: number, name: string) => ({
   id,
   name,
   description: "",
-  source: "builtin",
+  source: "manual",
   enabled: true,
   version: 1,
   uses: 0,

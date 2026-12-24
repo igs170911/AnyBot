@@ -1,9 +1,8 @@
 //! Listing tasks: the page of all Bots' tasks, newest page by page.
 
-use rusqlite::types::Value as Sql;
 use rusqlite::{OptionalExtension, Row, params_from_iter};
 
-use super::{STUCK_MS, cost};
+use super::{STUCK_MS, cost, find};
 use crate::Db;
 use crate::error::Result;
 use crate::settings::now_ms;
@@ -71,68 +70,12 @@ pub struct TaskRow {
     pub model: Option<String>,
 }
 
-/// The text is in the task's message, or in any event between it and the next
-/// task of the thread (the text deltas, the bulky prompts and the records without words — decisions, usage numbers, markers — are left out; results kept
-/// compressed are searched through `unpack_body`). `?L` is the pattern for the message, `?B` the one
-/// for the bodies ([`in_json`]).
-pub(crate) const MATCH_ANY: &str = "(t.text LIKE ?L ESCAPE '\\' OR EXISTS (
-    SELECT 1 FROM events e
-    WHERE e.thread_id = t.thread_id AND e.seq >= t.id
-      AND e.seq < COALESCE((SELECT MIN(n.id) FROM tasks n
-                            WHERE n.thread_id = t.thread_id AND n.id > t.id),
-                           9223372036854775807)
-      AND e.kind NOT IN ('text.delta', 'step.prompt', 'gate.decided', 'model.call',
-                          'tool.started', 'presentation.decided')
-      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
-          LIKE ?B ESCAPE '\\'))";
-
-/// [`MATCH_ANY`] with the events found through `event_search` (`?M` the pieces the body
-/// must hold): only the events that hold every piece are read, and each is the event of
-/// the task with the newest start at or before it in its thread, which is what [`MATCH_ANY`] asks.
-const MATCH_FOUND: &str = "(t.text LIKE ?L ESCAPE '\\' OR t.id IN (
-    SELECT (SELECT MAX(n.id) FROM tasks n WHERE n.thread_id = e.thread_id AND n.id <= e.seq)
-    FROM event_search f JOIN events e ON e.seq = f.rowid
-    WHERE event_search MATCH ?M
-      AND e.kind NOT IN ('text.delta', 'step.prompt', 'gate.decided', 'model.call',
-                          'tool.started', 'presentation.decided')
-      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
-          LIKE ?B ESCAPE '\\'))";
-
 /// The `LIKE` pattern of an event's body that holds `q`: bodies are JSON, where a backslash or a
 /// quote in a text is written with a backslash before it.
 pub(crate) fn in_json(q: &str) -> String {
     let written = serde_json::Value::from(q).to_string();
     let inner = written.strip_prefix('"').and_then(|w| w.strip_suffix('"'));
     like_pattern(inner.unwrap_or(q))
-}
-
-/// Most pieces asked of the index: a few already leave few events to read.
-const MOST_PIECES: usize = 16;
-
-/// The index query for a `LIKE` pattern (escape `\`): every three characters in a row that any
-/// text it matches must hold (the parts between its wildcards), each quoted. `None` when there
-/// are none, or the pattern is one the index cannot answer: then every body is read.
-pub(crate) fn pieces(pattern: &str) -> Option<String> {
-    let (mut parts, mut cur) = (Vec::new(), Vec::new());
-    let mut chars = pattern.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => cur.push(chars.next()?),
-            '%' | '_' => parts.push(std::mem::take(&mut cur)),
-            c => cur.push(c),
-        }
-    }
-    parts.push(cur);
-    let mut out: Vec<String> = Vec::new();
-    for w in parts.iter().flat_map(|p| p.windows(3)) {
-        let piece: String = w.iter().collect();
-        let quoted = format!("\"{}\"", piece.replace('"', "\"\""));
-        if !out.contains(&quoted) {
-            out.push(quoted);
-        }
-    }
-    out.truncate(MOST_PIECES);
-    (!out.is_empty()).then(|| out.join(" AND "))
 }
 
 pub(super) fn select() -> String {
@@ -178,58 +121,20 @@ impl Db {
     /// then the rest, newest first; at most `limit` after `filter.after`.
     pub async fn list_tasks(&self, f: TaskFilter, limit: u32) -> Result<Vec<TaskRow>> {
         self.read(move |conn| {
-            let mut sql = format!("{} WHERE 1 = 1", select());
-            let mut args: Vec<Sql> = Vec::new();
-            let mut and = |clause: &str, v: Sql| {
-                args.push(v);
-                sql.push_str(&format!(
-                    " AND {}",
-                    clause.replace('?', &format!("?{}", args.len()))
-                ));
-            };
-            if let Some(b) = f.bot_id {
-                and("t.bot_id = ?", b.into());
-            }
-            if let Some(s) = f.status {
-                and("t.status = ?", s.into());
-            }
-            if let Some(n) = f.from_ms {
-                and("t.started_ms >= ?", n.into());
-            }
-            if let Some(n) = f.to_ms {
-                and("t.started_ms < ?", n.into());
-            }
-            if let Some(q) = f.query.filter(|q| !q.is_empty()) {
-                let body = in_json(&q);
-                let index = pieces(&body);
-                args.push(like_pattern(&q).into());
-                args.push(body.into());
-                let mut clause = if index.is_some() {
-                    MATCH_FOUND
-                } else {
-                    MATCH_ANY
+            let n = limit as usize;
+            if let Some(q) = f.query.as_deref().filter(|q| !q.is_empty()) {
+                let mut stmt = conn.prepare_cached(&format!("{} WHERE t.id = ?1", select()))?;
+                let mut rows = Vec::new();
+                for id in find::ids(conn, &f, q, n)? {
+                    rows.extend(stmt.query_row([id], from_row).optional()?);
                 }
-                .replace("?L", &format!("?{}", args.len() - 1))
-                .replace("?B", &format!("?{}", args.len()));
-                if let Some(m) = index {
-                    args.push(m.into());
-                    clause = clause.replace("?M", &format!("?{}", args.len()));
-                }
-                sql.push_str(&format!(" AND {clause}"));
+                return Ok(rows);
             }
-            if let Some((rank, id)) = f.after {
-                args.push(rank.into());
-                args.push(id.into());
-                let (r, i) = (args.len() - 1, args.len());
-                sql.push_str(&format!(
-                    " AND (t.rank > ?{r} OR (t.rank = ?{r} AND t.id < ?{i}))"
-                ));
-            }
-            args.push(i64::from(limit).into());
-            sql.push_str(&format!(
-                " ORDER BY t.rank, t.id DESC LIMIT ?{}",
-                args.len()
-            ));
+            let (cond, args) = find::conditions(&f);
+            let sql = format!(
+                "{} WHERE 1 = 1{cond} ORDER BY t.rank, t.id DESC LIMIT {n}",
+                select()
+            );
             let mut stmt = conn.prepare_cached(&sql)?;
             let rows = stmt.query_map(params_from_iter(args), from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

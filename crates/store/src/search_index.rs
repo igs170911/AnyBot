@@ -13,7 +13,7 @@ const FIX: &str = "0079_search_one_update";
 /// The migration that leaves four kinds of events out of the index (run after `FIX`).
 const LEAN: &str = "0082_search_lean";
 /// The kinds of events the activity search does not look into (migration 0082 and the two
-/// queries of `tasks/list.rs` have the same list).
+/// queries of `tasks/find.rs` have the same list).
 pub(crate) const NOT_SEARCHED: &str = "'text.delta', 'step.prompt', 'gate.decided', 'model.call', 'tool.started', 'presentation.decided'";
 
 /// Take the index out of the backup copy `conn` (its triggers too, or writing an event would

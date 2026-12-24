@@ -25,6 +25,7 @@ import { type EChartsType, init, use } from "echarts/core";
 import { LabelLayout } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { liftTitle } from "./chartDress";
 import { ChartError, chartOption, type Option } from "./chartOption";
 import { DiagramFailed } from "./Failed";
 import { DiagramFrame } from "./Frame";
@@ -119,9 +120,13 @@ function ChartCanvas(props: {
 export default function EChart(props: { code: string; lang: string }) {
   const { code, lang } = props;
   const read = useMemo(() => readChart(lang, code), [code, lang]);
+  const shown = useMemo(
+    () => ("option" in read ? liftTitle(read.option) : undefined),
+    [read],
+  );
   const [failed, setFailed] = useState<string>();
   const chart = useRef<EChartsType | null>(null);
-  if ("error" in read || failed)
+  if ("error" in read || !shown || failed)
     return (
       <DiagramFailed
         code={code}
@@ -130,11 +135,16 @@ export default function EChart(props: { code: string; lang: string }) {
       />
     );
   const save = () => {
-    const url = chart.current?.getDataURL({
+    const live = chart.current;
+    if (!live) return;
+    // the title sits in the card's bar on screen; the picture needs it drawn
+    live.setOption({ ...read.option, animation: false }, true);
+    const url = live.getDataURL({
       type: "png",
       pixelRatio: 2,
       backgroundColor: cssVar("--card"),
     });
+    live.setOption(shown.option, true);
     if (!url) return;
     const a = document.createElement("a");
     a.href = url;
@@ -146,12 +156,13 @@ export default function EChart(props: { code: string; lang: string }) {
       kind="chart"
       code={code}
       lang={lang}
-      height={canvasHeight(isPhone() ? 280 : 340)}
+      label={shown.label}
+      height={canvasHeight(isPhone() ? 260 : 300)}
       tools={{ save }}
     >
       {(full) => (
         <ChartCanvas
-          option={read.option}
+          option={shown.option}
           full={full}
           chart={chart}
           onError={setFailed}

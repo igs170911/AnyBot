@@ -25,6 +25,8 @@ pub struct MemFilter {
     pub deleted: bool,
     /// Only what this Bot sees.
     pub bot: Option<i64>,
+    /// At most this many, the latest changed ones; `None` for all of them.
+    pub limit: Option<usize>,
 }
 
 /// A chunk a search found.
@@ -148,14 +150,18 @@ impl Db {
         self.read(move |c| {
             let sql = format!(
                 "SELECT {NOTE_COLS} FROM notes n
-                 WHERE (n.deleted_ms IS NOT NULL) = ?2 AND {VISIBLE}
-                   AND (?3 IS NULL OR n.kind = ?3) AND (?4 IS NULL OR n.scope = ?4)
-                   AND (?5 IS NULL OR n.pinned = ?5) AND (?6 IS NULL OR n.by = ?6)
+                 WHERE n.id IN (SELECT n.id FROM notes n
+                     WHERE (n.deleted_ms IS NOT NULL) = ?2 AND {VISIBLE}
+                       AND (?3 IS NULL OR n.kind = ?3) AND (?4 IS NULL OR n.scope = ?4)
+                       AND (?5 IS NULL OR n.pinned = ?5) AND (?6 IS NULL OR n.by = ?6)
+                     ORDER BY n.updated_ms DESC, n.id DESC LIMIT ?7)
                  ORDER BY n.updated_ms DESC, n.id DESC"
             );
+            // the text of a note is only read for the ones that are given
+            let most = f.limit.map_or(-1, |n| i64::try_from(n).unwrap_or(i64::MAX));
             let mut stmt = c.prepare(&sql)?;
             let rows = stmt.query_map(
-                params![f.bot, f.deleted, f.kind, f.scope, f.pinned, f.by],
+                params![f.bot, f.deleted, f.kind, f.scope, f.pinned, f.by, most],
                 note_from_row,
             )?;
             Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -437,6 +443,12 @@ mod tests {
         };
         assert_eq!(db.memory_list(f(None)).await.unwrap().len(), 4);
         assert_eq!(db.memory_list(f(Some(true))).await.unwrap().len(), 2);
+        let two = MemFilter {
+            limit: Some(2),
+            ..MemFilter::default()
+        };
+        let whole = db.memory_list(f(None)).await.unwrap();
+        assert_eq!(db.memory_list(two).await.unwrap(), whole[..2], "the latest");
         let mine = MemFilter {
             bot: Some(1),
             ..MemFilter::default()

@@ -41,7 +41,7 @@ export const memory = {
     showLabel: "顯示",
     show: { all: "全部", pinned: "釘選", deleted: "最近刪除" },
     search: "搜尋記憶",
-    empty: "還沒有記憶",
+    empty: "還沒有記憶。聊天時說「記住…」，或在上面直接寫。",
     emptyFiltered: "沒有符合的筆記",
     leftOut: "放不下",
     used: "帶過 {n} 次",

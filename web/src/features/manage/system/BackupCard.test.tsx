@@ -33,6 +33,7 @@ const list = (last: unknown) => ({
   items: [
     { name: "anybot-a.db", at_ms: today.getTime(), bytes: 2048, weekly: false },
   ],
+  running: false,
   last,
   dir: "/data/backups",
   default_dir: "/data/backups",
@@ -71,12 +72,7 @@ describe("BackupCard", () => {
         at_ms: today.getTime(),
         detail: { name: "anybot-a.db", auto: true },
       }),
-      "POST /backups": {
-        name: "anybot-b.db",
-        at_ms: 1,
-        bytes: 1,
-        weekly: false,
-      },
+      "POST /backups": { running: true },
     });
     render(<BackupCard />);
     const last = await screen.findByTestId("backup-last");
@@ -94,6 +90,26 @@ describe("BackupCard", () => {
         value: false,
       }),
     );
+  });
+
+  // FR-set-23: a large database takes seconds: started, shown while it goes on, then over
+  it("says_it_is_backing_up_until_the_server_says_it_is_done", async () => {
+    const api = fakeApi({
+      ...settings(),
+      "GET /backups": { ...list(null), running: true },
+    });
+    render(<BackupCard />);
+    const going = await screen.findByRole("button", {
+      name: t("backup.running"),
+    });
+    expect(going).toHaveProperty("disabled", true);
+    api.on("GET /backups", list(null));
+    const again = await screen.findByRole(
+      "button",
+      { name: t("backup.now") },
+      { timeout: 3000 },
+    );
+    expect(again).toHaveProperty("disabled", false);
   });
 
   // FR-set-24: a restored database does not know the later backups: the newest file counts

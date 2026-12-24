@@ -157,3 +157,75 @@ fn the_writer_dropped_on_its_own_thread_does_not_wait_for_itself() {
         .unwrap();
     assert!(slot.lock().unwrap().is_none());
 }
+
+// INV-db-1: the file gets shorter under readers that have it mapped: each still reads one
+// whole state of it, and none of them is ended by a page that is no longer there.
+#[test]
+fn readers_go_on_while_the_file_shrinks_under_them() {
+    let dir = temp_dir("readers-shrink");
+    let db = crate::Db::open(&dir).unwrap();
+    let mut conn = Connection::open(db.path()).unwrap();
+    conn.busy_timeout(std::time::Duration::from_secs(20))
+        .unwrap();
+    conn.execute_batch(
+        "CREATE TABLE fat (n INTEGER PRIMARY KEY, x TEXT);
+         CREATE TABLE left_over (n INTEGER); INSERT INTO left_over VALUES (0);",
+    )
+    .unwrap();
+    let readers = std::sync::Arc::new(Readers::new(db.path().to_path_buf()));
+    let mapped: i64 = readers
+        .with(|c| Ok(c.query_row("PRAGMA mmap_size", [], |r| r.get(0))?))
+        .unwrap();
+    assert!(mapped > 1 << 30, "the readers map the file: {mapped}");
+    let over = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let all: Vec<_> = (0..3)
+        .map(|_| {
+            let (readers, over) = (readers.clone(), over.clone());
+            std::thread::spawn(move || {
+                let mut reads = 0;
+                while !over.load(std::sync::atomic::Ordering::SeqCst) {
+                    let (rows, said, bytes): (i64, i64, i64) = readers
+                        .with(|c| {
+                            Ok(c.query_row(
+                                "SELECT COUNT(*), (SELECT n FROM left_over), COALESCE(SUM(length(x)), 0) FROM fat",
+                                [],
+                                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                            )?)
+                        })
+                        .unwrap();
+                    assert_eq!((rows, bytes), (said, said * 4000), "one state of the file");
+                    reads += 1;
+                }
+                reads
+            })
+        })
+        .collect();
+    let size = || std::fs::metadata(db.path()).unwrap().len();
+    let mut shrunk = 0;
+    for _ in 0..4 {
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(
+            "WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < 1500)
+             INSERT INTO fat SELECT n, printf('%.4000c', 'x') FROM i;
+             UPDATE left_over SET n = 1500;",
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        let full = size();
+        for keep in [1000, 500, 0] {
+            let tx = conn.transaction().unwrap();
+            tx.execute("DELETE FROM fat WHERE n > ?1", [keep]).unwrap();
+            tx.execute("UPDATE left_over SET n = ?1", [keep]).unwrap();
+            tx.commit().unwrap();
+            while crate::db::space::reclaim_batch(&conn).unwrap() > 0 {}
+            let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        }
+        shrunk += i32::from(size() < full);
+    }
+    over.store(true, std::sync::atomic::Ordering::SeqCst);
+    for t in all {
+        assert!(t.join().unwrap() > 0);
+    }
+    assert!(shrunk > 0, "the file did get shorter while it was read");
+}

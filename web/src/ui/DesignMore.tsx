@@ -15,6 +15,7 @@ import { ModelCard } from "./ModelCard";
 import { ModelPicker } from "./ModelPicker";
 import { Page } from "./Page";
 import { Section } from "./Section";
+import { SendChips } from "./SendChips";
 import { ToastHost } from "./Toast";
 import { saving } from "./toastStore";
 
@@ -161,6 +162,11 @@ export function DesignMore() {
             { key: "c", text: t("ui.design.optionC") },
           ]}
           onPick={() => undefined}
+        />
+        <h2>{t("ui.design.moreChips")}</h2>
+        <SendChips
+          items={[t("ui.design.optionA"), t("ui.design.optionB")]}
+          send={() => undefined}
         />
         <h2>{t("ui.design.moreModels")}</h2>
         <ModelPicker

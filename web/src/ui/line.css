@@ -37,6 +37,14 @@
   margin-left: auto;
 }
 
+/* what the choice above it means, in one line of plain words */
+.line-say {
+  margin: 0;
+  padding-bottom: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 /* what the choice above it means, when that is a risk */
 .line-warn {
   margin: 0;

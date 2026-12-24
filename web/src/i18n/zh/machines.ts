@@ -76,7 +76,7 @@ export const machines = {
   waiting: "等它連上來…",
   joined: "{name} 已加入",
   done: "完成",
-  empty: "還沒有其他機器",
+  empty: "還沒有其他機器。加一台，Bot 就能到那台上做事。",
   loadFailed: "讀不到機器列表",
   codeFailed: "產生不了配對碼",
   devices: {

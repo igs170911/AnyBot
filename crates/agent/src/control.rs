@@ -72,7 +72,8 @@ impl Agent {
     pub async fn context_info(&self, thread_id: i64) -> Result<ContextInfo> {
         let thread = self.thread(thread_id).await?;
         let who = self.speaker_of(&thread).await?;
-        let events = self.prompt_history(&thread).await?;
+        // what the next turn reads: not what the newest summary replaced
+        let events = self.prompt_recent(&thread).await?;
         self.length_of(&thread, who, &events).await
     }
 

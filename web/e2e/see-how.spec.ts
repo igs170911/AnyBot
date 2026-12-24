@@ -70,7 +70,9 @@ for (const [w, h] of [
       // it opens: the step and what was said on the way are inside
       await line.click();
       await expect(line).toHaveAttribute("aria-expanded", "true");
-      await expect(page.locator(".process .step-line")).toContainText("now");
+      await expect(page.locator(".process .step-line")).toContainText(
+        "看現在的時間",
+      );
       await expect(page.locator(".process")).toContainText("我先看時間");
       expect(await spills(page)).toEqual([]);
       await page.screenshot({ path: `${SCREENS}/see-how-${w}-open.png` });

@@ -315,8 +315,9 @@
 .md .md-img {
   display: block;
   max-width: 100%;
+  max-height: 420px;
   height: auto;
-  margin: 0.7em 0;
+  border: 1px solid var(--line);
   border-radius: var(--r2);
   cursor: zoom-in;
 }

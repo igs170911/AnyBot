@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
+import { toolName } from "../../lib/toolName";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { StatusPill } from "../../ui/StatusPill";
 import { BotLink } from "./BotLink";
@@ -69,7 +70,8 @@ function StepRow({
       ) : (
         <RowButton
           className="step-line"
-          title={resultTip(s.result)}
+          // the name in the program, for a rule or a report
+          title={[s.name, resultTip(s.result)].filter(Boolean).join("\n")}
           aria-expanded={open === s.id}
           onClick={() => setOpen(open === s.id ? null : s.id)}
         >
@@ -77,7 +79,7 @@ function StepRow({
           <StatusPill status={stateStatus(s.state)}>
             {stateLabel(s.state)}
           </StatusPill>
-          <b>{s.name}</b>
+          <b>{toolName(s.name)}</b>
           {s.decision ? (
             <span className="step-decision">
               {t(`gate.decision.${s.decision}` as Key)}

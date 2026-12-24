@@ -105,9 +105,9 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
       await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
     });
     await shootAll(page, "chat-switcher", async () => {
-      // the list is open from the last look: two jumps in a few milliseconds are one to the page, which keeps it open
       await page.goto("/#/faces");
-      await expect(page.locator(".top .ts-btn")).toHaveCount(0);
+      // the chat must be gone first, or the list opened in the last look is still up
+      await expect(page.locator(".ts-btn")).toHaveCount(0);
       await page.goto(`/#/chat/${bot}`);
       await page.locator(".top .ts-btn").click();
       await expect(

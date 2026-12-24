@@ -14,7 +14,7 @@ export function lastOpened(value: unknown, bots: Bot[]): number | null {
 /**
  * Each device remembers the Bot it looked at last (a device setting, not a
  * global one). Opening a Bot saves it; opening AnyBot with no Bot chosen goes
- * back to that one. `want` is false where a list is shown instead (the phone).
+ * back to that one, or to 「現在」 when there is none. `want` is false where a list is shown instead (the phone).
  */
 export function useLastBot(opts: {
   bots: Bot[] | null;
@@ -46,5 +46,7 @@ export function useLastBot(opts: {
     const id = lastOpened(saved, bots);
     const bot = bots.find((b) => b.id === id);
     if (bot) replace(botHref(bot));
+    // a device that has opened none yet: a page with something to do, not an empty one
+    else if (bots.length > 0) replace("#/now");
   }, [want, open, bots, saved]);
 }

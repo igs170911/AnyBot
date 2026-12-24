@@ -20,6 +20,7 @@
 - **INV-glob-2**：沒有萬用字元的規則只比對到跟自己一模一樣的路徑。在哪裡成立：`crates/core/src/sandbox.rs` 的 `glob_match`。
 - **INV-lang-1**：網頁的繁中和英文字典 key 一樣、`{名}` 空格一樣。在哪裡成立：`web/src/i18n/coverage.test.ts`。
 - **INV-lang-2**：伺服器的字典同一個語言裡 key 不重複（不會被先找到的蓋掉），繁中和英文的 key、`{名}` 空格一樣。在哪裡成立：`crates/core/src/catalog.rs`。
+- **INV-db-1**：讀取連線直接用系統記憶體裡的檔案（`mmap`）；寫入者縮小檔案時，正在讀的人仍讀到同一刻的完整內容，不會讀到一半或當掉。在哪裡成立：`crates/store/src/db/writer.rs` 的 `Readers::open`、`crates/store/src/db/space.rs` 的 `reclaim_batch`。
 - **INV-event-1**：事件的 seq 一個一個往上加，刪掉的 seq 也不會再用。在哪裡成立：`crates/store/src/events.rs` 的 `insert_in`（`AUTOINCREMENT`）。
 - **INV-event-2**：同一個 `client_id` 再寫一次不會多一筆，回的是第一次的 seq。在哪裡成立：`crates/store/src/events.rs` 的 `insert_in`。
 - **INV-event-3**：`read_since(seq, 上限)` 剛好是 seq 之後的事件，由舊到新，最多上限筆。在哪裡成立：`crates/store/src/events.rs` 的 `Db::read_since`。
@@ -44,7 +45,7 @@
 - **INV-purge-3**：已經清理過的備份再清理一次不會再少。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
 - **INV-event-6**：事件內容存進檔案（純文字或壓縮）再讀回來，跟寫進去的一字不差。在哪裡成立：`crates/store/src/pack.rs` 的 `stored`、`text`。
 - **INV-event-7**：讀一個討論串的事件（`thread_history`、`thread_range`…）時，記在記憶體裡的那份跟直接從檔案讀的一字不差：中間不管加了、改了、刪了、搬了哪些事件都一樣。在哪裡成立：`crates/store/src/threads/log.rs` 的 `Logs::read`（`thread_rewrites` 的觸發器記下改過幾次）。
-- **INV-event-8**：活動搜尋先用三字一組的索引（`event_search`）找可能的事件再逐筆比對，找到的任務跟逐筆讀每個事件內容找到的一樣（中間加了、改了、刪了事件也一樣）。在哪裡成立：`crates/store/src/tasks/list.rs` 的 `pieces`、`MATCH_FOUND`，`migrations/0075_event_search.sql`、`0079_search_one_update.sql` 的觸發器（改內容的刪和加要在同一個觸發器裡依序做：SQLite 同一種觸發器是新建的先跑）。
+- **INV-event-8**：活動搜尋先用三字一組的索引（`event_search`）找可能的事件再逐筆比對，找到的任務跟逐筆讀每個事件內容找到的一樣（中間加了、改了、刪了事件也一樣）；一頁一頁拿跟一次全拿一樣，一兩個字的短詞也一樣。在哪裡成立：`crates/store/src/tasks/find.rs` 的 `pieces`、`short_pieces`、`finished`，`migrations/0075_event_search.sql`、`0079_search_one_update.sql` 的觸發器（改內容的刪和加要在同一個觸發器裡依序做：SQLite 同一種觸發器是新建的先跑）。
 - **INV-event-9**：每小時整理拿來比上限的「提示詞和工具結果總大小」，永遠等於把它們的長度加起來（寫入、改內容、改種類、刪除之後都是）。在哪裡成立：`migrations/0076_detail_size.sql` 的觸發器、`crates/store/src/tidy.rs` 的 `detail_bytes`。
 - **INV-event-10**：備份裡沒有活動搜尋的索引（`event_search`，可以從事件重建），從備份還原後打開時重建，找到的任務跟備份前一樣（存成文字和壓縮的內容都是），之後寫的事件也照樣進索引。在哪裡成立：`crates/store/src/search_index.rs` 的 `drop_from`（`backup.rs` 的 `snapshot`）、`rebuild_if_missing`（`Db::open`）。
 - **INV-secret-1**：不管周圍是什麼字，秘密的值和它的 base64／網址編碼／JSON 跳脫寫法，過了過濾器都不會留下（文字和 JSON 都一樣）。在哪裡成立：`crates/store/src/secrets/redact.rs` 的 `Redactor`。
@@ -166,3 +167,5 @@
 - **INV-show-2**：使用者示範時拿著的瀏覽器，不會因為 Bot 那一輪結束而關掉；交還之後使用者自己的分頁一定關掉。在哪裡成立：`crates/browser/src/pool/own.rs`（測試 `crates/browser/tests/web/pool.rs`）。
 - **INV-bot-1**：左欄每個 Bot 最多指一段對話，而且是最需要人的那段：等你 > 沒做完（這台裝置還沒看過）> 有新回覆 > 正在做，一樣時取最近問的；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/state.rs` 的 `Db::bot_states`（屬性測試在同一檔）。
 - **INV-now-1**：「現在」先列出每一段等你決定的對話，再列每一段正在做的，兩種都不會因為太多就少列；做完的最多列固定幾段；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/now.rs` 的 `Db::now_threads`（屬性測試在 `now_tests.rs`）。
+- **INV-pic-1**：回答裡會自己載入的網路圖片，只有 Bot 真的讀過的網頁上的那幾張（用代號 `/api/pictures/{id}`，不用網址），而且由主機去拿、不連內部位址、不收 SVG；回答自己寫的外部網址一律要人點了才載入，所以沒辦法靠圖片網址把資料帶出去。在哪裡成立：`crates/browser/src/fetch/picture.rs`、`crates/server/src/api/pictures.rs`、`web/src/ui/markdown/Image.tsx`。
+- **INV-ability-1**：檔案、瀏覽器、螢幕這三種能力，這台做得到的，每一種不是交給 Bot 用，就是在提示詞裡說「沒打開」；不會兩邊都沒有（Bot 只會說做不到），也不會兩邊都有。在哪裡成立：`crates/tools/src/toolbox.rs` 的 `Toolbox::offered`、`Toolbox::switched_off`（測試在 `toolbox_tests.rs`）。
