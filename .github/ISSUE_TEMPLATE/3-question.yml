@@ -1,0 +1,16 @@
+name: 問問題 / Question
+description: 不確定怎麼用、怎麼設定。 You are not sure how to use or set something up.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的問題 / Your question
+      description: 請先遮掉金鑰、密碼和個人資料。 Remove keys, passwords, and personal data first.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: 試過什麼 / What you have tried
+      description: 看過哪份說明、做了哪些步驟、出現什麼訊息。 Which guide you read, what you did, and what it said.

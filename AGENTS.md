@@ -107,7 +107,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **e2e 共用狀態檢查**（#438，監督者決定）：全套 e2e 共用一個伺服器和一份資料，`web/e2e/stateGuard.reporter.ts`（`playwright.config.ts` 的第二個 reporter）在每個 spec 檔案結束時讀共用預設、系統設定、秘密、技能，跟上一個檔案結束時比；不一樣就印出「哪個檔案改了什麼」並讓整次 e2e 失敗。spec 改了共用的東西要在 `afterAll`／`finally` 改回來，或只用自己建的 Bot；自己大量建的 Bot 要在 `afterEach` 刪掉。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows。發佈流程 12-24 開了（使用者：「要非常簡單就可以使用」）：`.github/workflows/release.yml`，只有手動按才發佈，改到打包的 PR 會先打包試裝；怎麼發佈見 `docs/INSTALL.md`。
 
 **完成**的定義：check-fast 綠；自己改到的測試和自己的 e2e 規格綠（整批交驗收前 main 上 `make check-all` 綠一次）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
@@ -197,6 +197,7 @@ web/src/
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），打開主機網站；`make desktop` 建置，主機程式 `anybot-host` 放在殼旁邊，這台沒有 AnyBot 在跑時殼自己啟動它（使用者 12-06：桌面版不用連別台也能用）
   src/catalog/               殼自己的字（設定小頁、系統匣），zh-TW／en
+.github/workflows/release.yml  在 Mac、Windows、Linux 打包、試裝、發佈成 GitHub Release
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```

@@ -7,11 +7,11 @@ use anybot_provider::{Part, Request, Role};
 use anybot_store::Event;
 use serde_json::json;
 
-use super::summarize_with_usage;
-use crate::Gateway;
+use super::summarize;
+use crate::meter::Meter;
 use crate::prompt::{Files, Replay, build_messages_with};
-use crate::test_support::ev;
 use crate::test_support::scripted::{Reply, Scripted};
+use crate::test_support::{ev, temp_db};
 
 #[test]
 fn the_summary_format_has_every_heading_in_order() {
@@ -31,20 +31,22 @@ fn the_summary_format_has_every_heading_in_order() {
     assert!(text.contains("它是權威"));
 }
 
-/// A summary model that answers `first` and, when asked again, `second`.
-fn model(first: usize, second: usize) -> Arc<Scripted> {
-    Scripted::new(move |r: &Request| {
+/// The summary of `text` by a model that answers `first` characters and, when asked again, `second`.
+async fn written(first: usize, second: usize, text: &str) -> (Option<String>, Arc<Scripted>) {
+    let gw = Scripted::new(move |r: &Request| {
         let n = if r.messages.len() > 2 { second } else { first };
         Reply::text(&"摘".repeat(n))
-    })
+    });
+    let meter = Meter::new(temp_db("summary-short"), gw.clone(), "summary", None);
+    let (got, _) = summarize(&meter, 1, "m", text.to_owned()).await;
+    (got.ok(), gw)
 }
 
 #[tokio::test]
 async fn a_summary_too_short_is_asked_for_again_then_fails() {
     let long = "對話".repeat(1_500);
-    let gw = model(100, 600);
-    let got = summarize_with_usage(gw.clone(), 1, "m".into(), long.clone()).await;
-    assert_eq!(got.unwrap().0.chars().count(), 600);
+    let (got, gw) = written(100, 600, &long).await;
+    assert_eq!(got.unwrap().chars().count(), 600);
     let again = gw.requests().pop().unwrap();
     assert!(
         again
@@ -54,11 +56,11 @@ async fn a_summary_too_short_is_asked_for_again_then_fails() {
             .text_joined()
             .contains("太短（100 字）")
     );
-    let got = summarize_with_usage(model(100, 100) as Arc<dyn Gateway>, 1, "m".into(), long).await;
-    assert!(got.is_err(), "still too short: failed, the turn notes it");
+    let (got, _) = written(100, 100, &long).await;
+    assert!(got.is_none(), "still too short: failed, the turn notes it");
     // a short conversation may have a short summary
-    let got = summarize_with_usage(model(100, 100), 1, "m".into(), "短短的對話".into()).await;
-    assert_eq!(got.unwrap().0.chars().count(), 100);
+    let (got, _) = written(100, 100, "短短的對話").await;
+    assert_eq!(got.unwrap().chars().count(), 100);
 }
 
 #[test]

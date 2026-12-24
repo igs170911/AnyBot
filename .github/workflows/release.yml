@@ -1,0 +1,194 @@
+# Makes the installers a person downloads and publishes them as a GitHub release, where install.sh,
+# install.ps1 and the download links look for them.
+#
+# To publish: raise the version (Cargo.toml, desktop/Cargo.toml, desktop/tauri.conf.json), then
+# Actions > Release > Run workflow. A pull request that changes the packaging builds and tries the
+# installers too, and publishes nothing.
+#
+# Secret ANYBOT_RELEASE_KEY (`base64 -w0 ~/.config/anybot-dev/release.key`) signs the release list:
+# without it people can install, but AnyBot's own update refuses the list.
+name: Release
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/native/**
+      - install.ps1
+      - desktop/tauri.conf.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version desktop/tauri.conf.json)
+          for f in Cargo.toml desktop/Cargo.toml; do
+            grep -qx "version = \"$version\"" "$f" || { echo "::error::$f is not at version $version"; exit 1; }
+          done
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && gh release view "$version" >/dev/null 2>&1; then
+            echo "::error::$version is already published: raise the version first"; exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  mac:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: aarch64 }
+          - { runner: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: make package-mac
+      - name: Install it and see it answer
+        run: |
+          sudo installer -pkg "target/native/AnyBot-$(uname -m).pkg" -target /
+          anybot --version
+          /Applications/AnyBot.app/Contents/MacOS/anybot-host --data "$RUNNER_TEMP/data" &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
+      - run: |
+          mkdir -p out/macos-pkg/${{ matrix.arch }} out/macos/${{ matrix.arch }}
+          cp target/native/AnyBot-*.pkg out/macos-pkg/${{ matrix.arch }}/
+          cp target/release/anybot out/macos/${{ matrix.arch }}/
+      - uses: actions/upload-artifact@v7
+        with: { name: "mac-${{ matrix.arch }}", path: out, if-no-files-found: error }
+
+  linux:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest Ubuntu there is: what is built here runs on glibc 2.35 and newer
+          - { runner: ubuntu-22.04, arch: x86_64 }
+          - { runner: ubuntu-22.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rpm pkg-config libdbus-1-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - run: make package-deb-desktop package-rpm-desktop
+      - run: make package-deb package-rpm
+      - name: Install it and see it answer
+        run: |
+          sudo apt-get install -y ./target/native/anybot_*.deb
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
+          anybot doctor
+      - run: |
+          put() { mkdir -p "out/$1/${{ matrix.arch }}"; cp "$2" "out/$1/${{ matrix.arch }}/"; }
+          put linux target/release/anybot
+          put linux-deb target/native/anybot_*.deb
+          put linux-desktop-deb target/native/anybot-desktop_*.deb
+          put linux-rpm target/native/anybot-[0-9]*.rpm
+          put linux-desktop-rpm target/native/anybot-desktop-[0-9]*.rpm
+      - uses: actions/upload-artifact@v7
+        with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
+
+  windows:
+    needs: plan
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - name: Inno Setup
+        run: |
+          nuget install Tools.InnoSetup -Version 6.7.1 -Source https://api.nuget.org/v3/index.json -OutputDirectory $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'getting Inno Setup failed' }
+          "$env:RUNNER_TEMP\Tools.InnoSetup.6.7.1\tools" >> $env:GITHUB_PATH
+      - run: .\scripts\native\windows.ps1
+      # the way a person does it (`irm … | iex`, in the PowerShell every Windows has), from this build
+      - name: Install it the published way and see it answer
+        shell: powershell
+        run: |
+          $feed = "$env:RUNNER_TEMP\feed"
+          New-Item -ItemType Directory $feed | Out-Null
+          Copy-Item target\native\AnyBot-Setup.exe $feed
+          $setup = Get-Item "$feed\AnyBot-Setup.exe"
+          @{ files = @(@{ os = 'windows-setup'; arch = 'x86_64'; url = 'http://127.0.0.1:8123/AnyBot-Setup.exe'
+                sha256 = (Get-FileHash $setup).Hash.ToLower(); size = $setup.Length }) } |
+            ConvertTo-Json -Depth 4 | Set-Content "$feed\latest.json" -Encoding ASCII
+          $web = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', $feed -PassThru
+          Start-Sleep 2
+          $script = (Get-Content install.ps1 -Raw).Replace('https://github.com/igs170911/AnyBot/releases/latest/download', 'http://127.0.0.1:8123')
+          Set-Location $env:RUNNER_TEMP
+          Invoke-Expression $script
+          Stop-Process -Id $web.Id
+          Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data"
+          curl.exe -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
+          if ($LASTEXITCODE) { throw 'AnyBot does not answer' }
+      - run: |
+          New-Item -ItemType Directory out\windows-setup\x86_64 | Out-Null
+          Copy-Item target\native\AnyBot-Setup.exe out\windows-setup\x86_64
+      - uses: actions/upload-artifact@v7
+        with: { name: windows-x86_64, path: out, if-no-files-found: error }
+
+  publish:
+    needs: [plan, mac, linux, windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with: { path: in, merge-multiple: true }
+      - name: Make the release list
+        env:
+          RELEASE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.ANYBOT_RELEASE_KEY || '' }}
+        run: |
+          set --
+          for f in in/*/*/*; do
+            arch=$(basename "$(dirname "$f")"); kind=$(basename "$(dirname "$(dirname "$f")")")
+            set -- "$@" "$kind:$arch:$f"
+          done
+          if [ -n "$RELEASE_KEY" ]; then
+            mkdir -p ~/.config/anybot-dev
+            (umask 077; printf %s "$RELEASE_KEY" | base64 -d >~/.config/anybot-dev/release.key)
+          else
+            echo "::warning::no ANYBOT_RELEASE_KEY: the release list is not signed, AnyBot's own update will refuse it"
+            set -- --unsigned "$@"
+          fi
+          python3 -I scripts/native/release.py "https://github.com/$GITHUB_REPOSITORY/releases/download" "$@"
+          rm -f ~/.config/anybot-dev/release.key
+      - name: Install the published way, from this list
+        run: |
+          feed=$PWD/target/native/feed-$VERSION
+          mkdir "$RUNNER_TEMP/try"
+          sed "s|https://github.com/$GITHUB_REPOSITORY/releases/download|file://$feed|" "$feed/latest.json" >"$RUNNER_TEMP/try/latest.json"
+          cp install.sh "$RUNNER_TEMP/try/"
+          sh "$RUNNER_TEMP/try/install.sh" app --yes --skip-packages --from "file://$RUNNER_TEMP/try"
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          feed=target/native/feed-$VERSION
+          gh release create "$VERSION" "$feed"/latest.json* "$feed/$VERSION"/* \
+            --target "$GITHUB_SHA" --title "AnyBot $VERSION" --notes-file scripts/native/release-notes.md --latest

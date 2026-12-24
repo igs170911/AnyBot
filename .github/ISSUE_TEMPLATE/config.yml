@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全漏洞 / Security problem
+    url: https://github.com/igs170911/AnyBot/security/advisories/new
+    about: 請私下回報，不要開公開的 Issue。 Please report it privately, not as a public issue.
+  - name: 安裝說明 / Install guide
+    url: https://github.com/igs170911/AnyBot/blob/main/docs/INSTALL.md
+    about: 安裝、更新、移除的步驟。 How to install, update, and remove AnyBot.

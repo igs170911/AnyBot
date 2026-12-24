@@ -252,11 +252,46 @@ mod fake {
             f.calls()
         );
         assert!(text(&o).contains("skipping system packages"));
-        // without a program to install and none installed, it says how to give one
+        // no release list to be had: it says how to give a program
         let f = Fake::debian("nobin");
-        let o = f.run(&["app", "--yes", "--skip-packages"]);
+        let o = f.run(&[
+            "app",
+            "--yes",
+            "--skip-packages",
+            "--from",
+            "file:///nowhere",
+        ]);
         assert!(!o.status.success());
         assert!(text(&o).contains("--bin"), "{}", text(&o));
+    }
+
+    // FR-set-31: `curl … | sh`, no source folder and no words after it: the published AnyBot, to use here,
+    // without a question, a compiler or a password first
+    #[test]
+    fn alone_it_takes_the_published_program_and_leaves_the_big_packages_for_later() {
+        let f = Fake::debian("published");
+        let o = f.run(&["--dry-run"]);
+        let out = text(&o);
+        assert!(o.status.success(), "{out}");
+        assert!(
+            out.contains(
+                "from https://github.com/igs170911/AnyBot/releases/latest/download/latest.json"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("app menu"), "{out}");
+        assert!(
+            !out.contains("system packages") && !out.contains("sudo"),
+            "{out}"
+        );
+        assert!(!out.contains("Rust"), "{out}");
+        // a hand has no page to get them from later
+        let o = f.run(&["hands", "10.0.0.5", "482913", "--dry-run"]);
+        let out = text(&o);
+        assert!(
+            out.contains("releases/latest/download") && out.contains("system packages"),
+            "{out}"
+        );
     }
 
     // FR-set-31: one install, the same on every run: app menu, background host, the `anybot` command

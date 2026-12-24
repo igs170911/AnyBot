@@ -7,6 +7,7 @@ use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use sha2::{Digest, Sha256};
 
+use crate::fetch::file_name;
 use crate::release::hex;
 use crate::{FileEntry, Release, release_text, sign};
 
@@ -27,7 +28,11 @@ pub fn run(args: &[String]) -> Result<String, String> {
         return new_key(Path::new(path));
     }
     let need = |k: &str| opts.get(k).copied().ok_or(format!("--{k} is missing"));
-    let key = std::fs::read(need("key")?).map_err(|e| format!("cannot read the key: {e}"))?;
+    // `--key none`: a list the installers read (its checksums) and AnyBot's own update refuses
+    let key = match need("key")? {
+        "none" => None,
+        path => Some(std::fs::read(path).map_err(|e| format!("cannot read the key: {e}"))?),
+    };
     let version = need("version")?;
     let base = need("base")?.trim_end_matches('/');
     let out = PathBuf::from(need("out")?);
@@ -49,21 +54,25 @@ pub fn run(args: &[String]) -> Result<String, String> {
         files,
     };
     let text = release_text(&release);
-    let sig = sign(&key, &text).map_err(|e| e.to_string())?;
+    let sig = key
+        .map(|k| sign(&k, &text).map_err(|e| e.to_string()))
+        .transpose()?;
     if let Some(required) = opts.get("require-key") {
         if *required != "release" || version != crate::CURRENT {
             return Err("expected the current release version and release key".into());
         }
         crate::Signed {
             text: text.clone(),
-            sig: sig.clone(),
+            sig: sig.clone().unwrap_or_default(),
         }
         .open(&[crate::keys::RELEASE])
         .map_err(|e| e.to_string())?;
     }
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     std::fs::write(out.join("latest.json"), &text).map_err(|e| e.to_string())?;
-    std::fs::write(out.join("latest.json.sig"), &sig).map_err(|e| e.to_string())?;
+    if let Some(sig) = sig {
+        std::fs::write(out.join("latest.json.sig"), sig).map_err(|e| e.to_string())?;
+    }
     Ok(format!("wrote {}", out.join("latest.json").display()))
 }
 
@@ -77,7 +86,7 @@ fn entry(spec: &str, base: &str, version: &str) -> Result<FileEntry, String> {
     Ok(FileEntry {
         os: os.to_owned(),
         arch: arch.to_owned(),
-        url: format!("{base}/{version}/anybot-{os}-{arch}"),
+        url: format!("{base}/{version}/{}", file_name(os, arch)),
         sha256: hex(&Sha256::digest(&bytes)),
         size: bytes.len() as u64,
     })
@@ -182,6 +191,29 @@ mod tests {
         let f = r.file_for("linux", "x86_64").unwrap();
         assert_eq!(f.url, "http://h/r/0.2.0/anybot-linux-x86_64");
         assert_eq!(f.size, 7);
+        // without a key: the list alone, an installer named with its ending
+        let plain = d.join("unsigned");
+        let setup = spec.replacen("linux:", "windows-setup:", 1);
+        run(&s(&[
+            "--key",
+            "none",
+            "--version",
+            "0.2.0",
+            "--base",
+            "http://h/r",
+            "--out",
+            plain.to_str().unwrap(),
+            &setup,
+        ]))
+        .unwrap();
+        let list: Release =
+            serde_json::from_str(&std::fs::read_to_string(plain.join("latest.json")).unwrap())
+                .unwrap();
+        assert_eq!(
+            list.files[0].url,
+            "http://h/r/0.2.0/anybot-windows-setup-x86_64.exe"
+        );
+        assert!(!plain.join("latest.json.sig").exists());
         assert!(run(&s(&["--version"])).is_err());
         assert!(run(&s(&["--key", key.to_str().unwrap()])).is_err());
         assert!(entry("linux-only", "b", "1").is_err());
