@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
+    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, WINDOWS_BROWSER,
+    need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,9 +25,12 @@ pub struct Probe {
 impl Probe {
     /// This computer.
     pub fn here(desktop: bool) -> Self {
+        let home = std::env::home_dir().unwrap_or_default();
+        // on Windows the drive the home folder is on
+        let root = home.ancestors().last().filter(|_| cfg!(windows));
         Self {
-            root: PathBuf::from("/"),
-            home: std::env::home_dir().unwrap_or_default(),
+            root: root.unwrap_or(Path::new("/")).to_path_buf(),
+            home,
             os: std::env::consts::OS.to_owned(),
             desktop,
         }
@@ -91,6 +95,12 @@ impl Report {
     }
 }
 
+#[cfg(not(unix))]
+fn is_program(p: &Path) -> bool {
+    p.is_file()
+}
+
+#[cfg(unix)]
 fn is_program(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
@@ -98,6 +108,9 @@ fn is_program(p: &Path) -> bool {
 
 /// The program of the need `id` (`browser`, `libreoffice`, `python`), best first, if this computer has one.
 pub fn find_program(id: &str, probe: &Probe) -> Option<PathBuf> {
+    if probe.os == "windows" && id == "browser" {
+        return find_by(&WINDOWS_BROWSER, probe);
+    }
     find_by(&need(id)?.find, probe)
 }
 
@@ -261,6 +274,7 @@ pub fn check(probe: &Probe) -> Report {
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 #[path = "needs_tests.rs"]
 mod tests;

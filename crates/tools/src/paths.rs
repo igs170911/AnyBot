@@ -8,14 +8,40 @@
 //! soon as it is met, so `link/..` goes where `open()` would go, and `.` and
 //! `..` are removed. A part that does not exist yet is kept as written.
 
-use std::path::{Component, Path, PathBuf};
+#[cfg(any(windows, test))]
+mod windows;
+
+#[cfg(not(windows))]
+use std::path::Component;
+use std::path::{Path, PathBuf};
 
 use anybot_store::{Db, ViewCtx};
 
-/// Whether this system's file names ignore case (macOS): `~/.SSH` is `~/.ssh`.
-pub const CASE_INSENSITIVE_FS: bool = cfg!(target_os = "macos");
+pub use anybot_core::CASE_INSENSITIVE_FS;
+
+/// The real, absolute path of `raw`: made plain (`windows`), then links and short names (`PROGRA~1`)
+/// followed in the part of it that exists.
+#[cfg(windows)]
+pub fn real_path(raw: &str, home: &Path, work: &Path) -> PathBuf {
+    let text = |p: &Path| p.to_string_lossy().into_owned();
+    let plain = PathBuf::from(windows::plain(raw, &text(home), &text(work)));
+    for dir in plain.ancestors() {
+        if let Ok(real) = std::fs::canonicalize(dir) {
+            let below = plain.strip_prefix(dir).unwrap_or(Path::new(""));
+            let full = text(&real.join(below));
+            return PathBuf::from(windows::plain(&full, "", ""));
+        }
+    }
+    plain
+}
+
+#[cfg(windows)]
+fn resolve(path: &Path) -> PathBuf {
+    real_path(&path.to_string_lossy(), path, path)
+}
 
 /// The real, absolute path of `raw`.
+#[cfg(not(windows))]
 pub fn real_path(raw: &str, home: &Path, work: &Path) -> PathBuf {
     let raw = raw.trim();
     let base = if raw == "~" || raw.starts_with("~/") {
@@ -29,6 +55,7 @@ pub fn real_path(raw: &str, home: &Path, work: &Path) -> PathBuf {
 }
 
 /// Walk the components one by one, following a link as soon as one is found.
+#[cfg(not(windows))]
 fn resolve(path: &Path) -> PathBuf {
     let mut cur = PathBuf::from("/");
     for c in path.components() {
@@ -90,7 +117,8 @@ fn folder_name(name: &str) -> String {
     let n: String = name
         .chars()
         .map(|c| {
-            if c == '/' || c == '\\' || c.is_control() {
+            let no_name = cfg!(windows) && matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|');
+            if c == '/' || c == '\\' || c.is_control() || no_name {
                 '_'
             } else {
                 c
@@ -126,6 +154,8 @@ pub async fn work_dir(db: &Db, bot_id: i64, home: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Component;
+
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
@@ -149,6 +179,7 @@ mod tests {
     }
 
     // FR-gate-10, FR-files-20
+    #[cfg(unix)]
     #[test]
     fn links_are_followed_where_the_system_would() {
         let d = dir("link");

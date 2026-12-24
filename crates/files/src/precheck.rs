@@ -20,7 +20,7 @@ impl Me {
     /// This process.
     pub fn current() -> Self {
         let pid = std::process::id();
-        let pgid = nix::unistd::getpgrp().as_raw().unsigned_abs();
+        let pgid = super::group::mine();
         let mut names = vec!["anybot".to_owned()];
         if let Ok(comm) = std::fs::read_to_string("/proc/self/comm") {
             names.push(comm.trim().to_lowercase());

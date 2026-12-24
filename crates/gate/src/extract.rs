@@ -278,15 +278,60 @@ const NO_FILES: &[&str] = &[
     "echo", "printf", "true", "false", "date", "whoami", "uname", "pwd", "sleep",
 ];
 /// Programs that remove what they are given.
-const REMOVES: &[&str] = &["rm", "rmdir", "unlink", "shred"];
+const REMOVES: &[&str] = &[
+    "rm",
+    "rmdir",
+    "unlink",
+    "shred",
+    "del",
+    "erase",
+    "rd",
+    "ri",
+    "remove-item",
+];
 /// Programs that change what they are given.
 const WRITES: &[&str] = &[
-    "mv", "cp", "touch", "mkdir", "tee", "sed", "ln", "chmod", "chown", "truncate", "install",
-    "dd", "rsync", "scp",
+    "mv",
+    "cp",
+    "touch",
+    "mkdir",
+    "tee",
+    "sed",
+    "ln",
+    "chmod",
+    "chown",
+    "truncate",
+    "install",
+    "dd",
+    "rsync",
+    "scp",
+    // PowerShell's
+    "set-content",
+    "add-content",
+    "clear-content",
+    "out-file",
+    "new-item",
+    "copy-item",
+    "move-item",
+    "rename-item",
+    "sc",
+    "ac",
+    "clc",
+    "ni",
+    "ci",
+    "copy",
+    "cpi",
+    "mi",
+    "move",
+    "ren",
+    "rni",
+    "xcopy",
+    "robocopy",
 ];
 
 fn command(line: &str, at: &Where<'_>, out: &mut Extracted) {
-    let parsed = parse(line);
+    // PowerShell escapes with a backtick: `\` there only stands in paths
+    let parsed = parse(&anybot_core::slashed(line));
     out.unreadable = parsed.unreadable;
     if parsed.segments.is_empty() {
         out.unreadable.get_or_insert("empty");
@@ -303,6 +348,7 @@ fn surely_path(w: &str) -> bool {
         || w.starts_with("../")
         || w == "."
         || w == ".."
+        || (cfg!(windows) && w.as_bytes().get(1) == Some(&b':'))
 }
 
 /// Where output may go without writing a file.
@@ -328,9 +374,11 @@ fn segment(seg: &Segment, at: &Where<'_>, out: &mut Extracted) {
     if NO_FILES.contains(&prog.as_str()) {
         return;
     }
-    let kind = if REMOVES.contains(&prog.as_str()) {
+    // names without regard to case, as Windows runs them: `Remove-Item`, `DEL`
+    let lower = prog.to_lowercase();
+    let kind = if REMOVES.contains(&lower.as_str()) {
         "delete"
-    } else if WRITES.contains(&prog.as_str()) {
+    } else if WRITES.contains(&lower.as_str()) {
         "write"
     } else {
         "read"

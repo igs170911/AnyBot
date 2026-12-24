@@ -206,6 +206,7 @@ fn serve_forever(
 }
 
 /// Installs the SIGINT and SIGTERM handlers now; the future resolves on either.
+#[cfg(unix)]
 fn stop_signal() -> impl std::future::Future<Output = ()> {
     use tokio::signal::unix::{SignalKind, signal};
     let term = signal(SignalKind::terminate());
@@ -224,6 +225,13 @@ fn stop_signal() -> impl std::future::Future<Output = ()> {
         }
         println!("stop signal received, shutting down");
     }
+}
+
+/// The future resolves on Ctrl+C.
+#[cfg(not(unix))]
+async fn stop_signal() {
+    let _ = tokio::signal::ctrl_c().await;
+    println!("stop signal received, shutting down");
 }
 
 #[cfg(test)]

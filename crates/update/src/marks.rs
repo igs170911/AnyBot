@@ -40,7 +40,12 @@ fn write<T: Serialize>(updates: &Path, name: &str, value: &T) -> std::io::Result
         &tmp,
         serde_json::to_vec(value).map_err(std::io::Error::other)?,
     )?;
-    std::fs::File::open(&tmp)?.sync_all()?;
+    // Windows only flushes a file that is open for writing
+    std::fs::File::options()
+        .read(true)
+        .write(cfg!(windows))
+        .open(&tmp)?
+        .sync_all()?;
     std::fs::rename(&tmp, updates.join(name))
 }
 

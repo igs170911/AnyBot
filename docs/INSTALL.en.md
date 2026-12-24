@@ -12,24 +12,29 @@ Mac or Linux, in Terminal:
 curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
 ```
 
-The Windows version is not ready yet, so it cannot be installed today.
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
 
 **Or download an installer and double-click it**:
 
 | Your computer | Download |
 |---|---|
+| Windows 10/11 | [.exe](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-windows-setup-x86_64.exe) |
 | Mac (M1 or later) | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-aarch64.pkg) |
 | Mac (Intel) | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-x86_64.pkg) |
 | Ubuntu / Debian desktop | [.deb](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-deb-x86_64.deb) |
 | Fedora desktop | [.rpm](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-rpm-x86_64.rpm) |
 | Servers, ARM Linux | [All files](https://github.com/igs170911/AnyBot/releases/latest) |
 
-The installers do not have a paid signature yet, so a Mac blocks the first open. Choose "Open Anyway" in System Settings → Privacy & Security. The one-line install does not run into this.
+The installers do not have a paid signature yet, so the system blocks the first open. On Windows choose "More info → Run anyway". On a Mac choose "Open Anyway" in System Settings → Privacy & Security. The one-line install does not run into this.
 
 - It opens by itself when done, and starts when you log in. On Linux without a desktop it prints the address to open in a browser: **open it right away and set a password** (until then, anyone on the same network can).
 - Linux needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 - To update, paste the same line again (on a Mac, quit AnyBot first). Your chats and settings stay.
-- To remove: on a Mac, or Linux installed with the one line, `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`.
+- To remove: on Windows, Settings → Apps. On a Mac, or Linux installed with the one line, `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`.
 - Tools only a few jobs use (LibreOffice, Python…) are not included. Install them later in Manage → System → This computer.
 - To make this computer a hand of another AnyBot: `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <pairing-code>`.
 
@@ -59,7 +64,7 @@ flowchart TD
 | `--yes` | Stop asking for confirmation each time |
 | `--bin <executable>` / `--from <release-url>` | Use an existing executable, or download from a release source (reads the same `latest.json` as auto-update, and checks SHA-256) |
 
-Linux: "AnyBot" appears in the app menu, the host runs in the background (starts at login), and you get the `anybot` command. Mac: "AnyBot" goes into Applications. `install.ps1` works once the Windows version is ready.
+Linux: "AnyBot" appears in the app menu, the host runs in the background (starts at login), and you get the `anybot` command. Mac: "AnyBot" goes into Applications. Windows uses `install.ps1`.
 `make desktop` builds only the desktop app (`AnyBot.app` on Mac, `anybot-desktop` on Linux) in `target/desktop/release/`, with the host program `anybot-host` next to it. If no AnyBot is running on this computer, the desktop app starts it by itself.
 The list of needed tools is in `crates/core/src/needs.rs`. After you change it, run `make gen-types` to update that section in `install.sh`.
 
@@ -88,7 +93,7 @@ On the host, open "Manage → Machines" to get the pairing command. On the insta
 
 ### For publishers
 
-Publishing is one click on GitHub: raise the version in `Cargo.toml`, `desktop/Cargo.toml` and `desktop/tauri.conf.json`, merge to main, then press "Run workflow" at [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml). It packages on Mac and Linux (Windows is off until the program builds there), installs each package and checks that it answers, then publishes a GitHub Release whose tag is the version (for example `0.1.0`). The one-line install and the download links above then get the new one. A pull request that changes the packaging runs the same steps without publishing.
+Publishing is one click on GitHub: raise the version in `Cargo.toml`, `desktop/Cargo.toml` and `desktop/tauri.conf.json`, merge to main, then press "Run workflow" at [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml). It packages on Mac, Windows and Linux, installs each package and checks that it answers, then publishes a GitHub Release whose tag is the version (for example `0.1.0`). The one-line install and the download links above then get the new one. A pull request that changes the packaging runs the same steps without publishing.
 
 AnyBot's own update needs a signature: save the output of `base64 -w0 ~/.config/anybot-dev/release.key` as the repository's Actions secret `ANYBOT_RELEASE_KEY`, and set the update source to `https://github.com/igs170911/AnyBot/releases/latest/download`. Without the secret, publishing and installing still work, but AnyBot cannot update itself.
 

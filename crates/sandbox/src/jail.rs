@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anybot_core::glob_match;
+use anybot_core::{CASE_INSENSITIVE_FS, glob_match, path_text};
 use anybot_tools::{Closed, Hide, Sandbox, SandboxCall};
 
 use super::spec::Spec;
@@ -135,9 +135,16 @@ impl Sandbox for Jail {
 
 impl Hide for Jail {
     fn hidden(&self, bot_id: i64, path: &Path) -> bool {
-        let text = path.to_string_lossy();
+        let fold = |s: &str| {
+            if CASE_INSENSITIVE_FS {
+                s.to_lowercase()
+            } else {
+                s.to_owned()
+            }
+        };
+        let text = fold(&path_text(path));
         let rules = self.closed.closed(bot_id);
-        rules.deny_read.iter().any(|p| glob_match(p, &text))
+        rules.deny_read.iter().any(|p| glob_match(&fold(p), &text))
     }
 }
 

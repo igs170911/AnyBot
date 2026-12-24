@@ -425,6 +425,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：GitHub Actions 的 Release（PR 74 那次）：Linux x86_64、arm64 裝起來有回應；Windows 編譯失敗；這次的結果看 PR。</p>
 
+## 待搬：Windows 版能裝能用（12-24）
+
+<p><b>來源</b>：使用者 12-24 選「先發 Mac 和 Linux」，Windows 接著另外做。</p>
+<p><b>改了</b>：<code>crates/core/src/sandbox.rs</code>（<code>path_text</code>、<code>slashed</code>、<code>CASE_INSENSITIVE_FS</code>）、<code>crates/tools</code>（新的 <code>paths/windows.rs</code>、<code>group.rs</code>，<code>paths.rs</code>、<code>needs.rs</code>、<code>watchdog.rs</code>）、<code>crates/files</code>（新的 <code>group.rs</code>，<code>shell.rs</code>、<code>jobs.rs</code>、<code>watch.rs</code>、<code>precheck.rs</code>、<code>words.rs</code>）、<code>crates/gate</code>、<code>crates/sandbox/src/jail.rs</code>、<code>crates/browser</code>、<code>provider/acp/wire.rs</code>、<code>server</code>（<code>installed.rs</code>）、<code>store/backup.rs</code>、<code>app/main.rs</code>；發佈流程、<code>install.ps1</code> 和說明的 Windows 段落放回來。</p>
+<p><b>決定</b>：①Windows 的路徑一律解成 <code>C:/a/b</code> 再對規則，同一個檔的各種寫法都一樣（INV-path-4）。②<code>shell</code> 工具在 Windows 用內建的 PowerShell。沒有沙盒，照規則時每個指令都會問。③沒有程序群組，停止指令用 <code>taskkill /T</code>；AnyBot 自己被強制結束時，還在跑的指令不會跟著結束。④瀏覽器用電腦上的 Chrome，沒有就用 Edge。⑤外接 Agent 只認 <code>.exe</code>，npm 裝的 <code>.cmd</code> 還叫不起來。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：交叉編譯和 clippy 過；在 Wine 9 起得來，<code>/api/auth/state</code> 有回應；路徑規則的測試在 Wine 裡過。真的 Windows 看這個 PR 的試裝。</p>
+<p><b>沒驗證</b>：真的 Windows 上的 shell 工具、瀏覽器、螢幕操作、外接 Agent、開機登入啟動。</p>
+
 ## 待搬：一鍵連接 App（12-24）
 
 <p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 2 項。</p>

@@ -16,6 +16,7 @@ mod announce;
 mod document;
 mod edit;
 mod env;
+mod group;
 mod inbox;
 mod jobs;
 mod list;

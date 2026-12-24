@@ -67,13 +67,21 @@ pub(crate) fn file_name_ok(name: &str) -> bool {
 
 /// Flush a folder, so a new name in it is on the disk too.
 pub(crate) fn sync_dir(dir: &Path) -> Result<()> {
+    // Windows does not open a folder like a file, and keeps new names in its journal
+    if cfg!(windows) {
+        return Ok(());
+    }
     std::fs::File::open(dir)
         .and_then(|d| d.sync_all())
         .map_err(|e| Error::io(dir, e))
 }
 
 fn sync_file(path: &Path) -> Result<()> {
-    std::fs::File::open(path)
+    std::fs::File::options()
+        .read(true)
+        // Windows only flushes a file that is open for writing
+        .write(cfg!(windows))
+        .open(path)
         .and_then(|f| f.sync_all())
         .map_err(|e| Error::io(path, e))
 }

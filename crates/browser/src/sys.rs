@@ -125,13 +125,13 @@ pub(super) async fn free_port() -> Result<u16> {
 
 /// Start `exe` with `args`, on its own process group, with no desktop of its own to open on.
 pub(super) fn spawn(exe: &Path, args: &[String]) -> Result<Child> {
-    Command::new(exe)
-        .args(args)
+    let mut cmd = Command::new(exe);
+    cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .kill_on_drop(true)
-        .process_group(0)
+        .kill_on_drop(true);
+    anybot_tools::group::own(&mut cmd)
         .spawn()
         .map_err(|e| Error::Launch(e.to_string()))
 }

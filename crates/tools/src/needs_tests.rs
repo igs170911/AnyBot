@@ -47,6 +47,22 @@ fn any_chromium_family_browser_is_used_when_there_is_no_chrome() {
     );
 }
 
+// FR-br-1
+#[test]
+fn on_windows_chrome_is_used_and_else_the_edge_every_windows_has() {
+    let p = probe(&root("windows"), "windows", true);
+    let edge = p
+        .root
+        .join("Program Files (x86)/Microsoft/Edge/Application/msedge.exe");
+    program(&edge, "");
+    assert_eq!(find_program("browser", &p), Some(edge));
+    let chrome = p
+        .home
+        .join("AppData/Local/Google/Chrome/Application/chrome.exe");
+    program(&chrome, "");
+    assert_eq!(find_program("browser", &p), Some(chrome));
+}
+
 // FR-set-34
 #[test]
 fn an_empty_computer_lacks_everything_on_its_list() {

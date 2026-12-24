@@ -49,7 +49,9 @@ pub use rules::{
     model_question, model_says_yes, open_changes, passes_case, rewrite_hint, unverified,
     wants_simplified,
 };
-pub use sandbox::{SandboxRules, expand_pattern, glob_match, name_match};
+pub use sandbox::{
+    CASE_INSENSITIVE_FS, SandboxRules, expand_pattern, glob_match, name_match, path_text, slashed,
+};
 pub use settings::{
     CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,
 };

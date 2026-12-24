@@ -5,10 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use nix::sys::signal::{Signal, killpg};
-use nix::unistd::Pid;
 use tokio::sync::watch;
 
+use super::group;
 use super::pty::Pty;
 
 /// Most background commands one Bot may have at once (FR-files-12).
@@ -122,9 +121,7 @@ impl Job {
 
     /// End the command and everything it started (FR-files-4).
     pub fn kill(&self) {
-        if self.pgid > 0 {
-            let _ = killpg(Pid::from_raw(self.pgid), Signal::SIGKILL);
-        }
+        group::end(self.pgid);
     }
 
     pub fn is_background(&self) -> bool {

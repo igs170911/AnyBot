@@ -27,7 +27,7 @@ const QUICK_UPDATES: u32 = 30;
 pub fn schema() -> Value {
     object(
         &json!({
-            "command": { "type": "string", "description": "command line for /bin/sh -c; {{secret:name}} is filled in at run time" },
+            "command": { "type": "string", "description": words::SHELL_LINE },
             "timeout": { "type": "integer", "description": "seconds before it moves to the background (default 30, at most 600)" },
             "interactive": { "type": "boolean", "description": "run in a virtual terminal (ssh, installers that ask)" },
             "env": { "type": "array", "items": { "type": "string" }, "description": "names of command keys to put in the environment" },
@@ -55,6 +55,28 @@ impl Drop for Prepared {
             zeroize::Zeroize::zeroize(value);
         }
     }
+}
+
+/// The program and arguments that run the command line `run`.
+#[cfg(not(windows))]
+fn line_argv(run: &str) -> Vec<String> {
+    vec!["/bin/sh".into(), "-c".into(), run.to_owned()]
+}
+
+/// The program and arguments that run the command line `run`: its output is UTF-8, and it ends with the
+/// code of the last program (PowerShell itself only says 0 or 1).
+#[cfg(windows)]
+fn line_argv(run: &str) -> Vec<String> {
+    let line = format!(
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n{run}\n$ok = $?; \
+         if ($LASTEXITCODE) {{ exit $LASTEXITCODE }}; if (-not $ok) {{ exit 1 }}"
+    );
+    let mut argv: Vec<String> = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive"]
+        .map(String::from)
+        .into();
+    argv.extend(["-ExecutionPolicy".into(), "Bypass".into()]);
+    argv.extend(["-Command".into(), line]);
+    argv
 }
 
 async fn prepare(
@@ -95,9 +117,7 @@ async fn prepare(
         work_dir: work,
         output: "",
     };
-    let argv = files
-        .sandbox
-        .wrap(&call, vec!["/bin/sh".into(), "-c".into(), run]);
+    let argv = files.sandbox.wrap(&call, line_argv(&run));
     Ok(Prepared {
         argv,
         display: command.to_owned(),
