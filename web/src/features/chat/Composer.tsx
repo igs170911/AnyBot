@@ -95,6 +95,16 @@ export function Composer(props: {
     requestAnimationFrame(() => box.current?.focus());
   }, [quote]);
 
+  // set together with the picked text, not a frame later: the next key may come before that
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (caret.current === null || !el) return;
+    el.focus();
+    el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+
   const look = (el: HTMLTextAreaElement) => {
     setAt(names.length > 0 ? mentionQuery(el.value, el.selectionStart) : null);
     setSlash(props.group ? null : slashQuery(el.value, el.selectionStart));
@@ -106,10 +116,7 @@ export function Composer(props: {
     const r = applySlash(s);
     setText(r.text);
     setSlash(null);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(r.caret, r.caret);
-    });
+    caret.current = r.caret;
   };
   const pick = (b: { name: string }) => {
     const el = box.current;
@@ -117,10 +124,7 @@ export function Composer(props: {
     const r = applyMention(text, el.selectionStart, at, b.name);
     setText(r.text);
     setAt(null);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(r.caret, r.caret);
-    });
+    caret.current = r.caret;
   };
 
   // files and commands are messages of their own, also while a question is open

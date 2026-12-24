@@ -58,6 +58,18 @@ describe("@ in a one-to-one chat", () => {
     expect(box().value).toContain("@Bea ");
   });
 
+  it("what_is_typed_right_after_picking_a_name_stays_in_order", async () => {
+    render(<Host askable={[{ id: 2, name: "Bea" }]} />);
+    fireEvent.change(box(), { target: { value: "@B" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().selectionStart).toBe(5);
+    expect(document.activeElement).toBe(box());
+    // a quick hand types before the next frame: the caret stays behind what was typed
+    fireEvent.change(box(), { target: { value: "@Bea 幫" } });
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(box().selectionStart).toBe(6);
+  });
+
   it("without_other_bots_an_at_sign_is_just_text", () => {
     render(<Host askable={[]} />);
     fireEvent.change(box(), { target: { value: "@" } });
