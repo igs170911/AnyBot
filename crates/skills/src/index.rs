@@ -68,6 +68,31 @@ pub async fn offered(db: &Db, bot: i64) -> Vec<SkillRow> {
     skills
 }
 
+/// The full text of the skills of `known` that may be the job at hand: they name one of its `places` (a site,
+/// a program), or are called one of `names`. A new version is made of the old one only when that can be read.
+pub(crate) async fn near(
+    db: &Db,
+    known: &[SkillRow],
+    places: &[String],
+    names: &[String],
+) -> String {
+    let mut out = Vec::new();
+    for k in known {
+        let says = format!("{} {}", k.name, k.description).to_lowercase();
+        let there = places.iter().any(|p| says.contains(&p.to_lowercase()));
+        if !there && !names.iter().any(|n| n.eq_ignore_ascii_case(&k.name)) {
+            continue;
+        }
+        if let Ok(Some(f)) = db.skill_file(k.id, "SKILL.md").await {
+            out.push(crate::words::near_skill(
+                &k.name,
+                &String::from_utf8_lossy(&f.content),
+            ));
+        }
+    }
+    out.join("\n\n")
+}
+
 /// Whether the skill says `invoke: manual` in its SKILL.md.
 pub async fn is_manual(db: &Db, id: i64) -> bool {
     let md = db.skill_file(id, "SKILL.md").await.ok().flatten();

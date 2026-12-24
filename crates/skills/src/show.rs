@@ -132,6 +132,16 @@ impl Show {
         }
     }
 
+    /// Some of the text of the last step may have gone elsewhere than into `spot`: none of it is kept.
+    pub fn hide(&mut self, spot: &Spot) {
+        if self.typing.as_ref().is_some_and(|t| t.same(spot))
+            && let Some(last) = self.steps.last_mut()
+        {
+            last.text = None;
+            last.hidden = true;
+        }
+    }
+
     /// What the field being typed into holds now, when `spot` is still that field: better than the keys.
     pub fn holds(&mut self, spot: &Spot) {
         let same = self.typing.as_ref().is_some_and(|t| t.same(spot));
@@ -227,11 +237,13 @@ pub async fn draft(
     goal: &str,
     steps: &[Step],
 ) -> Result<std::result::Result<i64, Nothing>> {
-    let known = index::index_of(&index::offered(db, bot).await);
+    let known = index::offered(db, bot).await;
+    let near = index::near(db, &known, &places(steps), &[goal.to_owned()]).await;
     let input = words::show_input(
         goal,
         &steps.iter().map(words::show_step).collect::<Vec<_>>(),
-        &known,
+        &index::index_of(&known),
+        &near,
     );
     let answer = match ask.ask(bot, words::SHOW_SYSTEM, &input).await {
         Ok(a) => a,

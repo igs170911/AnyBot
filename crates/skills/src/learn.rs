@@ -166,27 +166,12 @@ impl Learner {
     /// ones that may be this same job (read in it, or naming a site it went to).
     async fn input(&self, bot: i64, s: &Stretch) -> String {
         let known = index::offered(&self.inner.db, bot).await;
-        let hosts = s.hosts();
-        let mut near = Vec::new();
-        for k in &known {
-            let site = hosts
-                .iter()
-                .any(|h| k.description.contains(h.as_str()) || k.name.contains(h.as_str()));
-            if !(site || s.used.iter().any(|u| u.eq_ignore_ascii_case(&k.name))) {
-                continue;
-            }
-            if let Ok(Some(f)) = self.inner.db.skill_file(k.id, "SKILL.md").await {
-                near.push(words::learn_near(
-                    &k.name,
-                    &String::from_utf8_lossy(&f.content),
-                ));
-            }
-        }
+        let near = index::near(&self.inner.db, &known, &s.hosts(), &s.used).await;
         words::learn_input(
             &s.talk_text(),
             &s.steps_text(),
             &index::index_of(&known),
-            &near.join("\n\n"),
+            &near,
         )
     }
 
