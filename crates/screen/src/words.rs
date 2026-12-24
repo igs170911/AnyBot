@@ -16,8 +16,7 @@ pub const NOTE_ORDER: &str = "先 screenshot 看編號；每步會回變化與�
 pub const NOTE_KEYS: &str = "key 與未指定欄位的 type 只送到截圖時最前面的程式，按 ctrl+w／ctrl+q／ctrl+s 前先確認前景程式沒換。";
 pub const NOTE_BATCH: &str = "2～16 步連續操作用 batch 一次做完（不可切程式），失敗或沒出現 expect 就停；表單哪格錯只重打該格。";
 pub const NOTE_HANDOFF: &str = "僅登入、驗證碼、付款、未授權且不可逆步驟用 hand_over_computer（填 instruction、done_when），做完會自動回新畫面。驗證碼一律立刻交出，勿猜勿打；系統權限或密碼框（sudo、鑰匙圈）不要替他按。已有帳密或密碼箱資料直接用。";
-pub const NOTE_OPEN: &str =
-    "開程式或用程式開檔用 open_app（勿用 shell），不確定名稱可寫一般詞（如計算機、檔案管理員）。";
+pub const NOTE_OPEN: &str = "開程式、開檔、切回開著的視窗用 open_app（勿用 shell）：app 寫程式名、一般詞（如計算機）或視窗標題。";
 pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（刻度即原圖座標）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
@@ -249,6 +248,9 @@ pub fn header(app: &str, title: &str, w: u32, h: u32) -> String {
     }
 }
 
+/// Before a window that is minimized in the list of the open ones.
+pub const PUT_AWAY: &str = "（縮小）";
+
 pub fn open_windows(items: &[String]) -> String {
     format!("開啟中的視窗：{}", items.join("｜"))
 }
@@ -369,7 +371,10 @@ pub fn typed_front(app: &str) -> String {
     format!("對最前面的 {app} 打了字")
 }
 
-pub fn pressed(combo: &str, app: &str) -> String {
+pub fn pressed(combo: &str, app: &str, times: i64) -> String {
+    if times > 1 {
+        return format!("對 {app} 按了 {combo} {times} 次");
+    }
     format!("對 {app} 按了 {combo}")
 }
 
@@ -399,12 +404,37 @@ pub fn dragged(from: &str, to: &str) -> String {
     format!("從 {from} 拖到 {to}")
 }
 
+/// A window that was open already came to the front.
+pub fn switched(app: &str, title: &str) -> String {
+    format!("切到本來就開著的 {app}「{title}」（沒有另開新的）")
+}
+
+/// The states an element lost (`selected`), as the list of changes says them.
+pub fn no_longer(marks: &[&str]) -> String {
+    format!(" [取消 {}]", marks.join(","))
+}
+
+pub fn unknown_key(combo: &str) -> String {
+    format!("沒有按：看不懂按鍵「{combo}」；寫法像 ctrl+s、Enter、PageDown、alt+F4，一次一組")
+}
+
+pub fn scrolled_to(name: &str) -> String {
+    format!("捲到「{name}」，它在畫面上了")
+}
+
+pub fn out_of_sight(name: &str, below: bool) -> String {
+    let way = if below { "下" } else { "上" };
+    format!(
+        "「{name}」在{way}面看不見的地方，捲了整個視窗還是沒有露出來；它可能在裡面的一小塊清單裡：先在那一塊上 scroll（給那塊的 id 或 x、y）再點"
+    )
+}
+
 pub fn opened(app: &str) -> String {
     format!("打開 {app}，它在最前面了")
 }
 
-pub fn opened_not_front(app: &str, front: &str) -> String {
-    format!("送出了打開 {app}，但 2.5 秒內最前面的還是 {front}")
+pub fn opened_not_front(app: &str, front: &str, secs: u64) -> String {
+    format!("送出了打開 {app}，但 {secs} 秒內最前面的還是 {front}")
 }
 
 pub const NO_ELEMENTS_HERE: &str = "這一塊裡沒有可以操作的元件。";

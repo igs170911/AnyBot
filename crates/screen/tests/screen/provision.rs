@@ -94,6 +94,18 @@ fn prov(d: &Path, shipped: Option<PathBuf>, m: Manifest) -> Provision {
     Provision::new(d.join("tools"), shipped, m).on("linux", "x86_64")
 }
 
+/// A provision whose driver file is there already, for a `Prepared` around a fake screen.
+pub fn ready_provision(name: &str) -> Provision {
+    let shipped = dir(name).join("shipped");
+    ok(std::fs::create_dir_all(&shipped));
+    ok(std::fs::write(shipped.join("driver"), FILE));
+    prov(
+        &dir(name),
+        Some(shipped),
+        manifest("http://127.0.0.1:1/x", "1"),
+    )
+}
+
 async fn code(p: &Provision) -> String {
     p.ensure()
         .await

@@ -64,6 +64,20 @@ pub struct WindowInfo {
     pub app: String,
     pub title: String,
     pub active: bool,
+    /// Which window it is, to bring that one to the front ([`Backend::raise`]).
+    pub pid: i64,
+    pub id: i64,
+    /// Put away (minimized): it is open but nothing of it is on the screen.
+    pub away: bool,
+}
+
+/// An element of the window in front that is scrolled out of sight: where it would be, in screen pixels.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Beyond {
+    pub name: String,
+    pub rect: Rect,
+    /// The window it is in.
+    pub window: Rect,
 }
 
 /// Something on the screen the user could press or fill in.
@@ -283,8 +297,17 @@ pub trait Backend: Send + Sync {
     fn recheck(&self) -> BoxFuture<'_, Status> {
         self.status()
     }
-    /// Open windows on the screen (active window first), when the backend can list them.
+    /// Open windows (active window first, those put away last), when the backend can list them.
     fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
+        Box::pin(async { Vec::new() })
+    }
+    /// Bring an open window of [`Backend::windows`] to the front; `false` when this desktop cannot.
+    fn raise(&self, _window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        Box::pin(async { Ok(false) })
+    }
+    /// The elements whose text holds `name` in the window in front that are above or below what shows of it, when the
+    /// desktop tells of them: scrolling brings them there.
+    fn beyond(&self, _name: &str) -> BoxFuture<'_, Vec<Beyond>> {
         Box::pin(async { Vec::new() })
     }
 }

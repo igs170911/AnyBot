@@ -77,6 +77,14 @@ pub async fn open_world(name: &str) -> World {
 }
 
 impl World {
+    /// Give the tool the pace of a real screen, `settle` between two looks.
+    pub fn pace(&mut self, settle: Duration) {
+        self.screen =
+            Screen::new(Arc::new(self.fake.clone()), Arc::new(AllowAll)).with_settle(settle);
+        let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+        self.tool = self.screen.tools(&check).remove(0);
+    }
+
     pub async fn call(&self, args: Value) -> ToolOutput {
         let (ctx, _stop) = self.setup.ctx("c1");
         self.tool.run(args, ctx).await
