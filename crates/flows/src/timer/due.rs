@@ -15,12 +15,17 @@ use crate::words;
 /// How far back the last scheduled run is looked for.
 const LOOK_BACK: u32 = 50;
 
-fn coded(code: &str, params: &serde_json::Value) -> String {
+pub(super) fn coded(code: &str, params: &serde_json::Value) -> String {
     format!("@i18n:{}", json!({ "code": code, "params": params }))
 }
 
 fn scheduled(r: &FlowRun) -> bool {
     r.by == "schedule"
+}
+
+/// Whether nobody asked for the run: its time came, or its page changed.
+fn by_itself(r: &FlowRun) -> bool {
+    scheduled(r) || r.by == "watch"
 }
 
 /// The Bots a workflow's cards use.
@@ -77,12 +82,22 @@ impl Timer {
             self.db().drop_job(KIND, flow).await?;
             return Ok(None);
         };
-        let Some(rule) = g.schedule() else {
+        let Some(rule) = g.timed() else {
             self.db().drop_job(KIND, flow).await?;
             return Ok(None);
         };
         let next = rule.next(self.zone().await, job.anchor_ms, now);
         self.db().job_came(KIND, flow, now, next).await?;
+        if g.watch().is_some() {
+            // reading a page takes a while; the timer goes on
+            let timer = self.clone();
+            tokio::spawn(async move {
+                if let Err(e) = timer.look(flow).await {
+                    eprintln!("looking at a watched page failed: {e}");
+                }
+            });
+            return Ok(next);
+        }
         self.fire(flow, &g, By::Schedule).await?;
         Ok(next)
     }
@@ -91,14 +106,8 @@ impl Timer {
     /// restart cut off goes on instead (FR-sch-18); the last failure's
     /// reason goes along (FR-sch-5).
     async fn fire(&self, flow: i64, g: &Graph, by: By) -> Result<(), Error> {
-        for bot in bots_of(g) {
-            let alive = self.db().get_bot(bot).await?;
-            if !alive.is_some_and(|b| b.kind == "bot" && b.deleted_ms.is_none()) {
-                let why = coded("flow_bot_gone", &json!({}));
-                let ev = schedule_event(flow, true, &why);
-                self.db().pause_job(KIND, flow, &why, ev).await?;
-                return Ok(());
-            }
+        if !self.bots_there(flow, g).await? {
+            return Ok(());
         }
         let last = last_scheduled(self.db(), flow, None).await?;
         let input = match &last {
@@ -116,6 +125,20 @@ impl Timer {
             Err(e) => Err(e),
         }
     }
+
+    /// Whether every Bot of the workflow is there; it is paused when one is gone.
+    pub(super) async fn bots_there(&self, flow: i64, g: &Graph) -> Result<bool, Error> {
+        for bot in bots_of(g) {
+            let alive = self.db().get_bot(bot).await?;
+            if !alive.is_some_and(|b| b.kind == "bot" && b.deleted_ms.is_none()) {
+                let why = coded("flow_bot_gone", &json!({}));
+                let ev = schedule_event(flow, true, &why);
+                self.db().pause_job(KIND, flow, &why, ev).await?;
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
 }
 
 /// A run's driver ended: a scheduled run that failed adds to the failures
@@ -126,7 +149,7 @@ pub(crate) async fn run_ended(flows: &Flows, run: i64) {
     let Ok(Some(r)) = db.flow_run(run).await else {
         return;
     };
-    if !scheduled(&r) || !matches!(r.state.as_str(), "done" | "failed") {
+    if !by_itself(&r) || !matches!(r.state.as_str(), "done" | "failed") {
         return;
     }
     let failed = r.state == "failed";

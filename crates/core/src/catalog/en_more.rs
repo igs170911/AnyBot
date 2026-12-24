@@ -429,6 +429,20 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_failed_twice",
         "{name} failed {n} times in a row and is paused. Last time: {why}",
     ),
+    (
+        "err.flow_watch_failed",
+        "Paused: the page could not be read. {why}",
+    ),
+    (
+        "err.flow_page_status",
+        "This site refuses programs ({status})",
+    ),
+    ("err.flow_page_moved", "It moved to another site; use {url}"),
+    ("err.flow_page_empty", "No text: this page needs a browser"),
+    (
+        "err.flow_page_unreachable",
+        "Only public web pages can be read",
+    ),
     ("err.push_flow_waiting", "Waiting for you: {prompt}"),
     ("err.push_flow_failed", "Failed at step {k}: {why}"),
     (

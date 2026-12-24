@@ -9,6 +9,7 @@ mod files;
 pub(crate) mod flow_hooks;
 mod flow_runs;
 mod flow_schedule;
+pub(crate) mod flow_watch;
 mod flows;
 mod gate;
 mod groups;

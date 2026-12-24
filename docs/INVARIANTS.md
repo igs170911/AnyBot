@@ -65,6 +65,9 @@
 - **INV-tok-1**：記憶的字數估算（token）空字串是 0、加字只會變多、兩段合起來不會比分開算更貴。在哪裡成立：`crates/memory/src/suggest.rs` 的 `tokens`。
 - **INV-tok-2**：技能清單的字數估算同樣：空字串是 0、加字只會變多、合起來不比分開算貴。在哪裡成立：`crates/skills/src/index.rs` 的 `tokens_of`。
 - **INV-sched-7**：時鐘怎麼跳、計時器被問幾次，到期的時間剛好開始一輪（一次，不管錯過幾次），沒到期的不開始；工作表裡的「下一次」一定在現在之後。在哪裡成立：`crates/flows/src/timer/due.rs` 的 `tick`、`came`。
+- **INV-watch-1**：盯網頁時，只有順序、日期或「3 分鐘前」這類字不同不算變化；多一行、少一行真的內容一定算，而且說得出是哪一行。在哪裡成立：`crates/flows/src/watching.rs` 的 `changed`。
+- **INV-watch-2**：盯著的網頁沒有算數的變化，就不會開始執行，也不會問模型；第一次看只記住樣子。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
+- **INV-watch-3**：看到變化但當時排不進去執行，下一次看仍會找到同一個變化，不會漏掉。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
 - **INV-flow-1**：工作流等你確認時，你按的「繼續」或「停止」一定會生效，就算剛好按在引擎收尾的那一瞬間。在哪裡成立：`crates/flows/src/engine.rs` 的 `Flows::ended`。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。
 - **INV-secret-2**：秘密的值（新增或改過）不會出現在資料庫檔案和新增、修改時寫的任何事件裡（檔案裡只有加密過的），過濾器一定遮得掉它。在哪裡成立：`crates/store/src/secrets/records.rs`、`crates/store/src/secrets/redact.rs`。

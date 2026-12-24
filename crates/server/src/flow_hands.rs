@@ -8,6 +8,7 @@ mod tests;
 use std::sync::Arc;
 
 use anybot_agent::{Agent, GatewayAsk, SendMode, TurnEnd};
+use anybot_browser::{Unread, WebFetch};
 use anybot_core::{Lang, render};
 use anybot_flows::{Answer, BotAsk, BoxFuture, Fail, Hands, OutputAsk};
 use anybot_store::{Attachment, Db, FileFilter, NewEvent, NewFile, ViewCtx, image_mime};
@@ -38,6 +39,18 @@ pub(crate) struct AgentHands {
     pub db: Db,
     pub agent: Agent,
     pub ask: Arc<GatewayAsk>,
+    /// Reads the pages workflows watch.
+    pub pages: WebFetch,
+}
+
+/// Why a watched page could not be read, for the person.
+pub(crate) fn unread(why: &Unread) -> (&'static str, Value) {
+    match why {
+        Unread::Status(n) => ("flow_page_status", json!({ "status": n.to_string() })),
+        Unread::Moved(to) => ("flow_page_moved", json!({ "url": to })),
+        Unread::Empty => ("flow_page_empty", json!({})),
+        Unread::Unreachable => ("flow_page_unreachable", json!({})),
+    }
 }
 
 impl AgentHands {
@@ -232,6 +245,15 @@ impl Hands for AgentHands {
                 .ask_model(provider_id, &model, &system, &prompt)
                 .await
                 .map_err(|why| coded("flow_model_failed", &json!({ "why": why })))
+        })
+    }
+
+    fn read_page(&self, url: String) -> BoxFuture<'_, Result<String, Fail>> {
+        Box::pin(async move {
+            self.pages.look(&url).await.map_err(|why| {
+                let (code, params) = unread(&why);
+                coded(code, &params)
+            })
         })
     }
 

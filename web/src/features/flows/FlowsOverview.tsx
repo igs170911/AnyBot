@@ -298,6 +298,7 @@ export function FlowsOverview({
               { value: "all", label: t("flows.overview.triggerAll") },
               { value: "schedule", label: t("flows.scheduled") },
               { value: "manual", label: t("flows.manual") },
+              { value: "watch", label: t("flows.watch") },
               { value: "webhook", label: t("flows.webhook") },
             ]}
           />

@@ -367,6 +367,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
 
+## 待搬：工作流的觸發加「網頁有變化」（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>
+<p><b>改了</b>：<code>crates/flows</code>（新 <code>watching.rs</code>、<code>graph/watch.rs</code>、<code>timer/watch.rs</code>、<code>tool/trigger.rs</code>）、<code>crates/store</code>（遷移 0087、<code>flows/watches.rs</code>）、<code>crates/browser/src/fetch/plain.rs</code>（新）、<code>crates/server</code>（<code>api/flow_watch.rs</code>、<code>flow_hands.rs</code>）、<code>web/src/features/flows/WatchFields.tsx</code>（新）、<code>lib/api/flowWatch.ts</code>（新）、INV-watch-1～3。</p>
+<p><b>決定</b>：①做成觸發卡片的第四種，沿用同一個定時器和引擎，不另外開頁面。②沒有變化完全不問模型。③順序、日期、「幾分鐘前」不算變化；可以填字，只比對含那些字的行和下一行。④只用一般的 HTTP 讀，不開瀏覽器、不帶登入，只看公開位址：要登入、靠程式才有內容、擋程式的頁盯不了，按「現在看一次」會說原因。⑤最快 15 分鐘看一次。⑥連續三次以上、超過六小時讀不到就暫停並說原因，改網址會自己接著盯。⑦Bot 也能用 workflow 工具設，設之前過權限閘。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：flows、browser、store、server 相關測試和 vitest 過；<code>e2e/watch.spec.ts</code> 用真的 Chromium 盯真的公開網頁（nodejs.org），看得到內容、第一次只記住、沒有執行；它抓到「剛打完字就按現在看一次沒反應」，已修並補測試。</p>
+<p><b>沒驗證</b>：真的網頁變化後由真的模型接著做（這台連不到 husky；用假的內容測過）、<code>make check-all</code>。</p>
+
 ## 待搬：用量頁漏算的模型用量（12-24）
 
 <p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>

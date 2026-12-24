@@ -17,7 +17,7 @@ pub(super) struct ListQuery {
     pub bot_id: Option<String>,
     /// Case-insensitive substring filter on workflow name.
     pub q: Option<String>,
-    /// Trigger kind filter (`"all"`, `"manual"`, `"schedule"`, `"webhook"`).
+    /// Trigger kind filter (`"all"`, `"manual"`, `"schedule"`, `"webhook"`, `"watch"`).
     pub trigger: Option<String>,
     /// 1-based page number; when both `page` and `page_size` are omitted, returns all matches.
     pub page: Option<usize>,
@@ -59,6 +59,7 @@ fn trigger_str(on: On) -> &'static str {
         On::Manual => "manual",
         On::Schedule => "schedule",
         On::Webhook => "webhook",
+        On::Watch => "watch",
     }
 }
 
