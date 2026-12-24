@@ -6,7 +6,37 @@ use super::{SEEN_FOR, SETTLE_MAX, Screen, lock, region, still};
 use crate::backend::Shot;
 use crate::frame::Frame;
 
+/// How many rests of the pace a click or an opened program gets to show anything before it is told to have done nothing.
+const LATE: u32 = 15;
+/// How many a batch's step gets to bring what it should.
+const ANSWER: u32 = 50;
+
 impl Screen {
+    /// How long what a step should bring is waited for: with the pace of the screen, 4 seconds (tests use none).
+    pub(crate) fn answer_wait(&self) -> std::time::Duration {
+        self.settle * ANSWER
+    }
+
+    /// The look after an action that should show something and showed nothing yet: a page that asks its server, a
+    /// program that starts, answer after the picture was first still. Watched a little longer, and looked at again once
+    /// it stirs; else it is `shot`, the look there is.
+    pub(super) async fn late(&self, shot: Shot, before: Option<&Frame>) -> Result<Shot, String> {
+        if !before.is_some_and(|b| b.nearly(&shot.frame)) {
+            return Ok(shot);
+        }
+        for _ in 0..LATE {
+            if self.settle.is_zero() {
+                break;
+            }
+            self.nap(self.settle).await;
+            let now = self.glance().await?;
+            if !now.nearly(&shot.frame) {
+                return self.settled().await;
+            }
+        }
+        Ok(shot)
+    }
+
     /// Wait briefly after an action for the UI to start painting; returns `(frame, already_stable)`.
     async fn first_glance(&self, within: Option<crate::backend::Rect>) -> (Option<Frame>, bool) {
         let before_act = lock(&self.shared.seen_last).clone();

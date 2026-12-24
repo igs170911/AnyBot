@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 use anybot_tools::BoxFuture;
 use tokio::sync::Mutex;
 
-use crate::backend::{Act, App, Backend, Element, Error, NotReady, Result, Shot, Status};
+use crate::backend::{
+    Act, App, Backend, Beyond, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
+};
 use crate::frame::Frame;
 use crate::provision::Provision;
 use crate::shoot::Raw;
@@ -45,6 +47,8 @@ pub struct Prepared {
     desktop: Box<dyn Fn() -> bool + Send + Sync>,
     retry_cooldown: Duration,
     state: Mutex<Option<Slot>>,
+    /// The backend that is ready, for what is asked without waiting ([`Prepared::open`]).
+    open: std::sync::Mutex<Option<Arc<dyn Backend>>>,
     peek_age: Duration,
     seen: Arc<Seen>,
 }
@@ -62,6 +66,7 @@ impl Prepared {
             desktop: Box::new(desktop),
             retry_cooldown: RETRY_COOLDOWN,
             state: Mutex::new(None),
+            open: std::sync::Mutex::new(None),
             peek_age: PEEK_AGE,
             seen: Arc::new(Seen::default()),
         }
@@ -83,6 +88,15 @@ impl Prepared {
     pub fn with_retry_cooldown(mut self, cooldown: Duration) -> Self {
         self.retry_cooldown = cooldown;
         self
+    }
+
+    /// The backend that is ready now, told without waiting for one that is being got ready.
+    fn open(&self) -> Option<Arc<dyn Backend>> {
+        self.open.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn set_open(&self, b: Option<Arc<dyn Backend>>) {
+        *self.open.lock().unwrap_or_else(|e| e.into_inner()) = b;
     }
 
     async fn make(&self) -> std::result::Result<Arc<dyn Backend>, NotReady> {
@@ -136,6 +150,7 @@ impl Prepared {
             if matches!(state.as_ref(), Some(Slot::Ready(now)) if Arc::ptr_eq(now, b)) {
                 eprintln!("the screen's desktop is gone, opening it again: {why}");
                 *state = None;
+                self.set_open(None);
                 *self.seen.last.lock().unwrap_or_else(|e| e.into_inner()) = None;
             }
         }
@@ -155,7 +170,10 @@ impl Prepared {
         };
         if retry {
             *state = Some(match self.make().await {
-                Ok(b) => Slot::Ready(b),
+                Ok(b) => {
+                    self.set_open(Some(b.clone()));
+                    Slot::Ready(b)
+                }
                 Err(n) => Slot::Failed(n, Instant::now()),
             });
         }
@@ -199,10 +217,49 @@ impl Backend for Prepared {
         })
     }
 
+    fn shot_of(&self, frame: Frame) -> BoxFuture<'_, Result<Shot>> {
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.shot_of(frame).await).await
+        })
+    }
+
     fn front(&self) -> BoxFuture<'_, Result<App>> {
         Box::pin(async move {
             let b = self.ready().await?;
             self.kept(&b, b.front().await).await
+        })
+    }
+
+    fn front_rect(&self, front: &App) -> BoxFuture<'_, Option<Rect>> {
+        let front = front.clone();
+        Box::pin(async move { self.get().await.ok()?.front_rect(&front).await })
+    }
+
+    fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
+        Box::pin(async move {
+            match self.get().await {
+                Ok(b) => b.windows().await,
+                Err(_) => Vec::new(),
+            }
+        })
+    }
+
+    fn raise(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let window = window.clone();
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.raise(&window).await).await
+        })
+    }
+
+    fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {
+        let name = name.to_owned();
+        Box::pin(async move {
+            match self.get().await {
+                Ok(b) => b.beyond(&name).await,
+                Err(_) => Vec::new(),
+            }
         })
     }
 
@@ -214,18 +271,15 @@ impl Backend for Prepared {
     }
 
     fn cursor(&self) -> Option<(i32, i32)> {
-        // only a desktop that is ready, and only when nobody is getting it ready now
-        let state = self.state.try_lock().ok()?;
-        match state.as_ref() {
-            Some(Slot::Ready(b)) => b.cursor(),
-            _ => None,
-        }
+        self.open()?.cursor()
+    }
+
+    fn user_activity(&self) -> Option<Arc<crate::user::Activity>> {
+        self.open()?.user_activity()
     }
 
     fn wake(&self) {
-        if let Ok(state) = self.state.try_lock()
-            && let Some(Slot::Ready(b)) = state.as_ref()
-        {
+        if let Some(b) = self.open() {
             b.wake();
         }
     }
@@ -238,10 +292,7 @@ impl Backend for Prepared {
     }
 
     fn holds(&self, key: &str) -> bool {
-        let Ok(state) = self.state.try_lock() else {
-            return false;
-        };
-        matches!(state.as_ref(), Some(Slot::Ready(b)) if b.holds(key))
+        self.open().is_some_and(|b| b.holds(key))
     }
 
     fn find(&self, name: &str) -> BoxFuture<'_, Vec<Element>> {
@@ -303,6 +354,7 @@ impl Backend for Prepared {
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             *self.state.lock().await = None;
+            self.set_open(None);
             *self.seen.last.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.status().await
         })

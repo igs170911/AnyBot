@@ -56,6 +56,7 @@ proptest! {
         // #698: only the elements of a place holding five or more (each its own size) are dropped, not the whole list
         let here = |p: &(i32, i32)| places.iter().filter(|q| *q == p).count();
         let kept = places.iter().filter(|p| here(p) < 5).count();
-        prop_assert_eq!(crate::gather::unpiled(read).len(), kept);
+        let piled = crate::gather::piles(&read);
+        prop_assert_eq!(crate::gather::unpiled(read, &piled).len(), kept);
     }
 }

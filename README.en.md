@@ -11,7 +11,7 @@ Before it deletes, pays, or sends, it stops and asks you.
 
 [**Get started**](#start) · [What it does](#features) · [Safety](#safety) · [Development](#dev) · [繁體中文](README.md)
 
-🇹🇼 Made in Taiwan · macOS · Linux · Windows
+🇹🇼 Made in Taiwan · macOS · Linux (Windows is in the works)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.en.webp">
@@ -94,7 +94,7 @@ After a chat, it writes down what is worth keeping and brings it back when it ma
 
 **1. Install**
 
-On macOS or Linux, paste this in a terminal:
+AnyBot runs on macOS and Linux; Windows is in the works. Paste this in a terminal:
 
 ```sh
 git clone https://github.com/igs170911/AnyBot.git
@@ -102,15 +102,7 @@ cd AnyBot
 sh install.sh app
 ```
 
-On Windows, paste this in PowerShell:
-
-```powershell
-git clone https://github.com/igs170911/AnyBot.git
-cd AnyBot
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
-
-macOS needs [Homebrew](https://brew.sh) first. To see what it will do on macOS or Linux, run `sh install.sh app --dry-run`.
+macOS needs [Homebrew](https://brew.sh) first. To see what it will do, run `sh install.sh app --dry-run`.
 
 **2. Open AnyBot, set a password, connect a model**
 
@@ -139,7 +131,7 @@ For installers, servers, hands, and removal, see the [install guide](docs/INSTAL
 
 - **It asks first.** Each Bot is set to "Ask about everything", "Follow the rules", or "Allow everything". The default is to follow the rules, which ask you before deleting files or pressing buttons such as pay, delete, or send.
 - **Some places start closed.** SSH keys, `.env` files, and `sudo` are blocked by default. AnyBot's own database, keys, and permission rules stay out of reach even with "Allow everything".
-- **Commands run in a sandbox.** Linux uses Landlock and macOS uses sandbox-exec, so a command cannot read what your rules block. Windows has no sandbox yet, so under "Follow the rules" every command asks you.
+- **Commands run in a sandbox.** Linux uses Landlock and macOS uses sandbox-exec, so a command cannot read what your rules block. Where no sandbox is available, every command asks you under "Follow the rules".
 - **Secrets stay secret.** Passwords and keys are stored encrypted and hidden when they show up in tool output. AnyBot also tries to cover card numbers and one-time codes before a screenshot is sent.
 - **You can see what it did.** Every step is recorded. A backup runs every day by default.
 

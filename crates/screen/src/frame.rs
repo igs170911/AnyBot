@@ -14,6 +14,8 @@ pub const LONG_EDGE: u32 = 1280;
 pub const MAX_BYTES: usize = 1024 * 1024;
 /// Quality of the JPEG copy of a screenshot (1 to 100).
 pub const JPEG_QUALITY: u8 = 85;
+/// The qualities tried after it for a picture that is still too big.
+const COARSER: [u8; 3] = [70, 50, 30];
 /// A blinking text cursor: pixels that changed only inside a box this thin and no longer than [`CARET_LONG`] are not a
 /// change of the screen (#538: a caret blinks twice a second, and the elements read meanwhile are still true).
 pub const CARET_THIN: usize = 6;
@@ -207,9 +209,13 @@ impl Frame {
 
     /// This picture as a JPEG (no colour subsampling); `None` if a side is over 65535.
     pub fn to_jpeg(&self) -> Option<Vec<u8>> {
+        self.to_jpeg_at(JPEG_QUALITY)
+    }
+
+    fn to_jpeg_at(&self, quality: u8) -> Option<Vec<u8>> {
         let (w, h) = (u16::try_from(self.w).ok()?, u16::try_from(self.h).ok()?);
         let mut out = Vec::new();
-        let mut enc = jpeg_encoder::Encoder::new(&mut out, JPEG_QUALITY);
+        let mut enc = jpeg_encoder::Encoder::new(&mut out, quality);
         enc.set_sampling_factor(jpeg_encoder::SamplingFactor::F_1_1);
         enc.encode(&self.rgba, w, h, jpeg_encoder::ColorType::Rgba)
             .ok()?;
@@ -261,8 +267,8 @@ pub fn fit(w: u32, h: u32) -> (u32, u32, f64) {
     (shrink(w), shrink(h), scale)
 }
 
-/// `frame` at the size the model gets (shrunk only when both PNG and JPEG exceed [`MAX_BYTES`]), written as whichever
-/// of PNG and JPEG is smaller; the second value is the file extension.
+/// `frame` at the size the model gets, written as whichever of PNG and JPEG is smaller; one over [`MAX_BYTES`] is
+/// written as a coarser JPEG before it is shrunk any further (the places in the element list are in this size); the second value is the file extension.
 pub fn shown_small(frame: &Frame) -> (Vec<u8>, &'static str, u32, u32) {
     let (w, h, _) = fit(frame.w, frame.h);
     let first = if (w, h) == (frame.w, frame.h) {
@@ -287,6 +293,11 @@ pub fn shown_small(frame: &Frame) -> (Vec<u8>, &'static str, u32, u32) {
         };
         if bytes.len() <= MAX_BYTES || cur_w <= 64 {
             return (bytes, ext, shot.w, shot.h);
+        }
+        for quality in COARSER {
+            if let Some(j) = shot.to_jpeg_at(quality).filter(|j| j.len() <= MAX_BYTES) {
+                return (j, "jpg", shot.w, shot.h);
+            }
         }
         (cur_w, cur_h) = (cur_w * 3 / 4, cur_h * 3 / 4);
     }
@@ -430,6 +441,7 @@ mod tests {
         }
         let (bytes, _, w, _) = shown_small(&f);
         assert!(bytes.len() <= MAX_BYTES);
-        assert!(w >= 64);
+        // the list's places are in the size of the picture: a picture hard to squeeze is coarser, not smaller
+        assert_eq!(w, 1280);
     }
 }
