@@ -197,7 +197,7 @@ web/src/
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），打開主機網站；`make desktop` 建置，主機程式 `anybot-host` 放在殼旁邊，這台沒有 AnyBot 在跑時殼自己啟動它（使用者 12-06：桌面版不用連別台也能用）
   src/catalog/               殼自己的字（設定小頁、系統匣），zh-TW／en
-.github/workflows/release.yml  在 Mac、Windows、Linux 打包、試裝、發佈成 GitHub Release
+.github/workflows/release.yml  在 Mac、Linux 打包、試裝、發佈成 GitHub Release（Windows 關著，等主程式能編譯）
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
