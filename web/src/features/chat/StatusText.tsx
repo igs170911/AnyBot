@@ -19,7 +19,8 @@ const LABEL = {
 
 /**
  * What the Bot is doing, next to its face: while working a shimmering phrase
- * that changes every 3 seconds; otherwise a plain bold word, no motion.
+ * that changes every 3 seconds; otherwise a plain bold word, no motion. With nothing going on
+ * the face says enough.
  */
 export function StatusText(props: { mood: FaceMood; override?: string }) {
   useT();
@@ -40,6 +41,7 @@ function PlainStatus(props: { mood: FaceMood; override?: string }) {
     return (
       <span className="shimmer">{override ?? t("chat.status.screen")}</span>
     );
+  if (mood === "idle" && !override) return null;
   if (!list) return <b>{override ?? t(LABEL[mood as keyof typeof LABEL])}</b>;
   return (
     <span className="shimmer">

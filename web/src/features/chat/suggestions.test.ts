@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BotTemplate } from "../../lib/api";
+import { fillIn } from "../../lib/fillIn";
 import { introLine, pickSuggestions, templateOf } from "./suggestions";
 
 const DEFAULT_SUGGESTIONS = pickSuggestions(null);
@@ -27,6 +28,15 @@ describe("suggestions", () => {
     expect(pickSuggestions(null)).toEqual(DEFAULT_SUGGESTIONS);
     expect(pickSuggestions("nope")).toEqual(DEFAULT_SUGGESTIONS);
     expect(DEFAULT_SUGGESTIONS).toHaveLength(3);
+  });
+
+  it("asks for nothing it would need more words for", () => {
+    // sent as they are, 「這段文字」 and 「這個主題」 would point at nothing
+    for (const id of ["research", "writing", "support", "dev"])
+      for (const x of pickSuggestions(id))
+        expect(fillIn(x).select, x).not.toBeNull();
+    for (const x of pickSuggestions("computer"))
+      expect(fillIn(x).select, x).toBeNull();
   });
 
   it("uses the description in the intro, or a default line", () => {

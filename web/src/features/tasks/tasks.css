@@ -202,12 +202,29 @@
   }
 
   .tk-bot {
+    flex: 1;
     width: auto;
   }
 
+  /* what was asked, under the Bot's name */
   .tk-text {
     flex-basis: 100%;
     order: 5;
+    padding-left: var(--s4);
+    white-space: normal;
+  }
+
+  /* the whole table fits: how often it was asked and the cache are for a wider screen */
+  .us-table :is(th, td):is(:nth-child(2), :nth-child(4)) {
+    display: none;
+  }
+
+  .us-table {
+    font-size: var(--fs-caption);
+  }
+
+  .us-table td:first-child {
+    min-width: 5em;
     white-space: normal;
   }
 

@@ -12,10 +12,17 @@ import { reasonOf, toast } from "../../ui/toastStore";
 const FACE = 24 / 28;
 
 /** 「要做什麼？」: pick a Bot, say it, and the new conversation opens with it already at work. */
-export function AskBox({ bots }: { bots: Bot[] }) {
+export function AskBox({
+  bots,
+  text,
+  setText,
+}: {
+  bots: Bot[];
+  text: string;
+  setText: (text: string) => void;
+}) {
   const t = useT();
   const [picked, setPicked] = useState<number | null>(null);
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   // a send that failed keeps its conversation: trying again must not leave empty ones behind
   const made = useRef<{ bot: number; thread: number } | null>(null);

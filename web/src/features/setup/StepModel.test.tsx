@@ -169,7 +169,10 @@ describe("StepModel", () => {
     expect(nextBtn().disabled).toBe(true);
     const [key] = document.querySelectorAll('input[type="password"]');
     fireEvent.change(key, { target: { value: "k" } });
-    const url = screen.getAllByRole("textbox").at(-1) as HTMLInputElement;
+    fireEvent.click(
+      screen.getByRole("button", { name: t("setup.otherAddress") }),
+    );
+    const url = screen.getByLabelText(t("setup.address")) as HTMLInputElement;
     expect(url.value).toBe("https://api.openai.com/v1");
     fireEvent.change(url, { target: { value: "http://proxy/v1" } });
     fireEvent.click(nextBtn());
@@ -225,11 +228,7 @@ describe("StepModel", () => {
     openRow(t("setup.cloudTitle"));
     const [key] = document.querySelectorAll('input[type="password"]');
     fireEvent.change(key, { target: { value: "k" } });
-    await waitFor(() =>
-      expect(
-        (screen.getByLabelText(t("setup.address")) as HTMLInputElement).value,
-      ).not.toBe(""),
-    );
+    await waitFor(() => expect(nextBtn().disabled).toBe(false));
     fireEvent.click(nextBtn());
     await screen.findByText("bad key");
     openRow(t("setup.cloudTitle"));
@@ -248,7 +247,7 @@ describe("StepModel", () => {
       },
     });
     await screen.findByText(t("setup.notFound"));
-    openRow("Claude Code / Codex");
+    openRow(t("setup.agentTitle"));
     fireEvent.click(await screen.findByText("Claude Code"));
     await screen.findByLabelText(t("setup.testPassed"));
     expect(api.called("POST /providers")[0].body).toEqual({
@@ -271,7 +270,7 @@ describe("StepModel", () => {
       "DELETE /providers/:id": { ok: true },
     });
     await screen.findByText(t("setup.notFound"));
-    openRow("Claude Code / Codex");
+    openRow(t("setup.agentTitle"));
     fireEvent.click(await screen.findByText("Claude Code"));
     await waitFor(() =>
       expect(api.called("DELETE /providers/:id")).toHaveLength(1),
@@ -283,10 +282,54 @@ describe("StepModel", () => {
   it("agent: an API error while adding is shown", async () => {
     setup({ "POST /providers": () => reply(500, { error: "boom" }) });
     await screen.findByText(t("setup.notFound"));
-    openRow("Claude Code / Codex");
+    openRow(t("setup.agentTitle"));
     fireEvent.click(await screen.findByText("Claude Code"));
     await waitFor(() =>
       expect(document.querySelector(".msg.bad")).toBeTruthy(),
     );
+  });
+
+  it("a pasted key picks the service it belongs to", async () => {
+    const { api } = setup({
+      "POST /providers/test": {
+        ok: false,
+        error: { kind: "x", message: "no" },
+      },
+    });
+    await screen.findByText(t("setup.notFound"));
+    openRow(t("setup.cloudTitle"));
+    await screen.findByText("Claude");
+    const [key] = document.querySelectorAll('input[type="password"]');
+    fireEvent.change(key, { target: { value: "sk-ant-abc" } });
+    fireEvent.click(nextBtn());
+    await screen.findByText("no");
+    expect(api.called("POST /providers/test")[0].body).toMatchObject({
+      base_url: "https://api.anthropic.com",
+      protocol: "anthropic",
+    });
+  });
+
+  it("a key goes to the address typed by hand, whoever's it looks like", async () => {
+    const { api } = setup({
+      "POST /providers/test": {
+        ok: false,
+        error: { kind: "x", message: "no" },
+      },
+    });
+    await screen.findByText(t("setup.notFound"));
+    openRow(t("setup.cloudTitle"));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("setup.otherAddress") }),
+    );
+    fireEvent.change(screen.getByLabelText(t("setup.address")), {
+      target: { value: "http://proxy/v1" },
+    });
+    const [key] = document.querySelectorAll('input[type="password"]');
+    fireEvent.change(key, { target: { value: "sk-ant-abc" } });
+    fireEvent.click(nextBtn());
+    await screen.findByText("no");
+    expect(api.called("POST /providers/test")[0].body).toMatchObject({
+      base_url: "http://proxy/v1",
+    });
   });
 });

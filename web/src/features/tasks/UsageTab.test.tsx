@@ -17,6 +17,8 @@ vi.mock(
   async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
+import { dayLabel } from "../../lib/activityState";
+import { toolName } from "../../lib/toolName";
 import { UsageTab } from "./UsageTab";
 
 afterEach(() => {
@@ -79,6 +81,30 @@ describe("UsageTab", () => {
     ).toBe("#/manage/models");
     expect(document.querySelector(".us-tools span")?.textContent).toBe(
       `bash ×4　${t("tasks.usage.clicks")} ×2`,
+    );
+  });
+
+  it("calls the last two days by name, and tools by what they do", async () => {
+    const at = Date.now();
+    const today = Math.floor(
+      (at - new Date(at).getTimezoneOffset() * 60_000) / 86_400_000,
+    );
+    const day = (n: number) => ({ ...USAGE.days[0], day: today - n });
+    fakeApi({
+      "GET /usage": {
+        days: [day(0), day(1), day(9)],
+        tools: [{ bot_id: 1, tool: "web_search", n: 2 }],
+      },
+    });
+    render(<UsageTab bots={BOTS} />);
+    const heads = (await screen.findAllByRole("heading")).map(
+      (h) => h.textContent,
+    );
+    expect(heads).toContain(t("tasks.usage.today"));
+    expect(heads).toContain(t("shell.ago.yesterday"));
+    expect(heads).toContain(dayLabel(today - 9));
+    expect(document.querySelector(".us-tools span")?.textContent).toBe(
+      `${toolName("web_search")} ×2`,
     );
   });
 

@@ -55,6 +55,28 @@ describe("StepBot", () => {
     });
   });
 
+  it("the first Bot is ready to be started as it is, and looks like the one on the tile", async () => {
+    const api = fakeApi({
+      "GET /bot-templates": TPL,
+      "POST /bots": { id: 5 },
+      "GET /providers": { providers: [] },
+      "PUT /bots/:id": { id: 5 },
+    });
+    const finished = vi.fn();
+    render(<StepBot back={() => {}} finished={finished} />);
+    await screen.findByRole("button", { name: new RegExp(t("setup.anyName")) });
+    fireEvent.click(screen.getByRole("button", { name: t("setup.startChat") }));
+    await waitFor(() => expect(finished).toHaveBeenCalledWith(5));
+    expect(api.called("POST /bots")[0].body).toMatchObject({
+      name: t("setup.anyName"),
+      template: "blank",
+    });
+    expect(api.called("PUT /bots/:id")[0].body).toEqual({
+      face,
+      description: t("setup.anyDesc"),
+    });
+  });
+
   it("shows the error when creating fails and does not finish", async () => {
     fakeApi({
       "GET /bot-templates": TPL,
@@ -62,7 +84,7 @@ describe("StepBot", () => {
     });
     const finished = vi.fn();
     render(<StepBot back={() => {}} finished={finished} />);
-    await screen.findByRole("button", { name: /Blank/ });
+    await screen.findByRole("button", { name: new RegExp(t("setup.anyName")) });
     fireEvent.click(screen.getByRole("button", { name: t("setup.startChat") }));
     await waitFor(() =>
       expect(document.querySelector(".msg.bad")).toBeTruthy(),
@@ -95,7 +117,7 @@ describe("SetupFlow", () => {
     render(<SetupFlow step={2} passwordStep={<p>pw</p>} finished={() => {}} />);
     await screen.findByText(t("setup.haveService", { name: "S" }));
     fireEvent.click(screen.getByRole("button", { name: t("setup.next") }));
-    await screen.findByRole("button", { name: /Blank/ });
+    await screen.findByRole("button", { name: new RegExp(t("setup.anyName")) });
     fireEvent.click(screen.getByRole("button", { name: t("setup.back") }));
     await screen.findByText(t("setup.haveService", { name: "S" }));
   });

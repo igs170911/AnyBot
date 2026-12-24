@@ -3,8 +3,47 @@
   display: inline-flex;
 }
 
+.now-ideas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s1);
+  padding: var(--s1) 0;
+}
+
+.now-idea {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s2);
+  border-radius: var(--r1);
+  text-align: left;
+}
+
+.now-idea svg {
+  flex: none;
+  color: var(--acc);
+}
+
+.now-idea > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.now-idea span span {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+
 /* a phone: the box sits at the thumb, over the list */
 @media (max-width: 720px) {
+  .now-ideas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
   .pg:has(.now-ask) {
     padding-bottom: 0;
   }

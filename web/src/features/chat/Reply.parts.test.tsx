@@ -73,3 +73,19 @@ describe("an answer with steps", () => {
     expect(screen.getAllByText(note.text)).toHaveLength(2);
   });
 });
+
+describe("an answer that has not begun", () => {
+  const draw = (over: Parameters<typeof botItem>[2], text = "") => {
+    const item = botItem(1, text, { status: "running", ...over });
+    return render(
+      <Reply item={item} shown={item} all={1} at={0} pick={() => {}} />,
+    ).container.querySelector(".reply-wait");
+  };
+
+  it("moves where the answer will be, until there is something to see", () => {
+    expect(draw({})).toBeTruthy();
+    expect(draw({}, "好")).toBeNull();
+    expect(draw({ steps: [step("a", 0)] })).toBeNull();
+    expect(draw({ status: "done" })).toBeNull();
+  });
+});

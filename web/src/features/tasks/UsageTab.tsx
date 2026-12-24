@@ -16,6 +16,7 @@ import {
 } from "../../lib/activityState";
 import { ApiError, type Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { toolName } from "../../lib/toolName";
 import { EmptyState } from "../../ui/EmptyState";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { Section } from "../../ui/Section";
@@ -58,6 +59,15 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
     id === 0
       ? t("tasks.usage.noBot")
       : (bots.find((b) => b.id === id)?.name ?? `#${id}`);
+  // the days are the person's own, counted from the same start as the server's
+  const at = Date.now();
+  const today = Math.floor((at + tzMinutes(at) * 60_000) / 86_400_000);
+  const dayName = (day: number) =>
+    day === today
+      ? t("tasks.usage.today")
+      : day === today - 1
+        ? t("shell.ago.yesterday")
+        : dayLabel(day);
   const days = groupDays(usage?.days ?? []);
   const sum = (f: (d: (typeof days)[number]) => number) =>
     days.reduce((n, d) => n + f(d), 0);
@@ -125,7 +135,7 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
         return (
           <Section
             key={d.day}
-            title={dayLabel(d.day)}
+            title={dayName(d.day)}
             hint={`${t("tasks.usage.tokens", { n: tokensText(totalInput(d) + d.output) })}${cacheHint} · ${usd(d.cost)}`}
           >
             <div className="us-table-wrap">
@@ -171,7 +181,7 @@ export function UsageTab({ bots }: { bots: Bot[] }) {
                   {toolsOf(usage?.tools ?? [], id)
                     .map(
                       (x) =>
-                        `${x.tool === "click" ? t("tasks.usage.clicks") : x.tool} ×${x.n}`,
+                        `${x.tool === "click" ? t("tasks.usage.clicks") : toolName(x.tool)} ×${x.n}`,
                     )
                     .join("　")}
                 </span>

@@ -26,6 +26,7 @@ import { Steps } from "./Steps";
 import { SummaryBox } from "./SummaryBox";
 import { turnParts } from "./turnParts";
 import { VersionSwitch } from "./VersionSwitch";
+import { Waiting } from "./Waiting";
 
 /** A reply: the version being looked at, and what can be done under it. */
 export type ReactProps = Omit<Parameters<typeof ReactionPills>[0], "emojis">;
@@ -124,6 +125,13 @@ export function Reply(props: {
         </div>
       ) : null}
       <AnsweredLine steps={shown.steps} />
+      {shown.status === "running" &&
+      !parts.live &&
+      !parts.answer &&
+      !card &&
+      parts.trail.length === 0 ? (
+        <Waiting since={shown.at_ms} />
+      ) : null}
       {parts.live ? (
         <div className="reply-live" data-live>
           <Markdown text={parts.live} streaming />

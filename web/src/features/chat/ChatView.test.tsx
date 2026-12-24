@@ -17,6 +17,7 @@ import {
   userItem,
 } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { fillIn } from "../../lib/fillIn";
 import { ChatView } from "./ChatView";
 import { resetOutbox } from "./outbox";
 
@@ -103,6 +104,22 @@ describe("ChatView", () => {
       text,
       mode: "queue",
     });
+  });
+
+  it("a_suggestion_that_needs_a_word_goes_in_the_box_not_out", async () => {
+    const api = fakeApi(routes());
+    render(<ChatView bot={mkBot()} threadId={1} />);
+    const idea = fillIn(t("chat.suggest.d2"));
+    fireEvent.click(await screen.findByRole("button", { name: idea.label }));
+    const box =
+      document.querySelector<HTMLTextAreaElement>(".composer textarea");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(box?.value).toBe(idea.text);
+    expect([box?.selectionStart, box?.selectionEnd]).toEqual([
+      idea.select?.from,
+      idea.select?.to,
+    ]);
+    expect(api.called("POST /threads/:id/messages")).toHaveLength(0);
   });
 
   it("typing_and_pressing_enter_sends_and_shows_the_pending_bubble", async () => {

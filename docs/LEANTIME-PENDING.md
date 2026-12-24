@@ -487,3 +487,11 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：①的屬性測試修之前失敗（反例 <code>[true,false]</code>：少送一則）、修之後過；②的 e2e 修之前被提示擋住、修之後過；⑤的測試修之前失敗、修之後過；⑧⑨的測試也是修之前失敗、修之後過；⑥在負載下各跑 60 次，修之前失敗 2 次、修之後 0 次。其餘結果寫在 PR。</p>
 <p><b>沒驗證</b>：要 husky 的 e2e 和 Rust 測試、真桌面評測、要下載嵌入模型的 <code>memory-map.spec.ts</code>（雲端連不到）。</p>
+
+## 待搬：全面提升使用體驗，第一批（12-24）
+
+<p><b>來源</b>：使用者 12-24：「UI 你要幫我優化 100 倍，這個非常重要，讓使用者體驗非常非常棒」。</p>
+<p><b>改了</b>：<code>web/src/features</code> 的 <code>setup</code>、<code>now</code>（新增 <code>Ideas.tsx</code>、<code>RecoveryRow.tsx</code>）、<code>chat</code>（新增 <code>Waiting.tsx</code>）、<code>tasks</code>、<code>memory</code>、<code>files</code>、<code>manage/skills</code>；<code>web/src/lib/fillIn.ts</code>；<code>web/src/ui/PromptBox.tsx</code>。</p>
+<p><b>決定</b>：①第一個 Bot 預設叫「小幫手」，不叫「空白」。②貼上的金鑰自動選服務；只有 <code>sk-</code> 開頭的看不出來，不動。③跟 FR-set-29 不一樣：還原金鑰可以「稍後再抄」，不算抄過，「現在」頁一直留一行提醒。④「現在」頁四段都空時給六個點子。⑤需要補內容的建議先放進輸入框。⑥等第一個字時在回答的位置顯示等待。⑦內建技能的說明另寫給人看的，原本那份是寫給模型的，沒改。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>沒驗證</b>：真的模型、使用者自己的資料（這台連不到）；<code>setup.spec.ts</code> 需要 husky，這台跑不了。</p>

@@ -1,7 +1,9 @@
 import { CircleCheck, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
+import { type FillIn, selectIn } from "../../lib/fillIn";
 import { refreshNow, useNow, waitingCount } from "../../lib/nowStore";
 import { openPalette } from "../../lib/paletteStore";
 import { EmptyState } from "../../ui/EmptyState";
@@ -12,6 +14,7 @@ import { Section } from "../../ui/Section";
 import { Skeleton } from "../../ui/Skeleton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { AskBox } from "./AskBox";
+import { Ideas } from "./Ideas";
 import {
   type DrawRow,
   FlowItem,
@@ -19,6 +22,7 @@ import {
   RunningRow,
   WaitingItem,
 } from "./NowRows";
+import { RecoveryRow } from "./RecoveryRow";
 import { Upcoming } from "./Upcoming";
 import "./now.css";
 
@@ -33,6 +37,7 @@ export function NowPage({ bots, draw }: { bots: Bot[]; draw: DrawRow }) {
   const t = useT();
   const phone = useMedia(PHONE);
   const { now: data, failed } = useNow();
+  const [text, setText] = useState("");
   const [at, setAt] = useState(() => Date.now());
   const [providers, setProviders] = useState<Provider[]>([]);
   useEffect(() => {
@@ -57,6 +62,15 @@ export function NowPage({ bots, draw }: { bots: Bot[]; draw: DrawRow }) {
   const waits = waitingCount(data);
   const nothing =
     data && waits + data.running.length + data.recent.length === 0;
+  const take = (idea: FillIn) => {
+    // the words are in the box before the caret goes to the part to type over
+    flushSync(() => setText(idea.text));
+    const end = idea.text.length;
+    selectIn(
+      document.querySelector<HTMLTextAreaElement>(".now-ask textarea"),
+      idea.select ?? { from: end, to: end },
+    );
+  };
   return (
     <Page
       title={t("now.title")}
@@ -71,7 +85,7 @@ export function NowPage({ bots, draw }: { bots: Bot[]; draw: DrawRow }) {
         ) : undefined
       }
     >
-      <AskBox bots={bots} />
+      <AskBox bots={bots} text={text} setText={setText} />
       {failed ? (
         <ErrorNote text={t("now.failed")} retry={() => void refreshNow()} />
       ) : null}
@@ -126,6 +140,8 @@ export function NowPage({ bots, draw }: { bots: Bot[]; draw: DrawRow }) {
         </Section>
       ) : null}
       <Upcoming bots={bots} now={now} />
+      {nothing && bots.length > 0 ? <Ideas pick={take} /> : null}
+      <RecoveryRow />
     </Page>
   );
 }

@@ -18,7 +18,7 @@ export function TasksPage({
   const t = useT();
   return (
     <Page
-      title={t("tasks.title")}
+      title={t(tab === "usage" ? "tasks.tabs.usage" : "tasks.title")}
       tabs={
         <Segmented<"tasks" | "usage">
           label={t("tasks.tabsLabel")}

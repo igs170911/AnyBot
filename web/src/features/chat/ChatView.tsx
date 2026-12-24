@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
+import { selectIn } from "../../lib/fillIn";
 import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
@@ -103,6 +104,7 @@ export function ChatView({
   // scrolled a while up: a button takes the person back to the newest
   const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
   const marked = useRef(0);
   const [selecting, setSelecting] = useState<string | null>(null);
   const [quote, setQuote] = useState<
@@ -271,7 +273,20 @@ export function ChatView({
           state.items.length === 0 &&
           state.pending.length === 0 &&
           !state.forkedFrom ? (
-            <EmptyState bot={bot} send={(text) => chat.send(text, "queue")} />
+            <EmptyState
+              bot={bot}
+              send={(text) => chat.send(text, "queue")}
+              fill={(text, select) => {
+                draft.set(text);
+                // after the box has drawn the new text
+                requestAnimationFrame(() =>
+                  selectIn(
+                    foot.current?.querySelector(".composer textarea"),
+                    select,
+                  ),
+                );
+              }}
+            />
           ) : null}
           <WidgetActions.Provider
             value={{ send: (text) => void chat.send(text, "queue") }}
@@ -312,7 +327,7 @@ export function ChatView({
           </div>
         ) : null}
       </div>
-      <div className="chat-foot">
+      <div ref={foot} className="chat-foot">
         <div className="chat-col">
           {selecting !== null ? (
             <SelectPanel text={selecting} done={() => setSelecting(null)} />

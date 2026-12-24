@@ -71,10 +71,16 @@
   font-size: var(--fs-section);
 }
 
-.setup-row-head span {
+.setup-row-text {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setup-row-text span {
   color: var(--sub);
-  font-size: var(--fs-section);
+  font-size: var(--fs-body);
 }
 
 .setup-row-head .tick {
@@ -113,7 +119,7 @@
   list-style: none;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--s2);
 }
 
@@ -132,8 +138,35 @@
   color: var(--ink);
 }
 
+.setup-tile span {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 .setup-tile.on {
   border: 2px solid var(--ink);
+}
+
+@media (max-width: 480px) {
+  .setup-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* all six and the button fit on one screen */
+  .setup {
+    padding: var(--s2) var(--s3);
+  }
+
+  .setup-col,
+  .setup-tiles {
+    gap: var(--s1);
+  }
+
+  .setup-tile {
+    min-height: 88px;
+    padding: var(--s1);
+    gap: 2px;
+  }
 }
 
 .setup-name {

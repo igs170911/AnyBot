@@ -1,6 +1,7 @@
 import type { Messages } from "../zh-TW";
 
 export const auth: Messages["auth"] = {
+  atLeast: "At least {n} characters",
   tooShort: "The password needs at least {n} characters",
   mismatch: "The two entries do not match",
   error: "Something went wrong",

@@ -100,9 +100,21 @@ describe("TaskList", () => {
   });
 
   it("shows the empty text, and a different one when filtered", async () => {
-    const api = fakeApi({ "GET /tasks": { tasks: [], next: null } });
-    render(<TaskList bots={BOTS} />);
+    let any: unknown[] = [];
+    const api = fakeApi({
+      "GET /tasks": (_b: unknown, _p: unknown, url: URL) => ({
+        tasks: url.searchParams.get("status") === "failed" ? [] : any,
+        next: null,
+      }),
+    });
+    const { unmount } = render(<TaskList bots={BOTS} />);
     expect(await screen.findByText(t("tasks.empty"))).toBeTruthy();
+    // nothing was asked yet: nothing to narrow down
+    expect(screen.queryByLabelText(t("tasks.filter.search"))).toBeNull();
+    unmount();
+    any = [task(1)];
+    render(<TaskList bots={BOTS} />);
+    await screen.findByText("do thing 1");
     pickOption(t("tasks.filter.status"), t("tasks.status.failed"));
     expect(await screen.findByText(t("tasks.emptyFiltered"))).toBeTruthy();
     const last = api.called("GET /tasks").at(-1);

@@ -236,7 +236,11 @@ describe("App", () => {
       "POST /bots": { id: 12 },
     });
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: /Blank/ }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(t("setup.anyName")),
+      }),
+    );
     step = null;
     fireEvent.click(screen.getByRole("button", { name: t("setup.startChat") }));
     await waitFor(() => expect(window.location.hash).toBe("#/chat/12"));

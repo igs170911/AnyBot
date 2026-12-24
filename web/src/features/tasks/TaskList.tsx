@@ -45,17 +45,18 @@ export function TaskList({ bots }: { bots: Bot[] }) {
     };
   }, []);
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+  // nothing was ever asked: there is nothing to narrow down
+  const bare =
+    list.done && list.items.length === 0 && key === JSON.stringify(NO_FILTERS);
   return (
     <>
-      <TaskFilters bots={bots} value={filters} onChange={setFilters} />
+      {bare ? null : (
+        <TaskFilters bots={bots} value={filters} onChange={setFilters} />
+      )}
       {list.items.length === 0 && list.done ? (
         <EmptyState
           icon={ListChecks}
-          text={
-            key === JSON.stringify(NO_FILTERS)
-              ? t("tasks.empty")
-              : t("tasks.emptyFiltered")
-          }
+          text={bare ? t("tasks.empty") : t("tasks.emptyFiltered")}
         />
       ) : (
         <ul className="tk-list" aria-label={t("tasks.title")}>

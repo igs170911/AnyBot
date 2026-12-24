@@ -38,8 +38,9 @@ test("three_steps_then_chat", async ({ browser }) => {
     await expect(page.getByText("正在找…")).toHaveCount(0, { timeout: 10_000 });
     await page.screenshot({ path: `${SCREENS}/setup-2.png` });
 
-    await page.getByRole("button", { name: /雲端 API/ }).click();
+    await page.getByRole("button", { name: /雲端 AI/ }).click();
     // the key and address boxes fill the row (a label rule once squeezed them to 40px)
+    await page.getByRole("button", { name: "換一個網址" }).click();
     for (const label of ["金鑰", "網址"]) {
       const box = await page.getByLabel(label).boundingBox();
       expect(box?.width ?? 0).toBeGreaterThan(300);
@@ -50,7 +51,7 @@ test("three_steps_then_chat", async ({ browser }) => {
     await page.getByRole("button", { name: "下一步" }).click();
 
     await expect(
-      page.getByRole("heading", { name: "選一個範本" }),
+      page.getByRole("heading", { name: "選第一個 Bot" }),
     ).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/setup-3.png` });
     await page.getByLabel("名字").fill("第一個");
@@ -76,9 +77,9 @@ test("three_steps_then_chat", async ({ browser }) => {
 
     // a folder that is in use never shows the steps again
     await page.reload();
-    await expect(page.getByRole("heading", { name: "選一個範本" })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("heading", { name: "選第一個 Bot" }),
+    ).toHaveCount(0);
     await expect(page.getByLabel("訊息")).toBeVisible();
   } finally {
     await ctx.close();
@@ -109,14 +110,14 @@ test("step_three_survives_reload_and_back_keeps_service", async ({
     const page = await ctx.newPage();
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "選一個範本" }),
+      page.getByRole("heading", { name: "選第一個 Bot" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "上一步" }).click();
     await expect(page.getByText("已經接好「甲」")).toBeVisible();
     await expect(page.getByRole("button", { name: "下一步" })).toBeEnabled();
     await page.getByRole("button", { name: "下一步" }).click();
     await expect(
-      page.getByRole("heading", { name: "選一個範本" }),
+      page.getByRole("heading", { name: "選第一個 Bot" }),
     ).toBeVisible();
     // going back and forth saved nothing new
     const list = await ctx.request.get("/api/providers");

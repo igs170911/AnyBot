@@ -58,4 +58,14 @@
   .ui-prompt-with {
     max-width: 36vw;
   }
+
+  /* more than a line: the words take the whole width, the rest goes under them */
+  .ui-prompt.tall {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ui-prompt.tall textarea {
+    grid-column: 1 / -1;
+    padding: var(--s1) var(--s1) 0;
+  }
 }

@@ -45,6 +45,17 @@ describe("StepKey", () => {
     expect(api.called("POST /secrets/recovery/acknowledge")).toHaveLength(1);
   });
 
+  it("can_be_put_off_without_saying_it_was_saved", async () => {
+    const api = fakeApi({ "POST /secrets/recovery/show": { words: WORDS } });
+    const done = vi.fn();
+    render(<StepKey done={done} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("setup.keyLater") }),
+    );
+    expect(done).toHaveBeenCalled();
+    expect(api.called("POST /secrets/recovery/acknowledge")).toHaveLength(0);
+  });
+
   it("goes_on_when_the_words_cannot_be_shown_here", async () => {
     fakeApi({ "POST /secrets/recovery/show": reply(401, {}) });
     const done = vi.fn();
