@@ -52,7 +52,7 @@ test("first_use_tips_show_once", async ({ page, context }) => {
   }
 });
 
-test("a tip never lies over the menu a long press opens", async ({
+test("a tip never lies over a menu or a list the person opens", async ({
   browser,
   baseURL,
 }) => {
@@ -85,6 +85,26 @@ test("a tip never lies over the menu a long press opens", async ({
       .getByRole("menuitem", { name: "選取文字" })
       .click({ timeout: 5_000 });
     await expect(page.locator(".select-panel")).toBeVisible();
+    // nor over the list of conversations: the tip that points at the box is under it
+    await page.goto("/#/faces");
+    await expect(page.locator(".top .ts-btn")).toHaveCount(0);
+    await page.evaluate(() =>
+      localStorage.setItem("anybot.tips.seen", JSON.stringify(["reply"])),
+    );
+    await page.goto(`/#/chat/${id}`);
+    await page.reload();
+    await expect(page.locator('[data-tip="send"]')).toBeVisible();
+    await page.locator(".top .ts-btn").click();
+    await expect(page.getByRole("dialog", { name: "切換對話" })).toBeVisible();
+    const onTop = await page.locator('[data-tip="send"]').evaluate((tip) => {
+      const r = tip.getBoundingClientRect();
+      const at = document.elementFromPoint(
+        r.left + r.width / 2,
+        r.top + r.height / 2,
+      );
+      return tip.contains(at);
+    });
+    expect(onTop).toBe(false);
   } finally {
     await svc.stop();
     await ctx.close();

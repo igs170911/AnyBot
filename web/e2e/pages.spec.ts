@@ -105,7 +105,9 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
       await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
     });
     await shootAll(page, "chat-switcher", async () => {
+      // the list is open from the last look: two jumps in a few milliseconds are one to the page, which keeps it open
       await page.goto("/#/faces");
+      await expect(page.locator(".top .ts-btn")).toHaveCount(0);
       await page.goto(`/#/chat/${bot}`);
       await page.locator(".top .ts-btn").click();
       await expect(
@@ -174,6 +176,7 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
     await shootAll(page, "face-editor", async () => {
       // the editor is open from the last look: leave the page to close it
       await page.goto("/#/faces");
+      await expect(page.getByRole("dialog", { name: "捏臉" })).toHaveCount(0);
       await page.goto(`/#/manage/bot/${bot}`);
       await page.getByRole("button", { name: "捏臉" }).click();
       await expect(page.getByRole("dialog", { name: "捏臉" })).toBeVisible();
