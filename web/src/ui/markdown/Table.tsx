@@ -54,6 +54,9 @@ export function Th({ children }: { children?: ReactNode }) {
   );
 }
 
+/** A column with a cell longer than this is read, not glanced at: it keeps room for words. */
+const LONG = 12;
+
 /** A table as a card: title row, sticky header, sortable columns, copy, CSV. */
 export function Table({ children }: { children?: ReactNode }) {
   const t = useT();
@@ -71,9 +74,12 @@ export function Table({ children }: { children?: ReactNode }) {
     for (let c = 0; c < cols; c++) {
       const cells = body.map((r) => r.cells[c]).filter((x) => x !== undefined);
       const numeric = isNumeric(cells.map(cellText));
+      const long = !numeric && cells.some((x) => cellText(x).length > LONG);
       for (const r of rows) {
         const cell = r.cells[c];
-        if (cell) cell.dataset.num = numeric ? "1" : "";
+        if (!cell) continue;
+        cell.dataset.num = numeric ? "1" : "";
+        cell.dataset.long = long ? "1" : "";
       }
     }
   });

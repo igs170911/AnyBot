@@ -2,7 +2,7 @@
  * The ECharts option for a ```chart block (JSON) or a mermaid pie / xychart,
  * cleaned of anything that could run HTML or load outside files.
  */
-import { dressSeries, saysItsNames, TITLE_TOP } from "./chartDress";
+import { dressSeries, saysItsNames, topRoom } from "./chartDress";
 import { mermaidHead } from "./kind";
 
 export type Option = Record<string, unknown>;
@@ -179,7 +179,12 @@ function longest(series: Option[]): number {
 }
 
 /** Points on one axis before a zoom bar is added. */
-export const ZOOM_AFTER = 12;
+export const ZOOM_AFTER = 31;
+
+/** Whether one radar holds more than one shape: each needs its name. */
+function several(series: Option[]): boolean {
+  return series.some((s) => s.type === "radar" && longest([s]) > 1);
+}
 
 /** Hover numbers, a legend when there is more than one thing, and zoom for long series. */
 export function finishOption(option: Option): Option {
@@ -189,20 +194,20 @@ export function finishOption(option: Option): Option {
   const out: Option = { ...option, series: dressSeries(option, series) };
   out.tooltip ??= { trigger: cartesian ? "axis" : "item", confine: true };
   const pie = series.some((s) => s.type === "pie" || s.type === "funnel");
-  if (!("legend" in option) && (series.length > 1 || pie))
+  if (!("legend" in option) && (series.length > 1 || pie || several(series)))
     out.legend = saysItsNames(series)
       ? undefined
       : { type: "scroll", bottom: 0 };
   if (cartesian && !("dataZoom" in option) && longest(series) > ZOOM_AFTER)
     out.dataZoom = [
       { type: "inside", zoomOnMouseWheel: "ctrl", moveOnMouseWheel: false },
-      { type: "slider", height: 16, bottom: out.legend ? 28 : 4 },
+      { type: "slider", height: 16, bottom: out.legend ? 28 : 8 },
     ];
   if (cartesian && !("grid" in option))
     out.grid = {
       left: 8,
       right: 16,
-      top: option.title ? TITLE_TOP : 24,
+      top: topRoom(option),
       bottom: (out.legend ? 32 : 8) + (out.dataZoom ? 28 : 0),
       containLabel: true,
     };

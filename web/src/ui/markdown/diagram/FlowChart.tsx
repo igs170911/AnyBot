@@ -60,11 +60,11 @@ function FlowNodeView(props: NodeProps<FlowNodeType>) {
 
 function FlowEdgeView(props: EdgeProps) {
   const { sourceX, sourceY, targetX, targetY, data, label } = props;
-  const { bends, words } = data as Route;
+  const { bends, words, ends } = data as Route;
   const path = smoothPath([
-    { x: sourceX, y: sourceY },
+    ends?.[0] ?? { x: sourceX, y: sourceY },
     ...bends,
-    { x: targetX, y: targetY },
+    ends?.[1] ?? { x: targetX, y: targetY },
   ]);
   return (
     <BaseEdge

@@ -46,7 +46,33 @@ const SIDES: Record<Direction, [Position, Position]> = {
 
 export type Point = { x: number; y: number };
 /** The way the layout kept free for a line, and for the words on it. */
-export type Route = { bends: Point[]; words?: Point };
+export type Route = {
+  bends: Point[];
+  words?: Point;
+  /** Where a line that runs back up the flow leaves and arrives: not the sides the others use. */
+  ends?: [Point, Point];
+};
+
+type Box = Point & { width: number; height: number };
+
+/** The point on the edge of a box, or of a diamond, on the way from its middle to `to`. */
+export function edgeOf(box: Box, shape: Shape, to: Point): Point {
+  const [dx, dy] = [to.x - box.x, to.y - box.y];
+  const [x, y] = [
+    Math.abs(dx) / (box.width / 2),
+    Math.abs(dy) / (box.height / 2),
+  ];
+  const reach = shape === "diamond" ? x + y : Math.max(x, y);
+  if (!reach) return { x: box.x, y: box.y };
+  return { x: box.x + dx / reach, y: box.y + dy / reach };
+}
+
+/** Whether `to` comes before `from` in the direction the flow runs. */
+function runsBack(dir: Direction, from: Point, to: Point): boolean {
+  if (dir === "TB") return to.y <= from.y;
+  if (dir === "BT") return to.y >= from.y;
+  return dir === "LR" ? to.x <= from.x : to.x >= from.x;
+}
 
 /** A smooth line through `points`: straight at the ends, rounded where it bends. */
 export function smoothPath(points: Point[]): string {
@@ -108,6 +134,7 @@ export function placeFlow(flow: Flow): Placed {
     g.setEdge(e.from, e.to, { width, height, labelpos: "c" }, `e${i}`);
   });
   layout(g);
+  const shapes = new Map(flow.nodes.map((n) => [n.id, n.shape]));
   const [sourcePosition, targetPosition] = SIDES[flow.dir];
   const nodes = flow.nodes.map((n): FlowNodeType => {
     const box = g.node(n.id);
@@ -132,7 +159,16 @@ export function placeFlow(flow: Flow): Placed {
       const way = g.edge(e.from, e.to, `e${i}`);
       const words = e.label ? { x: way.x ?? 0, y: way.y ?? 0 } : undefined;
       // the first and last points lie on the boxes, where the line's own ends are
-      return toEdge(e, i, { bends: way.points.slice(1, -1), words });
+      const bends = way.points.slice(1, -1);
+      const [a, b] = [g.node(e.from), g.node(e.to)] as [Box, Box];
+      const [first, last] = [bends[0], bends.at(-1)];
+      if (!first || !last || !runsBack(flow.dir, a, b))
+        return toEdge(e, i, { bends, words });
+      const ends: [Point, Point] = [
+        edgeOf(a, shapes.get(e.from) ?? "rect", first),
+        edgeOf(b, shapes.get(e.to) ?? "rect", last),
+      ];
+      return toEdge(e, i, { bends, words, ends });
     }),
     width: size.width ?? 0,
     height: size.height ?? 0,

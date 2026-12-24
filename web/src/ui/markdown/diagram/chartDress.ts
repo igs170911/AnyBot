@@ -1,8 +1,13 @@
 /** How a chart looks when the Bot only wrote its numbers; whatever the Bot set itself stays. */
 import type { Option } from "./chartOption";
 
-/** Room at the top for a title drawn inside the chart. */
-export const TITLE_TOP = 48;
+/** Room at the top of the plot for the name of an axis, or for a title and its second line. */
+export function topRoom(option: Option): number {
+  const t = option.title;
+  if (isObject(t) && t.text) return t.subtext ? 72 : 48;
+  const axes = [option.xAxis, option.yAxis].flat();
+  return axes.some((a) => isObject(a) && a.name) ? 36 : 24;
+}
 
 /** Most slices that carry their own words; more than this go to a legend. */
 export const SLICE_WORDS = 8;
@@ -43,12 +48,27 @@ function line(s: Option, alone: boolean): Option {
 function pie(s: Option, alone: boolean): Option {
   const worded = alone && points(s).length <= SLICE_WORDS;
   return {
-    ...(alone ? { radius: ["46%", "72%"] } : {}),
+    percentPrecision: 1,
+    ...(alone ? { radius: ["44%", "68%"] } : {}),
     ...s,
     label: under(
       worded ? { formatter: "{b}\n{d}%" } : { show: false },
       s.label,
     ),
+  };
+}
+
+function gauge(s: Option): Option {
+  return {
+    progress: { show: true, width: 12, roundCap: true },
+    axisLine: { roundCap: true, lineStyle: { width: 12 } },
+    pointer: { show: false },
+    axisTick: { show: false },
+    splitLine: { show: false },
+    axisLabel: { show: false },
+    ...s,
+    detail: under({ offsetCenter: [0, 0] }, s.detail),
+    title: under({ offsetCenter: [0, "32%"] }, s.title),
   };
 }
 
@@ -61,6 +81,7 @@ export function dressSeries(option: Option, all: Option[]): Option[] {
     if (s.type === "bar") return bar(s, flat);
     if (s.type === "line") return line(s, alone);
     if (s.type === "pie") return pie(s, alone);
+    if (s.type === "gauge") return gauge(s);
     return s;
   });
 }
@@ -71,14 +92,23 @@ export function saysItsNames(all: Option[]): boolean {
   return only?.type === "pie" && points(only).length <= SLICE_WORDS;
 }
 
-/** The chart's title for the card's bar, and the chart without it; a title with more to say stays drawn. */
+/** The chart's title for the card's bar, and the chart without it. */
 export function liftTitle(option: Option): { label?: string; option: Option } {
   const t = option.title;
-  if (!isObject(t) || typeof t.text !== "string" || !t.text.trim() || t.subtext)
+  if (!isObject(t) || typeof t.text !== "string" || !t.text.trim())
     return { option };
   const { title: _, ...rest } = option;
+  const more = typeof t.subtext === "string" ? t.subtext : "";
+  const label = [t.text, more]
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(" · ");
   const grid = option.grid;
-  const top =
-    isObject(grid) && grid.top === TITLE_TOP ? { ...grid, top: 24 } : grid;
-  return { label: t.text.trim(), option: grid ? { ...rest, grid: top } : rest };
+  const top = topRoom(option);
+  if (isObject(grid) && grid.top === top)
+    return {
+      label,
+      option: { ...rest, grid: { ...grid, top: topRoom(rest) } },
+    };
+  return { label, option: rest };
 }

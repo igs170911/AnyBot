@@ -29,6 +29,23 @@ describe("tokens", () => {
     expect(theme.dataZoom.fillerColor).toBe("rgba(192, 98, 68, 0.14)");
   });
 
+  it("writes_radar_and_gauge_words_in_the_theme_ink_and_repeats_no_colour_early", () => {
+    const root = document.documentElement.style;
+    root.setProperty("--ink", "#eeeeee");
+    root.setProperty("--acc", "#c06244");
+    const t = echartsTheme("dark") as {
+      color: string[];
+      radar: { axisName: { color: string } };
+      gauge: { detail: { color: string } };
+      valueAxis: { axisLabel: { hideOverlap: boolean } };
+    };
+    expect(t.radar.axisName.color).toBe("#eeeeee");
+    expect(t.gauge.detail.color).toBe("#eeeeee");
+    expect(t.valueAxis.axisLabel.hideOverlap).toBe(true);
+    expect(t.color).toHaveLength(12);
+    expect(t.color[6]).not.toBe(t.color[0]);
+  });
+
   it("adds_alpha_to_hex_colours_only", () => {
     expect(alpha("#fff", 0.5)).toBe("rgba(255, 255, 255, 0.5)");
     expect(alpha("red", 0.5)).toBe("red");

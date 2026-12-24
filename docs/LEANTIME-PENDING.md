@@ -385,6 +385,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/figures.spec.ts</code>（真的讀 nodejs.org、圖片直接顯示，桌面淺色、手機深色各一張截圖）、<code>rich</code>、<code>widget</code>、<code>friendly</code> 的 e2e 通過；圖片的單元測試含轉址到內部位址、SVG、太大都不給。</p>
 <p><b>沒驗證</b>：真的模型會不會挑對圖、放對位置（這台沒有 husky）；<code>make check-all</code>。</p>
 
+## 待搬：圖文回答合併後檢查，修七個顯示問題（12-24）
+
+<p><b>來源</b>：使用者 12-24：「手邊沒電腦，你都幫我檢查ok先放上去了」。</p>
+<p><b>改了</b>：<code>web/src/ui/markdown</code>（<code>diagram/chartDress.ts</code>、<code>chartOption.ts</code>、<code>tokens.ts</code>、<code>flowLayout.ts</code>、<code>FlowChart.tsx</code>、<code>Table.tsx</code>、<code>rich.css</code>）。</p>
+<p><b>決定</b>：①深色的雷達圖和儀表用主題的字色；儀表改成一條進度弧加數字。②往回走的線從節點側邊進出，不穿過節點。③座標數字會重疊就跳著顯示。④表格的數字不拆行，長說明欄至少 12 個字寬。⑤圖的副標題跟標題一起放在卡片上方。⑥圓餅圖百分比最多一位小數。⑦超過六項時，後面的顏色用淺一階，不重複。另外 31 個點以內的圖不放縮放條。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：新測試在修之前失敗、修之後通過；十種圖在桌面淺色和手機深色各看過一次截圖。表格不拆行和座標不重疊只在截圖上看過。</p>
+<p><b>沒驗證</b>：真的模型。</p>
+
 ## 待搬：工作流的觸發加「網頁有變化」（12-24）
 
 <p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>

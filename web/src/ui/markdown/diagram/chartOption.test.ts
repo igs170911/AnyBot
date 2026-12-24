@@ -22,7 +22,7 @@ describe("chart blocks", () => {
   });
 
   it("adds_a_legend_for_several_series_and_zoom_for_long_ones", () => {
-    const data = Array.from({ length: 30 }, (_, i) => i);
+    const data = Array.from({ length: 40 }, (_, i) => i);
     const o = finishOption({
       xAxis: {},
       yAxis: {},
@@ -91,7 +91,8 @@ describe("mermaid pie", () => {
     expect(o.series).toEqual([
       {
         type: "pie",
-        radius: ["46%", "72%"],
+        radius: ["44%", "68%"],
+        percentPrecision: 1,
         label: { formatter: "{b}\n{d}%" },
         data: [
           { name: "狗", value: 386 },
