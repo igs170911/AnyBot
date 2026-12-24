@@ -30,3 +30,4 @@ mod see;
 mod stale;
 mod support;
 mod wait;
+mod wired;

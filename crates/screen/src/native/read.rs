@@ -86,6 +86,11 @@ pub(crate) fn clip(list: &mut [Element], window: Rect) {
     }
 }
 
+/// The part of a window that is on a screen of this size (all of it when none is).
+fn showing(window: Rect, (w, h): (i32, i32)) -> Rect {
+    window.within(&Rect { x: 0, y: 0, w, h }).unwrap_or(window)
+}
+
 /// What to do with one window behind the one in front.
 enum Plan {
     Read,
@@ -250,7 +255,8 @@ impl Native {
         for e in &mut list {
             e.key = format!("{}#{}", w.id, e.key);
         }
-        clip(&mut list, w.rect);
+        // what shows of a window half off the screen is what can be pressed
+        clip(&mut list, showing(w.rect, screen));
         // a program whose fields the driver reads already (LibreOffice) is not walked a second time
         let fields = || list.iter().filter(|e| crate::values::readable(&e.role));
         if fields().next().is_some() && fields().all(|e| e.value.is_empty()) {
@@ -340,36 +346,33 @@ impl Native {
     /// The elements whose text holds `name` in the window in front, the driver walking its whole tree for them alone
     /// (a look walks [`WALK_ELEMENTS`] from the start, 12-12 Gmail's composer was past them), keyed as a look keys them.
     pub(crate) async fn find_named(&self, name: &str) -> Vec<Element> {
-        #[cfg(target_os = "linux")]
-        self.ready_accessibility().await;
-        let Ok(front) = self.front_app().await else {
+        let Some((state, app, top)) = self.tree_with(name).await else {
             return Vec::new();
         };
-        let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
-            return Vec::new();
-        };
-        let Some(picked) = pick_window(&listed.data, &front) else {
-            return Vec::new();
-        };
-        let Some(top) = stacking(windows_of(&listed.data), picked)
-            .into_iter()
-            .next()
-        else {
-            return Vec::new();
-        };
-        let args = json!({"pid": top.pid, "window_id": top.id, "tree_format": "elements",
-            "include_screenshot": false, "query": name, "max_elements": FIND_ELEMENTS, "timeout_ms": FIND_MS});
-        let Ok(mut state) = self.cua.call("get_window_state", args).await else {
-            return Vec::new();
-        };
-        let offset = self.web_offset(&top, &front.program).await;
-        shift_web_content(&mut state.data, offset);
         // before the first look the screen's size is not known: nothing is left out for being past it
         let screen = match *lock(&self.screen) {
             (0, _) | (_, 0) => (i32::MAX, i32::MAX),
             known => known,
         };
-        named_in(&state.data, &front.program, &top, name, screen)
+        named_in(&state, &app, &top, name, screen)
+    }
+
+    /// The window in front, the program it is of, and what its whole tree holds of `name`.
+    pub(super) async fn tree_with(&self, name: &str) -> Option<(Value, String, Window)> {
+        #[cfg(target_os = "linux")]
+        self.ready_accessibility().await;
+        let front = self.front_app().await.ok()?;
+        let listed = self.cua.call("list_windows", json!({})).await.ok()?;
+        let picked = pick_window(&listed.data, &front)?;
+        let top = stacking(windows_of(&listed.data), picked)
+            .into_iter()
+            .next()?;
+        let args = json!({"pid": top.pid, "window_id": top.id, "tree_format": "elements",
+            "include_screenshot": false, "query": name, "max_elements": FIND_ELEMENTS, "timeout_ms": FIND_MS});
+        let mut state = self.cua.call("get_window_state", args).await.ok()?;
+        let offset = self.web_offset(&top, &front.program).await;
+        shift_web_content(&mut state.data, offset);
+        Some((state.data, front.program, top))
     }
 
     /// The accessibility bus of the desktop, found and switched on the first time it is asked for: a program started while
