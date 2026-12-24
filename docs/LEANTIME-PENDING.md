@@ -399,3 +399,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：虛擬桌面（Xvfb、openbox、真的 Chrome 和 cua-driver）上同一套 28 步，改前改後各跑一次：在開著的 Chrome 開網址 8.7 → 0.8 秒、切回 Chrome 9.0 → 0.6 秒、切回記事本 9.4 → 0.6 秒（以前還會多開一個空白的）；<code>ctrl+S</code>、<code>alt</code>、<code>Page Down</code>、兩行文字、慢 1.5 秒的頁面、頁面底下的按鈕由失敗變成功。限制：各量一次，在這台容器。把修正逐項拿掉時 17 條新測試會失敗，放回來全部通過。評測情境：瀏覽、滾輪、每個字元、複製貼上、開檔對話框、註冊、長按、文書、試算表、登入、購物、重複回覆都過。</p>
 <p><b>沒過、沒驗證</b>：<code>files_are_made…</code>（這裡的 Nautilus 46 不說元件在哪，情境靠名字點就做不下去；使用者的電腦上要再跑一次）；<code>real_desktop_a_bot_works_on_a_desktop_of_its_own</code> 打字存檔都對，最後「數視窗」那一步在容器裡數到 0。要在使用者的電腦試的：真人動滑鼠時讓手、Mac 手腳、Wayland（GNOME／KDE／Hyprland）切視窗、husky 和 Grok 自己操作、<code>make real-desktop</code>、<code>make check-all</code>。</p>
+
+## 待搬：合併後補跑完整檢查，修好找到的錯（12-24）
+
+<p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；12-17 之後合併的 PR 都還沒跑過 <code>make check-all</code>。</p>
+<p><b>改了</b>：<code>features/chat/useChat.ts</code>、<code>features/tips/tips.css</code>；測試：<code>useChat.bug.test.tsx</code>、<code>e2e/tips</code>、<code>neverMiss</code>、<code>rules</code>、<code>crates/app/tests</code>（<code>serve</code>、<code>install_sh</code>、<code>native_linux</code>）、<code>needs_here_tests.rs</code>、<code>screen_here.rs</code> 的測試。</p>
+<p><b>決定</b>：①對話讀好、畫面還沒重畫的那一刻按送出，訊息會一直停在「傳送中」；現在那一刻送的也會寄出去，而且只寄一次。②手機長按回答時，第一次使用的提示蓋住選單；現在有選單打開時提示先讓開。③6 條 Rust 測試假設「不是 root、有桌面、有人先建過資料夾」，改成不靠這些；程式沒動。④兩條 e2e 太早看結果，改成等畫面真的出現。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：①的屬性測試修之前失敗（反例 <code>[true,false]</code>：少送一則）、修之後過；②的 e2e 修之前被提示擋住、修之後過。其餘結果寫在 PR。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e 和 Rust 測試、真桌面評測、要下載嵌入模型的 <code>memory-map.spec.ts</code>（雲端連不到）。</p>
