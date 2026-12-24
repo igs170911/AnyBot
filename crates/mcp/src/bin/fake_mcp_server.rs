@@ -1,10 +1,13 @@
 //! A small MCP server for the tests: speaks JSON-RPC over stdio, or over streamable HTTP with `--http`
-//! (prints `PORT=<n>` first). Tools: `echo` (read only), `add_note` (writes), `picture` (an image),
+//! (prints `PORT=<n>` first), where `--oauth` asks for a sign-in (`fake_mcp_server/oauth.rs`). Tools: `echo` (read only), `add_note` (writes), `picture` (an image),
 //! `fail` (an error result), `getenv` (the value of an environment variable of this process), `quit`
 //! (ends the process) and `grow` (adds the tool `extra` and announces the change, stdio only).
 //! MCP Apps: `show_counter` has the screen `ui://counter/app.html` (`fake_mcp_app.html`), `bump` (changes the
 //! count) and `peek` (only reads) are for that screen only, `tally` is for the model only, and `client_caps` says what the client advertised
 //! in `initialize`.
+
+#[path = "fake_mcp_server/oauth.rs"]
+mod oauth;
 
 use std::io::{self, BufRead, Write};
 use std::sync::Mutex;
@@ -176,18 +179,17 @@ fn stdio() -> io::Result<()> {
 }
 
 async fn serve(stream: TcpStream) -> io::Result<()> {
+    let base = format!("http://{}", stream.local_addr()?);
     let mut r = BufReader::new(stream);
     loop {
         let mut line = String::new();
         if r.read_line(&mut line).await? == 0 {
             return Ok(());
         }
-        let method = line
-            .split_whitespace()
-            .next()
-            .unwrap_or_default()
-            .to_owned();
-        let mut length = 0usize;
+        let mut words = line.split_whitespace().map(str::to_owned);
+        let method = words.next().unwrap_or_default();
+        let target = words.next().unwrap_or_default();
+        let (mut length, mut token) = (0usize, String::new());
         loop {
             let mut h = String::new();
             r.read_line(&mut h).await?;
@@ -195,24 +197,30 @@ async fn serve(stream: TcpStream) -> io::Result<()> {
             if h.is_empty() {
                 break;
             }
-            if let Some((name, value)) = h.split_once(':')
-                && name.eq_ignore_ascii_case("content-length")
-            {
+            let (name, value) = h.split_once(':').unwrap_or_default();
+            if name.eq_ignore_ascii_case("content-length") {
                 length = value.trim().parse().unwrap_or(0);
+            } else if name.eq_ignore_ascii_case("authorization") {
+                value.trim().clone_into(&mut token);
             }
         }
         let mut body = vec![0u8; length];
         r.read_exact(&mut body).await?;
-        let (status, payload) = if method == "POST" {
+        let said = String::from_utf8_lossy(&body);
+        let (status, more, payload) = if let Some(a) = oauth::answer(&base, &target, &said) {
+            a
+        } else if let Some(how) = oauth::refused(&base, &token) {
+            ("401 Unauthorized", how, String::new())
+        } else if method == "POST" {
             match serde_json::from_slice::<Value>(&body).map(|m| handle(&m).0) {
-                Ok(Some(answer)) => ("200 OK", answer.to_string()),
-                _ => ("202 Accepted", String::new()),
+                Ok(Some(answer)) => ("200 OK", String::new(), answer.to_string()),
+                _ => ("202 Accepted", String::new(), String::new()),
             }
         } else {
-            ("405 Method Not Allowed", String::new())
+            ("405 Method Not Allowed", String::new(), String::new())
         };
         let head = format!(
-            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            "HTTP/1.1 {status}\r\n{more}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
             payload.len()
         );
         let out = r.get_mut();
@@ -238,6 +246,10 @@ fn http() -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    if let Some(a) = std::env::args().find(|a| a.starts_with("--oauth")) {
+        let lives = a.split_once('=').and_then(|(_, n)| n.parse().ok());
+        oauth::turn_on(lives.unwrap_or(3600));
+    }
     if std::env::args().any(|a| a == "--http") {
         http()
     } else {

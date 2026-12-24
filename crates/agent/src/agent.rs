@@ -125,6 +125,11 @@ impl Agent {
         Self::with_toolbox(db, gateway, Toolbox::default().with_gate(open))
     }
 
+    /// Single questions to a Bot's own models, through the same gateway as its turns.
+    pub fn asker(&self) -> crate::GatewayAsk {
+        crate::GatewayAsk::new(self.inner.db.clone(), self.inner.gateway.clone())
+    }
+
     /// Like `Agent::new`, with the tools and the gate in front of them
     /// chosen by the caller.
     pub fn with_toolbox(db: Db, gateway: Arc<dyn Gateway>, tools: Toolbox) -> Self {

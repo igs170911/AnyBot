@@ -17,6 +17,13 @@ impl Secrets for VaultSecrets {
     fn reveal<'a>(&'a self, db: &'a Db, id: i64) -> BoxFuture<'a, Option<String>> {
         Box::pin(async move { self.0.reveal_for_request(db, id).await.ok().flatten() })
     }
+
+    fn keep<'a>(&'a self, db: &'a Db, id: i64, value: String) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let kept = self.0.renew_mcp_sign_in(db, id, &value).await;
+            kept.unwrap_or(false)
+        })
+    }
 }
 
 #[cfg(test)]

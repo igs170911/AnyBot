@@ -8,7 +8,7 @@ use anybot_store::{NewEvent, Target};
 use anybot_tools::test_support::setup;
 use serde_json::json;
 
-use super::common::{Site, browser_of, browser_or_skip, ok, second_ctx};
+use super::common::{Call, Recorder, Site, browser_of, browser_or_skip, ok, second_ctx};
 
 const WAIT: Duration = Duration::from_secs(12);
 
@@ -224,4 +224,47 @@ async fn shutting_down_quits_every_running_browser() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(!process_with(&marker));
+}
+
+// INV-show-2: what the person holds outlives the turns of the Bot, and closes when they give it back
+#[tokio::test]
+async fn the_browser_the_person_holds_stays_open_after_the_turn_and_closes_with_them() {
+    let Some(exe) = browser_or_skip(
+        "the_browser_the_person_holds_stays_open_after_the_turn_and_closes_with_them",
+    ) else {
+        return;
+    };
+    let gate = Recorder::new("");
+    let c = Call::with_gate("pool-held", exe, gate.clone()).await;
+    let site = Site::start().await;
+    let (b, bot, thread) = (c.browser(), c.setup.bot, c.setup.thread);
+    let at = || async { b.live_page(thread).await.unwrap().url_title().await.0 };
+    let out = c
+        .run(json!({"action": "open", "url": site.url("next.html")}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+
+    // held in the middle of a turn: the turn's tab goes on as the person's
+    ok(b.hold(bot, thread).await, "hold");
+    c.end().await;
+    assert!(b.is_taken(thread) && b.is_held(thread));
+    assert!(at().await.ends_with("/next.html"));
+    b.let_go(bot, thread).await;
+    assert!(!b.is_taken(thread) && !b.is_held(thread));
+    assert_eq!(b.running().await, 0);
+
+    // held after the turn: a tab of their own, on the page the Bot was on
+    ok(b.hold(bot, thread).await, "hold again");
+    assert!(at().await.ends_with("/next.html"));
+    // an address they type there is their act: no card for them to press
+    let asked = gate.asked().len();
+    let typed = json!({"type": "nav", "op": "go", "url": site.url("long.html")});
+    ok(b.input(thread, &typed).await, "go");
+    assert!(at().await.ends_with("/long.html"));
+    assert_eq!(gate.asked().len(), asked, "{:?}", gate.asked());
+    let bad = json!({"type": "nav", "op": "go", "url": "file:///etc/passwd"});
+    assert!(b.input(thread, &bad).await.is_err());
+    b.let_go(bot, thread).await;
+    assert!(b.live_page(thread).await.is_none());
+    assert_eq!(b.running().await, 0);
 }

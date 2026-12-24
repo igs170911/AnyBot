@@ -25,4 +25,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.mcp_app_bad_uri", "畫面的網址要用 ui:// 開頭：{uri}"),
     ("err.mcp_app_no_page", "MCP 伺服器沒有給出畫面：{uri}"),
     ("err.mcp_app_server_off", "這個 MCP 伺服器已經關掉了"),
+    ("err.mcp_sign_in", "要先登入才能用"),
+    ("err.mcp_no_sign_in", "這個伺服器沒有提供登入的方式"),
+    ("err.mcp_sign_in_failed", "沒登入成功：{why}"),
+    (
+        "err.mcp_sign_in_lost",
+        "找不到這次登入，可能過太久了，請重新按一次「連接」",
+    ),
+    ("mcp.back.done", "連好了"),
+    ("mcp.back.done_text", "可以關掉這一頁，回到 AnyBot。"),
+    ("mcp.back.failed", "沒有連成功"),
 ];

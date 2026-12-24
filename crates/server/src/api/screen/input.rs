@@ -59,8 +59,12 @@ impl Driver {
         if m.is_host {
             let desk = desk_of(state, &m, self.thread).await.map(|(_, d)| d);
             let screen = desk.unwrap_or_else(|| state.screen().backend().clone());
+            let before = state.shows().before_screen(self.thread, body).await;
             let done = self.person.input(&screen, body).await;
             done.map_err(|_| ApiError::bad("screen_input"))?;
+            if let (Some(before), Some(thread)) = (before, self.thread) {
+                state.shows().done(state, thread, body, before).await;
+            }
         } else {
             let given = state.hub().live_input(self.id, None, body.clone()).await;
             given.map_err(|_| ApiError::clash("screen_none"))?;
