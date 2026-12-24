@@ -153,6 +153,7 @@
 - **INV-job-3**：跟著 AnyBot 重新啟動一起停掉的背景指令（這台跑的；手腳上的看 INV-job-2），重啟後一律在紀錄裡記成結束，並告訴等它的 Bot 一次「沒有做完」：一天內開始、本來會自己結束的會叫醒 Bot（跟這個討論串同時等著的其他事合成一輪，見 INV-turn-7），互動終端機和更早開始的只寫進提醒、不叫醒；指令本身絕不自動重跑。在哪裡成立：`crates/agent/src/control/auto_resume.rs` 的 `go_on_after_restart`、`crates/agent/src/jobs.rs` 的 `end_lost_jobs`、`tell_ended_jobs`（測試在 `control/auto_resume/left_tests.rs`）。
 - **INV-chat-1**：人送出的訊息，在伺服器收下之前一直留在這個瀏覽器：送失敗、切到別的對話、重新載入頁面都還在（顯示「沒送出去」，可以重送或刪除），收下了就不再出現；重送用同一個 `client_id`，伺服器只存一次。在哪裡成立：`web/src/features/chat/outbox.ts`（測試 `outbox.test.tsx`、`useChatUnsent.test.tsx`）。
 - **INV-undo-1**：不先問就刪的東西一定拿得回來：`undoDelete` 刪成功才離開頁面並給「復原」，刪失敗或復原失敗都說原因、可以再試；接著出現的其他訊息不會把還沒過時的「復原」擠掉（最多同時三個）。在哪裡成立：`web/src/ui/undoDelete.ts`、`web/src/ui/toastStore.ts` 的 `show`（測試 `undoDelete.test.ts`、`toastStore.test.ts`）。
+- **INV-br-1**：跟瀏覽器的連線斷了之後，每個指令馬上回「關了」，不會等到逾時（30 秒）。在哪裡成立：`crates/browser/src/cdp.rs` 的 `call`、`fail_all`（測試 `cdp/tests.rs`、`sys/odd_tests.rs`）。
 - **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
 - **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。
 - **INV-live-3**：走 WebSocket 的影片，網路慢就少送幾張，不會越排越多；少送之後一定從 key 重新開始，不會送一張接不上的。在哪裡成立：`crates/stream/src/pace.rs`、`crates/server/src/api/screen/video.rs`（屬性測試在 `pace.rs`）。

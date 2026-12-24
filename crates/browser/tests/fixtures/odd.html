@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Odd page</title></head>
+<body>
+<button id="off" disabled>Closed for now</button>
+<button id="name" onclick="document.getElementById('out').textContent = 'Hello ' + prompt('Your name?')">Tell me</button>
+<button id="slow" onclick="setTimeout(function () { document.getElementById('out').textContent = 'Late'; }, 200)">Wait</button>
+<label for="only">Fixed text</label><input id="only" readonly value="as it is">
+<p id="out">Nothing yet</p>
+</body></html>

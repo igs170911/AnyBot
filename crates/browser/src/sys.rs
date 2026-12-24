@@ -14,6 +14,8 @@ use crate::pool::Browser;
 mod actions;
 mod bidi;
 mod classic;
+#[cfg(test)]
+mod odd_tests;
 // two attributes, not cfg(all(test, …)): clippy only takes a plain cfg(test) for test code
 #[cfg(test)]
 #[cfg(target_os = "macos")]

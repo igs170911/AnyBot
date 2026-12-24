@@ -109,4 +109,20 @@ mod tests {
         let (shifted, _) = events("A", 8);
         assert_eq!(shifted["text"], "A");
     }
+
+    // FR-br-14
+    #[test]
+    fn undo_and_redo_reach_the_page_and_an_unknown_key_has_no_code() {
+        for (key, mods, want) in [("z", 2, "undo"), ("y", 2, "redo"), ("Z", 4 | 8, "redo")] {
+            assert_eq!(events(key, mods).0["commands"], json!([want]), "{key}");
+        }
+        // a letter that stands for nothing, and one with alt held, are only keys
+        for (key, mods) in [("q", 2), ("z", 1 | 2), ("z", 0)] {
+            assert!(
+                events(key, mods).0.get("commands").is_none(),
+                "{key} {mods}"
+            );
+        }
+        assert_eq!(events("F13", 0).0["windowsVirtualKeyCode"], 0);
+    }
 }

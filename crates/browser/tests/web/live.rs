@@ -157,3 +157,74 @@ async fn the_person_can_drag_press_a_shortcut_and_use_the_right_button_in_the_bo
     assert_eq!(menus, 1);
     c.end().await;
 }
+
+// FR-br-13
+#[tokio::test]
+async fn a_viewer_follows_the_tab_the_bot_works_in_until_there_is_none() {
+    let Some(exe) = browser_or_skip("live_follow") else {
+        return;
+    };
+    let c = Call::new("live_follow", exe).await;
+    let site = Site::start().await;
+    let first = site.url("index.html");
+    let out = c.run(json!({"action": "open", "url": first})).await;
+    assert!(!out.is_error, "{}", out.text);
+    // a step handed to the person brings the tab to the front; a conversation without one is left alone
+    for thread in [c.setup.thread, c.setup.thread + 99] {
+        anybot_tools::BrowserPage::in_view(c.browser(), thread, true).await;
+    }
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+    let (browser, thread) = (c.browser().clone(), c.setup.thread);
+    let following = tokio::spawn(async move { browser.follow(thread, tx).await });
+    // what `want` says yes to comes within a few seconds
+    let mut until = async |want: &dyn Fn(&str, &serde_json::Value) -> bool| {
+        let found = tokio::time::timeout(Duration::from_secs(10), async {
+            while let Some((name, body)) = rx.recv().await {
+                if want(name, &body) {
+                    return true;
+                }
+            }
+            false
+        });
+        found.await.unwrap_or(false)
+    };
+    let shows = |tail: &'static str| {
+        move |name: &str, b: &serde_json::Value| {
+            name == "state" && b["url"].as_str().is_some_and(|u| u.ends_with(tail))
+        }
+    };
+    assert!(until(&shows("/index.html")).await);
+    assert!(until(&|name, b| name == "frame" && b["w"].as_u64() > Some(0)).await);
+    // the Bot goes on in another tab: the viewer sees that one
+    let next = json!({"action": "open", "url": site.url("next.html"), "new_tab": true});
+    c.run(next).await;
+    assert!(until(&shows("/next.html")).await);
+    c.end().await;
+    assert!(until(&|_, b| b["live"] == false).await);
+    drop(rx);
+    let ended = tokio::time::timeout(Duration::from_secs(5), following).await;
+    assert!(ended.is_ok(), "following ends with the viewer");
+}
+
+// FR-br-13, NFR-br-2: a page that does not change is still shown once
+#[tokio::test]
+async fn a_still_page_gives_its_first_picture_to_everyone_who_comes() {
+    let Some(exe) = browser_or_skip("live_still") else {
+        return;
+    };
+    let c = Call::new("live_still", exe).await;
+    let site = Site::start().await;
+    c.run(json!({"action": "open", "url": site.url("next.html")}))
+        .await;
+    let page = c.page().await;
+    let mut first = c.browser().watch(&page).await.expect("start");
+    assert!(first.next(Duration::from_secs(2)).await.is_some());
+    // the second joins the running screencast, which has nothing new to say
+    let mut second = c.browser().watch(&page).await.expect("join");
+    assert_eq!(c.browser().watchers(&page), 2);
+    let got = second.next(Duration::from_millis(500)).await;
+    assert!(got.is_some_and(|f| f.width > 0 && f.height > 0));
+    assert_eq!(second.page().tab, page.tab);
+    assert!(format!("{second:?}").contains("Screencast"));
+    c.end().await;
+}

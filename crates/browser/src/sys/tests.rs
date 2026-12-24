@@ -16,7 +16,7 @@ use crate::act::dispatch;
 use crate::pool::Browser;
 use crate::provide::coded;
 
-type Log = Arc<Mutex<Vec<String>>>;
+pub(super) type Log = Arc<Mutex<Vec<String>>>;
 
 fn nothing() -> Option<std::path::PathBuf> {
     None
@@ -49,6 +49,10 @@ fn page_says(expr: &str, at: &Mutex<String>, log: &Log) -> String {
         json!({ "found": true, "id": 4, "label": "Send", "tag": "button", "editable": false, "disabled": false })
     } else if expr.contains("scrollIntoView") && expr.contains("\"id\":2") {
         json!({ "found": true, "id": 2, "label": "Name", "tag": "input", "editable": true, "disabled": false })
+    } else if expr.contains("scrollIntoView") && expr.contains("\"id\":5") {
+        json!({ "found": true, "id": 5, "label": "Later", "tag": "button", "editable": false, "disabled": true })
+    } else if expr.contains("scrollIntoView") && !expr.contains("\"id\":1") {
+        json!({ "found": false })
     } else if expr.contains("scrollIntoView") {
         json!({ "found": true, "id": 1, "label": "More", "tag": "a", "editable": false, "disabled": false })
     } else if expr.contains("\"op\":\"type\"") {
@@ -76,9 +80,13 @@ fn page_says(expr: &str, at: &Mutex<String>, log: &Log) -> String {
 }
 
 /// A BiDi endpoint; its address and what it was asked.
-async fn bidi() -> (String, Log) {
+pub(super) async fn bidi() -> (String, Log) {
+    bidi_on(TcpListener::bind("127.0.0.1:0").await.unwrap())
+}
+
+/// The same, on `listener`.
+pub(super) fn bidi_on(listener: TcpListener) -> (String, Log) {
     let log: Log = Arc::default();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (l, at) = (
         log.clone(),
@@ -94,7 +102,17 @@ async fn bidi() -> (String, Log) {
                 "session.new" => json!({ "sessionId": "S" }),
                 "browsingContext.getTree" => json!({ "contexts": [{ "context": "C1" }] }),
                 "browsingContext.navigate" => {
-                    *at.lock().unwrap() = p["url"].as_str().unwrap().to_owned();
+                    // a page that takes longer than anybody waits, one that sends on to the machine itself
+                    let url = p["url"].as_str().unwrap();
+                    if url.contains("slow.example") {
+                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                    }
+                    let to = if url.contains("inward.example") {
+                        "http://169.254.169.254/"
+                    } else {
+                        url
+                    };
+                    *at.lock().unwrap() = to.to_owned();
                     l.lock()
                         .unwrap()
                         .push(format!("navigate {}", p["url"].as_str().unwrap()));
@@ -104,7 +122,16 @@ async fn bidi() -> (String, Log) {
                     l.lock().unwrap().push("back".into());
                     json!({})
                 }
+                "browsingContext.captureScreenshot"
+                    if at.lock().unwrap().contains("gone.example") =>
+                {
+                    return;
+                }
                 "browsingContext.captureScreenshot" => json!({ "data": png_b64() }),
+                // the page answers with an error of its own, or the browser is gone
+                "script.evaluate" if at.lock().unwrap().contains("broken.example") => {
+                    json!({ "type": "exception", "exceptionDetails": { "text": "TypeError: x" } })
+                }
                 "script.evaluate" => {
                     let text = page_says(p["expression"].as_str().unwrap(), &at, &l);
                     json!({ "type": "success", "realm": "R", "result": { "type": "string", "value": text } })
@@ -192,9 +219,13 @@ fn wd_value(
 }
 
 /// A WebDriver that refuses the first `refuse` sessions as Safari does while remote automation is off.
-async fn webdriver(refuse: usize) -> (String, Log) {
+pub(super) async fn webdriver(refuse: usize) -> (String, Log) {
+    webdriver_on(TcpListener::bind("127.0.0.1:0").await.unwrap(), refuse)
+}
+
+/// The same, on `listener`.
+pub(super) fn webdriver_on(listener: TcpListener, refuse: usize) -> (String, Log) {
     let log: Log = Arc::default();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (l, at) = (
         log.clone(),
@@ -226,9 +257,9 @@ async fn webdriver(refuse: usize) -> (String, Log) {
     (format!("http://{addr}"), log)
 }
 
-struct Rig {
-    browser: Browser,
-    ctx: ToolContext,
+pub(super) struct Rig {
+    pub browser: Browser,
+    pub ctx: ToolContext,
     thread: i64,
     questions: Questions,
     n: std::cell::Cell<u32>,
@@ -236,7 +267,7 @@ struct Rig {
 }
 
 /// A browser with no Chromium, the system one at `url`, and `source` remembered.
-async fn rig(name: &str, safari: bool, url: &str, source: &str) -> Rig {
+pub(super) async fn rig(name: &str, safari: bool, url: &str, source: &str) -> Rig {
     let s = setup(&format!("sys-{name}"), 0).await;
     let questions = Questions::default();
     let browser = Browser::new(s.db.clone(), Arc::new(AllowAll))
@@ -259,7 +290,7 @@ async fn rig(name: &str, safari: bool, url: &str, source: &str) -> Rig {
 
 impl Rig {
     /// Run one action as the next call of the turn.
-    async fn act(&self, args: Value) -> anybot_tools::ToolOutput {
+    pub async fn act(&self, args: Value) -> anybot_tools::ToolOutput {
         let mut ctx = self.ctx.clone();
         self.n.set(self.n.get() + 1);
         ctx.call_id = format!("call-{}", self.n.get());
@@ -288,12 +319,12 @@ impl Rig {
     }
 }
 
-fn text(o: &anybot_tools::ToolOutput) -> String {
+pub(super) fn text(o: &anybot_tools::ToolOutput) -> String {
     o.text.clone()
 }
 
 /// The output is not an error and says `needle`.
-fn says(o: &anybot_tools::ToolOutput, needle: &str) {
+pub(super) fn says(o: &anybot_tools::ToolOutput, needle: &str) {
     assert!(
         !o.is_error && o.text.contains(needle),
         "{needle}: {}",
