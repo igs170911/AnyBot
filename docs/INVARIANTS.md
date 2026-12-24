@@ -160,4 +160,5 @@
 - **INV-live-9**：使用者在即時畫面按住的鍵、修飾鍵、滑鼠鈕不會卡住：網頁說放開就放開；網頁安靜 0.25 秒放開鍵、1.5 秒放開修飾鍵和滑鼠鈕（斷線、關掉分頁、交還給 Bot 都算）。一條線上的操作照送來的順序做，「放開」不會跑到「按下」前面。在哪裡成立：`crates/screen/src/person.rs`、`crates/machine/src/inputs.rs` 的 `Inputs`（測試 `person/tests.rs`、`crates/machine/tests/machine/live.rs`）。
 - **INV-bot-1**：左欄每個 Bot 最多指一段對話，而且是最需要人的那段：等你 > 沒做完（這台裝置還沒看過）> 有新回覆 > 正在做，一樣時取最近問的；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/state.rs` 的 `Db::bot_states`（屬性測試在同一檔）。
 - **INV-now-1**：「現在」先列出每一段等你決定的對話，再列每一段正在做的，兩種都不會因為太多就少列；做完的最多列固定幾段；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/now.rs` 的 `Db::now_threads`（屬性測試在 `now_tests.rs`）。
+- **INV-pic-1**：回答裡會自己載入的網路圖片，只有 Bot 真的讀過的網頁上的那幾張（用代號 `/api/pictures/{id}`，不用網址），而且由主機去拿、不連內部位址、不收 SVG；回答自己寫的外部網址一律要人點了才載入，所以沒辦法靠圖片網址把資料帶出去。在哪裡成立：`crates/browser/src/fetch/picture.rs`、`crates/server/src/api/pictures.rs`、`web/src/ui/markdown/Image.tsx`。
 - **INV-ability-1**：檔案、瀏覽器、螢幕這三種能力，這台做得到的，每一種不是交給 Bot 用，就是在提示詞裡說「沒打開」；不會兩邊都沒有（Bot 只會說做不到），也不會兩邊都有。在哪裡成立：`crates/tools/src/toolbox.rs` 的 `Toolbox::offered`、`Toolbox::switched_off`（測試在 `toolbox_tests.rs`）。

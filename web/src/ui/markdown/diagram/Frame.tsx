@@ -75,6 +75,8 @@ export function DiagramFrame(props: {
   tools?: FrameTools;
   /** The bar's title instead of the kind's name. */
   label?: string;
+  /** The content brings its own cards: no box around it, and the bar waits below. */
+  bare?: boolean;
   /** No 原始碼 and copy buttons (a page that is not the Bot's writing). */
   noSource?: boolean;
   /** Full screen, when the owner decides it (else the frame keeps it itself). */
@@ -102,7 +104,7 @@ export function DiagramFrame(props: {
   const show = !source;
   return (
     <figure
-      className={`md-diagram ${kind}${full ? " full" : ""}`}
+      className={`md-diagram ${kind}${full ? " full" : ""}${props.bare && !full && !source ? " bare" : ""}`}
       aria-label={props.label ?? t(title)}
     >
       <div className="md-diagram-bar">

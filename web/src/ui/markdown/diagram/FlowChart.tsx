@@ -2,6 +2,8 @@
 import {
   Background,
   BackgroundVariant,
+  BaseEdge,
+  type EdgeProps,
   Handle,
   MiniMap,
   type NodeProps,
@@ -15,9 +17,15 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useRef } from "react";
 import Mermaid from "../Mermaid";
 import { DiagramFrame } from "./Frame";
-import { type FlowNodeType, placeFlow } from "./flowLayout";
+import {
+  type FlowNodeType,
+  placeFlow,
+  type Route,
+  smoothPath,
+  turnFor,
+} from "./flowLayout";
 import { parseFlow } from "./flowParse";
-import { canvasHeight } from "./size";
+import { canvasHeight, isPhone } from "./size";
 
 function FlowNodeView(props: NodeProps<FlowNodeType>) {
   const { data, sourcePosition, targetPosition } = props;
@@ -50,6 +58,29 @@ function FlowNodeView(props: NodeProps<FlowNodeType>) {
   );
 }
 
+function FlowEdgeView(props: EdgeProps) {
+  const { sourceX, sourceY, targetX, targetY, data, label } = props;
+  const { bends, words } = data as Route;
+  const path = smoothPath([
+    { x: sourceX, y: sourceY },
+    ...bends,
+    { x: targetX, y: targetY },
+  ]);
+  return (
+    <BaseEdge
+      path={path}
+      label={label}
+      labelX={words?.x}
+      labelY={words?.y}
+      labelBgPadding={[4, 2]}
+      markerStart={props.markerStart}
+      markerEnd={props.markerEnd}
+    />
+  );
+}
+
+const EDGE_TYPES = { route: FlowEdgeView };
+
 const FIT = { padding: 0.12, maxZoom: 1.2 };
 
 /** Fits the chart again after entering or leaving full screen, or a width change. */
@@ -73,17 +104,25 @@ const NODE_TYPES = { flow: FlowNodeView };
 
 /** The chat column is about this wide on a desktop. */
 const COLUMN = 680;
+const PHONE_COLUMN = 340;
+
+/** Boxes a person can still take in at once; more than this get a small map to find the way. */
+export const MAP_AFTER = 12;
 
 /** A mermaid flowchart; what the parser does not know goes to mermaid. */
 export default function FlowChart(props: { code: string; lang: string }) {
   const { code, lang } = props;
   const placed = useMemo(() => {
     const flow = parseFlow(code);
-    return flow ? placeFlow(flow) : null;
+    if (!flow) return null;
+    return placeFlow(isPhone() ? turnFor(flow, PHONE_COLUMN) : flow);
   }, [code]);
   const view = useRef<ReactFlowInstance<FlowNodeType> | null>(null);
   if (!placed) return <Mermaid code={code} />;
-  const scale = Math.min(1.2, COLUMN / Math.max(placed.width, 1));
+  const scale = Math.min(
+    1.2,
+    (isPhone() ? PHONE_COLUMN : COLUMN) / Math.max(placed.width, 1),
+  );
   return (
     <DiagramFrame
       kind="flow"
@@ -101,6 +140,7 @@ export default function FlowChart(props: { code: string; lang: string }) {
           nodes={placed.nodes}
           edges={placed.edges}
           nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
           onInit={(rf) => {
             view.current = rf;
           }}
@@ -118,8 +158,12 @@ export default function FlowChart(props: { code: string; lang: string }) {
           zoomOnDoubleClick={false}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-          <MiniMap pannable zoomable />
+          {full ? (
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+          ) : null}
+          {placed.nodes.length > MAP_AFTER ? (
+            <MiniMap pannable zoomable />
+          ) : null}
           <Refit full={full} />
         </ReactFlow>
       )}
