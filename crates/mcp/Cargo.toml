@@ -11,9 +11,13 @@ workspace = true
 anybot-store = { path = "../store" }
 anybot-tools = { path = "../tools" }
 # the official Rust SDK of the Model Context Protocol: client side only, a child process over stdio or streamable HTTP
-rmcp = { version = "=3.12.1", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+rmcp = { version = "=3.12.1", default-features = false, features = ["auth", "client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
 # header names and values of an http server
 http = "=1.5.0"
+# the store of the sign-in's tokens is an async trait of rmcp
+async-trait = "0.1.92"
+# the same HTTP client as rmcp's, for the requests that carry a sign-in's token
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 # pictures come as base64
 base64 = "=0.22.1"
 serde_json = "1.0.154"

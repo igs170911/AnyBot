@@ -39,6 +39,7 @@ mod prompt_context;
 mod react;
 mod sandbox;
 mod source;
+mod spot;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
@@ -73,6 +74,7 @@ pub use prompt_context::{
 };
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use source::{MCP_PREFIX, MCP_READ_ONLY, ToolSource, gate_category};
+pub use spot::{Field, Spot};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip, clipped};
 pub use toolbox::Toolbox;
 pub use wraps::Wraps;

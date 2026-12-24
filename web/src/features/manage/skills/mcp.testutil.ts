@@ -14,6 +14,7 @@ export const server = (
   url: "",
   headers: {},
   enabled: true,
+  signed_in: false,
   created_ms: 1,
   bots: [],
   status: { state: "idle", tools: 0 },

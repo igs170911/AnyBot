@@ -22,6 +22,7 @@ mod tests;
 pub(crate) struct Taken {
     threads: StdMutex<HashSet<i64>>,
     released: Notify,
+    pub(crate) own: crate::pool::Own,
 }
 
 impl Taken {

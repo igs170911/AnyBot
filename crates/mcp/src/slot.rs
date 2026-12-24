@@ -11,11 +11,11 @@ use anybot_store::{Db, McpRow};
 use anybot_tools::{PermitCheck, Tool, guarded};
 use rmcp::handler::client::ClientHandler;
 use rmcp::service::{NotificationContext, RunningService};
-use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
-use rmcp::transport::{StreamableHttpClientTransport, TokioChildProcess};
+use rmcp::transport::TokioChildProcess;
 use rmcp::{RoleClient, ServiceExt};
 use serde_json::{Value, json};
 
+mod http;
 mod screen;
 
 pub use screen::Page;
@@ -241,31 +241,6 @@ impl Slot {
             .map_err(connect_error)
     }
 
-    async fn start_http(
-        &self,
-        db: &Db,
-        watcher: Watcher,
-    ) -> Result<RunningService<RoleClient, Watcher>> {
-        let url = self.row.url.trim();
-        if !(url.starts_with("http://") || url.starts_with("https://")) {
-            return Err(Error::BadConfig("no address".into()));
-        }
-        let mut headers = HashMap::new();
-        for (name, value) in resolve(self.secrets.as_ref(), db, &self.row.headers).await? {
-            let name = http::HeaderName::from_bytes(name.as_bytes())
-                .map_err(|e| Error::BadConfig(e.to_string()))?;
-            let value =
-                http::HeaderValue::from_str(&value).map_err(|e| Error::BadConfig(e.to_string()))?;
-            headers.insert(name, value);
-        }
-        let config = StreamableHttpClientTransportConfig::with_uri(url).custom_headers(headers);
-        let transport = StreamableHttpClientTransport::from_config(config);
-        tokio::time::timeout(CONNECT, watcher.serve(transport))
-            .await
-            .map_err(|_| Error::Timeout)?
-            .map_err(connect_error)
-    }
-
     /// Ask the server for its tools and keep them.
     async fn reload(self: &Arc<Self>, conn: &Conn) -> Result<()> {
         let listed = tokio::time::timeout(CONNECT, conn.service.list_all_tools())
@@ -312,6 +287,12 @@ impl Slot {
         let result = match tokio::time::timeout(CALL, conn.service.call_tool(params)).await {
             Err(_) => return Err(Error::Timeout),
             Ok(Ok(result)) => result,
+            Ok(Err(e)) if e.is_authorization_required() => {
+                // the sign-in ended (taken back, or too old to renew): say so from now on
+                let mut st = self.state.lock().await;
+                (st.conn, st.failure) = (None, Some(Error::SignIn));
+                return Err(Error::SignIn);
+            }
             Ok(Err(e)) => {
                 // not tried again: the server may have done it before it went away
                 if conn.service.is_closed() || matches!(e, rmcp::ServiceError::TransportClosed) {
@@ -352,6 +333,7 @@ mod tests {
             headers: json!({}),
             enabled: true,
             created_ms: 0,
+            sign_in: None,
         };
         Slot::new(row, Arc::new(NoSecrets), Arc::new(AcceptAll), pause)
     }

@@ -9,6 +9,7 @@ use anybot_tools::{BoxFuture, PermitCheck, Tool, ToolSource};
 
 use crate::error::Result;
 use crate::secrets::Secrets;
+use crate::sign_in::SignIns;
 use crate::slot::{Slot, Status};
 
 pub use crate::slot::Page;
@@ -34,6 +35,7 @@ pub struct Mcp {
     secrets: Arc<dyn Secrets>,
     check: Arc<dyn PermitCheck>,
     pause: Duration,
+    sign_ins: SignIns,
 }
 
 impl std::fmt::Debug for Mcp {
@@ -52,6 +54,7 @@ impl Mcp {
             secrets,
             check,
             pause: FIRST_PAUSE,
+            sign_ins: SignIns::default(),
         }
     }
 
@@ -60,6 +63,11 @@ impl Mcp {
     pub fn with_pause(mut self, pause: Duration) -> Self {
         self.pause = pause;
         self
+    }
+
+    /// The sign-ins on their way.
+    pub fn sign_ins(&self) -> &SignIns {
+        &self.sign_ins
     }
 
     fn slots(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Arc<Slot>>> {
@@ -212,6 +220,7 @@ mod tests {
             headers: json!({}),
             enabled: true,
             created_ms: 0,
+            sign_in: None,
         }
     }
 

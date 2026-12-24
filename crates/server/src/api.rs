@@ -20,7 +20,7 @@ mod live;
 mod live_ws;
 mod machine_update;
 mod machines;
-mod mcp;
+pub(crate) mod mcp;
 mod memory;
 mod memory_embed;
 mod memory_map;
@@ -40,6 +40,7 @@ mod search;
 mod secrets;
 mod settings;
 mod setup;
+mod show;
 mod skills;
 mod storage;
 mod tasks;
@@ -102,6 +103,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(threads::routes())
         .merge(search::routes())
         .merge(secrets::routes())
+        .merge(show::routes())
         .merge(skills::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
         .layer(axum::middleware::from_fn(crate::gzip::json))

@@ -4,9 +4,33 @@ use std::sync::atomic::Ordering;
 
 use anybot_store::ViewCtx;
 
-use super::{Browser, Owner};
+use anybot_tools::ToolContext;
+
+use super::Browser;
 use crate::error::Error;
 use crate::launch::{Display, StartBlocked};
+
+/// Whose tab it is: tabs belong to one turn of one thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Owner {
+    /// The Bot.
+    pub bot_id: i64,
+    /// The thread.
+    pub thread_id: i64,
+    /// The turn.
+    pub turn_id: i64,
+}
+
+impl Owner {
+    /// The owner of the tabs `ctx`'s call opens.
+    pub fn of(ctx: &ToolContext) -> Self {
+        Self {
+            bot_id: ctx.bot_id,
+            thread_id: ctx.thread_id,
+            turn_id: ctx.turn_id,
+        }
+    }
+}
 
 impl Browser {
     /// Where the browser's windows are: as the last one started, else as the next one will be (its own windows).
@@ -85,8 +109,18 @@ impl Browser {
 
     /// The turn of `owner` is over: close its tabs, and the browser when it is idle.
     pub async fn end_turn(&self, owner: Owner) {
+        self.note_left(owner.thread_id).await;
+        if self.is_held(owner.thread_id) {
+            self.keep_for_person(owner).await;
+            return;
+        }
         // the turn is over: whatever the person was driving goes back
         self.set_taken(owner.thread_id, false);
+        self.close_tabs(owner).await;
+    }
+
+    /// Close the tabs of `owner`, and the browser when it is idle.
+    pub(super) async fn close_tabs(&self, owner: Owner) {
         let ctx = ViewCtx {
             bot: None,
             device: None,
