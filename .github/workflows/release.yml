@@ -108,10 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
 
-  # off until the program itself builds on Windows and its file rules know `C:\` paths: when it does, take
-  # out this `if`, put `windows` back in publish's `needs`, and the stop out of install.ps1
   windows:
-    if: false
     needs: plan
     runs-on: windows-2022
     steps:
@@ -151,7 +148,7 @@ jobs:
         with: { name: windows-x86_64, path: out, if-no-files-found: error }
 
   publish:
-    needs: [plan, mac, linux]
+    needs: [plan, mac, linux, windows]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

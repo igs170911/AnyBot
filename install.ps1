@@ -61,9 +61,6 @@ if ($Uninstall) {
   exit 0
 }
 
-# goes when the Windows build works (.github/workflows/release.yml, the `windows` job)
-throw 'AnyBot for Windows is not ready yet: nothing was installed. It runs on macOS and Linux today'
-
 # the published installer, checked against the release list, put in without questions
 function Install-Published {
   $ProgressPreference = 'SilentlyContinue'  # drawing the bar makes Windows PowerShell many times slower
