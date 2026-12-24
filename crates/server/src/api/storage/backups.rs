@@ -53,15 +53,18 @@ async fn list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
         .collect();
     Ok(Json(json!({
         "items": items,
+        "running": state.run().chores().backing_up(),
         "last": last_run(db).await,
         "dir": chosen_dir(db).await.display().to_string(),
         "default_dir": default_dir(db).display().to_string(),
     })))
 }
 
-async fn now(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let made = back_up(state.db(), false).await?;
-    Ok(Json(item(&made.info, false)))
+/// Starts a backup and answers at once: a large database takes seconds. The list says while it
+/// is `running`, and how it went is the `last` run.
+async fn now(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
+    state.run().chores().back_up(state.db());
+    (StatusCode::ACCEPTED, Json(json!({ "running": true })))
 }
 
 /// A listed backup by its name (only listed ones: a name is never a path).

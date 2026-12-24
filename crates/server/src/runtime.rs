@@ -14,6 +14,7 @@ struct Inner {
     restart: watch::Sender<bool>,
     exe: Mutex<Option<PathBuf>>,
     updating: tokio::sync::Mutex<()>,
+    chores: crate::chores::Chores,
 }
 
 /// Cheap to clone; one per process run.
@@ -28,6 +29,7 @@ impl Default for Run {
             restart: watch::channel(false).0,
             exe: Mutex::new(None),
             updating: tokio::sync::Mutex::new(()),
+            chores: crate::chores::Chores::default(),
         }))
     }
 }
@@ -67,6 +69,11 @@ impl Run {
     /// Held while an update is being put in place: one at a time.
     pub fn try_updating(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
         self.0.updating.try_lock().ok()
+    }
+
+    /// The long chores the person starts from the pages.
+    pub(crate) fn chores(&self) -> &crate::chores::Chores {
+        &self.0.chores
     }
 
     /// Ask for a restart: the server stops as usual and the program starts again.

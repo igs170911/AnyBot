@@ -313,6 +313,11 @@ runCases("bots_settings_providers_system_requests", [
     route: "POST /system/db-check",
   },
   {
+    name: "dbChecked",
+    call: () => api.dbChecked(),
+    route: "GET /system/db-check",
+  },
+  {
     name: "changePassword",
     call: () => api.changePassword("old-pass", "new-pass"),
     route: "POST /auth/password",

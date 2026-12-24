@@ -7,6 +7,7 @@ export const backup = {
   failedDir: "上次備份失敗：寫不進 {dir}",
   failed: "上次備份失敗：{why}",
   now: "立即備份",
+  running: "備份中…",
   restore: "還原…",
   more: "時間和資料夾",
   time: "時間",

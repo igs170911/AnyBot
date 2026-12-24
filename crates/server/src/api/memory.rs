@@ -87,8 +87,11 @@ async fn list(
     let keep = |s: Option<String>| s.filter(|s| !s.is_empty() && s != "all");
     // `scope` is `bot` (a Bot's own), `all` (shared, 「關於你」) or `any`
     let scope = q.scope.filter(|s| !s.is_empty() && s != "any");
+    let word = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let mut notes = db
         .memory_list(MemFilter {
+            // a search looks at every note, by its title too
+            limit: word.is_none().then_some(LIST_MAX),
             kind: keep(q.kind),
             scope: scope.clone(),
             pinned: q.pinned,
@@ -97,7 +100,6 @@ async fn list(
             bot: q.bot,
         })
         .await?;
-    let word = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
     if let Some(word) = word {
         let ask = Ask {
             bot: q.bot,

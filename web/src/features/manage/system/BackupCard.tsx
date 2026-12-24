@@ -15,6 +15,8 @@ import { whenText } from "./backupTime";
 import { RestoreDialog } from "./RestoreDialog";
 import "./backup.css";
 
+/** How often the card asks whether a running backup is done. */
+const POLL_MS = 1000;
 const KEYS = ["backup.auto", "backup.time", "backup.dir"];
 
 /**
@@ -56,7 +58,7 @@ export function BackupCard() {
   const [auto, setAuto] = useState(true);
   const [time, setTime] = useState("");
   const [dir, setDir] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
   const load = useCallback(() => {
@@ -81,16 +83,24 @@ export function BackupCard() {
     [load],
   );
 
-  // the 「上次」 line is the answer; only a failure gets a toast
+  // it goes on after a reload or in another tab too: the server says when it is over
+  useEffect(() => {
+    if (!data?.running) return;
+    const again = setTimeout(load, POLL_MS);
+    return () => clearTimeout(again);
+  }, [data, load]);
+  const busy = starting || data?.running === true;
+
+  // the 「上次」 line is the answer; only one that could not be started gets a toast
   async function now() {
-    setBusy(true);
+    setStarting(true);
     try {
       await api.backUpNow();
+      setData(await api.backups());
     } catch (e) {
       toast.failed(reasonOf(e), () => void now());
     }
-    setBusy(false);
-    load();
+    setStarting(false);
   }
 
   return (
@@ -100,7 +110,7 @@ export function BackupCard() {
         action={
           <div className="backup-actions">
             <Button size="sm" onClick={() => void now()} disabled={busy}>
-              {t("backup.now")}
+              {t(busy ? "backup.running" : "backup.now")}
             </Button>
             <Button size="sm" onClick={() => setRestoring(true)}>
               {t("backup.restore")}
