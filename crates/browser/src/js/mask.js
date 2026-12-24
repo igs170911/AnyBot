@@ -1,5 +1,5 @@
 // Covers every field that holds a secret (password, card number, security
-// code) with a black block, so a screenshot never shows it; calling with
+// or one-time code) with a black block, so a screenshot never shows it; calling with
 // false takes the blocks away. Called as (function (on) {...})(on).
 (function (on) {
   var old = document.getElementById('__anybot_mask');
