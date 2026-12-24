@@ -467,6 +467,11 @@ export const err: Messages["err"] = {
   not_found_mcp: "No such MCP server",
   mcp_connect_failed: "Could not connect to this MCP server: {why}",
   mcp_timeout: "The MCP server took too long to answer",
+  mcp_sign_in: "Sign in first to use this",
+  mcp_no_sign_in: "This server offers no way to sign in",
+  mcp_sign_in_failed: "The sign-in did not work: {why}",
+  mcp_sign_in_lost:
+    "This sign-in was not found; it may have taken too long. Press Connect again",
   mcp_app_tool_refused: "This screen may not call the tool {tool}",
   mcp_app_confirm: "This screen wants to run {tool}; it needs your yes first",
   mcp_app_bad_uri: "A screen's address must start with ui://: {uri}",

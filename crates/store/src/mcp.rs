@@ -30,6 +30,8 @@ pub struct McpRow {
     pub enabled: bool,
     /// When it was added.
     pub created_ms: i64,
+    /// The vault secret with the tokens of its sign-in, when the person signed in.
+    pub sign_in: Option<i64>,
 }
 
 /// A server to add.
@@ -74,8 +76,7 @@ pub struct McpPatch {
     pub enabled: Option<bool>,
 }
 
-const COLUMNS: &str =
-    "id, name, transport, command, args_json, env_json, url, headers_json, enabled, created_ms";
+const COLUMNS: &str = "id, name, transport, command, args_json, env_json, url, headers_json, enabled, created_ms, sign_in_secret";
 
 fn object(text: &str) -> Value {
     serde_json::from_str::<Value>(text)
@@ -99,6 +100,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<McpRow> {
         headers: object(&headers),
         enabled: r.get::<_, i64>(8)? != 0,
         created_ms: r.get(9)?,
+        sign_in: r.get(10)?,
     })
 }
 
@@ -111,6 +113,19 @@ fn taken(e: rusqlite::Error, name: &str) -> Error {
         }
         other => Error::Sqlite(other),
     }
+}
+
+/// Delete the tokens of a server's sign-in.
+fn forget_sign_in(c: &rusqlite::Connection, id: i64) -> Result<()> {
+    c.execute(
+        "DELETE FROM secrets WHERE id = (SELECT sign_in_secret FROM mcp_servers WHERE id = ?1)",
+        [id],
+    )?;
+    c.execute(
+        "UPDATE mcp_servers SET sign_in_secret = NULL WHERE id = ?1",
+        [id],
+    )?;
+    Ok(())
 }
 
 impl Db {
@@ -181,8 +196,10 @@ impl Db {
             if let Some(v) = patch.env {
                 row.env = v;
             }
-            if let Some(v) = patch.url {
+            if let Some(v) = patch.url.filter(|v| *v != row.url) {
                 row.url = v;
+                // the tokens were given for the old address: never send them to another one
+                forget_sign_in(c, id)?;
             }
             if let Some(v) = patch.headers {
                 row.headers = v;
@@ -215,6 +232,7 @@ impl Db {
     pub async fn delete_mcp_server(&self, id: i64) -> Result<bool> {
         self.write(move |c| {
             c.execute("DELETE FROM mcp_bots WHERE server_id = ?1", [id])?;
+            forget_sign_in(c, id)?;
             Ok(c.execute("DELETE FROM mcp_servers WHERE id = ?1", [id])? > 0)
         })
         .await

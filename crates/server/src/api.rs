@@ -20,7 +20,7 @@ mod live;
 mod live_ws;
 mod machine_update;
 mod machines;
-mod mcp;
+pub(crate) mod mcp;
 mod memory;
 mod memory_embed;
 mod memory_map;

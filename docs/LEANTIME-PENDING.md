@@ -390,3 +390,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>改了</b>：<code>install.sh</code>、<code>install.ps1</code>、<code>scripts/native/release.py</code>、<code>scripts/uninstall-mac.sh</code>、<code>crates/update</code>（<code>sign_tool.rs</code>、<code>fetch.rs</code>）、新的 <code>.github/workflows/release.yml</code>、<code>scripts/native/release-notes.md</code>、<code>desktop/src/links.rs</code>、<code>features/setup</code>（<code>StepModel</code>、<code>setupState</code>）、<code>docs/INSTALL.md</code>。</p>
 <p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+
+## 待搬：一鍵連接 App（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 2 項。</p>
+<p><b>改了</b>：<code>crates/mcp</code>（新 <code>sign_in.rs</code>、<code>slot/http.rs</code>）、<code>crates/store</code>（遷移 0088、新 <code>secrets/sign_in.rs</code>）、<code>crates/server</code>（新 <code>api/mcp/sign_in.rs</code>、<code>/oauth/callback</code>）、<code>web/src/features/manage/skills</code>（新 <code>AppsDialog</code>、<code>SignInDialog</code>、<code>mcpApps.ts</code>）、INV-mcp-2、INV-mcp-3。</p>
+<p><b>決定</b>：①沿用原本的 MCP 連線，不另做一套整合；按「連接 App」選一個，到它的網頁登入，回來就好。②第一批只放任何程式都能自己登記的：Notion、Todoist、Jira／Confluence、Linear、Airtable、Miro、Sentry。GitHub、Google、Figma、Canva、Asana 要先向它們申請程式編號，monday 要管理員核准，這次不放。③回來的位址一律用 localhost（服務不收區網的 http 位址）；AnyBot 在別台時，把打不開的網址貼回對話框。④自己填網址的連線，遇到要登入的也會跳出同一個登入。⑤只有一個 Bot 時直接給它用，兩個以上讓人選。⑥新的直接依賴：<code>async-trait</code>（rmcp 的憑證介面是 async trait）、<code>reqwest</code>（要交給 rmcp 帶憑證的用戶端），兩個都已經在 rmcp 底下。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：mcp、store、server、core 相關測試和 vitest 過；<code>e2e/connect.spec.ts</code> 用真的 Chromium 對測試用的登入服務走完：登入、連好、憑證被收回後再要求登入。</p>
+<p><b>沒驗證</b>：七個服務真的登入（這台的網路連不到，也不能用使用者的帳號）、<code>make check-all</code>。</p>

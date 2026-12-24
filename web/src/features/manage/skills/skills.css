@@ -90,6 +90,28 @@
   gap: var(--s1);
 }
 
+.mcp-apps {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.mcp-adds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s1);
+}
+
+.mcp-back {
+  display: flex;
+  gap: var(--s1);
+}
+
+.mcp-back .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
   .mcp-pair {
     flex-wrap: wrap;

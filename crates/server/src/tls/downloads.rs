@@ -43,7 +43,7 @@ fn download(kind: &'static str, name: &str, body: Vec<u8>) -> Response {
 }
 
 /// The language a download is written in: English only when the browser asks for it first.
-fn lang_of(headers: &HeaderMap) -> Lang {
+pub(crate) fn lang_of(headers: &HeaderMap) -> Lang {
     let first = headers
         .get(header::ACCEPT_LANGUAGE)
         .and_then(|v| v.to_str().ok())
