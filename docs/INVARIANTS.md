@@ -70,6 +70,7 @@
 - **INV-watch-2**：盯著的網頁沒有算數的變化，就不會開始執行，也不會問模型；第一次看只記住樣子。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
 - **INV-watch-3**：看到變化但當時排不進去執行，下一次看仍會找到同一個變化，不會漏掉。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
 - **INV-flow-1**：工作流等你確認時，你按的「繼續」或「停止」一定會生效，就算剛好按在引擎收尾的那一瞬間。在哪裡成立：`crates/flows/src/engine.rs` 的 `Flows::ended`。
+- **INV-flow-2**：Bot 用 `workflow` 工具怎麼改（刪步驟、拿掉線、連線，任何順序），改得成的圖一定守畫布的規則，觸發一定還在。在哪裡成立：`crates/flows/src/tool/edit.rs` 的 `remove`、`disconnect`、`connect`（測試在 `tool/words_tests.rs`）。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。
 - **INV-secret-2**：秘密的值（新增或改過）不會出現在資料庫檔案和新增、修改時寫的任何事件裡（檔案裡只有加密過的），過濾器一定遮得掉它。在哪裡成立：`crates/store/src/secrets/records.rs`、`crates/store/src/secrets/redact.rs`。
 - **INV-screen-1**：螢幕元件的編號一定是「點下去會落在它身上」的：前景視窗以外，任何可能疊在上面的視窗（沒給上下順序的都算可能）蓋住中心的元件不給編號；前景視窗的元件只有桌面明說在它上面的視窗才算蓋住；編號最多 150 個，超過時先留按鈕、欄位、連結這類能操作的，再留有字的，最後才是只裝東西的空殼（12-12：Proton 信箱的標題和空白 list item 佔滿，寫信視窗的 Send 被擠掉）；捲到看不見的地方的元件（驅動程式標 off-screen）不給編號，它的位置會落在瀏覽器工具列或別的區塊上（12-24：捲過的頁面點「B5」會按到分頁列）；程式不說位置、把元件全疊在同一點的（這裡的 GTK 4 檔案管理員全在螢幕左上角），用名字找也不給（12-24：會點到桌面卻說點了）。在哪裡成立：`crates/screen/src/gather.rs` 的 `gather`、`piles`，`native/read.rs` 的 `named_in`，`native/windows.rs` 的 `out_of_sight`。
