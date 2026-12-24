@@ -81,6 +81,22 @@ function shell() {
 }
 
 describe("Shell", () => {
+  it("follows_events_before_it_reads_any_list", async () => {
+    // what happens between the two would be on no list and in no event
+    const before = started.start;
+    const at: number[] = [];
+    fakeApi({
+      ...base(),
+      "GET /bots": () => {
+        at.push(started.start - before);
+        return { bots: [bot(1, { name: "Alpha" })] };
+      },
+    });
+    shell();
+    await screen.findAllByText("Alpha");
+    expect(at[0]).toBe(1);
+  });
+
   it("starts the event stream, applies the saved theme, and stops the stream on unmount", async () => {
     fakeApi(base());
     const s0 = started.start;
