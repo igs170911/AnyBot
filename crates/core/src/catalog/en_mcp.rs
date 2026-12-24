@@ -40,4 +40,17 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "The MCP server gave no screen at {uri}",
     ),
     ("err.mcp_app_server_off", "This MCP server is switched off"),
+    ("err.mcp_sign_in", "Sign in first to use this"),
+    ("err.mcp_no_sign_in", "This server offers no way to sign in"),
+    ("err.mcp_sign_in_failed", "The sign-in did not work: {why}"),
+    (
+        "err.mcp_sign_in_lost",
+        "This sign-in was not found; it may have taken too long. Press Connect again",
+    ),
+    ("mcp.back.done", "Connected"),
+    (
+        "mcp.back.done_text",
+        "You can close this page and go back to AnyBot.",
+    ),
+    ("mcp.back.failed", "Not connected"),
 ];

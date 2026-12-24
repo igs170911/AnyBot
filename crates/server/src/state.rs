@@ -58,6 +58,7 @@ pub struct AppState {
     browser: Browser,
     screen: Screen,
     hold: ScreenHold,
+    shows: crate::shows::Shows,
     video: crate::video::Video,
     meaning: Arc<Semantic>,
     /// The built-in embedding model, kept so a switch back to it need not load it again.
@@ -146,6 +147,7 @@ impl AppState {
             browser,
             screen,
             hold,
+            shows: crate::shows::Shows::default(),
             video,
             meaning,
             builtin_embed,
@@ -331,6 +333,11 @@ impl AppState {
         &self.video
     }
 
+    pub(crate) fn shows(&self) -> &crate::shows::Shows {
+        &self.shows
+    }
+
+    /// Who has the screen of each machine.
     pub(crate) fn screen_hold(&self) -> &ScreenHold {
         &self.hold
     }

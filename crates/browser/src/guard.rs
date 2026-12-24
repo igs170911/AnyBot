@@ -115,11 +115,25 @@ pub(crate) async fn ask_gate_in(
     category: Option<&str>,
     args: Value,
 ) -> Result<(), String> {
-    let Some(c) = page.state().caller() else {
+    let Some(call) = call_of(page, tool, category, args) else {
         return Err(words::NAV_NO_CONTEXT.to_owned());
     };
+    match gate.check(&call).await {
+        Verdict::Allow(_) => Ok(()),
+        Verdict::Deny(why) => Err(why),
+    }
+}
+
+/// `args` as a call of `tool` by whoever this tab works for; `None` when nobody is known.
+pub(crate) fn call_of(
+    page: &Page,
+    tool: &str,
+    category: Option<&str>,
+    args: Value,
+) -> Option<GateCall> {
+    let c = page.state().caller()?;
     let n = page.state().next_nav();
-    let call = GateCall {
+    Some(GateCall {
         bot_id: c.bot_id,
         thread_id: c.thread_id,
         turn_id: c.turn_id,
@@ -129,11 +143,7 @@ pub(crate) async fn ask_gate_in(
         category: category.map(str::to_owned),
         args,
         stop: c.stop,
-    };
-    match gate.check(&call).await {
-        Verdict::Allow(_) => Ok(()),
-        Verdict::Deny(why) => Err(why),
-    }
+    })
 }
 
 /// Decide on one paused request; `Err` carries the reason it is refused.
@@ -153,6 +163,7 @@ pub(crate) async fn judge(
         || url == "about:blank"
         || page.state().used_once(url)
         || page.state().person_is_driving()
+        || page.is_persons()
     {
         return Ok(());
     }

@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
+import { showApi } from "../../lib/api/show";
 import { onServerEvent } from "../../lib/eventStream";
 import {
   chooseLive,
@@ -29,6 +30,7 @@ import { EmptyState } from "../../ui/EmptyState";
 import { IconButton } from "../../ui/IconButton";
 import { ListRow } from "../../ui/ListRow";
 import { Select } from "../../ui/Select";
+import { reasonOf, toast } from "../../ui/toastStore";
 import { BrowserPane } from "./BrowserPane";
 import { ScreenPane } from "./ScreenPane";
 import "./live.css";
@@ -79,6 +81,11 @@ function label(s: LiveSource, t: ReturnType<typeof useT>): string {
 function inNewWindow(thread: number, source: string) {
   const at = `#/live/${thread}/${encodeURIComponent(source)}`;
   window.open(at, "_blank", "noopener,popup,width=1100,height=760");
+}
+
+/** Open a tab of the person's own in the Bot's browser and write down what they do: the picture follows by itself. */
+function showInBrowser(thread: number) {
+  void showApi.start(thread).catch((e) => toast.failed(reasonOf(e)));
 }
 
 /** The name of a conversation, for the title of a pinned picture. */
@@ -201,6 +208,10 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
                     }}
                   >
                     {t("threads.live.retry")}
+                  </Button>
+                ) : s.kind === "browser" ? (
+                  <Button size="sm" onClick={() => showInBrowser(threadId)}>
+                    {t("threads.live.show.start")}
                   </Button>
                 ) : undefined
               }

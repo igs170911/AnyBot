@@ -4,6 +4,9 @@ mod app;
 #[cfg(test)]
 mod app_tests;
 mod check;
+mod sign_in;
+#[cfg(test)]
+mod sign_in_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -20,6 +23,8 @@ use serde_json::{Value, json};
 use crate::error::ApiError;
 use crate::state::AppState;
 
+pub use sign_in::public_routes;
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/mcp", get(list).post(create))
@@ -27,6 +32,7 @@ pub fn routes() -> Router<AppState> {
         .route("/mcp/{id}/test", post(test))
         .route("/mcp/{id}/bots", put(set_bots))
         .merge(app::routes())
+        .merge(sign_in::routes())
 }
 
 /// The error for a failed connection, with its code and parameters for the web.
@@ -35,10 +41,14 @@ pub(super) fn connect_error(e: &anybot_mcp::Error) -> ApiError {
         anybot_mcp::Error::BadConfig(_)
         | anybot_mcp::Error::Secret(_)
         | anybot_mcp::Error::BadUri(_) => StatusCode::BAD_REQUEST,
+        // not 401: that would send the person to AnyBot's own login
+        anybot_mcp::Error::SignIn | anybot_mcp::Error::Confirm(_) => StatusCode::CONFLICT,
         anybot_mcp::Error::NotForScreen(_) => StatusCode::FORBIDDEN,
-        anybot_mcp::Error::Confirm(_) => StatusCode::CONFLICT,
-        anybot_mcp::Error::NoPage(_) => StatusCode::NOT_FOUND,
-        anybot_mcp::Error::Connect(_) | anybot_mcp::Error::Timeout => StatusCode::BAD_GATEWAY,
+        anybot_mcp::Error::SignInLost | anybot_mcp::Error::NoPage(_) => StatusCode::NOT_FOUND,
+        anybot_mcp::Error::Connect(_)
+        | anybot_mcp::Error::Timeout
+        | anybot_mcp::Error::NoSignIn
+        | anybot_mcp::Error::SignInFailed(_) => StatusCode::BAD_GATEWAY,
     };
     let (code, params) = e.code();
     let refs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
@@ -72,6 +82,7 @@ async fn view(state: &AppState, row: &McpRow, bots: Vec<i64>) -> Value {
         "url": row.url,
         "headers": row.headers,
         "enabled": row.enabled,
+        "signed_in": row.sign_in.is_some(),
         "created_ms": row.created_ms,
         "bots": bots,
         "status": status_of(state, row.id).await,

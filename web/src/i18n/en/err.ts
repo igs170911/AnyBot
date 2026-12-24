@@ -253,6 +253,14 @@ export const err: Messages["err"] = {
   screen_input: "That input could not be sent to the screen",
   screen_none: "This machine cannot operate its screen right now",
   screen_stream: "The live picture could not start: {why}",
+  show_host_only: "You can only show a job on the host's own screen or browser",
+  show_no_browser: "No browser can be started here to show the job in",
+  show_gone: "This showing is gone; please show it again",
+  show_empty: "No step is left, so there is nothing to learn",
+  show_no_model:
+    "The Bot's model did not answer. Your steps are kept, so you can try again: {why}",
+  show_no_draft:
+    "The Bot's model did not write a skill. Your steps are kept, so you can try again",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
   browser_url_bad:
@@ -262,6 +270,7 @@ export const err: Messages["err"] = {
   browser_url_port: "Not opened: {url} uses a Docker port, never reached",
   browser_url_denied:
     "Not opened {url}: the permission settings refused it ({why})",
+  browser_url_rule: "Not opened {url}: the permission settings refused it",
   input_timeout: "The page did not answer in time; that input was not sent",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",
@@ -467,6 +476,11 @@ export const err: Messages["err"] = {
   not_found_mcp: "No such MCP server",
   mcp_connect_failed: "Could not connect to this MCP server: {why}",
   mcp_timeout: "The MCP server took too long to answer",
+  mcp_sign_in: "Sign in first to use this",
+  mcp_no_sign_in: "This server offers no way to sign in",
+  mcp_sign_in_failed: "The sign-in did not work: {why}",
+  mcp_sign_in_lost:
+    "This sign-in was not found; it may have taken too long. Press Connect again",
   mcp_app_tool_refused: "This screen may not call the tool {tool}",
   mcp_app_confirm: "This screen wants to run {tool}; it needs your yes first",
   mcp_app_bad_uri: "A screen's address must start with ui://: {uri}",
