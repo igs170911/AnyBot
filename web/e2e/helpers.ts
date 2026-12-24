@@ -9,6 +9,7 @@ import {
   expect,
   type Locator,
   type Page,
+  test,
 } from "@playwright/test";
 
 /** Whether a request to a fake model is a side one (title, summary, quick question, memory
@@ -283,8 +284,12 @@ export async function fakeService(
 
 export type Fake = Awaited<ReturnType<typeof fakeService>>;
 
-/** The real test model (husky, an OpenAI-compatible vLLM). Fails loudly when its files are missing. */
+/**
+ * The real test model (husky, an OpenAI-compatible vLLM). Fails loudly when its files are missing; only the
+ * checks on GitHub, which cannot reach it, say so (E2E_NO_MODEL), and the test is listed as skipped there.
+ */
 export function realConfig(which: "husky" | "xai") {
+  test.skip(process.env.E2E_NO_MODEL === "1", `needs the model ${which}`);
   const dir = path.join(os.homedir(), ".config/anybot-dev");
   const read = (f: string) => {
     try {
