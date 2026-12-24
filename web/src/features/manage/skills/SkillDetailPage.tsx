@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot, type SkillDetail } from "../../../lib/api";
 import { go } from "../../../lib/router";
+import { skillTitle } from "../../../lib/skillTitle";
 import { ErrorNote } from "../../../ui/ErrorNote";
 import { FieldRow } from "../../../ui/FieldRow";
 import { Page } from "../../../ui/Page";
@@ -69,7 +70,7 @@ export function SkillDetailPage({ id }: { id: number }) {
   return (
     <Page
       kind="settings"
-      title={s.name}
+      title={skillTitle(s)}
       back={back}
       actions={
         <RowActions

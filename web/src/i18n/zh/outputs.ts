@@ -7,7 +7,7 @@ export const outputs = {
   sent: "已放進聊天",
   seenBy: "哪個裝置看過",
   notSeen: "還沒有裝置打開過",
-  empty: "還沒有檔案",
+  empty: "還沒有檔案。Bot 做好的檔案和你傳的都會放在這裡。",
   emptyFiltered: "沒有符合的檔案",
   fromYou: "你傳的",
   filter: {

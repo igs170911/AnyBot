@@ -44,13 +44,32 @@ const SIDES: Record<Direction, [Position, Position]> = {
   RL: [Position.Left, Position.Right],
 };
 
-function toEdge(e: FlowEdge, i: number): Edge {
+export type Point = { x: number; y: number };
+/** The way the layout kept free for a line, and for the words on it. */
+export type Route = { bends: Point[]; words?: Point };
+
+/** A smooth line through `points`: straight at the ends, rounded where it bends. */
+export function smoothPath(points: Point[]): string {
+  const [first, ...rest] = points;
+  if (!first) return "";
+  let d = `M${first.x},${first.y}`;
+  rest.forEach((p, i) => {
+    const next = rest[i + 1];
+    d += next
+      ? ` Q${p.x},${p.y} ${(p.x + next.x) / 2},${(p.y + next.y) / 2}`
+      : ` L${p.x},${p.y}`;
+  });
+  return d;
+}
+
+function toEdge(e: FlowEdge, i: number, route: Route): Edge {
   const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18 };
   return {
     id: `e${i}`,
     source: e.from,
     target: e.to,
-    type: "smoothstep",
+    type: "route",
+    data: route,
     label: e.label || undefined,
     className: `flow-edge ${e.line}`,
     markerEnd: e.head ? marker : undefined,
@@ -60,6 +79,13 @@ function toEdge(e: FlowEdge, i: number): Edge {
 
 /** Space around the whole graph, in the graph library's own units. */
 const MARGIN = 8;
+
+/** The flow for a narrow screen: a sideways one that would shrink too far runs downwards. */
+export function turnFor(flow: Flow, room: number): Flow {
+  if (flow.dir !== "LR" && flow.dir !== "RL") return flow;
+  if (placeFlow(flow).width <= room / 0.75) return flow;
+  return { ...flow, dir: flow.dir === "LR" ? "TB" : "BT" };
+}
 
 /** Positions from dagre (top-left corners), sized to fit each label. */
 export function placeFlow(flow: Flow): Placed {
@@ -102,7 +128,12 @@ export function placeFlow(flow: Flow): Placed {
   const size = g.graph();
   return {
     nodes,
-    edges: flow.edges.map(toEdge),
+    edges: flow.edges.map((e, i) => {
+      const way = g.edge(e.from, e.to, `e${i}`);
+      const words = e.label ? { x: way.x ?? 0, y: way.y ?? 0 } : undefined;
+      // the first and last points lie on the boxes, where the line's own ends are
+      return toEdge(e, i, { bends: way.points.slice(1, -1), words });
+    }),
     width: size.width ?? 0,
     height: size.height ?? 0,
   };

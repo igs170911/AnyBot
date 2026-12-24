@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import type { ChatItem, ResumeTool, ToolState } from "../../lib/chatTypes";
+import { toolName } from "../../lib/toolName";
 import type { Status } from "../../ui/StatusPill";
 
 /** The words of a tool line's state (FR-chat-12). */
@@ -60,8 +61,8 @@ export function waitingCard(items: ChatItem[]): "ask" | "decide" | null {
 /** One line of the 繼續 card for a tool that did not finish. */
 export function resumeLine(tool: ResumeTool): string {
   return tool.state === "maybe"
-    ? t("chat.steps.maybeDone", { name: tool.name })
-    : t("chat.steps.notRun", { name: tool.name });
+    ? t("chat.steps.maybeDone", { name: toolName(tool.name) })
+    : t("chat.steps.notRun", { name: toolName(tool.name) });
 }
 
 /** 「已經做了 8,000 步，要繼續嗎？」 */

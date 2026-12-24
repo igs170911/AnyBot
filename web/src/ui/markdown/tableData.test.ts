@@ -10,6 +10,15 @@ describe("tableData", () => {
     expect(isNumeric(["1", "2,000"])).toBe(true);
     expect(isNumeric(["1", "a"])).toBe(false);
   });
+  it("reads numbers with a short unit, and compares only the same unit", () => {
+    expect(numberOf("1.8 年")).toBe(1.8);
+    expect(numberOf("NT$12,000")).toBe(12000);
+    expect(isNumeric(["1.8 年", "6.3 年"])).toBe(true);
+    expect(isNumeric(["9 萬", "1 億"])).toBe(false);
+    expect(isNumeric(["2025-01-02", "2025-02-02"])).toBe(false);
+    expect(numberOf("10:30")).toBeNull();
+    expect(numberOf("3 種做法可以選")).toBeNull();
+  });
   it("sorts numbers by value and words by text", () => {
     expect(compareCells("9", "10", true)).toBeLessThan(0);
     expect(compareCells("9", "10", false)).toBeGreaterThan(0);

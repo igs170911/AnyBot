@@ -91,9 +91,8 @@ describe("ChatView", () => {
     });
     render(<ChatView bot={mkBot()} threadId={1} />);
     await screen.findByText(t("chat.hello", { name: "Ada" }));
-    const chips = document.querySelectorAll<HTMLButtonElement>(
-      ".empty-chips button",
-    );
+    const chips =
+      document.querySelectorAll<HTMLButtonElement>(".send-chips button");
     expect(chips.length).toBeGreaterThan(0);
     const text = chips[0].textContent;
     fireEvent.click(chips[0]);

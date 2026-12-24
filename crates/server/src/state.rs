@@ -82,6 +82,7 @@ fn host_browser(db: &Db, gate: &PermissionGate, vault: &Vault) -> Browser {
     // fake screen and these tests keep AnyBot's
     let desktop = crate::hand::has_screen() && !cfg!(any(test, feature = "fake-screen"));
     let browser = Browser::new(db.clone(), Arc::new(gate.clone()))
+        .with_pictures()
         .with_vault(vault.clone())
         .on_a_desktop(desktop);
     // a browser ends with AnyBot, even when AnyBot is killed (NFR-files-5)

@@ -20,6 +20,7 @@ use crate::ua;
 use crate::words;
 
 mod browser;
+mod picture;
 mod plain;
 
 pub use plain::Unread;
@@ -175,6 +176,27 @@ impl WebFetch {
         asked.map_err(|why| words::fetch_redirect_blocked(to.as_str(), &why).into())
     }
 
+    /// A request like a browser's, to the very addresses that were checked; no redirect is followed.
+    fn request(
+        &self,
+        url: &url::Url,
+        addrs: &[SocketAddr],
+        jar: Arc<reqwest::cookie::Jar>,
+        accept: &str,
+    ) -> Result<reqwest::RequestBuilder, String> {
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(ua::chrome(ua::FETCH_CHROME))
+            .cookie_provider(jar)
+            .resolve_to_addrs(url.host_str().unwrap_or_default(), addrs)
+            .build()
+            .map_err(|e| words::fetch_failed(&e.to_string()))?;
+        Ok(client
+            .get(url.clone())
+            .header("Accept", accept)
+            .header("Accept-Language", ua::ACCEPT_LANGUAGE))
+    }
+
     /// Follow the address (and its redirects) and read the page; `ctx` is
     /// the Bot that reads it, if one does.
     async fn get(&self, start: &str, ctx: Option<&ToolContext>) -> Result<Fetched, Miss> {
@@ -188,19 +210,8 @@ impl WebFetch {
                     words::fetch_redirect_blocked(url.as_str(), &why)
                 }
             })?;
-            let host = url.host_str().unwrap_or_default().to_owned();
-            // connect to the very address that was checked
-            let client = reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(ua::chrome(ua::FETCH_CHROME))
-                .cookie_provider(jar.clone())
-                .resolve_to_addrs(&host, &addrs)
-                .build()
-                .map_err(|e| words::fetch_failed(&e.to_string()))?;
-            let mut resp = client
-                .get(url.clone())
-                .header("Accept", ACCEPT)
-                .header("Accept-Language", ua::ACCEPT_LANGUAGE)
+            let mut resp = self
+                .request(&url, &addrs, jar.clone(), ACCEPT)?
                 .send()
                 .await
                 .map_err(|e| words::fetch_failed(&e.to_string()))?;
@@ -297,13 +308,17 @@ impl WebFetch {
                     text.push('\n');
                     text.push_str(words::FETCH_BIG);
                 }
+                let pictures = match self.browser.as_ref().filter(|b| b.names_pictures()) {
+                    Some(b) => picture::named(b.db(), &page.url, page.pictures).await,
+                    None => String::new(),
+                };
                 let via = if in_browser {
                     format!("\n{}", words::FETCH_VIA_BROWSER)
                 } else {
                     String::new()
                 };
                 ToolOutput::ok(format!(
-                    "{}{via}\n\n{text}",
+                    "{}{via}{pictures}\n\n{text}",
                     words::page_head(&page.url, &page.title)
                 ))
             }

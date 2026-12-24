@@ -169,7 +169,8 @@ test("each_device_returns_to_its_last_bot", async ({ browser }) => {
     await login(other, { bot: false });
     const second = await other.newPage();
     await second.goto("/#/");
-    await expect(second.getByText("選一個 Bot 開始")).toBeVisible();
+    await expect(second).toHaveURL(/#\/now$/);
+    await expect(second.getByRole("heading", { name: "現在" })).toBeVisible();
     await other.close();
   } finally {
     await ctx.close();

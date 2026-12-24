@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import type { BotItem } from "../../lib/chatTypes";
 import {
   argLine,
@@ -119,7 +120,7 @@ describe("steps", () => {
     expect(methodLetter(0)).toBe("A");
     expect(methodLetter(2)).toBe("C");
     expect(resumeLine({ name: "shell", state: "maybe" })).toBe(
-      "這一步可能已經執行過：shell",
+      t("chat.steps.maybeDone", { name: t("chat.steps.tool.shell") }),
     );
     expect(resumeLine({ name: "shell", state: "not_run" })).toContain("還沒");
   });

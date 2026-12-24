@@ -180,8 +180,9 @@ struct Turn<'a> {
     skills: String,
     /// The notes that are always in the prompt, read when the turn started so the prompt stays the same all turn (NFR-mem-7).
     memory: String,
-    /// The Bots this one may ask for help, listed in the prompt; empty when it cannot ask.
+    /// The Bots this one may ask for help, listed in the prompt (empty when it cannot ask), and the section on what is switched off for it.
     bots: String,
+    closed: String,
     /// The time zone of the Bot's "today", read when the turn started (FR-set-14).
     zone: anybot_core::Zone,
     set: LoopSettings,

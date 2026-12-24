@@ -25,6 +25,15 @@ describe("images", () => {
     ).not.toBeNull();
   });
 
+  it("leaves_the_words_when_a_picture_is_gone", () => {
+    const { container } = render(
+      <Markdown text="![藍色檯燈](/api/pictures/ab)" />,
+    );
+    fireEvent.error(container.querySelector("img") as HTMLElement);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("藍色檯燈")).toBeTruthy();
+  });
+
   // FR-chat-26
   it("lightbox_opens_switches_and_closes_with_keys", () => {
     const { container } = render(

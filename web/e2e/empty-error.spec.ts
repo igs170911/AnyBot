@@ -21,7 +21,7 @@ test("empty_chat_says_hello_and_chips_send_their_text", async ({
     await expect(
       page.getByRole("heading", { name: "嗨，我是空甲" }),
     ).toBeVisible();
-    const chips = page.locator(".empty-chips button");
+    const chips = page.locator(".send-chips button");
     await expect(chips).toHaveCount(3);
     await page.screenshot({ path: `${SCREENS}/ds-empty.png` });
     const chatUrl = page.url();

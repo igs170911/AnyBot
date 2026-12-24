@@ -340,6 +340,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0088_mcp_sign_in",
         sql: include_str!("../../migrations/0088_mcp_sign_in.sql"),
     },
+    Migration {
+        name: "0089_web_pictures",
+        sql: include_str!("../../migrations/0089_web_pictures.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

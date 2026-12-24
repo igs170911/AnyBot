@@ -1,4 +1,5 @@
 import type { BotItem, StepLine } from "../../lib/chatTypes";
+import { splitNext } from "./nextSteps";
 
 /** One line of the turn's working trail: what the Bot said on the way, or a tool it called. */
 export type TrailPart =
@@ -17,6 +18,9 @@ export type TurnParts = {
   live: string;
 };
 
+/** The parts, and what the Bot offers to do next (taken off the end of its answer). */
+export type Turn = TurnParts & { next: string[] };
+
 /** Longest text after the last call that still counts as a line said on the way while the turn runs. */
 export const LIVE_MAX = 160;
 
@@ -30,11 +34,20 @@ const tentative = (text: string) =>
  * than LIVE_MAX) always stays in the answer so it never appears and then disappears into 「看過程」
  * when a later tool such as `remember` runs.
  */
-export function turnParts(
-  item: Pick<BotItem, "text" | "steps" | "original"> & {
-    status?: BotItem["status"];
-  },
-): TurnParts {
+export function turnParts(item: Shown): Turn {
+  const p = parted(item);
+  return {
+    ...p,
+    ...splitNext(p.answer),
+    live: splitNext(p.live).answer,
+  };
+}
+
+type Shown = Pick<BotItem, "text" | "steps" | "original"> & {
+  status?: BotItem["status"];
+};
+
+function parted(item: Shown): TurnParts {
   const steps = item.steps ?? [];
   const text = item.text;
   const running = item.status === "running";
