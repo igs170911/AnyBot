@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, SCREENS } from "./helpers";
 
 test("first_use_tips_show_once", async ({ page, context }) => {
   try {
@@ -49,5 +49,44 @@ test("first_use_tips_show_once", async ({ page, context }) => {
     await expect(page.locator(".tip")).toHaveCount(0);
   } finally {
     // the model is the real husky: nothing to stop
+  }
+});
+
+test("a tip never lies over the menu a long press opens", async ({
+  browser,
+  baseURL,
+}) => {
+  const ctx = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const svc = await fakeService();
+  try {
+    await login(ctx);
+    const id = await makeBot(ctx, "長按提示", [svc]);
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${id}`);
+    await page.getByLabel("訊息").fill("你好");
+    await page.getByRole("button", { name: "送出" }).click();
+    const row = page.locator(".msg-row:not(.user)");
+    await expect(row.locator(".reply .text")).toContainText("你好，這是回答");
+    await row.hover();
+    const tip = page.locator('[data-tip="reply"]');
+    await expect(tip).toBeVisible();
+    await row.dispatchEvent("pointerdown", {
+      pointerType: "touch",
+      clientX: 100,
+      clientY: 200,
+    });
+    // a click lands only on what is on top
+    await page
+      .getByRole("menuitem", { name: "選取文字" })
+      .click({ timeout: 5_000 });
+    await expect(page.locator(".select-panel")).toBeVisible();
+  } finally {
+    await svc.stop();
+    await ctx.close();
   }
 });

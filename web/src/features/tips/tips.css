@@ -11,6 +11,12 @@
   box-shadow: var(--pop-shadow);
 }
 
+/* an open menu is what the person is using now: the tip steps aside, and is back once it closes */
+:root:has(.ui-menu) .tip {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .tip b {
   display: block;
   font-size: var(--fs-caption);
