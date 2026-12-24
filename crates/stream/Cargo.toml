@@ -26,6 +26,8 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "fs", "net"] }
 
 [dev-dependencies]
+anybot-store = { version = "0.1.0", path = "../store", features = ["test-support"] }
+anybot-update = { version = "0.1.0", path = "../update", features = ["test-support"] }
 proptest = "=1.11.0"
 anybot-stream = { version = "0.1.0", path = ".", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "net"] }

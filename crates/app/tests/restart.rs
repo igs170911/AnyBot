@@ -128,4 +128,74 @@ mod real {
         out.read_to_string(&mut rest).unwrap();
         assert!(child.wait().unwrap().success(), "{rest}");
     }
+
+    // FR-set-18, NFR-files-5: started in the standard folder it ends what a crash left; a restart whose program is gone says so
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_restart_whose_program_is_gone_says_so_and_ends() {
+        use std::os::unix::process::CommandExt;
+        let home = anybot_store::scratch::dir("app-tests", "restart-gone");
+        let port = free_port();
+        let mut left = Command::new("sleep")
+            .arg("1000")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        {
+            let db = Db::open(&home.join("anybot")).unwrap();
+            std::fs::write(home.join("anybot/master.key"), "ab".repeat(32)).unwrap();
+            for (key, value) in [
+                ("server.port", json!(port)),
+                ("server.bind", json!("127.0.0.1")),
+            ] {
+                db.set_setting(key, Target::System, value, "test")
+                    .await
+                    .unwrap();
+            }
+            let stat = std::fs::read_to_string(format!("/proc/{}/stat", left.id())).unwrap();
+            let mark = stat.rsplit_once(')').unwrap().1.split_whitespace().nth(19);
+            db.command_started(i64::from(left.id()), mark.unwrap().to_owned(), 1)
+                .await
+                .unwrap();
+        }
+        let exe = home.join("anybot-copy");
+        std::fs::copy(ANYBOT, &exe).unwrap();
+        let mut child = Command::new(&exe)
+            .env("XDG_DATA_HOME", &home)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        assert_eq!(banner_port(&line), port, "{line}");
+        assert!(!left.wait().unwrap().success(), "left by the crash, ended");
+        let r = send(
+            port,
+            "POST",
+            "/api/auth/setup",
+            "",
+            r#"{"password":"longenough"}"#,
+        );
+        let cookie = r
+            .lines()
+            .find_map(|l| l.strip_prefix("set-cookie: "))
+            .and_then(|c| c.split(';').next())
+            .unwrap()
+            .to_owned();
+        std::fs::remove_file(&exe).unwrap();
+        let r = send(port, "POST", "/api/system/restart", &cookie, "{}");
+        assert!(r.starts_with("HTTP/1.1 200"), "{r}");
+        assert!(!child.wait().unwrap().success());
+        let mut said = String::new();
+        child
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_string(&mut said)
+            .unwrap();
+        assert!(said.contains("ended 1 command(s)"), "{said}");
+        assert!(said.contains("cannot start again"), "{said}");
+    }
 }

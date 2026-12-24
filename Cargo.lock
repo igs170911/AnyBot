@@ -483,6 +483,7 @@ dependencies = [
 name = "anybot-stream"
 version = "0.1.0"
 dependencies = [
+ "anybot-store",
  "anybot-stream",
  "anybot-tools",
  "anybot-update",

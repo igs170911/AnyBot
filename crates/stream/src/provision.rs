@@ -188,6 +188,8 @@ async fn download(url: &str, sha256: &str, dir: &Path) -> Result<Vec<u8>, Error>
 
 #[cfg(test)]
 mod tests {
+    use anybot_update::test_support::FakeServer;
+
     use super::*;
 
     fn entry_for(packed: &[u8], lib: &[u8]) -> Entry {
@@ -234,5 +236,54 @@ mod tests {
         let r = p.ensure().await;
         assert!(matches!(r, Err(Error::NotReady { .. })));
         assert!(!p.path().unwrap_or_default().is_file());
+    }
+
+    fn packed(lib: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        bzip2::read::BzEncoder::new(lib, bzip2::Compression::fast())
+            .read_to_end(&mut out)
+            .unwrap();
+        out
+    }
+
+    // FR-scr-21, FR-scr-22: downloaded once, unpacked beside nothing else, and not again
+    #[tokio::test]
+    async fn the_library_is_downloaded_once_checked_and_kept() {
+        let (lib, srv) = (b"the library", FakeServer::start().await.unwrap());
+        let bz2 = packed(lib);
+        srv.put("/lib.so.bz2", bz2.clone());
+        let dir = anybot_store::scratch::dir("stream-tests", "provision");
+        let mut p = Provision::new(dir)
+            .with_base(&format!("{}/", srv.base))
+            .on("linux", "x86_64");
+        p.entries = vec![entry_for(&bz2, lib)];
+        let path = p.ensure().await.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), lib);
+        assert_eq!(p.path().unwrap(), path);
+        assert!(p.is_there().await);
+        assert_eq!(p.ensure().await.unwrap(), path);
+        assert_eq!(srv.hits().len(), 1);
+        let kept = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(kept, 1, "neither the packed file nor a half one is left");
+        // a library changed on the disk is not used: the right one is fetched again
+        std::fs::write(&path, b"changed").unwrap();
+        assert!(!p.is_there().await);
+        p.ensure().await.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), lib);
+    }
+
+    #[tokio::test]
+    async fn a_library_that_is_not_the_pinned_one_is_never_put_in_place() {
+        let srv = FakeServer::start().await.unwrap();
+        let bz2 = packed(b"another library");
+        srv.put("/lib.so.bz2", bz2.clone());
+        let dir = anybot_store::scratch::dir("stream-tests", "provision-wrong");
+        let mut p = Provision::new(dir)
+            .with_base(&format!("{}/", srv.base))
+            .on("linux", "x86_64");
+        p.entries = vec![entry_for(&bz2, b"the library")];
+        let e = p.ensure().await.unwrap_err();
+        assert!(e.to_string().contains("not the pinned one"), "{e}");
+        assert!(!p.path().unwrap().exists());
     }
 }

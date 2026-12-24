@@ -166,3 +166,45 @@ async fn a_name_that_does_not_exist_and_a_hand_that_is_offline_are_said_plainly(
     );
     assert_eq!(r.current().await, HOST_ID);
 }
+
+// FR-mach-12
+#[tokio::test]
+async fn the_model_is_told_to_name_the_machine() {
+    let r = rig("use-words").await;
+    assert_eq!(r.tool.name(), "use_machine");
+    assert!(!r.tool.description().is_empty());
+    let schema = r.tool.schema();
+    assert_eq!(schema["required"], json!(["machine"]));
+    assert_eq!(schema["properties"]["machine"]["type"], "string");
+}
+
+// FR-mach-7
+#[tokio::test]
+async fn whoever_watches_the_machines_hears_that_one_changed() {
+    let r = rig("use-changed").await;
+    let hub = &r.c.rig.hub;
+    assert_eq!(hub.timing().beat, Timing::default().beat);
+    let mut changes = hub.changes();
+    assert!(hub.changed(7));
+    assert_eq!(changes.recv().await.ok(), Some(7));
+}
+
+// NFR-mach-3: what holds keys and rules says only its name in a log
+#[tokio::test]
+async fn nothing_that_holds_a_key_shows_it_in_a_log() {
+    let r = rig("use-debug").await;
+    let own = super::support::dir("use-debug-hand");
+    let rules = anybot_machine::HandRules::new(&own, own.join("home"));
+    let shown = format!(
+        "{:?} {:?} {rules:?}",
+        r.c.rig.hub,
+        anybot_machine::Asker::default()
+    );
+    assert_eq!(shown, "Hub Asker HandRules");
+}
+
+// NFR-mach-2: a host that showed nothing is signed by nobody
+#[test]
+fn a_host_without_a_certificate_is_not_trusted() {
+    assert!(!anybot_machine::pin::signed_by(&[], "not a certificate"));
+}
