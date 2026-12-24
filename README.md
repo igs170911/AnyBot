@@ -11,7 +11,7 @@
 
 [**開始安裝**](#start) · [能做什麼](#features) · [安全](#safety) · [開發](#dev) · [English](README.en.md)
 
-🇹🇼 台灣製造 · macOS · Linux · Windows
+🇹🇼 台灣製造 · macOS · Linux（Windows 版還在做）
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
@@ -94,7 +94,7 @@ Bot 有自己的 Chromium，會開網頁、點擊、填表、上傳和下載。�
 
 **1. 安裝**
 
-macOS、Linux，在終端機貼上：
+支援 macOS 和 Linux，Windows 版還在做。在終端機貼上：
 
 ```sh
 git clone https://github.com/igs170911/AnyBot.git
@@ -102,15 +102,7 @@ cd AnyBot
 sh install.sh app
 ```
 
-Windows，在 PowerShell 貼上：
-
-```powershell
-git clone https://github.com/igs170911/AnyBot.git
-cd AnyBot
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
-
-macOS 要先裝好 [Homebrew](https://brew.sh)。想先看它會做什麼，在 macOS、Linux 執行 `sh install.sh app --dry-run`。
+macOS 要先裝好 [Homebrew](https://brew.sh)。想先看它會做什麼，執行 `sh install.sh app --dry-run`。
 
 **2. 打開 AnyBot，設密碼、接模型**
 
@@ -139,7 +131,7 @@ Gemini CLI、Cursor、OpenCode、Grok Build 也能接，進去之後在「管理
 
 - **先問再做。** 每個 Bot 可以選「全部問我」「照規則」「全部放行」，預設照規則。照規則時，刪檔案，或是按下付款、刪除、送出這類按鈕，都會先問你。
 - **有些地方一開始就關上。** SSH 金鑰、`.env`、`sudo` 預設禁止。AnyBot 自己的資料庫、金鑰和權限規則，就算選「全部放行」也碰不到。
-- **指令關在沙盒裡。** Linux 用 Landlock，macOS 用 sandbox-exec，規則擋下的位置，指令也讀不到。Windows 還沒有沙盒，所以「照規則」時每個指令都會問你。
+- **指令關在沙盒裡。** Linux 用 Landlock，macOS 用 sandbox-exec，規則擋下的位置，指令也讀不到。沒有沙盒可用的電腦，「照規則」時每個指令都會問你。
 - **秘密不外流。** 密碼和金鑰加密存放，工具輸出裡出現時會遮掉。送出螢幕畫面前，也會盡量遮住卡號和驗證碼。
 - **做過什麼都查得到。** 每一步都有紀錄。預設每天自動備份。
 
