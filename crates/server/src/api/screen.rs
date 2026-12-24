@@ -85,4 +85,6 @@ pub(super) async fn set_taken(state: &AppState, id: i64, taken: bool) -> Result<
 }
 
 #[cfg(test)]
+mod hand_tests;
+#[cfg(test)]
 pub(super) mod tests;

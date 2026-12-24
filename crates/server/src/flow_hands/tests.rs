@@ -233,3 +233,26 @@ mod hand_screen {
         assert!(caps.screen);
     }
 }
+
+// A page that could not be read is told with its reason, never as an empty page
+#[tokio::test]
+async fn a_watched_page_that_cannot_be_read_says_why() {
+    use anybot_browser::Unread;
+    let s = state("flow_hands_page");
+    let e = hands(&s).read_page("http://127.0.0.1:1/".into()).await;
+    assert!(format!("{e:?}").contains("flow_page_"), "{e:?}");
+    for (why, code, param) in [
+        (Unread::Status(500), "flow_page_status", "500"),
+        (
+            Unread::Moved("https://example.com/b".into()),
+            "flow_page_moved",
+            "example.com/b",
+        ),
+        (Unread::Empty, "flow_page_empty", "{}"),
+        (Unread::Unreachable, "flow_page_unreachable", "{}"),
+    ] {
+        let (got, params) = super::unread(&why);
+        assert_eq!(got, code);
+        assert!(params.to_string().contains(param), "{params}");
+    }
+}

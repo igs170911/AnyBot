@@ -1,5 +1,7 @@
 //! `/api/browser`: the browser profiles and which Bots may use them (FR-br-1, FR-br-2).
 
+#[cfg(test)]
+mod away_tests;
 mod control;
 mod live;
 mod posts;
