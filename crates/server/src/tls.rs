@@ -20,7 +20,7 @@ use rustls::ServerConfig;
 pub(crate) use certs::{
     custom_expiry_ms, fingerprint, load_config, root_pem, site_expiry_ms, validate_custom,
 };
-pub(crate) use downloads::routes as download_routes;
+pub(crate) use downloads::{lang_of, routes as download_routes};
 pub(crate) use mux::{Mux, Peer};
 pub(crate) use names::{hostname, lan_ips};
 pub(crate) use redirect::{Plain, to_https};

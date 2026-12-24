@@ -169,13 +169,13 @@ crates/
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Wraps（包在別的工具外面的工具都實作它，方法只轉交一次）、internal_ip（連外前擋內部位址）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
-  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）
+  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）、使用者示範的步驟寫成技能（show）
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
-  mcp/       外接 MCP 伺服器（MCP 用戶端）：用官方 Rust SDK `rmcp` 連使用者接上的伺服器（子行程 stdio 或 streamable HTTP），每個伺服器一條連線（第一次要用才連、斷了重連、工具清單跟著 `tools/list_changed` 更新）、`mcp__<伺服器>__<工具>` 工具、秘密連線時才經 `Secrets` 打開（金鑰庫在 server）；是 tools 的 `ToolSource`；MCP Apps（`io.modelcontextprotocol/ui`）：讀工具的 `_meta.ui`、只給畫面叫的工具不給 Bot、畫面要的頁面和工具呼叫（網頁在 `web/src/ui/mcpApp/`）；只依賴 tools／store／core，由 server 接起來
+  mcp/       外接 MCP 伺服器（MCP 用戶端）：用官方 Rust SDK `rmcp` 連使用者接上的伺服器（子行程 stdio 或 streamable HTTP），每個伺服器一條連線（第一次要用才連、斷了重連、工具清單跟著 `tools/list_changed` 更新）、`mcp__<伺服器>__<工具>` 工具、秘密連線時才經 `Secrets` 打開（金鑰庫在 server）；登入（OAuth）和憑證續期（`sign_in.rs`）；是 tools 的 `ToolSource`；MCP Apps（`io.modelcontextprotocol/ui`）：讀工具的 `_meta.ui`、只給畫面叫的工具不給 Bot、畫面要的頁面和工具呼叫（網頁在 `web/src/ui/mcpApp/`）；只依賴 tools／store／core，由 server 接起來
   flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；workflow 工具（Bot 做、看、改、跑、刪工作流，改到的卡片寫進 flow.changed）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
   update/    更新：發行清單（latest.json＋Ed25519 簽章，公鑰編進程式）、版本比較、從更新來源下載並核對 sha256、驗過才試跑、換掉執行檔、更新中／失敗的標記、sign-release 工具；不依賴其他 crate，server 用它（主機和手腳），screen、stream 用它的下載核對（`fetch_pinned`）
   embed/     記憶的內建嵌入模型：Embedder 介面的本機實作（tract 跑 ONNX、tokenizers），模型第一次用到時用 update 的下載核對（`fetch_pinned`）抓（釘版本＋sha256）；只依賴 tools／update

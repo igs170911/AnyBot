@@ -7,6 +7,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
+use super::browser;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -116,8 +117,8 @@ async fn live(
         Pick::Browser(_) => "browser",
         Pick::Screen(_) => "screen",
     };
-    let browser = match seen.browser {
-        Some((m, _)) => Some(json!({
+    let browser = match browser::browser_machine(&state, thread).await {
+        Some(m) => Some(json!({
             "machine": machine_json(&state, m).await?,
             "taken": state.browser().is_taken(thread),
         })),
@@ -130,8 +131,9 @@ async fn live(
         })),
         None => None,
     };
+    let opened = browser.is_some();
     let used = seen.screen.map(|(m, _)| m);
-    let sources = sources::sources(&state, thread, seen.browser.is_some(), used).await?;
+    let sources = sources::sources(&state, thread, opened, used).await?;
     Ok(Json(
         json!({ "current": current, "browser": browser, "screen": screen, "sources": sources }),
     ))

@@ -6,7 +6,7 @@ use zeroize::Zeroize;
 
 use super::{Kind, Use};
 use crate::error::{Error, Result};
-use crate::secrets::{Vault, kinds, open};
+use crate::secrets::{Vault, kinds, open, sign_in};
 use crate::settings::now_ms;
 use crate::{Db, NewEvent};
 
@@ -95,6 +95,7 @@ impl Vault {
                 );
                 plain.zeroize();
             } else {
+                out.extend(sign_in::tokens(&plain).map(|t| (name.clone(), t)));
                 out.push((name, plain));
             }
         }

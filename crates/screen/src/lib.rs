@@ -29,6 +29,7 @@ pub mod keys;
 mod live;
 #[cfg(target_os = "linux")]
 mod locate;
+mod lookout;
 pub mod mac_access;
 #[cfg(target_os = "macos")]
 mod mac_input;
@@ -90,11 +91,13 @@ pub use desks::{Desk, DeskOpener, Desks, IDLE as DESK_IDLE};
 pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
 pub use input::{Button, Input, NOTCH, Turn};
+pub use lookout::Lookout;
 pub use native::Native;
 pub use outcome::Outcome;
 pub use person::Person;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};
+pub use redact::cover;
 pub use screen::Screen;
 pub use shoot::{Raw, Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;

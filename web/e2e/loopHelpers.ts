@@ -81,6 +81,8 @@ export async function loopService(
     summary?: string;
     /** What looking back at a finished job (M4-29) answers. */
     learn?: string;
+    /** What being shown a job answers. */
+    shown?: (seen: Seen) => string;
   } = {},
 ) {
   const seen: Seen[] = [];
@@ -110,7 +112,9 @@ export async function loopService(
           ? (opts.summary ?? "目標：整理\n已經做完的：很多")
           : opts.learn !== undefined && s.system.includes("整理經驗")
             ? opts.learn
-            : "標題";
+            : opts.shown && s.system.includes("親手示範")
+              ? opts.shown(s)
+              : "標題";
         res.write(piece({ content: text }));
         res.end("data: [DONE]\n\n");
         return;

@@ -24,6 +24,8 @@ export type McpServer = {
   url: string;
   headers: Record<string, McpValue>;
   enabled: boolean;
+  /** The person signed in to it (its tokens are in the vault). */
+  signed_in: boolean;
   created_ms: number;
   bots: number[];
   status: McpStatus;
@@ -48,6 +50,9 @@ export type McpTool = {
   read_only: boolean;
 };
 
+/** What to sign in to: a server there is, or a new one. */
+export type SignInFor = { id: number } | { name: string; url: string };
+
 /** `/api/mcp`: the external MCP servers and which Bots get them. */
 export const mcpApi = {
   list: () =>
@@ -61,4 +66,16 @@ export const mcpApi = {
     request<{ ok: boolean; tools: McpTool[] }>("POST", `/mcp/${id}/test`, {}),
   setBots: (id: number, bots: number[]) =>
     request<unknown>("PUT", `/mcp/${id}/bots`, bots),
+  /** The service's page to open, and the key to ask after this sign-in with. */
+  signIn: (what: SignInFor) =>
+    request<{ page: string; key: string }>("POST", "/mcp/sign-in", what),
+  /** The server that is signed in; `null` while the person is at the service. */
+  signInState: (key: string) =>
+    request<{ server: number | null }>(
+      "GET",
+      `/mcp/sign-in/${encodeURIComponent(key)}`,
+    ),
+  /** The address the browser could not open on the way back. */
+  signInBack: (url: string) =>
+    request<McpServer>("POST", "/mcp/sign-in/back", { url }),
 };
