@@ -3,6 +3,7 @@
 mod api;
 mod auth;
 mod backup;
+mod chores;
 mod disk;
 mod error;
 mod flow_hands;

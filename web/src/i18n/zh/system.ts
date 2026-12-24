@@ -136,6 +136,7 @@ export const system = {
     days: "{d} 天 {h} 小時",
     db: "資料庫",
     check: "檢查",
+    checking: "檢查中…",
     dbOk: "正常",
     dbFailed: "檢查不了",
     sep: "；",

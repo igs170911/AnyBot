@@ -22,6 +22,21 @@ async fn rig(name: &str) -> (Client, AppState) {
     (c, state)
 }
 
+/// Back up now, as the page does: started at once, then the list until it is done.
+async fn backed_up(c: &mut Client) -> serde_json::Value {
+    let r = c.post("/api/backups", json!({})).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.text);
+    assert_eq!(r.json, json!({ "running": true }));
+    for _ in 0..500 {
+        let r = c.get("/api/backups").await;
+        if r.json["running"] == false {
+            return r.json;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the backup never ended");
+}
+
 // FR-set-23: back up now, see it in the list with how it went, download the same bytes
 #[tokio::test]
 async fn back_up_now_list_and_download() {
@@ -30,9 +45,9 @@ async fn back_up_now_list_and_download() {
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json["items"].as_array().unwrap().len(), 0);
     assert!(r.json["last"].is_null());
-    let r = c.post("/api/backups", json!({})).await;
-    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
-    let name = r.json["name"].as_str().unwrap().to_owned();
+    assert_eq!(r.json["running"], false);
+    let done = backed_up(&mut c).await;
+    let name = done["last"]["detail"]["name"].as_str().unwrap().to_owned();
     assert!(
         name.starts_with("anybot-") && name.ends_with(".db.zst"),
         "{name}"
@@ -75,15 +90,13 @@ async fn an_unwritable_folder_falls_back_to_the_data_folder() {
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
-    let r = c.post("/api/backups", json!({})).await;
-    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
-    let r = c.get("/api/backups").await;
-    assert_eq!(r.json["last"]["ok"], true);
+    let done = backed_up(&mut c).await;
+    assert_eq!(done["last"]["ok"], true);
     assert_eq!(
-        r.json["last"]["detail"]["failed_dir"],
+        done["last"]["detail"]["failed_dir"],
         bad.display().to_string()
     );
-    assert_eq!(r.json["items"].as_array().unwrap().len(), 1);
+    assert_eq!(done["items"].as_array().unwrap().len(), 1);
     // a folder that is not a whole path is refused
     let r = c
         .send(
@@ -115,7 +128,7 @@ async fn junk_is_refused_on_upload() {
 #[tokio::test]
 async fn restoring_here_backs_up_first_and_restarts() {
     let (mut c, state) = rig("backups-here").await;
-    let name = c.post("/api/backups", json!({})).await.json["name"]
+    let name = backed_up(&mut c).await["last"]["detail"]["name"]
         .as_str()
         .unwrap()
         .to_owned();

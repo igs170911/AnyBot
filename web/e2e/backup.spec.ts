@@ -61,8 +61,16 @@ test("back up, restore here, and restore another computer's backup with its key"
     await b.ctx.request.put("/api/settings/server.port", {
       data: { value: Number(port) },
     });
-    const made = await b.ctx.request.post("/api/backups", { data: {} });
-    const name = ((await made.json()) as { name: string }).name;
+    await b.ctx.request.post("/api/backups", { data: {} });
+    let name = "";
+    await expect
+      .poll(async () => {
+        const list = await b.ctx.request.get("/api/backups");
+        const { items } = (await list.json()) as { items: { name: string }[] };
+        name = items[0]?.name ?? "";
+        return name;
+      })
+      .not.toBe("");
     const file = await b.ctx.request.get(`/api/backups/file/${name}`);
     const bytes = await file.body();
     await b.server.stop();

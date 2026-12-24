@@ -15,6 +15,13 @@ export type ServerEvent = {
 };
 
 /** Where the data folder is and what each part of it takes. */
+/** How the database check goes: `result` is `null` before the first one is over. */
+export type DbChecked = {
+  running: boolean;
+  /** `problems` is empty when the database is sound, `null` when it could not be checked. */
+  result: { ok: boolean; problems: string[] | null } | null;
+};
+
 export type Storage = {
   path: string;
   total: number;
@@ -107,9 +114,9 @@ export const systemApi = {
   timezones: () => request<TimeZones>("GET", "/system/timezones"),
   /** The server stops and starts itself again (same folder, settings read anew). */
   restart: () => request<{ ok: boolean }>("POST", "/system/restart"),
-  /** SQLite's own check; `problems` is empty when the database is sound. */
-  dbCheck: () =>
-    request<{ ok: boolean; problems: string[] }>("POST", "/system/db-check"),
+  /** Only starts SQLite's own check; `dbChecked` says when it is done. */
+  dbCheck: () => request<{ running: boolean }>("POST", "/system/db-check"),
+  dbChecked: () => request<DbChecked>("GET", "/system/db-check"),
   storage: () => request<Storage>("GET", "/system/storage"),
   /** Whether writes hit a full disk, so the Bots are paused (they start again by themselves). */
   disk: () => request<{ full: boolean }>("GET", "/system/disk"),

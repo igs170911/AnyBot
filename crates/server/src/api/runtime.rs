@@ -7,11 +7,13 @@
 mod tests;
 
 use axum::extract::State;
+use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
 use crate::auth::session::log;
+use crate::chores::Checked;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -20,7 +22,7 @@ pub fn routes() -> Router<AppState> {
         .route("/system/runtime", get(runtime))
         .route("/system/timezones", get(timezones))
         .route("/system/restart", post(restart))
-        .route("/system/db-check", post(db_check))
+        .route("/system/db-check", get(db_checked).post(db_check))
         .route("/system/disk", get(disk))
 }
 
@@ -59,10 +61,19 @@ async fn disk(State(state): State<AppState>) -> Json<Value> {
     Json(json!({ "full": state.db().disk_full() }))
 }
 
-/// SQLite's integrity check: `problems` is empty when the database is sound.
-async fn db_check(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let problems = state.db().integrity_check().await?;
-    Ok(Json(
-        json!({ "ok": problems.is_empty(), "problems": problems }),
-    ))
+/// Starts SQLite's integrity check and answers at once: a large database takes seconds.
+async fn db_check(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
+    state.run().chores().check(state.db());
+    (StatusCode::ACCEPTED, Json(json!({ "running": true })))
+}
+
+/// Whether the check is still going on, and what the last one said (`null` before the first):
+/// `problems` is empty when the database is sound, `null` when it could not be checked.
+async fn db_checked(State(state): State<AppState>) -> Json<Value> {
+    let (running, last) = state.run().chores().check_state();
+    let result = last.map(|c| match c {
+        Checked::Found(p) => json!({ "ok": p.is_empty(), "problems": p }),
+        Checked::Failed => json!({ "ok": false, "problems": null }),
+    });
+    Json(json!({ "running": running, "result": result }))
 }

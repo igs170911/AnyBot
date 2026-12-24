@@ -51,7 +51,13 @@ function base() {
       biggest: [{ name: "big.png", bytes: 1500 }],
     },
     "GET /history/system": { changes: [] },
-    "GET /backups": { items: [], last: null, dir: "/d", default_dir: "/d" },
+    "GET /backups": {
+      items: [],
+      running: false,
+      last: null,
+      dir: "/d",
+      default_dir: "/d",
+    },
     "GET /system/needs": {
       needs: { items: [{ id: "browser", state: "ok" }], manager: "pacman" },
       ask_password: false,

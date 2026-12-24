@@ -25,6 +25,8 @@ export type BackupRun = {
 
 export type Backups = {
   items: Backup[];
+  /** A backup asked for with 「立即備份」 is being made. */
+  running: boolean;
   last: BackupRun | null;
   dir: string;
   default_dir: string;
@@ -35,7 +37,8 @@ export const UPLOADED = "upload";
 
 export const backupsApi = {
   backups: () => request<Backups>("GET", "/backups"),
-  backUpNow: () => request<Backup>("POST", "/backups"),
+  /** Only starts it: `backups` says while it is `running` and how it went (`last`). */
+  backUpNow: () => request<{ running: boolean }>("POST", "/backups"),
   /** Check and keep a backup file the user picked; restore it as `upload`. */
   uploadBackup: (file: Blob) =>
     request<Backup>("POST", "/backups/upload", file),

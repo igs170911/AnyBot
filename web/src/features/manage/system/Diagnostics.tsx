@@ -10,6 +10,9 @@ import { RestartRow } from "./RestartRow";
 import "./connection.css";
 import { uptimeText } from "./uptime";
 
+/** How often the row asks whether the check is done. */
+const POLL_MS = 500;
+
 function eventText(body: unknown): string {
   if (typeof body === "object" && body !== null && "text" in body) {
     return String((body as { text: unknown }).text);
@@ -24,10 +27,19 @@ function DbCheckRow() {
   const [result, setResult] = useState("");
   async function check() {
     setBusy(true);
+    setResult("");
     try {
-      const r = await api.dbCheck();
+      await api.dbCheck();
+      let now = await api.dbChecked();
+      while (now.running) {
+        await new Promise((r) => setTimeout(r, POLL_MS));
+        now = await api.dbChecked();
+      }
       setResult(
-        r.ok ? t("system.diag.dbOk") : r.problems.join(t("system.diag.sep")),
+        now.result?.ok
+          ? t("system.diag.dbOk")
+          : (now.result?.problems?.join(t("system.diag.sep")) ??
+              t("system.diag.dbFailed")),
       );
     } catch (e) {
       setResult(e instanceof ApiError ? e.message : t("system.diag.dbFailed"));
@@ -38,7 +50,7 @@ function DbCheckRow() {
     <FieldRow label={t("system.diag.db")}>
       <div className="sys-stack">
         <Button onClick={() => void check()} disabled={busy}>
-          {t("system.diag.check")}
+          {t(busy ? "system.diag.checking" : "system.diag.check")}
         </Button>
         {result && (
           <span className="sub" role="status">
