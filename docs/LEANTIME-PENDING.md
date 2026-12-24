@@ -391,6 +391,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 
+## 待搬：第一次發佈先不含 Windows（12-24）
+
+<p><b>改了</b>：<code>.github/workflows/release.yml</code>（windows 那一段關掉，發佈不等它）、<code>install.ps1</code>（一開始就說還沒好，不下載也不建置）、<code>scripts/native/release-notes.md</code>、<code>docs/INSTALL.md</code>、<code>docs/INSTALL.en.md</code>、<code>AGENTS.md</code>。</p>
+<p><b>決定</b>：在 GitHub 的 Windows 上第一次試裝才發現主程式不能在 Windows 編譯，之前的安裝檔沒有真的做出來過。使用者 12-24 選「先發 Mac 和 Linux」，Windows 接著另外做。</p>
+<p><b>Windows 還差什麼</b>：①編譯：<code>tools</code>（<code>needs.rs</code>、<code>watchdog.rs</code>）、<code>provider/acp/wire.rs</code>、<code>files</code>（<code>jobs.rs</code>、<code>watch.rs</code>、<code>precheck.rs</code>、<code>shell/pipe.rs</code>）、<code>browser</code>（<code>sys.rs</code>、<code>launch.rs</code>）、<code>app/main.rs</code> 用了只有 Unix 有的程序群組和訊號。②安全：<code>tools/paths.rs</code> 的 <code>real_path</code> 會丟掉磁碟代號，也不認得 <code>\</code>，保護 <code>~/.ssh</code> 這類規則會對不到；檔名大小寫也要當成一樣。③<code>shell</code> 工具固定用 <code>/bin/sh</code>。④沒有釘好的 Windows 版 Chromium，「這台電腦缺什麼」的清單是空的。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：GitHub Actions 的 Release（PR 74 那次）：Linux x86_64、arm64 裝起來有回應；Windows 編譯失敗；這次的結果看 PR。</p>
+
 ## 待搬：一鍵連接 App（12-24）
 
 <p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 2 項。</p>
