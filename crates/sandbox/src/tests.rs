@@ -256,3 +256,29 @@ fn listings_do_not_show_what_cannot_be_read() {
     assert!(j.hidden(1, Path::new("/h/w/.env.local")));
     assert!(!j.hidden(1, Path::new("/h/w/a.rs")));
 }
+
+/// The page 「安全」 says in words how this machine keeps commands in, by this code: both languages must know it.
+#[test]
+fn every_way_of_keeping_commands_in_has_its_words_on_the_page() {
+    let landlock = Engine::Landlock {
+        launcher: "/usr/bin/anybot".into(),
+    };
+    let pages = [
+        include_str!("../../../web/src/i18n/zh/system.ts"),
+        include_str!("../../../web/src/i18n/en/system.ts"),
+    ];
+    for (engine, keeps) in [
+        (landlock, true),
+        (Engine::SandboxExec, true),
+        (Engine::None, false),
+    ] {
+        assert_eq!(
+            (engine.available(), engine.code() != "none"),
+            (keeps, keeps)
+        );
+        // without a sandbox the page says 「這台沒有沙盒」 instead
+        let key = if keeps { engine.code() } else { "missing" };
+        let key = format!("    {key}:");
+        assert!(pages.iter().all(|p| p.contains(&key)), "{key}");
+    }
+}
