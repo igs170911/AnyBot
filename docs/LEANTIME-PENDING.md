@@ -366,3 +366,27 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>順便修的錯</b>：看過沒做完的對話後，左欄還一直寫「沒做完」，要等別的事發生才更新。測試 <code>what this device has just read is asked for again</code> 修之前失敗、修之後通過。</p>
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
+
+## 待搬：用量頁漏算的模型用量（12-24）
+
+<p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
+<p><b>改了</b>：<code>crates/agent</code>（新的 <code>meter.rs</code>；<code>title.rs</code>、<code>ask.rs</code>、<code>control.rs</code>、<code>looping/context.rs</code>、<code>turn/context.rs</code>、<code>turn/pause.rs</code>、<code>turn/verify.rs</code>、<code>turn/verify_look.rs</code>）、<code>crates/store/src/threads/now.rs</code>、<code>docs/INVARIANTS.md</code>（INV-usage-4）。</p>
+<p><b>決定</b>：①這幾種呼叫都走 <code>Meter::ask</code>，每次剛好寫一筆 <code>model.call</code>，失敗或答案沒用上也寫。②用量頁只加 <code>model.call</code>，所以摘要事件和回合結束裡的用量不會重複算。③自動摘要、卡住分析、驗收算進任務；標題、手動摘要只算進 Bot 和服務。④分段摘要有一段失敗時，等其他段讀完再回報失敗，才知道用了多少。⑤「現在」頁找失敗的服務時跳過帶 <code>purpose</code> 的呼叫，不會被晚到的摘要弄錯。⑥以前漏掉的補不回來：舊的事件沒有記是哪個模型。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒有對照。</p>
+<p><b>驗證</b>：<code>meter::tests</code> 六個用量測試修正前全部失敗、修正後全部通過；<code>the_service_of_a_failure_is_the_one_of_the_turns_own_call</code> 同樣先失敗（8，應為 3）後通過。沒跑：<code>make check-all</code>、真的模型（這台連不到 husky）。</p>
+
+## 待搬：安裝不用原始碼，一行或雙擊就好（12-24）
+
+<p><b>來源</b>：使用者 12-24：「要解決部署問題，要非常簡單就可以使用，移除一般使用者對這個軟體的障礙」。</p>
+<p><b>改了</b>：<code>install.sh</code>、<code>install.ps1</code>、<code>scripts/native/release.py</code>、<code>scripts/uninstall-mac.sh</code>、<code>crates/update</code>（<code>sign_tool.rs</code>、<code>fetch.rs</code>）、新的 <code>.github/workflows/release.yml</code>、<code>scripts/native/release-notes.md</code>、<code>desktop/src/links.rs</code>、<code>features/setup</code>（<code>StepModel</code>、<code>setupState</code>）、<code>docs/INSTALL.md</code>。</p>
+<p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+
+## 待搬：computer use 更好用（12-24）
+
+<p><b>來源</b>：使用者 12-24：「computer use 的部分有沒有可以修正的地方，我要他超級好用」。</p>
+<p><b>改了</b>：<code>crates/screen</code>（<code>prepared.rs</code>、<code>native</code> 的 <code>read.rs</code> 和新的 <code>windows.rs</code>、<code>gather.rs</code>、<code>keys.rs</code>、<code>batch.rs</code>、<code>wait.rs</code>、<code>typed.rs</code>、<code>table.rs</code>、<code>frame.rs</code>、<code>native_act.rs</code>、新的 <code>act/switch.rs</code>、<code>act/reach.rs</code>、<code>screen/given.rs</code>）、<code>docs/INVARIANTS.md</code>（改 INV-screen-1、5，新增 9、10）、新的真桌面情境 <code>tests/computer_eval/everyday.rs</code>。</p>
+<p><b>決定</b>：①正式程式的螢幕包了一層，漏轉交「使用者正在動」和視窗清單，所以 INV-screen-6 的讓手以前只在評測裡有效；現在全部轉交。②<code>open_app</code> 不寫檔案時，先切回這個 Bot 動過的視窗，或標題就是那個字的視窗；使用者自己開的、Bot 沒動過的，只有寫標題才切過去。③用名字點捲到看不見的東西，自己捲過去再點；捲不到就說在上面還是下面，不亂點。④點擊和開程式多等約 1.2 秒才說「沒效果」；batch 的 <code>expect</code> 最多等 4 秒。⑤<code>ctrl+S</code> 就是 ctrl 加 s，要 shift 得寫出來。⑥沒有加新的動作，只多一個用法：<code>key</code> 可以用 <code>amount</code> 重複按（會送出的組合鍵一律只按一次）。固定提示詞沒有超過預算。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：虛擬桌面（Xvfb、openbox、真的 Chrome 和 cua-driver）上同一套 28 步，改前改後各跑一次：在開著的 Chrome 開網址 8.7 → 0.8 秒、切回 Chrome 9.0 → 0.6 秒、切回記事本 9.4 → 0.6 秒（以前還會多開一個空白的）；<code>ctrl+S</code>、<code>alt</code>、<code>Page Down</code>、兩行文字、慢 1.5 秒的頁面、頁面底下的按鈕由失敗變成功。限制：各量一次，在這台容器。把修正逐項拿掉時 17 條新測試會失敗，放回來全部通過。評測情境：瀏覽、滾輪、每個字元、複製貼上、開檔對話框、註冊、長按、文書、試算表、登入、購物、重複回覆都過。</p>
+<p><b>沒過、沒驗證</b>：<code>files_are_made…</code>（這裡的 Nautilus 46 不說元件在哪，情境靠名字點就做不下去；使用者的電腦上要再跑一次）；<code>real_desktop_a_bot_works_on_a_desktop_of_its_own</code> 打字存檔都對，最後「數視窗」那一步在容器裡數到 0。要在使用者的電腦試的：真人動滑鼠時讓手、Mac 手腳、Wayland（GNOME／KDE／Hyprland）切視窗、husky 和 Grok 自己操作、<code>make real-desktop</code>、<code>make check-all</code>。</p>

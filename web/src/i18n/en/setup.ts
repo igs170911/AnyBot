@@ -33,5 +33,6 @@ export const setup: Messages["setup"] = {
   cloudHint: "Paste a key",
   cloudService: "Cloud service",
   key: "Key",
+  getKey: "No key yet? Get one from {name}",
   agentHint: "Use your subscription",
 };

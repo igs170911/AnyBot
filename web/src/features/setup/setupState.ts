@@ -30,5 +30,11 @@ export function hostOf(url: string): string {
   }
 }
 
-/** Only these templates are offered as cloud APIs. */
-export const CLOUD_NAMES = ["OpenAI", "Claude", "xAI", "Gemini", "OpenRouter"];
+/** The templates offered as cloud APIs, and the page where each hands out its keys. */
+export const CLOUD_KEY_PAGES: Record<string, string> = {
+  OpenAI: "https://platform.openai.com/api-keys",
+  Claude: "https://platform.claude.com/settings/keys",
+  xAI: "https://console.x.ai/",
+  Gemini: "https://aistudio.google.com/apikey",
+  OpenRouter: "https://openrouter.ai/keys",
+};

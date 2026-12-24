@@ -36,6 +36,23 @@ async fn ask(db: &Db, bot: i64, text: &str) -> (i64, i64) {
     at
 }
 
+// A summary that is still being written when the turn fails ends after it, maybe at another service.
+#[tokio::test]
+async fn the_service_of_a_failure_is_the_one_of_the_turns_own_call() {
+    let db = Db::open(&temp_dir("now-service")).unwrap();
+    let at = ask(&db, bot(&db).await, "重新發文").await;
+    let call = |n: i64| json!({ "provider_id": n, "error_kind": "auth_invalid" });
+    ev(&db, at, "model.call", call(3)).await;
+    let why = json!({ "reason": "failed", "error_kind": "auth_invalid", "message": "bad key" });
+    ev(&db, at, "turn.ended", why).await;
+    let mut late = call(8);
+    late["purpose"] = json!("summary");
+    ev(&db, at, "model.call", late).await;
+    let now = db.now_threads("me", 8).await.unwrap();
+    assert_eq!(now[0].status, "failed");
+    assert_eq!(now[0].error.as_ref().unwrap().2, Some(3));
+}
+
 #[tokio::test]
 async fn it_says_what_waits_what_works_and_how_the_rest_ended() {
     let db = Db::open(&temp_dir("now")).unwrap();

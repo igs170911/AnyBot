@@ -1,15 +1,14 @@
 //! One question to a Bot's own model, for the work memory does in the background.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use anybot_provider::{ErrorKind, Message, ProviderError, Request, Role, Thinking, Usage};
-use anybot_store::{Db, NewEvent};
+use anybot_provider::{Message, Request, Role, Thinking};
+use anybot_store::Db;
 use anybot_tools::{BoxFuture, ModelAsk};
-use serde_json::{Value, json};
 
 use crate::Gateway;
-use crate::looping::ask_text_with_usage;
+use crate::meter::Meter;
 
 /// Answer length allowed for background asks (curate, learn, workflow model
 /// cards). 8,192 gives structured JSON outputs and rich markdown cards enough
@@ -36,27 +35,6 @@ impl GatewayAsk {
     pub fn new(db: Db, gateway: Arc<dyn Gateway>) -> Self {
         Self { db, gateway }
     }
-}
-
-/// The body of a `model.call` made outside a turn: what it used, and why it failed.
-pub(crate) fn call_body(
-    provider_id: i64,
-    model: &str,
-    began: Instant,
-    used: Usage,
-    error: Option<&ProviderError>,
-) -> Value {
-    json!({
-        "provider_id": provider_id,
-        "model": model,
-        "input": used.input,
-        "output": used.output,
-        "cache_read": used.cache_read,
-        "cache_write": used.cache_write,
-        "duration_ms": u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
-        "error_kind": error.map(|e| e.kind.name()),
-        "error_message": error.map(|e| anybot_provider::scrub(&e.message)),
-    })
 }
 
 impl GatewayAsk {
@@ -96,33 +74,11 @@ impl GatewayAsk {
             host: None,
             cwd: None,
         };
-        let began = Instant::now();
-        let got = ask_text_with_usage(&self.gateway, provider_id, req);
-        let (got, used) = match tokio::time::timeout(WAIT, got).await {
-            Ok(Ok((text, used))) => (Ok(text), used.unwrap_or_default()),
-            Ok(Err(e)) => (Err(e), Usage::default()),
-            Err(_) => {
-                let mut e = ProviderError::new(ErrorKind::Temporary);
-                e.message = "timed out".to_owned();
-                (Err(e), Usage::default())
-            }
-        };
-        let body = call_body(provider_id, model, began, used, got.as_ref().err());
-        self.count(bot, body).await;
-        match got {
+        let meter = Meter::new(self.db.clone(), self.gateway.clone(), "background", bot);
+        match meter.ask(provider_id, req, Some(WAIT)).await.words() {
             Ok(t) if !t.trim().is_empty() => Ok(t),
             Ok(_) => Err("empty answer".to_owned()),
             Err(e) => Err(e.message),
-        }
-    }
-
-    /// Put the call among the events: it is no part of any conversation.
-    async fn count(&self, bot: Option<i64>, mut body: Value) {
-        body["purpose"] = json!("background");
-        let mut e = NewEvent::new("model.call", "bot", body.to_string());
-        e.bot_id = bot;
-        if let Err(e) = self.db.append(e).await {
-            eprintln!("database error: {e}");
         }
     }
 }
