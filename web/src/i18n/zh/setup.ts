@@ -30,5 +30,6 @@ export const setup = {
   cloudHint: "貼一把金鑰",
   cloudService: "雲端服務",
   key: "金鑰",
+  getKey: "還沒有？取得 {name} 金鑰",
   agentHint: "用你的訂閱",
 };

@@ -115,6 +115,13 @@ describe("StepModel", () => {
     openRow(t("setup.cloudTitle"));
     expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
     fireEvent.click(await screen.findByText("Claude"));
+    // someone without a key yet gets to the page of the service that is chosen
+    const link = screen.getByRole("link", {
+      name: t("setup.getKey", { name: "Claude" }),
+    });
+    expect(link.getAttribute("href")).toBe(
+      "https://platform.claude.com/settings/keys",
+    );
     const [key] = document.querySelectorAll('input[type="password"]');
     fireEvent.change(key, { target: { value: "sk-1" } });
     fireEvent.click(nextBtn());
