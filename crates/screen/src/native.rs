@@ -12,7 +12,7 @@ use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
 
 use crate::backend::{
-    Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
+    Act, App, Backend, Beyond, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
 };
 use crate::cua::Cua;
 use crate::frame::Frame;
@@ -85,7 +85,11 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
             && rect.y < screen.1.max(1)
             && rect.x + rect.w > 0
             && rect.y + rect.h > 0;
-        if !on || e.get("enabled").and_then(Value::as_bool) == Some(false) {
+        // scrolled out of its page's sight: its place is where the browser's toolbar or another part of the page is
+        if !on
+            || windows::out_of_sight(e)
+            || e.get("enabled").and_then(Value::as_bool) == Some(false)
+        {
             continue;
         }
         let text = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
@@ -438,28 +442,17 @@ impl Backend for Native {
     }
 
     fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
-        Box::pin(async move {
-            let Ok(listed) = self.windows().await else {
-                return Vec::new();
-            };
-            let front = self.front_app().await.ok();
-            let mut wins = read::windows_of(&listed);
-            wins.sort_by_key(|w| std::cmp::Reverse(w.z));
-            wins.into_iter()
-                .filter(|w| !w.app.is_empty() || !w.title.is_empty())
-                .take(8)
-                .map(|w| {
-                    let active = front.as_ref().is_some_and(|f| {
-                        f.program == w.app && (f.title.is_empty() || f.title == w.title)
-                    });
-                    WindowInfo {
-                        app: w.app,
-                        title: w.title,
-                        active,
-                    }
-                })
-                .collect()
-        })
+        Box::pin(self.open_windows())
+    }
+
+    fn raise(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let (pid, id) = (window.pid, window.id);
+        Box::pin(async move { self.raise_window(pid, id).await })
+    }
+
+    fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {
+        let name = name.to_owned();
+        Box::pin(async move { self.beyond_named(&name).await })
     }
 }
 
@@ -468,6 +461,7 @@ mod live;
 pub(crate) use decode::decode_png;
 mod read;
 mod visible;
+mod windows;
 
 #[cfg(test)]
 mod bug_props_tests;

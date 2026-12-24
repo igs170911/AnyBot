@@ -105,15 +105,9 @@ pub(crate) fn clicks_send(hit: &Hit) -> bool {
 
 /// Whether `combo` is Enter with ctrl or cmd (the send key of most comment boxes).
 pub(crate) fn send_key(combo: &str) -> bool {
-    let low = combo.to_lowercase();
-    let parts: Vec<&str> = low.split('+').map(str::trim).collect();
-    parts.iter().any(|p| matches!(*p, "enter" | "return"))
-        && parts.iter().any(|p| {
-            matches!(
-                *p,
-                "ctrl" | "control" | "cmd" | "command" | "meta" | "super"
-            )
-        })
+    use crate::keys::{CTRL, SUPER, parse_combo};
+    // the way it is pressed counts, however it is written (`ctrl-Enter`)
+    parse_combo(combo).is_some_and(|c| c.keysym == 0xff0d && c.mods & (CTRL | SUPER) != 0)
 }
 
 /// The words waiting to be sent, and the field that holds them: the longest value of a box in front, else what the
