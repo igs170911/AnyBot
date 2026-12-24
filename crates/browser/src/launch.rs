@@ -91,7 +91,7 @@ fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<Str
 }
 
 /// Linux: the windowed browser draws on a screen in memory, in software like headless mode does.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 fn own_screen() -> Vec<String> {
     /// The size of the browser's own screen.
     const SCREEN: &str = "1920,1080";
@@ -103,9 +103,9 @@ fn own_screen() -> Vec<String> {
     ]
 }
 
-/// A Mac: windows as far off the screen as macOS lets them be, and pages that go on drawing and running while
+/// A Mac or Windows: windows as far off the screen as the system lets them be, and pages that go on drawing and running while
 /// their window is out of sight.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn own_screen() -> Vec<String> {
     vec![
         "--window-position=-10000,-10000".to_owned(),
@@ -160,8 +160,15 @@ fn userns_blocked(exe: &Path, sysctl: Option<&str>, aborted: bool) -> bool {
 }
 
 /// Whether the browser died of SIGABRT, which is how Chromium ends when its sandbox cannot start.
+#[cfg(unix)]
 fn aborted(status: std::process::ExitStatus) -> bool {
     std::os::unix::process::ExitStatusExt::signal(&status) == Some(6)
+}
+
+/// Only Linux has that sandbox.
+#[cfg(not(unix))]
+fn aborted(_status: std::process::ExitStatus) -> bool {
+    false
 }
 
 /// Start `exe` on the profile folder `user_data_dir` (made if missing): on its own screen, or
@@ -193,9 +200,9 @@ async fn launch_on(exe: &Path, user_data_dir: &Path, display: Display) -> Result
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .kill_on_drop(true)
-        // its own group, so one signal reaches the renderers too
-        .process_group(0);
+        .kill_on_drop(true);
+    // its own group, so one signal reaches the renderers too
+    anybot_tools::group::own(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| Error::Launch(e.to_string()))?;
     let deadline = tokio::time::Instant::now() + START_WAIT;
     loop {

@@ -38,7 +38,16 @@ pub const SEARCH_NOTES: &[Note] = &[
     Note::plain("正則特殊字元（. * + ? [ ] ( )）須跳脫。"),
     Note::with(&["read_file"], "命中後用 read_file+offset 讀完整段落。"),
 ];
+#[cfg(not(windows))]
 pub const SHELL: &str = "於工作資料夾執行 /bin/sh -c 指令（stdin 關閉）。";
+#[cfg(windows)]
+pub const SHELL: &str = "於工作資料夾執行 Windows PowerShell 指令（stdin 關閉）。";
+#[cfg(not(windows))]
+pub const SHELL_LINE: &str =
+    "command line for /bin/sh -c; {{secret:name}} is filled in at run time";
+#[cfg(windows)]
+pub const SHELL_LINE: &str =
+    "Windows PowerShell 5.1 command (no &&, use ;); {{secret:name}} is filled in at run time";
 pub const SHELL_NOTES: &[Note] = &[
     Note::plain("timeout 預設 30 秒（上限 600），勿用 &；支援 {{secret:名}} 與 env 傳入指令密鑰。"),
     Note::with(

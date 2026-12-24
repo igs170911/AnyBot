@@ -111,6 +111,7 @@ impl Activity {
 
 /// Whether the input device named `name` is one that programs make events with (XTest on X11), which is the Bot's own
 /// hand and never a person's.
+#[cfg(any(target_os = "linux", test))]
 #[must_use]
 pub fn is_synthetic(name: &str) -> bool {
     name.to_ascii_lowercase().contains("xtest")

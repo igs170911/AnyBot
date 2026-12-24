@@ -6,7 +6,8 @@
 //!   next to each command, in a group of its own. It checks a few times a
 //!   second; when AnyBot (`<pid>`) is no longer its parent it ends the whole
 //!   group and leaves, and it leaves by itself once the group is gone. Linux
-//!   and macOS alike.
+//!   and macOS alike. Windows has no groups and no watchdog: a command goes on
+//!   there when AnyBot is killed.
 //! * At start, the groups the last run noted in the database and did not see
 //!   end are ended ([`end_leftovers`]), for a watchdog that died too.
 //!
@@ -23,9 +24,8 @@ use std::time::Duration;
 
 use anybot_store::Db;
 use anybot_tools::ToolContext;
-use nix::sys::signal::{Signal, killpg};
-use nix::unistd::{Pid, getppid};
 
+use super::group;
 use super::jobs::Job;
 
 /// How often the watchdog looks.
@@ -40,6 +40,9 @@ pub fn start_mark(pid: i32) -> Option<String> {
         let rest = stat.rsplit_once(')')?.1;
         return rest.split_whitespace().nth(19).map(str::to_owned);
     }
+    if cfg!(windows) {
+        return None;
+    }
     let out = std::process::Command::new("ps")
         .args(["-o", "lstart=", "-p", &pid.to_string()])
         .stderr(Stdio::null())
@@ -47,11 +50,6 @@ pub fn start_mark(pid: i32) -> Option<String> {
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     (!text.is_empty()).then_some(text)
-}
-
-/// Whether any process of group `pgid` is still there.
-fn group_alive(pgid: i32) -> bool {
-    pgid > 0 && killpg(Pid::from_raw(pgid), None).is_ok()
 }
 
 /// Whether group `pgid` is the one noted with `mark`: a group number cannot be
@@ -74,11 +72,11 @@ pub fn watch(args: &[OsString]) -> ! {
         std::process::exit(2);
     }
     loop {
-        if !group_alive(pgid) {
+        if !group::alive(pgid) {
             std::process::exit(0);
         }
-        if getppid().as_raw() != parent {
-            let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
+        if !group::started_by(parent) {
+            group::end(pgid);
             std::process::exit(0);
         }
         std::thread::sleep(EVERY);
@@ -114,7 +112,7 @@ async fn note(db: &Db, pgid: i32, bot_id: i64) {
 /// The first process of `pgid` ended: forget the group, unless something it
 /// started is still in it (then the next start ends it).
 async fn ended(db: &Db, pgid: i32) {
-    if !group_alive(pgid) {
+    if !group::alive(pgid) {
         let _ = db.command_ended(i64::from(pgid)).await;
     }
 }
@@ -129,8 +127,8 @@ pub async fn end_leftovers(db: &Db) -> usize {
         let Ok(pgid) = i32::try_from(pgid) else {
             continue;
         };
-        if group_alive(pgid) && is_ours(pgid, &mark) {
-            let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
+        if group::alive(pgid) && is_ours(pgid, &mark) {
+            group::end(pgid);
             ended += 1;
         }
     }
@@ -150,6 +148,6 @@ mod tests {
         assert!(is_ours(me, &mark));
         assert!(!is_ours(me, "something else"));
         assert_eq!(start_mark(i32::MAX - 1), None);
-        assert!(!group_alive(i32::MAX - 1));
+        assert!(!group::alive(i32::MAX - 1));
     }
 }

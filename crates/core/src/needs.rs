@@ -99,6 +99,16 @@ pub const FIREFOX: Find = Find::Program {
     ],
 };
 
+/// The Chromium-family browsers of Windows; every Windows has Edge, so nothing is ever missing.
+pub const WINDOWS_BROWSER: Find = Find::Program {
+    names: &[
+        "Google/Chrome/Application/chrome.exe",
+        "Microsoft/Edge/Application/msedge.exe",
+    ],
+    dirs: &["/Program Files", "/Program Files (x86)", "~/AppData/Local"],
+    mac: &[],
+};
+
 /// Safari's own WebDriver, built into every Mac.
 pub const SAFARI_DRIVER: Find = Find::Program {
     names: &["safaridriver"],

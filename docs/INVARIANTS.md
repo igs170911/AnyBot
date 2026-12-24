@@ -51,6 +51,7 @@
 - **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
 - **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。
 - **INV-path-3**：不往上爬（沒有 `..`）的相對路徑，解出來一定還在工作資料夾裡面。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`、`inside`。
+- **INV-path-4**：Windows 上同一個檔案不管怎麼寫（`\`、`\\?\C:\…`、`C:x`、`\\localhost\C$\…`、`x::$DATA`、結尾的點和空格、大小寫），解出來都是同一條 `C:/…` 路徑，保護它的規則一定對得到。在哪裡成立：`crates/tools/src/paths/windows.rs` 的 `plain`、`crates/core/src/sandbox.rs` 的 `path_text`。
 - **INV-proj-1**：人送出的每一則訊息，在聊天畫面裡剛好出現一次、順序不變，整個畫面照 seq 排。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-2**：後來才到的事件不會改寫已經定下來的部分：切點之前的訊息是之後那份的開頭，已結束的那一輪文字不變（逐步投影＝一次投影）。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見（按「立刻插話」時換到佇列的新位置並標成立刻，先寫新的再拿掉舊的）；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。

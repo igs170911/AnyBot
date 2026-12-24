@@ -13,15 +13,28 @@ pub struct SandboxRules {
     pub deny_write: Vec<String>,
 }
 
+/// Whether this system's file names ignore case: `~/.SSH` is `~/.ssh`.
+pub const CASE_INSENSITIVE_FS: bool = cfg!(any(target_os = "macos", windows));
+
+/// `path` the way rules are written, with `/` between the names (Windows writes `\`).
+pub fn path_text(path: &Path) -> String {
+    slashed(&path.to_string_lossy())
+}
+
+/// `text` with the `\` of a Windows path as `/`; elsewhere `\` is part of a name and stays.
+pub fn slashed(text: &str) -> String {
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.to_owned()
+    }
+}
+
 /// A rule's pattern with `{workdir}` and a leading `~` filled in.
 pub fn expand_pattern(pattern: &str, home: &Path, work: &Path) -> String {
-    let p = pattern.replace("{workdir}", &work.to_string_lossy());
+    let p = slashed(pattern).replace("{workdir}", &path_text(work));
     if p == "~" || p.starts_with("~/") {
-        format!(
-            "{}{}",
-            home.to_string_lossy().trim_end_matches('/'),
-            &p[1..]
-        )
+        format!("{}{}", path_text(home).trim_end_matches('/'), &p[1..])
     } else {
         p
     }

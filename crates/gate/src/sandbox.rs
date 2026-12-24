@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use anybot_core::{Mode, SandboxRules};
+use anybot_core::{Mode, SandboxRules, path_text};
 use anybot_store::GateRule;
 
 use super::judge::Judgement;
@@ -24,7 +24,7 @@ use super::{PermissionGate, Setup, Why};
 
 /// The pattern that closes AnyBot's own data folder `own`.
 pub fn own_pattern(own: &Path) -> String {
-    format!("{}/**", own.to_string_lossy().trim_end_matches('/'))
+    format!("{}/**", path_text(own).trim_end_matches('/'))
 }
 
 /// What of the data folder `own` a command may not read: all of it but the
@@ -32,7 +32,7 @@ pub fn own_pattern(own: &Path) -> String {
 /// entry is named; what appears in the folder later is closed too, since the
 /// sandbox only opens what it was told about.
 pub fn own_unreadable(own: &Path) -> Vec<String> {
-    let base = own.to_string_lossy().trim_end_matches('/').to_owned();
+    let base = path_text(own).trim_end_matches('/').to_owned();
     let cache = anybot_tools::paths::SKILLS_CACHE;
     let entries = match std::fs::read_dir(own) {
         Ok(d) if own.join(cache).is_dir() => d,
@@ -127,7 +127,7 @@ pub(super) fn rule_names(
     let mut out: Vec<(String, String)> = always_closed(machine, own)
         .deny_read
         .into_iter()
-        .map(|p| (own.to_string_lossy().into_owned(), p))
+        .map(|p| (path_text(own), p))
         .collect();
     for r in rules {
         let here = r.machine == "*" || r.machine == machine;

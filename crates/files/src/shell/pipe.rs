@@ -27,8 +27,8 @@ pub(super) fn start_pipe(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
         .kill_on_drop(true);
+    anybot_tools::group::own(&mut cmd);
     for name in strip {
         cmd.env_remove(name);
     }
