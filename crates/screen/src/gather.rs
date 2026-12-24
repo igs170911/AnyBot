@@ -70,21 +70,25 @@ fn uncovered(list: &[Read], i: usize) -> (Vec<Element>, usize) {
     (kept, hidden)
 }
 
-/// The elements without those a program piled up in one place (and without exact repeats); the rest of the list stays.
-pub(crate) fn unpiled(list: Vec<Element>) -> Vec<Element> {
+/// The spots a program piled its elements up on: one that does not say where they are gives them all the same place
+/// (GTK 4 on some desktops: the corner of the screen).
+pub(crate) fn piles(list: &[Element]) -> HashSet<(i32, i32)> {
     let mut at: HashMap<(i32, i32), Vec<&Element>> = HashMap::new();
-    for e in &list {
+    for e in list {
         at.entry((e.rect.x, e.rect.y)).or_default().push(e);
     }
-    let piled: HashSet<(i32, i32)> = at
-        .into_iter()
+    at.into_iter()
         .filter(|(_, here)| {
             let sizes: HashSet<(i32, i32)> = here.iter().map(|e| (e.rect.w, e.rect.h)).collect();
             let named = here.iter().filter(|e| listed(e)).count();
             here.len() >= PILED && sizes.len() >= PILED_SIZES && named >= PILED_SIZES
         })
         .map(|(p, _)| p)
-        .collect();
+        .collect()
+}
+
+/// The elements without those piled up on `piled` (and without exact repeats); the rest of the list stays.
+pub(crate) fn unpiled(list: Vec<Element>, piled: &HashSet<(i32, i32)>) -> Vec<Element> {
     let mut seen = HashSet::new();
     list.into_iter()
         .filter(|e| !piled.contains(&(e.rect.x, e.rect.y)))

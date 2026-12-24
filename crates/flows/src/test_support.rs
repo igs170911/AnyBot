@@ -34,6 +34,10 @@ pub struct Script {
     pub models: HashMap<String, String>,
     /// Outputs given.
     pub outputs: Vec<OutputAsk>,
+    /// What a watched page shows, or why it cannot be read; each look takes the newest.
+    pub page: Option<Result<String, String>>,
+    /// The addresses looked at.
+    pub looked: Vec<String>,
     /// Threads stopped.
     pub stopped: Vec<i64>,
 }
@@ -134,6 +138,18 @@ impl Hands for Fake {
     ) -> BoxFuture<'_, Result<String, Fail>> {
         Box::pin(async move {
             self.with(|s| s.models.get(&model).cloned().ok_or(Fail("no model".into())))
+        })
+    }
+
+    fn read_page(&self, url: String) -> BoxFuture<'_, Result<String, Fail>> {
+        Box::pin(async move {
+            self.with(|s| {
+                s.looked.push(url);
+                s.page
+                    .clone()
+                    .unwrap_or_else(|| Err("no page".into()))
+                    .map_err(Fail)
+            })
         })
     }
 

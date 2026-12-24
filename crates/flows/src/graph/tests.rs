@@ -76,6 +76,7 @@ fn there_is_one_trigger_and_it_cannot_be_removed() {
         kind: Kind::Trigger {
             on: On::Manual,
             rule: None,
+            watch: None,
         },
     });
     assert_eq!(g.check(), Err(Invalid::TwoTriggers));
@@ -142,6 +143,7 @@ fn a_scheduled_trigger_needs_a_right_rule() {
         Kind::Trigger {
             on: On::Manual,
             rule: None,
+            watch: None,
         }
     ));
 }

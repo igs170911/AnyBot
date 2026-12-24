@@ -96,6 +96,7 @@ flowchart TD
 - If the computer was off and missed several runs, it makes up only **one** run after it starts. It will not run many times at once.
 - If a run is cut off (for example the host restarts), it picks up where it stopped.
 - The shortest gap is 5 minutes.
+- A workflow can also start when a web page changes: it looks at a public page now and then, and no model is used while nothing changes. Pages behind a login cannot be watched.
 
 <a id="memory"></a>
 ## How memory is saved and found

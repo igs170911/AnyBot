@@ -58,6 +58,34 @@ proptest! {
 }
 
 proptest! {
+    // bug: a message of two lines was in its field, told on one line, and was said to have failed: typed twice (12-24)
+    #[test]
+    fn a_field_that_tells_its_text_its_own_way_has_it(
+        words in proptest::collection::vec("[a-z0-9\u{4e00}-\u{4e20}]{1,6}", 1..6),
+        gaps in proptest::collection::vec(prop_oneof![Just("\n"), Just(" "), Just("\n\n"), Just(", ")], 5),
+        role in field_role(),
+    ) {
+        let text: String = words.iter().zip(&gaps).map(|(w, g)| format!("{w}{g}")).collect();
+        let told = words.join(" ").to_uppercase();
+        prop_assert_eq!(missing(&typed(&text), &shot(role, &told)), None);
+        prop_assert_eq!(missing(&typed(&text), &shot(role, &format!("({told})"))), None);
+        // what is not there is still told
+        let more = format!("{text}zz");
+        prop_assert_eq!(missing(&typed(&more), &shot(role, &told)), Some(more));
+    }
+
+    // bug: the same (12-24); what changes a number is not a way of writing it
+    #[test]
+    fn a_number_that_lost_its_sign_or_dot_is_not_the_same(n in 1u32..9999, d in 1u32..9) {
+        let lost = |text: String, value: String| missing(&typed(&text), &shot("entry", &value)).is_some();
+        let (minus, dot) = (lost(format!("-{n}"), n.to_string()), lost(format!("{n}.{d}"), format!("{n}{d}")));
+        prop_assert!(minus && dot);
+        let dash = lost(format!("{n}-{d}"), format!("{n}{d}"));
+        prop_assert!(!dash);
+    }
+}
+
+proptest! {
     // bug: the click on 主旨 did not take the focus and Ctrl+A replaced 收件人 with the words; the target field tells no
     // value (a browser's), so the miss went unsaid (Grok's webmail, 12-11)
     #[test]

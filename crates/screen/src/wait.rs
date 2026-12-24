@@ -17,6 +17,25 @@ const DEFAULT_SECS: i64 = 10;
 /// How often the screen is looked at meanwhile.
 const EVERY: Duration = Duration::from_millis(400);
 
+/// The look on which `want` shows, waited for as long as a step's answer may take; `None` when it does not come (or the
+/// user pressed stop).
+pub(crate) async fn shows_up(
+    s: &Screen,
+    ctx: &ToolContext,
+    want: &str,
+) -> Result<Option<crate::screen::Seen>, String> {
+    let end = Instant::now() + s.answer_wait();
+    while Instant::now() < end && !*ctx.stop.borrow() {
+        tokio::time::sleep(EVERY.min(s.answer_wait())).await;
+        let mut shot = s.shot().await?;
+        s.mask_shot(ctx, &mut shot).await;
+        if shows(&shot, want) {
+            return Ok(Some(s.see(ctx, shot).await));
+        }
+    }
+    Ok(None)
+}
+
 /// Wait for `args.text` to show, or `args.gone` to go.
 pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
     let (want, gone) = match (text(args, "text"), text(args, "gone")) {

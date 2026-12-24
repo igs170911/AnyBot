@@ -163,7 +163,7 @@ export function addNote(
 }
 
 /**
- * Make the one trigger 手動, 定時 or Webhook (FR-wf-4, wiki 17 FR-sch-1); a
+ * Make the one trigger 手動, 定時, 網頁有變化 or Webhook (FR-wf-4, wiki 17 FR-sch-1); a
  * timed one keeps its rule, a new one starts weekly on today at 09:00 like
  * 「＋ 排程」.
  */
@@ -172,6 +172,18 @@ export function setTrigger(g: Graph, id: NodeId, on: TriggerOn): Graph {
     ...g,
     nodes: g.nodes.map((n) => {
       if (n.id !== id || n.type !== "trigger") return n;
+      if (on === "watch")
+        return n.on === "watch"
+          ? n
+          : {
+              id: n.id,
+              x: n.x,
+              y: n.y,
+              type: "trigger",
+              on,
+              rule: { freq: "minutes", every: 60 },
+              watch: { url: "", words: "" },
+            };
       if (on !== "schedule")
         return { id: n.id, x: n.x, y: n.y, type: "trigger", on };
       if (n.on === "schedule" && n.rule) return n;

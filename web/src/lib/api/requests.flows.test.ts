@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runCases } from "./cases.testutil";
 import { flowRunsApi } from "./flowRuns";
 import { flowsApi, fullGraph } from "./flows";
+import { flowWatchApi } from "./flowWatch";
 
 const g = {
   nodes: [{ id: 1, x: 0, y: 0, type: "trigger" as const }],
@@ -112,6 +113,17 @@ runCases("flow_requests", [
     call: () => flowRunsApi.tryCard(3, 2),
     route: "POST /flows/:id/nodes/:node/try",
     body: {},
+  },
+  {
+    name: "last look at a watched page",
+    call: () => flowWatchApi.last(3),
+    route: "GET /flows/:id/watch",
+  },
+  {
+    name: "look at a page now",
+    call: () => flowWatchApi.look({ url: "shop.example", words: "NT$" }),
+    route: "POST /flows/watch/look",
+    body: { url: "shop.example", words: "NT$" },
   },
 ]);
 

@@ -24,9 +24,13 @@ pub fn keysym_of_char(c: char) -> u32 {
     }
 }
 
-/// The keysym of a key name such as `Return`, `PageDown`, `f5` or `a`.
+/// The keysym of a key name such as `Return`, `PageDown` (`Page Down`, `page_down`), `f5` or `a`; a modifier's name is
+/// its left key (`alt` alone opens a menu bar).
 pub fn keysym_of_name(name: &str) -> Option<u32> {
-    let lower = name.to_ascii_lowercase();
+    let mut lower = name.to_ascii_lowercase();
+    if lower.chars().count() > 1 {
+        lower.retain(|c| !matches!(c, ' ' | '_' | '-'));
+    }
     let named = match lower.as_str() {
         "enter" | "return" => 0xff0d,
         "tab" => 0xff09,
@@ -39,8 +43,8 @@ pub fn keysym_of_name(name: &str) -> Option<u32> {
         "up" | "arrowup" => 0xff52,
         "right" | "arrowright" => 0xff53,
         "down" | "arrowdown" => 0xff54,
-        "pageup" | "page_up" | "prior" => 0xff55,
-        "pagedown" | "page_down" | "next" => 0xff56,
+        "pageup" | "prior" | "pgup" => 0xff55,
+        "pagedown" | "next" | "pgdn" | "pgdown" => 0xff56,
         "end" => 0xff57,
         "space" => 0x20,
         "plus" => '+' as u32,
@@ -51,7 +55,14 @@ pub fn keysym_of_name(name: &str) -> Option<u32> {
         "comma" => ',' as u32,
         "period" => '.' as u32,
         "semicolon" => ';' as u32,
-        "super" | "meta" | "win" | "cmd" | "command" => 0xffeb,
+        "super" | "meta" | "win" | "windows" | "cmd" | "command" => 0xffeb,
+        "shift" => 0xffe1,
+        "ctrl" | "control" => 0xffe3,
+        "alt" | "option" | "opt" => 0xffe9,
+        "capslock" => 0xffe5,
+        "printscreen" | "print" | "prtsc" | "prtscn" => 0xff61,
+        "menu" | "contextmenu" | "apps" => 0xff67,
+        "pause" => 0xff13,
         _ => 0,
     };
     if named != 0 {
@@ -96,14 +107,34 @@ fn modifier_of(word: &str) -> Option<u32> {
         "shift" => Some(SHIFT),
         "ctrl" | "control" => Some(CTRL),
         "alt" | "option" | "opt" => Some(ALT),
-        "super" | "meta" | "cmd" | "command" | "win" => Some(SUPER),
+        "super" | "meta" | "cmd" | "command" | "win" | "windows" => Some(SUPER),
         _ => None,
     }
 }
 
-/// `ctrl+shift+Tab` as a combo, or `None` when a part is not a key we know.
+/// `ctrl+shift+Tab` (or `ctrl-shift-Tab`) as a combo, or `None` when a part is not a key we know. A capital letter
+/// after ctrl, alt or cmd is the way shortcuts are written (`Ctrl+S`), not a shift: only `shift` holds that.
 pub fn parse_combo(text: &str) -> Option<Combo> {
+    let mut c = combo_as_written(text)?;
+    if c.mods & (CTRL | ALT | SUPER) != 0
+        && let Some(letter) = char::from_u32(c.keysym).filter(char::is_ascii_uppercase)
+    {
+        c.keysym = u32::from(letter.to_ascii_lowercase());
+    }
+    Some(c)
+}
+
+fn combo_as_written(text: &str) -> Option<Combo> {
     let trimmed = text.trim();
+    if !trimmed.contains('+')
+        && let Some((held, rest)) = trimmed.split_once('-')
+        && let Some(held) = modifier_of(held.trim()).filter(|_| !rest.is_empty())
+    {
+        return combo_as_written(rest).map(|c| Combo {
+            mods: c.mods | held,
+            ..c
+        });
+    }
     if trimmed.is_empty() {
         return None;
     }
@@ -247,6 +278,28 @@ mod tests {
         assert_eq!(parse_combo(""), None);
     }
 
+    #[test]
+    fn keys_are_known_by_the_ways_people_write_them() {
+        let same = |a: &str, b: &str| assert_eq!(parse_combo(a), parse_combo(b), "{a} is {b}");
+        for (a, b) in [
+            ("Ctrl+S", "ctrl+s"),
+            ("Ctrl+Shift+S", "ctrl+shift+s"),
+            ("ctrl-s", "ctrl+s"),
+            ("Ctrl-Shift-Tab", "ctrl+shift+tab"),
+            ("ctrl--", "ctrl+minus"),
+            ("Page Down", "pagedown"),
+            ("page_up", "pageup"),
+            ("Print Screen", "print"),
+        ] {
+            assert!(parse_combo(a).is_some(), "{a}");
+            same(a, b);
+        }
+        assert_eq!(parse_combo("alt").map(|c| c.keysym), Some(0xffe9));
+        assert_eq!(parse_combo("-").map(|c| c.keysym), Some(u32::from('-')));
+        assert_eq!(parse_combo("S").map(|c| c.keysym), Some(u32::from('S')));
+        assert_eq!(parse_combo("not-a-key"), None);
+    }
+
     proptest::proptest! {
         #[test]
         fn any_printable_non_space_ascii_and_modifier_subset_parses(
@@ -282,7 +335,8 @@ mod tests {
                 parse_combo(&combo),
                 Some(Combo {
                     mods: expected,
-                    keysym: u32::from(c),
+                    // a shortcut is the same written with a capital letter: only `shift` is a shift
+                    keysym: if ctrl || alt || sup { u32::from(c.to_ascii_lowercase()) } else { u32::from(c) },
                 })
             );
         }

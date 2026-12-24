@@ -36,7 +36,7 @@ describe("the 定時 trigger on the canvas", () => {
   // FR-sch-1
   it("is a line of the trigger group and turns the one trigger timed or back", () => {
     expect(GROUPS[0].kinds).toEqual(["trigger"]);
-    expect(TRIGGERS).toEqual(["manual", "schedule", "webhook"]);
+    expect(TRIGGERS).toEqual(["manual", "schedule", "watch", "webhook"]);
     expect(paletteName({ kind: "trigger", on: "schedule" })).toBe("定時");
     const on = setTrigger(g, 1, "schedule").nodes[0];
     expect(on).toMatchObject({ on: "schedule" });
