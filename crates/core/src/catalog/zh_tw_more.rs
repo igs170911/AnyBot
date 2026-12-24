@@ -268,6 +268,26 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_failed_twice",
         "「{name}」連續失敗 {n} 次，先暫停了。最近一次：{why}",
     ),
+    (
+        "err.flow_watch_failed",
+        "「盯網頁」好幾次讀不到，先暫停了：{why}",
+    ),
+    (
+        "err.flow_page_status",
+        "這個網站不讓程式讀（代碼 {status}）",
+    ),
+    (
+        "err.flow_page_moved",
+        "這個網址會轉到別的網站，請改填：{url}",
+    ),
+    (
+        "err.flow_page_empty",
+        "讀不到字：這一頁要用瀏覽器打開才有內容",
+    ),
+    (
+        "err.flow_page_unreachable",
+        "連不到這個網址，只能看公開的網頁",
+    ),
     ("err.push_flow_waiting", "等你確認：{prompt}"),
     ("err.push_flow_failed", "失敗了，停在第 {k} 步：{why}"),
     ("err.push_flow_refused", "排隊滿了，這次沒跑"),

@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/flows/{id}/versions/{v}/restore", post(restore))
         .route("/flows/{id}/restore", post(undelete))
         .merge(super::flow_hooks::routes())
+        .merge(super::flow_watch::routes())
 }
 
 /// The answer for an engine refusal.

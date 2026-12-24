@@ -5,7 +5,10 @@ import type { Rule, ScheduleState } from "./schedule";
 /** A card's number; cards and notes share the numbers of one workflow. */
 export type NodeId = number;
 
-export type TriggerKind = "manual" | "schedule" | "webhook";
+export type TriggerKind = "manual" | "schedule" | "webhook" | "watch";
+
+/** The page a workflow watches, and the words that count on it (none: the whole page). */
+export type Watch = { url: string; words: string };
 
 export type Judge =
   | { by: "bot"; bot: number }
@@ -16,8 +19,9 @@ export type NodeKind =
   | {
       type: "trigger";
       on?: TriggerKind;
-      /** When, for a scheduled one (wiki 17 FR-sch-2). */
+      /** When, for a scheduled one (wiki 17 FR-sch-2); how often it looks, for one that watches a page. */
       rule?: Rule;
+      watch?: Watch;
     }
   | { type: "prompt"; text: string }
   | { type: "material"; files: string[] }

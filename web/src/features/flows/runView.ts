@@ -79,13 +79,18 @@ export function runView(
   return { run, states, chats, going, waiting, stoppedAt };
 }
 
-/** Who started a run: 你按的, a Bot's name, 定時, Webhook. */
+/** Who started a run: 你按的, a Bot's name, 定時, 網頁有變化, Webhook. */
 export function byText(by: string, bots: BotName[]): string {
   if (by.startsWith("bot")) {
     const id = Number(by.split(":")[1]);
     return bots.find((b) => b.id === id)?.name ?? t("flows.by.bot");
   }
-  if (by === "schedule" || by === "webhook" || by === "manual")
+  if (
+    by === "schedule" ||
+    by === "webhook" ||
+    by === "watch" ||
+    by === "manual"
+  )
     return t(`flows.by.${by}`);
   return by;
 }
