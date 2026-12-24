@@ -367,6 +367,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
 
+## 待搬：用量頁漏算的模型用量（12-24）
+
+<p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
+<p><b>改了</b>：<code>crates/agent</code>（新的 <code>meter.rs</code>；<code>title.rs</code>、<code>ask.rs</code>、<code>control.rs</code>、<code>looping/context.rs</code>、<code>turn/context.rs</code>、<code>turn/pause.rs</code>、<code>turn/verify.rs</code>、<code>turn/verify_look.rs</code>）、<code>crates/store/src/threads/now.rs</code>、<code>docs/INVARIANTS.md</code>（INV-usage-4）。</p>
+<p><b>決定</b>：①這幾種呼叫都走 <code>Meter::ask</code>，每次剛好寫一筆 <code>model.call</code>，失敗或答案沒用上也寫。②用量頁只加 <code>model.call</code>，所以摘要事件和回合結束裡的用量不會重複算。③自動摘要、卡住分析、驗收算進任務；標題、手動摘要只算進 Bot 和服務。④分段摘要有一段失敗時，等其他段讀完再回報失敗，才知道用了多少。⑤「現在」頁找失敗的服務時跳過帶 <code>purpose</code> 的呼叫，不會被晚到的摘要弄錯。⑥以前漏掉的補不回來：舊的事件沒有記是哪個模型。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒有對照。</p>
+<p><b>驗證</b>：<code>meter::tests</code> 六個用量測試修正前全部失敗、修正後全部通過；<code>the_service_of_a_failure_is_the_one_of_the_turns_own_call</code> 同樣先失敗（8，應為 3）後通過。沒跑：<code>make check-all</code>、真的模型（這台連不到 husky）。</p>
+
 ## 待搬：安裝不用原始碼，一行或雙擊就好（12-24）
 
 <p><b>來源</b>：使用者 12-24：「要解決部署問題，要非常簡單就可以使用，移除一般使用者對這個軟體的障礙」。</p>

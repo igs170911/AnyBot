@@ -1,14 +1,12 @@
 //! How long the conversation is, which part of it to summarise, and the
 //! summary itself (FR-loop-11～15).
 
-use std::sync::Arc;
-
-use anybot_provider::{Event as ModelEvent, Message, Part, ProviderError, Request, Role, Thinking};
+use anybot_provider::{Message, Part, ProviderError, Request, Role, Thinking, Usage};
 use anybot_store::Event;
 use serde_json::Value;
 use tokio::task::JoinSet;
 
-use crate::Gateway;
+use crate::meter::{Meter, add};
 
 /// Longest piece sent to the summary model in one request, in characters.
 const CHUNK_CHARS: usize = 40_000;
@@ -123,48 +121,6 @@ pub(crate) fn render(messages: &[Message]) -> String {
 
 const SUMMARY_SYSTEM: &str = crate::words::SUMMARY_SYSTEM;
 
-/// Collect the text and reported usage (if any) of one auxiliary model call (T-2).
-pub(crate) async fn ask_text_with_usage(
-    gateway: &Arc<dyn Gateway>,
-    provider_id: i64,
-    req: Request,
-) -> Result<(String, Option<anybot_provider::Usage>), ProviderError> {
-    let mut rx = gateway.chat(provider_id, req).await?;
-    let mut text = String::new();
-    let mut usage = None;
-    while let Some(e) = rx.recv().await {
-        match e {
-            ModelEvent::TextDelta { text: t } => text.push_str(&t),
-            ModelEvent::Usage {
-                input,
-                output,
-                cache_read,
-                cache_write,
-            } => {
-                usage = Some(anybot_provider::Usage {
-                    input,
-                    output,
-                    cache_read,
-                    cache_write,
-                });
-            }
-            ModelEvent::Error { kind, message } => return Err(ProviderError { kind, message }),
-            ModelEvent::Done { .. } => break,
-            _ => {}
-        }
-    }
-    Ok((text, usage))
-}
-
-/// Collect the text of one model call (no tools, no thinking).
-pub(crate) async fn ask_text(
-    gateway: &Arc<dyn Gateway>,
-    provider_id: i64,
-    req: Request,
-) -> Result<String, ProviderError> {
-    Ok(ask_text_with_usage(gateway, provider_id, req).await?.0)
-}
-
 /// A summary shorter than this has left things out, when what it covers is
 /// longer than [`LONG_SOURCE_CHARS`] (#293).
 const MIN_SUMMARY_CHARS: usize = 500;
@@ -235,83 +191,91 @@ fn chunks(text: &str) -> Vec<String> {
     out
 }
 
-fn add_usage(total: &mut anybot_provider::Usage, got: Option<anybot_provider::Usage>) {
-    if let Some(u) = got {
-        total.input = total.input.saturating_add(u.input);
-        total.output = total.output.saturating_add(u.output);
-        total.cache_read = total.cache_read.saturating_add(u.cache_read);
-        total.cache_write = total.cache_write.saturating_add(u.cache_write);
-    }
+/// Write the summary of `text`; the second is what all its calls that ended used, also when there is no
+/// summary (T-3, T-6).
+pub(crate) async fn summarize(
+    meter: &Meter,
+    provider_id: i64,
+    model: &str,
+    text: String,
+) -> (Result<String, ProviderError>, Usage) {
+    let mut total = Usage::default();
+    let got = summary_of(meter, provider_id, model, text, &mut total).await;
+    (got, total)
 }
 
-/// Write the summary of `text` and return the combined auxiliary usage (T-3, T-6).
-pub(crate) async fn summarize_with_usage(
-    gateway: Arc<dyn Gateway>,
+async fn summary_of(
+    meter: &Meter,
     provider_id: i64,
-    model: String,
+    model: &str,
     text: String,
-) -> Result<(String, anybot_provider::Usage), ProviderError> {
+    total: &mut Usage,
+) -> Result<String, ProviderError> {
     let pieces = chunks(&text);
     let long = text.chars().count() > LONG_SOURCE_CHARS;
-    let mut total = anybot_provider::Usage::default();
     if pieces.len() <= 1 {
-        let (summary, u) = ask_summary(&gateway, provider_id, &model, &text, long).await?;
-        add_usage(&mut total, Some(u));
-        return Ok((summary, total));
+        return ask_summary(meter, provider_id, model, &text, long, total).await;
     }
     let mut set = JoinSet::new();
     for (i, piece) in pieces.into_iter().enumerate() {
-        let (gw, model) = (gateway.clone(), model.clone());
-        set.spawn(async move {
-            let got =
-                ask_text_with_usage(&gw, provider_id, summary_request(&model, &piece, None)).await;
-            (i, got)
-        });
+        let (meter, req) = (meter.clone(), summary_request(model, &piece, None));
+        set.spawn(async move { (i, meter.ask(provider_id, req, None).await) });
     }
     let mut parts: Vec<(usize, String)> = Vec::new();
+    // every part is read to its end, also after one failed: it is paid for, and says what it used only there
+    let mut failed = None;
     while let Some(done) = set.join_next().await {
-        let (i, got) = done.map_err(|e| ProviderError {
-            kind: anybot_provider::ErrorKind::Other,
-            message: format!("summary chunk task failed: {e}"),
-        })?;
-        let (part, u) = got?;
-        add_usage(&mut total, u);
-        parts.push((i, part));
+        let part = done.map(|(i, got)| {
+            add(total, got.used);
+            got.words().map(|t| (i, t))
+        });
+        match part {
+            Ok(Ok(p)) => parts.push(p),
+            Ok(Err(e)) => failed = failed.or(Some(e)),
+            Err(e) => failed = failed.or(Some(other(format!("summary chunk task failed: {e}")))),
+        }
+    }
+    if let Some(e) = failed {
+        return Err(e);
     }
     parts.sort_by_key(|(i, _)| *i);
     let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
-    let (summary, u) =
-        ask_summary(&gateway, provider_id, &model, &merged.join("\n\n"), long).await?;
-    add_usage(&mut total, Some(u));
-    Ok((summary, total))
+    ask_summary(meter, provider_id, model, &merged.join("\n\n"), long, total).await
+}
+
+fn other(message: String) -> ProviderError {
+    ProviderError {
+        kind: anybot_provider::ErrorKind::Other,
+        message,
+    }
 }
 
 /// Ask for the summary of `body`; one that is too short is asked for once
 /// more, and is a failure if it is still too short.
 async fn ask_summary(
-    gateway: &Arc<dyn Gateway>,
+    meter: &Meter,
     provider_id: i64,
     model: &str,
     body: &str,
     long: bool,
-) -> Result<(String, anybot_provider::Usage), ProviderError> {
-    let mut total = anybot_provider::Usage::default();
-    let (first, u1) =
-        ask_text_with_usage(gateway, provider_id, summary_request(model, body, None)).await?;
-    add_usage(&mut total, u1);
+    total: &mut Usage,
+) -> Result<String, ProviderError> {
+    let got = meter
+        .ask(provider_id, summary_request(model, body, None), None)
+        .await;
+    add(total, got.used);
+    let first = got.words()?;
     if !long || first.chars().count() >= MIN_SUMMARY_CHARS {
-        return Ok((first, total));
+        return Ok(first);
     }
     let req = summary_request(model, body, Some(&first));
-    let (again, u2) = ask_text_with_usage(gateway, provider_id, req).await?;
-    add_usage(&mut total, u2);
+    let got = meter.ask(provider_id, req, None).await;
+    add(total, got.used);
+    let again = got.words()?;
     if again.chars().count() >= MIN_SUMMARY_CHARS {
-        return Ok((again, total));
+        return Ok(again);
     }
-    Err(ProviderError {
-        kind: anybot_provider::ErrorKind::Other,
-        message: "the summary came back too short twice".into(),
-    })
+    Err(other("the summary came back too short twice".into()))
 }
 
 /// The messages as JSON for the activity log: pictures are named, not copied.

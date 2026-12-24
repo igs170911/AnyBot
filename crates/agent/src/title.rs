@@ -5,12 +5,13 @@ mod tests;
 
 use std::time::Duration;
 
-use anybot_provider::{Event, Message, Request, Role, Thinking};
+use anybot_provider::{Message, Request, Role, Thinking};
 use anybot_store::{Event as Stored, Thread};
 use serde_json::Value;
 
 use crate::agent::{Agent, lock};
 use crate::error::Result;
+use crate::meter::Meter;
 
 /// Longest title asked of the model, in characters.
 const TITLE_CHARS: usize = 20;
@@ -128,20 +129,9 @@ impl Agent {
             host: None,
             cwd: None,
         };
-        let mut rx = self.inner.gateway.chat(main.provider_id, req).await.ok()?;
-        let mut text = String::new();
-        let read = async {
-            while let Some(ev) = rx.recv().await {
-                match ev {
-                    Event::TextDelta { text: t } => text.push_str(&t),
-                    Event::Done { .. } => return true,
-                    Event::Error { .. } => return false,
-                    _ => {}
-                }
-            }
-            !text.is_empty()
-        };
-        let ok = tokio::time::timeout(WAIT, read).await.unwrap_or(false);
-        ok.then(|| clean(&text))
+        let gateway = self.inner.gateway.clone();
+        let meter = Meter::new(db.clone(), gateway, "title", Some(thread.bot_id));
+        let said = meter.ask(main.provider_id, req, Some(WAIT)).await.words();
+        said.ok().map(|t| clean(&t))
     }
 }

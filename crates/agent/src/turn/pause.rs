@@ -1,22 +1,20 @@
 //! The two cards that stop the loop and ask the user: the step limit
 //! (FR-loop-8) and being stuck (FR-loop-9, 「卡住了怎麼辦」).
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use anybot_provider::{Message, Part, ProviderError, Request, Role};
+use anybot_provider::{Message, Part, ProviderError, Request, Role, Usage};
 use serde_json::json;
 use tokio::sync::oneshot;
 
 use super::Turn;
 use super::machine::{End, Phase};
-use crate::Gateway;
 use crate::agent::{Decision, lock};
 use crate::error::Result;
 use crate::looping::{
-    Analysis, analysis_in_turn, analysis_request, ask_text, hint_for, parse_analysis,
-    written_analysis,
+    Analysis, analysis_in_turn, analysis_request, hint_for, parse_analysis, written_analysis,
 };
+use crate::meter::{Meter, add};
 
 /// How long a card waits for an answer (the same as an approval card).
 pub(crate) const WAIT: Duration = Duration::from_secs(30 * 60);
@@ -178,13 +176,14 @@ impl Turn<'_> {
             let (tools, session) = (self.tool_defs(), self.session_key());
             analysis_in_turn(&m.model, &messages, tools, self.thinking(&m), session)
         });
-        let gateway = self.agent.inner.gateway.clone();
+        let meter = self.meter("stuck");
         let mut stop = self.stop.clone();
-        let got = tokio::select! {
+        let (got, used) = tokio::select! {
             biased;
             _ = stop.wait_for(|v| *v) => return Ok(None),
-            r = ask_analysis(&gateway, m.provider_id, in_turn, alone) => r,
+            r = ask_analysis(&meter, m.provider_id, in_turn, alone) => r,
         };
+        self.add_aux_usage(used);
         Ok(Some(got.unwrap_or_else(|e| Analysis {
             summary: anybot_core::coded("stuck_no_analysis", &[("why", &e.message)]),
             ..Analysis::default()
@@ -192,20 +191,22 @@ impl Turn<'_> {
     }
 }
 
-/// The analysis the model gives to `in_turn`, or else to `alone`.
+/// The analysis the model gives to `in_turn`, or else to `alone`, and what asking used.
 async fn ask_analysis(
-    gateway: &Arc<dyn Gateway>,
+    meter: &Meter,
     provider_id: i64,
     in_turn: Option<Request>,
     alone: Request,
-) -> std::result::Result<Analysis, ProviderError> {
-    if let Some(req) = in_turn
-        && let Ok(text) = ask_text(gateway, provider_id, req).await
-        && let Some(a) = written_analysis(&text)
-    {
-        return Ok(a);
+) -> (std::result::Result<Analysis, ProviderError>, Usage) {
+    let mut used = Usage::default();
+    if let Some(req) = in_turn {
+        let got = meter.ask(provider_id, req, None).await;
+        add(&mut used, got.used);
+        if let Some(a) = got.words().ok().and_then(|t| written_analysis(&t)) {
+            return (Ok(a), used);
+        }
     }
-    Ok(parse_analysis(
-        &ask_text(gateway, provider_id, alone).await?,
-    ))
+    let got = meter.ask(provider_id, alone, None).await;
+    add(&mut used, got.used);
+    (got.words().map(|t| parse_analysis(&t)), used)
 }

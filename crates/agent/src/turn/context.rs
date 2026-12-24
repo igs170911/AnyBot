@@ -2,7 +2,7 @@
 //! 13～15): collapse old tool results, summarise in the background, and wait
 //! only when there is no other way.
 
-use anybot_provider::{ErrorKind, Message, ProviderError};
+use anybot_provider::{ErrorKind, Message, ProviderError, Usage};
 use anybot_store::Event;
 use serde_json::{Value, json};
 use tokio::sync::oneshot::{self, error::TryRecvError};
@@ -11,15 +11,16 @@ use super::Turn;
 use super::machine::{End, TOO_LONG};
 use crate::agent::lock;
 use crate::error::Result;
-use crate::looping::{
-    boundary_seq, boundary_when, percent, recent_user, render, summarize_with_usage,
-};
+use crate::looping::{boundary_seq, boundary_when, percent, recent_user, render, summarize};
+use crate::meter::Meter;
 use crate::prompt::Files;
 
 /// A summary the background task wrote.
 pub(crate) struct Written {
-    /// The text and auxiliary usage, or why it could not be written.
-    pub result: std::result::Result<(String, anybot_provider::Usage), ProviderError>,
+    /// The text, or why it could not be written.
+    pub result: std::result::Result<String, ProviderError>,
+    /// What writing it used, either way.
+    pub usage: Usage,
     /// Everything before this seq is covered by it.
     pub boundary: u64,
     /// The user's latest sayings before it, kept as written.
@@ -167,16 +168,17 @@ impl Turn<'_> {
             crate::looping::RECENT_SAYINGS,
             &self.zone,
         );
-        let gateway = self.agent.inner.gateway.clone();
+        let meter = self.meter("summary");
         let curator = self.agent.inner.curator.clone();
         let thread = self.thread.id;
         let (tx, rx) = oneshot::channel();
         tokio::spawn(async move {
             // what was said is taken into memory before the summary can swallow it (FR-mem-26)
             curator.before_summary(thread).await;
-            let result = summarize_with_usage(gateway, m.provider_id, model, text).await;
+            let (result, usage) = summarize(&meter, m.provider_id, &model, text).await;
             let _ = tx.send(Written {
                 result,
+                usage,
                 boundary,
                 recent,
             });
@@ -187,11 +189,18 @@ impl Turn<'_> {
 
     /// Add auxiliary model usage (e.g. background summary) into the turn total
     /// without distorting the main-loop context [`Estimator`] (`INV-ctx-4`).
-    fn add_aux_usage(&mut self, u: anybot_provider::Usage) {
-        self.total.input = self.total.input.saturating_add(u.input);
-        self.total.output = self.total.output.saturating_add(u.output);
-        self.total.cache_read = self.total.cache_read.saturating_add(u.cache_read);
-        self.total.cache_write = self.total.cache_write.saturating_add(u.cache_write);
+    pub(super) fn add_aux_usage(&mut self, u: Usage) {
+        crate::meter::add(&mut self.total, u);
+    }
+
+    /// Asks models beside this turn's steps, counted for its task.
+    pub(super) fn meter(&self, purpose: &'static str) -> Meter {
+        let (db, gateway) = (self.agent.db().clone(), self.agent.inner.gateway.clone());
+        Meter::new(db, gateway, purpose, Some(self.thread.bot_id)).in_turn(
+            self.thread.id,
+            self.id,
+            self.step,
+        )
     }
 
     /// Live state preserved across a summary: work notes, running background
@@ -222,9 +231,9 @@ impl Turn<'_> {
     /// Put a finished summary in place of what it covers.
     async fn apply(&mut self, w: Written) -> Result<bool> {
         self.summarized_at = Some(self.step);
+        self.add_aux_usage(w.usage);
         match w.result {
-            Ok((text, usage)) => {
-                self.add_aux_usage(usage);
+            Ok(text) => {
                 if text.trim().is_empty() {
                     return Ok(false);
                 }
@@ -234,8 +243,8 @@ impl Turn<'_> {
                     "recent_user": w.recent,
                     "state": self.turn_live_state().await?,
                 });
-                if usage != anybot_provider::Usage::default() {
-                    body["usage"] = json!(usage);
+                if w.usage != Usage::default() {
+                    body["usage"] = json!(w.usage);
                 }
                 self.emit("context.summary", body).await?;
                 self.reload().await?;

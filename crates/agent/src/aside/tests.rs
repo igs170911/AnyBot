@@ -43,12 +43,13 @@ fn answered(text: &'static str) -> Vec<Step> {
     vec![Step::Text(text), Step::Usage(7, 3), Step::Done]
 }
 
-/// The calls logged for the side questions: they carry no thread.
+/// The calls logged for the side questions: they carry no thread, and no purpose (a title has one).
 async fn logged(s: &Setup) -> Vec<Value> {
     let all = s.db.read_since(0, 10_000).await.unwrap();
     all.iter()
         .filter(|e| e.data.kind == "model.call" && e.data.thread_id.is_none())
-        .map(|e| serde_json::from_str(&e.data.body).unwrap())
+        .map(|e| serde_json::from_str::<Value>(&e.data.body).unwrap())
+        .filter(|b| b.get("purpose").is_none())
         .collect()
 }
 
