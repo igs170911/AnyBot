@@ -122,4 +122,11 @@ mod real {
             "{why}"
         );
     }
+
+    // NFR-files-8: a sandbox that cannot be read is no sandbox: the command is not run without it
+    #[test]
+    fn a_command_whose_sandbox_cannot_be_read_is_not_run() {
+        let o = anybot(&["__anybot_sandbox", "nonsense"], None);
+        assert_eq!(o.status.code(), Some(126), "{}", err(&o));
+    }
 }

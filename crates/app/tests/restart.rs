@@ -198,4 +198,37 @@ mod real {
         assert!(said.contains("ended 1 command(s)"), "{said}");
         assert!(said.contains("cannot start again"), "{said}");
     }
+
+    // FR-set-26
+    #[test]
+    fn an_update_that_cannot_start_puts_the_program_before_back_and_starts_it() {
+        let home = anybot_store::scratch::path("app-tests", "update-back");
+        let (data, exe) = (home.join("data"), home.join("anybot-copy"));
+        let updates = data.join(anybot_update::DIR);
+        std::fs::create_dir_all(&updates).unwrap();
+        // the one before cannot be run either, so this process stays to tell
+        let before = "#!/no/such/program\n";
+        std::fs::write(&exe, before).unwrap();
+        let new = home.join("new");
+        std::fs::copy(ANYBOT, &new).unwrap();
+        anybot_update::replace_exe(&exe, &new, &updates).unwrap();
+        let pending = anybot_update::Pending {
+            from: "0.0.1".into(),
+            to: anybot_update::CURRENT.into(),
+            backup: None,
+        };
+        anybot_update::write_pending(&updates, &pending).unwrap();
+        std::fs::write(data.join("anybot.db"), "not a database, only a text").unwrap();
+        let o = Command::new(&exe)
+            .arg("--data")
+            .arg(&data)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&o.stderr).into_owned();
+        assert!(!o.status.success());
+        assert!(said.contains("cannot open the database"), "{said}");
+        assert!(said.contains("going back to the version before"), "{said}");
+        assert_eq!(std::fs::read(&exe).unwrap(), before.as_bytes());
+        assert!(anybot_update::read_pending(&updates).is_none());
+    }
 }

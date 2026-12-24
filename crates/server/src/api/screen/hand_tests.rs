@@ -128,3 +128,24 @@ async fn a_hand_says_what_its_screen_lacks_and_who_works_on_it() {
     state.db().remove_machine(id).await.unwrap();
     until(&mut live, |m| json_of(m).filter(|v| v["screen"] == false)).await;
 }
+
+// FR-scr-14, FR-scr-15: the other end of the same line, as `anybot join` runs it
+#[tokio::test]
+async fn a_hand_sends_its_own_screen_and_takes_the_persons_hands() {
+    use anybot_machine::{LiveScreen, parse_video};
+    let (_, state, fake) = login_with_screen("hand-own").await;
+    let screen = crate::screen_here::HandScreen {
+        screen: state.screen().backend().clone(),
+        encoders: state.video().encoders.clone(),
+        person: anybot_screen::Person::default(),
+    };
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+    let first = tokio::select! {
+        () = screen.video(tx) => None,
+        f = rx.recv() => f,
+    };
+    assert!(first.is_some_and(|f| parse_video(&f).is_some_and(|(key, _)| key)));
+    let press = json!({"type": "down", "x": 80, "y": 220, "w": 1280, "h": 720, "button": "left", "count": 1, "mods": []});
+    assert_eq!(screen.input(press).await, Ok(()));
+    assert_eq!(fake.acts().len(), 1);
+}

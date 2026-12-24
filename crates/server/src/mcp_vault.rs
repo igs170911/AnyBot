@@ -42,5 +42,8 @@ mod tests {
         let secrets = VaultSecrets::new(vault);
         assert_eq!(secrets.reveal(&db, id).await.as_deref(), Some("tok-123"));
         assert_eq!(secrets.reveal(&db, id + 50).await, None);
+        // only a sign-in is renewed: another secret keeps its value
+        assert!(!secrets.keep(&db, id, "stolen".into()).await);
+        assert_eq!(secrets.reveal(&db, id).await.as_deref(), Some("tok-123"));
     }
 }
