@@ -34,7 +34,10 @@ if [ -n "$pids" ]; then
 fi
 
 echo "== removing the app"
-rm -rf "/Applications/AnyBot.app" "$HOME/Applications/AnyBot.app" "/Applications/AnyBot.app" "$HOME/Applications/AnyBot.app"
+# an app put in by the installer package belongs to root, and has a command beside it
+rm -rf "/Applications/AnyBot.app" "$HOME/Applications/AnyBot.app" 2>/dev/null ||
+  sudo rm -rf "/Applications/AnyBot.app"
+if grep -qxF '# AnyBot Desktop launcher' /usr/local/bin/anybot 2>/dev/null; then sudo rm -f /usr/local/bin/anybot; fi
 
 echo "== taking back its permissions"
 tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || echo "   (macOS kept some: remove AnyBot by hand in System Settings > Privacy & Security)"

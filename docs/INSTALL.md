@@ -2,6 +2,44 @@
 
 [回 README](../README.md) · [English](INSTALL.en.md)
 
+## 一般使用：貼一行，或下載雙擊
+
+**貼一行**（不用先裝任何東西，會核對下載的檔案）：
+
+Mac、Linux，在「終端機」貼上：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
+```
+
+Windows，在「PowerShell」貼上：
+
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
+
+**或下載安裝檔，雙擊打開**：
+
+| 你的電腦 | 下載 |
+|---|---|
+| Windows 10／11 | [.exe](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-windows-setup-x86_64.exe) |
+| Mac（M1 以後） | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-aarch64.pkg) |
+| Mac（Intel） | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-x86_64.pkg) |
+| Ubuntu／Debian 桌面 | [.deb](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-deb-x86_64.deb) |
+| Fedora 桌面 | [.rpm](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-rpm-x86_64.rpm) |
+| 伺服器、ARM Linux | [全部檔案](https://github.com/igs170911/AnyBot/releases/latest) |
+
+安裝檔還沒有付費的簽章，第一次打開會被系統擋下來：Windows 按「其他資訊 → 仍要執行」；Mac 到「系統設定 → 隱私權與安全性」按「仍要打開」。用貼一行的方式不會遇到。
+
+- 裝好會自己打開，之後開機登入就在。沒有桌面的 Linux 會印出要用瀏覽器打開的網址，**馬上打開設密碼**（設好之前，同一個網路的人都能設）。
+- Linux 需要 Ubuntu 22.04、Debian 12、Fedora 36 或更新的版本。
+- 更新：再貼一次同一行（Mac 先結束 AnyBot）。對話和設定都會留著。
+- 移除：Windows 在「設定 → 應用程式」；用一行裝的 Linux 和 Mac 執行 `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`。
+- LibreOffice、Python 等少數工作才用到的工具不會一起裝，之後在「管理 → 系統 → 這台電腦」按安裝。
+- 讓這台當另一台 AnyBot 的手腳：`curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <主機> <配對碼>`。
+
+## 所有方式
+
 ```mermaid
 flowchart TD
   start{"你要怎麼裝？"} -->|有原始碼、Mac 或 Linux| src["sh install.sh app<br/>缺什麼自己補、建好主機和桌面程式"]
@@ -14,7 +52,7 @@ flowchart TD
   start -->|這台當手腳| hand["anybot join 主機 配對碼"]
 ```
 
-## install.sh 的選項
+## install.sh 的選項（有原始碼時）
 
 | 指令 | 做什麼 |
 |---|---|
@@ -55,7 +93,14 @@ Linux 兩個套件擇一，支援 systemd。桌面版需要支援 XDG 自動啟�
 
 ### 發行者
 
+平常發佈只要在 GitHub 按一下：三個檔的版本（`Cargo.toml`、`desktop/Cargo.toml`、`desktop/tauri.conf.json`）改成新的，合進 main 後到 [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml) 按「Run workflow」。它在 Mac、Windows、Linux 各自打包、裝起來確認有回應，再發佈成 GitHub Release（標籤就是版本，例如 `0.1.0`），上面的一行指令和下載連結就會拿到新的。改到打包的 PR 會先跑同一套，但不發佈。
+
+AnyBot 自己的「更新」要簽章：把 `base64 -w0 ~/.config/anybot-dev/release.key` 的輸出存成 repo 的 Actions secret `ANYBOT_RELEASE_KEY`，更新來源填 `https://github.com/igs170911/AnyBot/releases/latest/download`。沒有這個 secret 也能發佈和安裝，只是 AnyBot 不能自己更新。
+
+自己在各台機器打包：
+
+
 - Mac 正式發行用 `sh scripts/native/sign-mac.sh <應用程式簽章身分> <安裝包簽章身分> <公證設定名稱>`，會送 Apple 公證並驗證票證。Windows 用 `scripts/native/windows.ps1 -CertificateThumbprint <指紋> -TimestampUrl <時間戳網址>`，需要 Windows SDK 的 signtool。Windows 建置會下載並驗證 Microsoft 的 WebView2 安裝工具，目標電腦缺執行環境時會連網補裝。
-- 每個平台在自己的建置機產出對應架構。把同版本成品集中後執行 `python3 -I scripts/native/release.py <更新來源HTTPS網址> <類型>:<架構>:<檔案> ...`，可加 `--notes-zh` 和 `--notes-en` 指向發行說明。類型有 `macos-pkg`、`windows-setup`、`linux-deb`、`linux-desktop-deb`、`linux-rpm`、`linux-desktop-rpm`，單檔用 `linux`、`windows`、`macos`。架構用 `aarch64` 或 `x86_64`。
+- 每個平台在自己的建置機產出對應架構。把同版本成品集中後執行 `python3 -I scripts/native/release.py <更新來源HTTPS網址> <類型>:<架構>:<檔案> ...`，可加 `--notes-zh` 和 `--notes-en` 指向發行說明，`--unsigned` 不簽章。類型有 `macos-pkg`、`windows-setup`、`linux-deb`、`linux-desktop-deb`、`linux-rpm`、`linux-desktop-rpm`，單檔用 `linux`、`windows`、`macos`。架構用 `aarch64` 或 `x86_64`。
 - 工具讀取本機既有的發行私鑰，驗證與程式內的公鑰相符。輸出在 `target/native/feed-版本/`。先發佈版本資料夾，再發布清單和簽章。工具不會自行上傳。
 

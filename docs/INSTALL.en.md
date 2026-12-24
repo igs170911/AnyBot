@@ -2,6 +2,44 @@
 
 [Back to README](../README.en.md) · [繁體中文](INSTALL.md)
 
+## For most people: paste one line, or download and double-click
+
+**Paste one line** (nothing to install first; the download is checked):
+
+Mac or Linux, in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
+
+**Or download an installer and double-click it**:
+
+| Your computer | Download |
+|---|---|
+| Windows 10/11 | [.exe](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-windows-setup-x86_64.exe) |
+| Mac (M1 or later) | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-aarch64.pkg) |
+| Mac (Intel) | [.pkg](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-macos-pkg-x86_64.pkg) |
+| Ubuntu / Debian desktop | [.deb](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-deb-x86_64.deb) |
+| Fedora desktop | [.rpm](https://github.com/igs170911/AnyBot/releases/latest/download/anybot-linux-desktop-rpm-x86_64.rpm) |
+| Servers, ARM Linux | [All files](https://github.com/igs170911/AnyBot/releases/latest) |
+
+The installers do not have a paid signature yet, so the system blocks the first open. On Windows choose "More info → Run anyway". On a Mac choose "Open Anyway" in System Settings → Privacy & Security. The one-line install does not run into this.
+
+- It opens by itself when done, and starts when you log in. On Linux without a desktop it prints the address to open in a browser: **open it right away and set a password** (until then, anyone on the same network can).
+- Linux needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
+- To update, paste the same line again (on a Mac, quit AnyBot first). Your chats and settings stay.
+- To remove: on Windows, Settings → Apps. On a Mac, or Linux installed with the one line, `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`.
+- Tools only a few jobs use (LibreOffice, Python…) are not included. Install them later in Manage → System → This computer.
+- To make this computer a hand of another AnyBot: `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <pairing-code>`.
+
+## Every way
+
 ```mermaid
 flowchart TD
   start{"How do you want to install?"} -->|have the source code, Mac or Linux| src["sh install.sh app<br/>fills in what is missing, builds the host and desktop app"]
@@ -14,7 +52,7 @@ flowchart TD
   start -->|make this computer a hand| hand["anybot join host pairing-code"]
 ```
 
-## install.sh options
+## install.sh options (with the source code)
 
 | Command | What it does |
 |---|---|
@@ -55,6 +93,13 @@ On the host, open "Manage → Machines" to get the pairing command. On the insta
 
 ### For publishers
 
+Publishing is one click on GitHub: raise the version in `Cargo.toml`, `desktop/Cargo.toml` and `desktop/tauri.conf.json`, merge to main, then press "Run workflow" at [Actions → Release](https://github.com/igs170911/AnyBot/actions/workflows/release.yml). It packages on Mac, Windows and Linux, installs each package and checks that it answers, then publishes a GitHub Release whose tag is the version (for example `0.1.0`). The one-line install and the download links above then get the new one. A pull request that changes the packaging runs the same steps without publishing.
+
+AnyBot's own update needs a signature: save the output of `base64 -w0 ~/.config/anybot-dev/release.key` as the repository's Actions secret `ANYBOT_RELEASE_KEY`, and set the update source to `https://github.com/igs170911/AnyBot/releases/latest/download`. Without the secret, publishing and installing still work, but AnyBot cannot update itself.
+
+To package by hand on each computer:
+
+
 - For an official Mac release, use `sh scripts/native/sign-mac.sh <app-signing-identity> <installer-signing-identity> <notarization-profile-name>`. It sends the build to Apple for notarization and checks the ticket. For Windows, use `scripts/native/windows.ps1 -CertificateThumbprint <thumbprint> -TimestampUrl <timestamp-url>`. It needs signtool from the Windows SDK. The Windows build downloads and checks Microsoft's WebView2 installer tool. If the target computer lacks the runtime, it installs it over the network.
-- Each platform builds its own architecture on its own build machine. Put the same-version outputs together, then run `python3 -I scripts/native/release.py <update-source-HTTPS-url> <type>:<arch>:<file> ...`. You can add `--notes-zh` and `--notes-en` to point at release notes. The types are `macos-pkg`, `windows-setup`, `linux-deb`, `linux-desktop-deb`, `linux-rpm`, `linux-desktop-rpm`. For a single file, use `linux`, `windows`, `macos`. The architecture is `aarch64` or `x86_64`.
+- Each platform builds its own architecture on its own build machine. Put the same-version outputs together, then run `python3 -I scripts/native/release.py <update-source-HTTPS-url> <type>:<arch>:<file> ...`. You can add `--notes-zh` and `--notes-en` to point at release notes, and `--unsigned` to skip the signature. The types are `macos-pkg`, `windows-setup`, `linux-deb`, `linux-desktop-deb`, `linux-rpm`, `linux-desktop-rpm`. For a single file, use `linux`, `windows`, `macos`. The architecture is `aarch64` or `x86_64`.
 - The tool reads the release private key that is already on this computer, and checks that it matches the public key inside the program. The output goes to `target/native/feed-<version>/`. Publish the version folder first, then the list and its signature. The tool never uploads by itself.

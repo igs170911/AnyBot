@@ -186,17 +186,23 @@ pub(crate) async fn sha_of_file(path: &Path) -> Option<String> {
     Some(hex(&hash.finalize()))
 }
 
-/// The program of `entry` in `dir`: the one already there when its checksum
-/// matches, otherwise downloaded now and checked.
-pub async fn fetch_file(entry: &FileEntry, dir: &Path) -> Result<PathBuf> {
-    let suffix = match entry.os.as_str() {
+/// What a release's file is called, where it is published and once it is here:
+/// an installer keeps the ending its system opens it by.
+pub(crate) fn file_name(os: &str, arch: &str) -> String {
+    let suffix = match os {
         "macos-pkg" => ".pkg",
         "windows-setup" => ".exe",
         "linux-deb" | "linux-desktop-deb" => ".deb",
         "linux-rpm" | "linux-desktop-rpm" => ".rpm",
         _ => "",
     };
-    let name = format!("anybot-{}-{}{suffix}", entry.os, entry.arch);
+    format!("anybot-{os}-{arch}{suffix}")
+}
+
+/// The program of `entry` in `dir`: the one already there when its checksum
+/// matches, otherwise downloaded now and checked.
+pub async fn fetch_file(entry: &FileEntry, dir: &Path) -> Result<PathBuf> {
+    let name = file_name(&entry.os, &entry.arch);
     let path = dir.join(&name);
     if sha_of_file(&path)
         .await

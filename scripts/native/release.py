@@ -1,4 +1,4 @@
-"""Stage the signed update feed locally. Never publish or change the configured source."""
+"""Stage the update feed locally. Never publish or change the configured source."""
 import argparse
 import hashlib
 import json
@@ -25,7 +25,9 @@ def stage(specs, folder):
             raise ValueError("unsupported package or architecture")
         if not path.name.endswith(KINDS[kind]) or not path.stat().st_size:
             raise ValueError("wrong package extension or empty artifact")
-        dest = folder / f"anybot-{kind}-{arch}"
+        # the name in the list (crates/update file_name): an installer keeps its ending
+        ending = KINDS[kind] if "-" in kind else ""
+        dest = folder / f"anybot-{kind}-{arch}{ending}"
         if dest.exists():
             raise ValueError("duplicate package and architecture")
         shutil.copyfile(path, dest)
@@ -37,6 +39,8 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("base")
     args.add_argument("files", nargs="+", help="kind:arch:path")
+    args.add_argument("--unsigned", action="store_true",
+                      help="no signature: for the installers only, AnyBot's own update refuses it")
     args.add_argument("--notes-zh")
     args.add_argument("--notes-en")
     opt = args.parse_args()
@@ -52,15 +56,17 @@ def main():
     if output.exists():
         args.error("feed exists; archive the previous build first")
     key = Path.home() / ".config/anybot-dev/release.key"
-    if not key.is_file():
+    if not opt.unsigned and not key.is_file():
         args.error("missing release signing key")
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         folder = Path(tmp) / version
         folder.mkdir()
         specs = stage(opt.files, folder)
         cmd = ["cargo", "run", "--locked", "--release", "-p", "anybot-update",
-               "--bin", "sign-release", "--", "--key", str(key), "--version", version,
-               "--base", opt.base, "--out", tmp, "--require-key", "release"]
+               "--bin", "sign-release", "--", "--key", "none" if opt.unsigned else str(key),
+               "--version", version, "--base", opt.base, "--out", tmp]
+        if not opt.unsigned:
+            cmd.extend(["--require-key", "release"])
         for lang, notes in [("zh", opt.notes_zh), ("en", opt.notes_en)]:
             if notes:
                 cmd.extend(["--notes-" + lang, notes])
