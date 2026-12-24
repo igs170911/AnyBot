@@ -391,6 +391,8 @@ impl Hub {
             }
         }
         live.calls.fail_all();
+        // whoever watches is told that nothing more comes, and starts again (INV-live-2)
+        lock(&live.feeds).clear();
         let _ = self.inner.changes.send(machine.id);
     }
 
