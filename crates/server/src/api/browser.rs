@@ -6,6 +6,9 @@ mod posts;
 #[cfg(test)]
 mod tests;
 
+pub(super) use control::hold;
+pub(super) use live::browser_machine;
+
 use anybot_browser::Display;
 use anybot_store::NewEvent;
 use axum::extract::{Path, State};

@@ -80,7 +80,7 @@ After a chat, it writes down what is worth keeping and brings it back when it ma
 | **Works until it passes** | `/goal` sets what "done" means, then a separate check verifies it and sends it back if it falls short; `/plan` shows you the plan first |
 | **Teams of Bots** | One Bot can ask another for help, or put several in a group and @ them |
 | **Office files** | Built-in skills for Word, Excel, PowerPoint, and PDF, plus deep research and web design |
-| **Learns the job** | After a job with many steps, it saves the method as a skill; you can also install skills from GitHub, a URL, or a zip |
+| **Learns the job** | After a job with many steps, it saves the method as a skill; you can also show it once in the live view and it writes the skill; you can also install skills from GitHub, a URL, or a zip |
 | **Connects to your tools** | Supports MCP, over local commands and URLs |
 | **Several computers** | Pair another computer as a "hand" and Bots can work there |
 | **Speak up any time** | Add a detail or stop it midway; `/btw` asks a side question without interrupting |

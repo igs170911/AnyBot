@@ -253,6 +253,14 @@ export const err: Messages["err"] = {
   screen_input: "That input could not be sent to the screen",
   screen_none: "This machine cannot operate its screen right now",
   screen_stream: "The live picture could not start: {why}",
+  show_host_only: "You can only show a job on the host's own screen or browser",
+  show_no_browser: "No browser can be started here to show the job in",
+  show_gone: "This showing is gone; please show it again",
+  show_empty: "No step is left, so there is nothing to learn",
+  show_no_model:
+    "The Bot's model did not answer. Your steps are kept, so you can try again: {why}",
+  show_no_draft:
+    "The Bot's model did not write a skill. Your steps are kept, so you can try again",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
   browser_url_bad:
@@ -262,6 +270,7 @@ export const err: Messages["err"] = {
   browser_url_port: "Not opened: {url} uses a Docker port, never reached",
   browser_url_denied:
     "Not opened {url}: the permission settings refused it ({why})",
+  browser_url_rule: "Not opened {url}: the permission settings refused it",
   input_timeout: "The page did not answer in time; that input was not sent",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",

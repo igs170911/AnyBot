@@ -28,7 +28,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// The machine `id`, or the error for a machine that is not there.
-async fn machine(state: &AppState, id: i64) -> Result<Machine, ApiError> {
+pub(super) async fn machine(state: &AppState, id: i64) -> Result<Machine, ApiError> {
     state
         .db()
         .get_machine(id)
@@ -69,14 +69,20 @@ async fn take(
     Json(body): Json<Taken>,
 ) -> Result<Json<Value>, ApiError> {
     machine(&state, id).await?;
-    let was = state.screen_hold().is_taken(id);
-    state.screen_hold().set_taken(id, body.taken);
-    if was != body.taken {
-        let thread = state.screen_hold().holder(id).map_or(0, |(_, t)| t);
-        crate::api::live::taken(&state, body.taken, thread, "screen", id).await?;
-    }
+    set_taken(&state, id, body.taken).await?;
     Ok(Json(json!({ "taken": body.taken })))
 }
 
+/// Put the screen of the machine `id` into the person's hands, or back into the Bots'.
+pub(super) async fn set_taken(state: &AppState, id: i64, taken: bool) -> Result<(), ApiError> {
+    let was = state.screen_hold().is_taken(id);
+    state.screen_hold().set_taken(id, taken);
+    if was != taken {
+        let thread = state.screen_hold().holder(id).map_or(0, |(_, t)| t);
+        crate::api::live::taken(state, taken, thread, "screen", id).await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

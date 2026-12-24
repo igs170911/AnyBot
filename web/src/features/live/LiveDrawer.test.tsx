@@ -112,6 +112,7 @@ describe("LiveDrawer", () => {
         ],
       },
       "POST /machines/:id/screen/retry": {},
+      "PUT /threads/:id/show": { on: true, steps: [], full: false },
     });
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
@@ -124,6 +125,13 @@ describe("LiveDrawer", () => {
       screen.getByRole("button", { name: t("threads.live.segLabel") })
         .textContent,
     ).toContain(t("threads.live.pickOne"));
+    // no browser yet: one can be opened to show the Bot a job in
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.show.start") }),
+    );
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id/show").length).toBe(1),
+    );
     // only the screen can be tried again
     const retry = screen.getAllByRole("button", {
       name: t("threads.live.retry"),
@@ -141,7 +149,7 @@ describe("LiveDrawer", () => {
   it("shows_the_pages_title_and_the_picture", async () => {
     await opened("browser");
     act(() => tell({ live: false }));
-    expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
+    expect(screen.getByText(t("threads.live.show.none"))).toBeTruthy();
     act(() => tell({ live: true, url: "http://a.test/", title: "店" }));
     expect(screen.getByText(t("threads.live.waiting"))).toBeTruthy();
     act(() => lastSock().on.frame(show(800, 600)));
@@ -155,7 +163,7 @@ describe("LiveDrawer", () => {
       ).title,
     ).toBe("店");
     act(() => tell({ live: false }));
-    expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
+    expect(screen.getByText(t("threads.live.show.none"))).toBeTruthy();
   });
 
   // FR-br-14
