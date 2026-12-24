@@ -307,3 +307,26 @@ fn a_page_is_shifted_by_the_shadow_margin_and_only_what_is_in_the_page() {
     shift_web_content(&mut none, (8, 6));
     assert_eq!(none, json!({"windows": []}));
 }
+
+// INV-screen-1
+#[test]
+fn a_name_is_not_found_at_the_spot_where_the_program_piled_everything() {
+    let window = Window {
+        id: 7,
+        rect: Rect {
+            x: 275,
+            y: 175,
+            w: 890,
+            h: 550,
+        },
+        ..Window::default()
+    };
+    let at = |x: i32, name: &str| json!({"role": "grid cell", "label": name, "frame": {"x": x, "y": 0, "w": 144, "h": 131}});
+    let state = json!({"elements": [at(0, "note.txt"), at(300, "note.txt copy")]});
+    let found = |piled: &HashSet<(i32, i32)>| {
+        let list = named_in(&state, "nautilus", &window, "note", (1440, 900), piled);
+        list.into_iter().map(|e| e.name).collect::<Vec<_>>()
+    };
+    assert_eq!(found(&HashSet::from([(0, 0)])), ["note.txt copy"]);
+    assert_eq!(found(&HashSet::new()).len(), 2);
+}

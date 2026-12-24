@@ -72,7 +72,7 @@ fn the_short_sentences_carry_their_arguments() {
     assert!(own_desk("小幫手", ":91").contains(":91") && queue_stopped().contains("排隊"));
     assert!(stopped().contains("停止"));
     assert!(opened("Writer").contains("Writer"));
-    assert!(opened_not_front("Writer", "Term").contains("Term"));
+    assert!(opened_not_front("Writer", "Term", 20).contains("20 秒內最前面的還是 Term"));
 }
 
 #[test]

@@ -18,6 +18,7 @@ use crate::table::{Delta, Table, View};
 use crate::words;
 
 mod gate;
+mod given;
 mod person;
 mod settle;
 pub(crate) use gate::Facts;
@@ -58,6 +59,8 @@ struct Shared {
     shown_scale: Mutex<HashMap<i64, f64>>,
     /// The picture each Bot was last given: what it chose its coordinates from (M6-polish.3a).
     given: Mutex<HashMap<i64, Arc<Frame>>>,
+    /// The windows each Bot worked in, by program ([`given`]).
+    worked: Mutex<HashMap<i64, given::Worked>>,
     /// The action each Bot last sent that changed nothing on the screen (M6-polish.3b).
     idle: Mutex<HashMap<i64, crate::idle::Idle>>,
 }
@@ -251,10 +254,19 @@ impl Screen {
     ) -> Result<(crate::Outcome, Seen), String> {
         let before = lock(&self.shared.seen_last).clone();
         let front_before = self.last_front(ctx.bot_id);
+        // nothing was sent: no change is what was asked for
+        let none = serde_json::Value::Null;
+        let there = self.take_there(ctx.bot_id);
+        let sent_as = if there { &none } else { args };
         self.nap(self.typing_wait(args)).await;
         let shot = {
             let _lap = self.shared.clock.lap(Phase::Settle);
-            self.settled().await?
+            let shot = self.settled().await?;
+            if crate::idle::may_be_late(sent_as) {
+                self.late(shot, before.as_ref()).await?
+            } else {
+                shot
+            }
         };
         let _lap = self.shared.clock.lap(Phase::Outcome);
         let typed = lock(&self.shared.typed).take();
@@ -264,7 +276,8 @@ impl Screen {
         let (seen, sent) = crate::posting::after(self, ctx, seen).await;
         let what = sent.map_or(what.clone(), |line| format!("{what}\n{line}"));
         let mut o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
-        self.judge_effect(ctx.bot_id, args, &mut o, &seen);
+        self.judge_effect(ctx.bot_id, sent_as, &mut o, &seen);
+        self.note_acted(ctx.bot_id, args, &seen.shot.front.program);
         Ok((o, seen))
     }
 
@@ -435,53 +448,6 @@ impl Screen {
             .map_or(0, |t| t.chars().count());
         let chars = u32::try_from(chars).unwrap_or(u32::MAX);
         (self.settle * chars / 20).min(self.settle * 6)
-    }
-
-    /// Remember where an action clicked/dragged so the next screenshot marks the hit point.
-    pub(crate) fn note_click(&self, bot: i64, at: (i32, i32)) {
-        lock(&self.shared.last_click).insert(bot, at);
-    }
-
-    /// Take the last click/drag point for `bot`, if any.
-    pub(crate) fn take_click(&self, bot: i64) -> Option<(i32, i32)> {
-        lock(&self.shared.last_click).remove(&bot)
-    }
-
-    /// Record the actual screen-to-picture scale of the image sent to `bot`.
-    pub(crate) fn set_shown_scale(&self, bot: i64, scale: f64) {
-        if scale > 0.0 {
-            lock(&self.shared.shown_scale).insert(bot, scale);
-        }
-    }
-
-    /// `bot` was given this picture: its coordinates are judged against it.
-    pub(crate) fn note_given(&self, bot: i64, frame: &Frame) {
-        lock(&self.shared.given).insert(bot, Arc::new(frame.clone()));
-    }
-
-    /// The picture `bot` was last given.
-    pub(crate) fn given(&self, bot: i64) -> Option<Arc<Frame>> {
-        lock(&self.shared.given).get(&bot).cloned()
-    }
-
-    /// Actual screen-to-picture scale of the last image sent to `bot`.
-    pub(crate) fn shown_scale(&self, bot: i64) -> Option<f64> {
-        lock(&self.shared.shown_scale).get(&bot).copied()
-    }
-
-    /// The numbered elements this Bot was last given.
-    pub(crate) fn numbers(&self, bot: i64) -> View {
-        lock(&self.shared.tables)
-            .get(&bot)
-            .map(|t| t.view().clone())
-            .unwrap_or_default()
-    }
-
-    /// The program that was in front when this Bot last looked.
-    pub(crate) fn last_front(&self, bot: i64) -> Option<App> {
-        lock(&self.shared.tables)
-            .get(&bot)
-            .and_then(|t| t.front().cloned())
     }
 }
 

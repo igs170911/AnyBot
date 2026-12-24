@@ -24,6 +24,12 @@ pub(crate) fn judged(args: &Value) -> bool {
     )
 }
 
+/// Whether what `args` does may take a while to show: a click asks a server, a program starts. Typing and the wheel
+/// show at once or not at all.
+pub(crate) fn may_be_late(args: &Value) -> bool {
+    matches!(text(args, "action"), Some("click" | "open_app"))
+}
+
 /// Whether a batch stops at a step of this action that changed nothing: not the wheel, since "scroll to the end, then
 /// go on" is how a page is worked through, and it says so only as information.
 pub(crate) fn stops_batch(args: &Value) -> bool {

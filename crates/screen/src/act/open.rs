@@ -53,12 +53,22 @@ pub(super) async fn open_app(
         Some(raw) => Some(readable_file(s, ctx, raw).await?),
         None => None,
     };
+    // what is open already is gone back to; the rules know it by its program, whatever title it was asked by
+    let window = match raw_file {
+        None => super::switch::open_window(s, ctx, &name).await,
+        Some(_) => None,
+    };
     let f = Facts {
-        app: name.to_lowercase(),
+        app: window.as_ref().map_or(&name, |w| &w.app).to_lowercase(),
         title: String::new(),
         text: String::new(),
     };
     s.ask(ctx, "operate", &f).await?;
+    if let Some(w) = &window
+        && super::switch::raise(s, ctx.bot_id, w).await?
+    {
+        return Ok(words::done(&words::switched(&w.app, &w.title)));
+    }
     let before = s.front().await.ok();
     send(
         s,
@@ -83,7 +93,11 @@ pub(super) async fn open_app(
             return Ok(words::done(&words::opened(&name)));
         }
         if std::time::Instant::now() >= end {
-            return Ok(words::opened_not_front(&name, &front.program));
+            return Ok(words::opened_not_front(
+                &name,
+                &front.program,
+                OPEN_WAIT.as_secs(),
+            ));
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }

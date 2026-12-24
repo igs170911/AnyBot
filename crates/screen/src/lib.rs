@@ -80,7 +80,9 @@ mod xkb;
 #[cfg(target_os = "linux")]
 pub mod xvfb_desk;
 
-pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
+pub use backend::{
+    Act, App, Backend, Beyond, Element, Error, NotReady, Rect, Result, Shot, Status, WindowInfo,
+};
 pub use batch::switches_programs;
 pub use clock::Timing;
 pub use cua::{Cua, Out};

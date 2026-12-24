@@ -16,6 +16,7 @@
 mod baseline;
 mod browser;
 mod desk;
+mod everyday;
 mod files;
 mod fill;
 mod follow;
@@ -157,6 +158,18 @@ async fn real_desktop_a_bot_works_on_a_desktop_of_its_own() {
 async fn real_desktop_a_second_reply_at_the_same_address_is_refused() {
     let mut eval = harness::Eval::start("reply-twice").await;
     reply::reply_once(&mut eval).await;
+    eval.finish();
+    assert!(
+        eval.rows.iter().all(|r| r.ok),
+        "a step failed: see the report"
+    );
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by scripts/real-desktop.sh"]
+async fn real_desktop_a_browser_does_what_a_person_expects() {
+    let mut eval = harness::Eval::start("everyday").await;
+    everyday::as_a_person_expects(&mut eval).await;
     eval.finish();
     assert!(
         eval.rows.iter().all(|r| r.ok),
