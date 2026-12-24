@@ -5,6 +5,7 @@ mod access;
 mod app;
 mod catalog;
 mod host;
+mod links;
 mod local;
 mod notify;
 mod probe;

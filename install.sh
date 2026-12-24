@@ -1,6 +1,13 @@
 #!/bin/sh
 # AnyBot one-step install (FR-set-31): AnyBot and what it needs on this computer.
 #
+# Without the source code (nothing to build, a minute or two):
+#   curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <code>
+# gets the published AnyBot (checked against its SHA-256) and opens it. What some jobs want besides
+# (LibreOffice, Python…) is left for later: Manage > System > This computer.
+#
+# From the source folder:
 #   sh install.sh                 asks (with a terminal) or picks: app with a desktop, hands without
 #   sh install.sh app             this computer uses AnyBot itself
 #   sh install.sh hands <host> <code>   this computer works for another AnyBot (`anybot join`)
@@ -9,7 +16,8 @@
 #   sh install.sh --print         installs nothing: this computer as JSON (for programs)
 #
 # For programs, no questions: --yes. Other options:
-#   --bin <file>      the anybot program to install (otherwise built from this source folder)
+#   --bin <file>      the anybot program to install (otherwise built from this source folder, or
+#                     without one the published AnyBot)
 #   --from <address>  get the program from a release source: <address>/latest.json, the same
 #                     release list AnyBot updates itself from (#138); its SHA-256 is checked
 #   --data <dir>      AnyBot's data folder (the install log goes there)
@@ -29,6 +37,9 @@
 # No setting file of yours is changed. Every step goes to <data>/install.log (NFR-set-6).
 set -eu
 
+# where AnyBot's releases are published (.github/workflows/release.yml)
+PUBLISHED=https://github.com/igs170911/AnyBot/releases/latest/download
+SOURCE=https://raw.githubusercontent.com/igs170911/AnyBot/main
 MODE=
 HOST=
 CODE=
@@ -45,7 +56,7 @@ SKIP=0
 R=
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 
-usage() { sed -n '2,23p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,37p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 die() { printf 'anybot install: %s\n' "$1" >&2; log "failed: $1"; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -84,6 +95,8 @@ case $platform in
   *) printf 'this script is for Linux and macOS\n' >&2; exit 1 ;;
 esac
 ARCH=$(uname -m 2>/dev/null || echo unknown)
+# a terminal running under Rosetta says x86_64 on an Apple silicon Mac
+[ "$OS" = macos ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && ARCH=arm64
 DESKTOP=0
 [ "$OS" = macos ] && DESKTOP=1
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && DESKTOP=1
@@ -115,7 +128,8 @@ say() { printf '%s\n' "$*"; log "$*"; }
 run() {
   if [ "$DRY" = 1 ]; then printf 'would run: %s\n' "$*"; return 0; fi
   log "run: $*"
-  "$@"
+  # `curl … | sh`: the rest of this script is on stdin, not for the command to read
+  if [ -t 0 ]; then "$@"; else "$@" </dev/null; fi
 }
 # the first program called $1 in the usual folders (no PATH: the same places AnyBot itself looks)
 tool() {
@@ -369,9 +383,10 @@ install_needs() {
   if [ -n "$left" ]; then say "still missing: $left"; else say "everything AnyBot needs is here"; fi
 }
 
-# get <url> <file>: download (curl or wget; file:// works too)
+# get <url> <file> [bar]: download (curl or wget; file:// works too), with how far it is for a person to see
 get() {
-  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"
+  if command -v curl >/dev/null 2>&1; then
+    if [ "${3:-}" = bar ] && [ -t 2 ]; then curl -fL --progress-bar -o "$2" "$1"; else curl -fsSL -o "$2" "$1"; fi
   elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
   else die "downloading needs curl or wget"; fi
 }
@@ -382,24 +397,26 @@ sha256_of() {
 # field <name> <one file entry>: a string field of a release list entry
 field() { printf '%s\n' "$2" | sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p"; }
 
-# the program for this computer from the release list at $FROM (same format as crates/update: files[{os, arch, url, sha256, size}])
+# from_release <kind> <name>: the file for this computer from the release list at $FROM (same format as
+# crates/update: files[{os, arch, url, sha256, size}]), checked, at $src
 from_release() {
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/anybot-install.XXXXXX") || die "cannot make a temporary folder"
-  get "${FROM%/}/latest.json" "$tmp/latest.json" || die "cannot get ${FROM%/}/latest.json"
+  trap 'rm -rf "$tmp"' EXIT
+  get "${FROM%/}/latest.json" "$tmp/latest.json" || die "cannot get ${FROM%/}/latest.json (check the connection, or pass --bin <file>)"
   rarch=$ARCH
   case $ARCH in arm64) rarch=aarch64 ;; amd64) rarch=x86_64 ;; esac
   # one entry per line: split the list at each object
-  entry=$(tr -d '\n' <"$tmp/latest.json" | tr '}' '\n' | grep "\"os\" *: *\"$OS\"" | grep "\"arch\" *: *\"$rarch\"" | head -n 1)
-  [ -n "$entry" ] || die "the release list has no program for $OS $rarch"
+  entry=$(tr -d '\n' <"$tmp/latest.json" | tr '}' '\n' | grep "\"os\" *: *\"$1\"" | grep "\"arch\" *: *\"$rarch\"" | head -n 1)
+  [ -n "$entry" ] || die "the release list has no program for $1 $rarch"
   url=$(field url "$entry")
   want=$(field sha256 "$entry")
-  [ -n "$url" ] && [ -n "$want" ] || die "the release list entry for $OS $rarch is incomplete"
+  [ -n "$url" ] && [ -n "$want" ] || die "the release list entry for $1 $rarch is incomplete"
   say "downloading $url"
-  get "$url" "$tmp/anybot" || die "cannot download $url"
-  got=$(sha256_of "$tmp/anybot")
+  get "$url" "$tmp/$2" bar || die "cannot download $url"
+  got=$(sha256_of "$tmp/$2")
   [ "$got" = "$want" ] || die "the download does not match the release list (sha256 $got, expected $want)"
   log "sha256 ok: $got"
-  src="$tmp/anybot"
+  src="$tmp/$2"
 }
 
 # ---------- where AnyBot goes ----------
@@ -476,11 +493,23 @@ link_command() {
   case ":${PATH:-}:" in *":$HOME/.local/bin:"*) ;; *) say "add $HOME/.local/bin to PATH to type just: anybot" ;; esac
 }
 
+# a Mac's published AnyBot is its installer package (the app, the menu bar, the start at login): the same as a double-click
+install_mac_package() {
+  if [ "$DRY" = 1 ]; then printf 'would download and install AnyBot.app for %s from %s/latest.json\n' "$ARCH" "${FROM%/}"; return 0; fi
+  from_release macos-pkg AnyBot.pkg
+  say "installing AnyBot in Applications (macOS asks for this Mac's password)"
+  run sudo installer -pkg "$src" -target / || die "installing AnyBot.app failed"
+  say "done: \"AnyBot\" is in Applications and starts at login (menu bar)"
+}
+
 install_binary() {
   src=$BIN
   if [ -z "$src" ] && [ -n "$FROM" ]; then
     if [ "$DRY" = 1 ]; then printf 'would download the program for %s %s from %s/latest.json\n' "$OS" "$ARCH" "${FROM%/}"; return 0; fi
-    from_release
+    from_release "$OS" anybot
+    # tried before it takes the place of a version that works
+    chmod 755 "$src"
+    why=$("$src" __anybot_version 2>&1 >/dev/null </dev/null) || die "the published program does not run on this computer (Linux needs Ubuntu 22.04, Debian 12, Fedora 36 or newer): $why"
   fi
   if [ -z "$src" ] && from_source; then
     ensure_xcode
@@ -503,7 +532,7 @@ install_binary() {
   run mkdir -p "$LIB"
   put "$src" anybot-host
   if [ "$OS" = linux ] && [ -n "$SHELL_BIN" ]; then put "$SHELL_BIN" anybot-desktop; fi
-  [ -n "${tmp:-}" ] && rm -rf "$tmp"
+  [ -n "$tmp" ] && rm -rf "$tmp"
   say "installed $LIB/anybot-host"
   link_command
 }
@@ -582,11 +611,32 @@ EOF
   g=$(tool gtk-update-icon-cache) && { "$g" -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true; }
   # the old version keeps running until it is stopped
   sd is-active --quiet "$UNIT" 2>/dev/null || stop_own_hosts
+  # without a desktop nobody logs in to start it: the person's services run from boot (best effort)
+  if [ "$DESKTOP" = 0 ]; then
+    l=$(tool loginctl) && { "$l" enable-linger </dev/null >/dev/null 2>&1 || say "to keep AnyBot running after you log out: sudo loginctl enable-linger $(id -un)"; }
+  fi
   if sd daemon-reload 2>/dev/null && sd enable "$UNIT" 2>/dev/null && sd restart "$UNIT" 2>/dev/null; then
     say "done: \"AnyBot\" is in your app menu, the host runs in the background (from login): http://localhost:7700"
   else
-    [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" >/dev/null 2>&1 &
+    [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" >"$DATA/host.log" 2>&1 &
     say "done: \"AnyBot\" is in your app menu (no systemd here: the app starts the host): http://localhost:7700"
+  fi
+}
+# after the published AnyBot is in: wait for the host, then open it (or say where to)
+first_open() {
+  [ "$DRY" = 1 ] && return 0
+  url=http://127.0.0.1:7700
+  i=0
+  while [ $i -lt 60 ] && ! get "$url/api/auth/state" /dev/null 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+  [ $i -lt 60 ] || die "AnyBot does not answer at $url; why: journalctl --user -u $UNIT, or $DATA/host.log"
+  # no source folder with the icon: the host has it
+  [ -f "$ICON/anybot2.png" ] || get "$url/icon-512.png" "$ICON/anybot2.png" 2>/dev/null || true
+  if [ "$DESKTOP" = 1 ]; then
+    say "opening AnyBot in your browser: set a password, then connect a model"
+    "$LIB/anybot-open" </dev/null >/dev/null 2>&1 &
+  else
+    ip=$(hostname -I 2>/dev/null | cut -d' ' -f1)
+    say "next: open http://${ip:-<this computer>}:7700 now and set a password (until then anyone on this network can)"
   fi
 }
 
@@ -621,7 +671,14 @@ uninstall() {
       launchctl bootout "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
       rm -f "$AGENT"
     fi
-    [ -n "$here" ] && [ -f "$here/scripts/uninstall-mac.sh" ] && run sh "$here/scripts/uninstall-mac.sh"
+    off="$here/scripts/uninstall-mac.sh"
+    if [ ! -f "$off" ] && [ "$DRY" = 0 ]; then
+      tmp=$(mktemp -d "${TMPDIR:-/tmp}/anybot-install.XXXXXX") || die "cannot make a temporary folder"
+      off="$tmp/uninstall-mac.sh"
+      get "$SOURCE/scripts/uninstall-mac.sh" "$off" || die "cannot get $SOURCE/scripts/uninstall-mac.sh"
+    fi
+    run sh "$off" || die "removing AnyBot.app failed"
+    [ -n "$tmp" ] && rm -rf "$tmp"
   fi
   if [ "$DRY" = 1 ]; then printf 'would remove %s and its app menu entry and service\n' "$LIB"; return 0; fi
   sd disable --now "$UNIT" >/dev/null 2>&1 || true
@@ -653,6 +710,14 @@ if [ "$MODE" = uninstall ]; then
   exit 0
 fi
 
+# no source folder and no program given: the published AnyBot, to use on this computer unless told otherwise
+QUICK=0
+if [ "$MODE" != needs ] && [ -z "$BIN$FROM" ] && ! from_source; then
+  QUICK=1
+  FROM=$PUBLISHED
+  [ -n "$MODE" ] || MODE=app
+fi
+
 if [ -z "$MODE" ]; then
   MODE=$REC
   if [ "$INTERACTIVE" = 1 ]; then
@@ -663,12 +728,15 @@ if [ -z "$MODE" ]; then
 fi
 
 log "install $MODE on $OS $ARCH (manager: ${PM:-none}, desktop: $DESKTOP)"
-install_needs
+# the quick way leaves the big packages for later; a hand has no page to get them from
+if [ "$QUICK" = 1 ] && [ "$MODE" = app ]; then log "needs left for Manage > System: $(missing)"
+else install_needs; fi
 [ "$MODE" = needs ] && exit 0
+if [ "$QUICK$MODE$OS" = 1appmacos ]; then install_mac_package; exit 0; fi
 install_binary
 
 if [ "$MODE" = app ]; then
-  if [ "$OS" = linux ]; then finish_linux
+  if [ "$OS" = linux ]; then finish_linux; [ "$QUICK" = 0 ] || first_open
   elif [ -n "$SHELL_BIN" ]; then finish_macos
   else say "done. Start it with: anybot   then open http://localhost:7700"; fi
   exit 0

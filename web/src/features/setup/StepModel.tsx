@@ -1,4 +1,10 @@
-import { CircleCheck, CloudCog, Cpu, Terminal } from "lucide-react";
+import {
+  CircleCheck,
+  CloudCog,
+  Cpu,
+  ExternalLink,
+  Terminal,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import {
@@ -17,7 +23,7 @@ import { CheckLine } from "./AddressRow";
 import { SetupNav } from "./SetupFrame";
 import {
   type Check,
-  CLOUD_NAMES,
+  CLOUD_KEY_PAGES,
   canNext,
   hostOf,
   type Way,
@@ -100,9 +106,7 @@ export function StepModel({ next }: { next: () => void }) {
       .catch(() => setSaved([]));
     api
       .providerTemplates()
-      .then((all) =>
-        setTemplates(all.filter((x) => CLOUD_NAMES.includes(x.name))),
-      )
+      .then((all) => setTemplates(all.filter((x) => x.name in CLOUD_KEY_PAGES)))
       .catch(() => {});
     api
       .agentTemplates()
@@ -272,6 +276,15 @@ export function StepModel({ next }: { next: () => void }) {
               }}
             />
           </div>
+          <a
+            className="btn sm setup-get-key"
+            href={CLOUD_KEY_PAGES[cloud]}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("setup.getKey", { name: cloud })}
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
           <div className="field">
             <span>{t("setup.address")}</span>
             <TextField
