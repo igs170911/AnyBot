@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StepLine } from "../../lib/chatTypes";
 import { ApiError } from "../../lib/request";
@@ -211,6 +212,35 @@ describe("McpAppCards", () => {
         content: [{ type: "text", text: "n" }],
         structuredContent: undefined,
       }),
+    );
+  });
+
+  // the page may speak as soon as its frame is there: waiting for the next paint to listen loses its first words
+  it("hears_a_screen_that_speaks_the_moment_its_frame_is_there", async () => {
+    let posted: ReturnType<typeof vi.spyOn> | null = null;
+    const speak = () => {
+      const win = document.querySelector("iframe")?.contentWindow;
+      if (!win || posted) return;
+      posted = vi.spyOn(win, "postMessage").mockImplementation(() => {});
+      const data = {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "ui/initialize",
+        params: {},
+      };
+      window.dispatchEvent(new MessageEvent("message", { data, source: win }));
+    };
+    render(
+      <Profiler id="chat" onRender={speak}>
+        <McpAppCards steps={[step()]} threadId={5} />
+      </Profiler>,
+    );
+    await waitFor(() => expect(posted).not.toBeNull());
+    await waitFor(() =>
+      expect(posted).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 1, result: expect.anything() }),
+        "*",
+      ),
     );
   });
 
