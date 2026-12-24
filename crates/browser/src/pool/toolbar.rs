@@ -38,6 +38,13 @@ impl Page {
             };
             return Err(refusal(code, url, None));
         }
+        if self.is_persons() {
+            if self.ruled_out(url).await {
+                return Err(refusal("browser_url_rule", url, None));
+            }
+            self.state.allow_once(url);
+            return Ok(());
+        }
         guard::ask_open_why(self, &self.gate, url)
             .await
             .map_err(|why| refusal("browser_url_denied", url, Some(&why)))?;

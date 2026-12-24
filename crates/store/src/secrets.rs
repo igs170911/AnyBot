@@ -13,6 +13,7 @@ mod placeholder;
 mod records;
 mod recovery;
 mod redact;
+mod sign_in;
 mod structured;
 mod totp;
 mod words;
