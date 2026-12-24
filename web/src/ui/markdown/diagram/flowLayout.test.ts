@@ -1,6 +1,8 @@
 import { Position } from "@xyflow/react";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  edgeOf,
   nodeSize,
   placeFlow,
   type Route,
@@ -27,6 +29,50 @@ describe("turnFor", () => {
 });
 
 describe("routes", () => {
+  it("lets_a_line_that_runs_back_leave_and_arrive_where_it_does_not_cross_a_box", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom("TD", "BT", "LR", "RL"),
+        fc.integer({ min: 2, max: 6 }),
+        fc.boolean(),
+        (dir, n, diamond) => {
+          const first = diamond ? "N0{預算}" : "N0[預算]";
+          const chain = Array.from({ length: n }, (_, i) =>
+            i ? `N${i} --> N${i + 1}` : `${first} --> N1`,
+          );
+          const flow = parseFlow(
+            `graph ${dir}\n${chain.join("\n")}\nN${n} -->|不滿意| N0`,
+          );
+          if (!flow) throw new Error("parse");
+          const p = placeFlow(flow);
+          const route = p.edges.at(-1)?.data as Route;
+          expect(route.ends).toBeDefined();
+          const way = [route.ends?.[0], ...route.bends, route.ends?.[1]];
+          // no point of the line lies inside a box
+          for (const q of way)
+            for (const b of p.nodes) {
+              const dx = (q?.x ?? 0) - b.position.x;
+              const dy = (q?.y ?? 0) - b.position.y;
+              const inside =
+                b.data.shape !== "diamond" &&
+                dx > 0.5 &&
+                dx < (b.width ?? 0) - 0.5 &&
+                dy > 0.5 &&
+                dy < (b.height ?? 0) - 0.5;
+              expect(inside).toBe(false);
+            }
+          // the others keep the sides of the flow
+          expect(p.edges[0]?.data).not.toHaveProperty("ends");
+        },
+      ),
+    );
+  });
+  it("finds_the_edge_of_a_box_and_of_a_diamond", () => {
+    const box = { x: 0, y: 0, width: 20, height: 10 };
+    expect(edgeOf(box, "rect", { x: 100, y: 0 })).toEqual({ x: 10, y: 0 });
+    expect(edgeOf(box, "diamond", { x: 20, y: 10 })).toEqual({ x: 5, y: 2.5 });
+    expect(edgeOf(box, "rect", { x: 0, y: 0 })).toEqual({ x: 0, y: 0 });
+  });
   it("keeps_the_words_of_a_line_off_the_boxes_it_passes", () => {
     const flow = parseFlow(
       "graph TD\nC -->|有| D[先申請]\nD --> E\nC -->|沒有| E",

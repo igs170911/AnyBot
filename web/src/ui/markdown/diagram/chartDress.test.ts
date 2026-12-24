@@ -77,7 +77,31 @@ describe("chart looks", () => {
     expect(up.label).toBe("每月用電");
     expect(up.option.title).toBeUndefined();
     expect((up.option.grid as Option).top).toBe(24);
-    const more = { title: { text: "甲", subtext: "乙" }, series: [] };
-    expect(liftTitle(more)).toEqual({ option: more });
+  });
+
+  it("puts_the_second_line_of_a_title_in_the_bar_too_and_not_on_the_plot", () => {
+    const o = finishOption({
+      title: { text: "營收", subtext: "單位：萬元" },
+      xAxis: cat,
+      yAxis: { name: "萬元" },
+      series: [{ type: "bar", data: [1] }],
+    });
+    // drawn inside (a saved picture), both lines have room
+    expect((o.grid as Option).top).toBe(72);
+    const up = liftTitle(o);
+    expect(up.label).toBe("營收 · 單位：萬元");
+    expect((up.option.grid as Option).top).toBe(36);
+  });
+
+  it("names_the_shapes_of_a_radar_when_there_are_several", () => {
+    const radar = (n: number) =>
+      finishOption({
+        radar: {},
+        series: [
+          { type: "radar", data: Array.from({ length: n }, () => ({})) },
+        ],
+      });
+    expect(radar(2).legend).toBeTruthy();
+    expect(radar(1).legend).toBeUndefined();
   });
 });

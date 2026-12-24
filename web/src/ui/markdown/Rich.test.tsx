@@ -22,6 +22,19 @@ afterEach(() => {
 const diagram = "```mermaid\nsequenceDiagram\n  A->>B: hi\n```";
 
 describe("mermaid", () => {
+  it("marks_a_column_of_long_words_so_a_phone_leaves_it_room", () => {
+    const { container } = render(
+      <Markdown
+        text={
+          "| 價格 | 說明 |\n|---|---|\n| NT$8,990 | 適合小房間，連續排水要另外買管子 |"
+        }
+      />,
+    );
+    const [price, words] = Array.from(container.querySelectorAll("td"));
+    expect(price?.dataset).toMatchObject({ num: "1", long: "" });
+    expect(words?.dataset).toMatchObject({ num: "", long: "1" });
+  });
+
   // FR-chat-27
   it("draws_with_strict_security_and_toggles_to_source", async () => {
     mermaid.render.mockResolvedValue({ svg: '<svg data-x="1"></svg>' });
