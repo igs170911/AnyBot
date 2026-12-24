@@ -10,8 +10,9 @@ use serde_json::{Value, json};
 use crate::agent::{Agent, lock};
 use crate::error::{Error, Result};
 use crate::looping::{
-    Estimator, LoopSettings, boundary_when, percent, recent_user, render, summarize_with_usage,
+    Estimator, LoopSettings, boundary_when, percent, recent_user, render, summarize,
 };
+use crate::meter::Meter;
 use crate::projection::{Item, Status};
 use crate::prompt::{Files, Replay, build_messages_with};
 use crate::turn::collapse_end;
@@ -137,10 +138,11 @@ impl Agent {
                 .await?,
         );
         self.inner.curator.before_summary(thread.id).await;
-        let got =
-            summarize_with_usage(self.inner.gateway.clone(), m.provider_id, m.model, text).await;
-        let (text, usage) = match got {
-            Ok((t, u)) if !t.trim().is_empty() => (t, u),
+        let gateway = self.inner.gateway.clone();
+        let meter = Meter::new(self.db().clone(), gateway, "summary", Some(thread.bot_id));
+        let (got, usage) = summarize(&meter, m.provider_id, &m.model, text).await;
+        let text = match got {
+            Ok(t) if !t.trim().is_empty() => t,
             Ok(_) => return Err(Error::invalid("summary_empty")),
             Err(e) => {
                 return Err(Error::invalid_with(

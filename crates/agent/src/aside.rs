@@ -226,7 +226,7 @@ impl Asking {
             Ended::Failed(e) => Some(e),
             Ended::Answered(_) | Ended::Left => None,
         };
-        let body = crate::ask::call_body(m.provider_id, &m.model, began, u, error);
+        let body = crate::meter::call_body(m.provider_id, &m.model, began, u, error);
         let mut e = NewEvent::new("model.call", "bot", body.to_string());
         e.bot_id = Some(self.bot);
         if let Err(e) = self.agent.db().append(e).await {

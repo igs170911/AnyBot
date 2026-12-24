@@ -1,42 +1,11 @@
-//! The check's own calls: one model call that may ask for tools, and one look the check asks for, run quietly
-//! (through the gate and the secret filter, but not written into the chat or counted as the worker's).
+//! One look the check of a goal asks for, run quietly (through the gate and the secret filter, but not written
+//! into the chat or counted as the worker's).
 
-use std::sync::Arc;
-
-use anybot_provider::{Event, Part, ProviderError, Request};
+use anybot_provider::Part;
 use anybot_tools::{GateCall, Verdict, clip};
 
 use super::{Call, Turn};
-use crate::Gateway;
 use crate::error::Result;
-
-/// The words and the tool calls of one answer.
-pub(super) async fn ask_with_tools(
-    gateway: &Arc<dyn Gateway>,
-    provider_id: i64,
-    req: Request,
-) -> std::result::Result<(String, Vec<Call>), ProviderError> {
-    let mut rx = gateway.chat(provider_id, req).await?;
-    let (mut text, mut calls) = (String::new(), Vec::new());
-    while let Some(e) = rx.recv().await {
-        match e {
-            Event::TextDelta { text: t } => text.push_str(&t),
-            Event::ToolCall {
-                id,
-                name,
-                args_json,
-            } => calls.push(Call {
-                id,
-                name,
-                args_json,
-            }),
-            Event::Error { kind, message } => return Err(ProviderError { kind, message }),
-            Event::Done { .. } => break,
-            _ => {}
-        }
-    }
-    Ok((text, calls))
-}
 
 /// What one look came to: the text, whether it failed, and the picture it took.
 pub(super) type Looked = (String, bool, Option<Part>);
@@ -89,37 +58,5 @@ impl Turn<'_> {
             None
         };
         Ok((clip(&text), out.is_error, picture))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use anybot_provider::{ErrorKind, Request};
-    use serde_json::json;
-
-    use super::ask_with_tools;
-    use crate::Gateway;
-    use crate::test_support::scripted::{Reply, Scripted};
-
-    #[tokio::test]
-    async fn one_answer_gives_its_words_and_its_calls_or_the_error() {
-        let gw: Arc<dyn Gateway> = Scripted::new(|_: &Request| {
-            Reply::calls(&[("v1", "read_file", json!({ "path": "a" }))]).with_text("看一下")
-        });
-        let (text, calls) = ask_with_tools(&gw, 1, Request::ask("m", "x"))
-            .await
-            .unwrap();
-        assert_eq!(text, "看一下");
-        assert_eq!(
-            (calls[0].id.as_str(), calls[0].name.as_str()),
-            ("v1", "read_file")
-        );
-        let gw: Arc<dyn Gateway> = Scripted::new(|_: &Request| Reply::fail(ErrorKind::Temporary));
-        let err = ask_with_tools(&gw, 1, Request::ask("m", "x"))
-            .await
-            .unwrap_err();
-        assert_eq!(err.kind, ErrorKind::Temporary);
     }
 }
