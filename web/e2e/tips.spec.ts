@@ -1,5 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
+
+/** Whether a press in the middle of the tip `id` is the tip's. */
+const onTop = (page: Page, id: string) =>
+  page.locator(`[data-tip="${id}"]`).evaluate((tip) => {
+    const r = tip.getBoundingClientRect();
+    return tip.contains(
+      document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2),
+    );
+  });
 
 test("first_use_tips_show_once", async ({ page, context }) => {
   try {
@@ -75,6 +84,8 @@ test("a tip never lies over a menu or a list the person opens", async ({
     await row.hover();
     const tip = page.locator('[data-tip="reply"]');
     await expect(tip).toBeVisible();
+    // what is under it can still be pressed (it came up over a page's own 送出 and took the press)
+    expect(await onTop(page, "reply")).toBe(false);
     await row.dispatchEvent("pointerdown", {
       pointerType: "touch",
       clientX: 100,
@@ -96,15 +107,13 @@ test("a tip never lies over a menu or a list the person opens", async ({
     await expect(page.locator('[data-tip="send"]')).toBeVisible();
     await page.locator(".top .ts-btn").click();
     await expect(page.getByRole("dialog", { name: "切換對話" })).toBeVisible();
-    const onTop = await page.locator('[data-tip="send"]').evaluate((tip) => {
-      const r = tip.getBoundingClientRect();
-      const at = document.elementFromPoint(
-        r.left + r.width / 2,
-        r.top + r.height / 2,
+    // (told apart from the presses it lets through: here it takes them)
+    await page
+      .locator('[data-tip="send"]')
+      .evaluate((e: HTMLElement) =>
+        e.style.setProperty("pointer-events", "auto"),
       );
-      return tip.contains(at);
-    });
-    expect(onTop).toBe(false);
+    expect(await onTop(page, "send")).toBe(false);
   } finally {
     await svc.stop();
     await ctx.close();

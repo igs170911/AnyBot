@@ -10,6 +10,8 @@
   font-size: var(--fs-caption);
   line-height: 1.5;
   box-shadow: var(--pop-shadow);
+  /* it comes up under the hand that is on its way to a button: the press is the button's */
+  pointer-events: none;
 }
 
 .tip b {
@@ -52,6 +54,7 @@
 }
 
 .tip-foot button {
+  pointer-events: auto;
   border: 0;
   background: transparent;
   color: var(--paper);
