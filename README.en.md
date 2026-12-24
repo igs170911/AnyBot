@@ -1,45 +1,100 @@
 <div align="center">
 
+<img src="web/public/icon-192.png" alt="" width="88">
+
 # AnyBot
 
-**An AI assistant that lives on your own computer and does real work for you.**
+### An AI assistant that does the work, on your own computer.
 
-🇹🇼 Made in Taiwan
+It uses the browser and the desktop, sorts files, runs commands, and works on a schedule.<br>
+Before it deletes, pays, or sends, it stops and asks you.
 
-[First steps](#start) · [How it works](#how) · [For agents](#agent) · [繁體中文](README.md)
+[**Get started**](#start) · [What it does](#features) · [Safety](#safety) · [Development](#dev) · [繁體中文](README.md)
 
-<img src="docs/readme/hero.webp" alt="AnyBot chat screen: the Bot's answer contains interactive cards you can use right away" width="900">
+🇹🇼 Made in Taiwan · macOS · Linux · Windows
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.en.webp">
+  <img src="docs/readme/hero.en.webp" alt="AnyBot chat: the answer holds figures, a bar chart, and next steps you can click" width="900">
+</picture>
 
 </div>
 
-## What is AnyBot?
+## Say it once, and it gets done
 
-```mermaid
-flowchart LR
-  you(["🙋 You"]) -->|type, click buttons| web["Web page or desktop app"]
-  web <--> host["🏠 Your host<br/>Bots, chats, memory, workflows<br/>all stored on this computer"]
-  host <-->|ask questions| model["🧠 Model service<br/>OpenAI, Claude, Ollama…"]
-  host <-->|take action| tools["🧰 Tools<br/>read files, browser, commands, screen"]
-  host <-.->|after pairing| hand["💻 Another computer (a hand)"]
-```
+A chat AI tells you how to do something. AnyBot opens the program and does it. You can say:
 
-- **You** talk to a Bot in the web page or the desktop app.
-- The **host** is your own computer. Chats, memory, and settings are all stored there.
-- The **model service** does the "thinking". AnyBot does the "doing": reading files, searching the web, running commands, using the screen. Your rules decide whether each action is allowed.
+> "Sort my Downloads folder by type and show me the duplicates."
+>
+> "Open this site and put the specs of these three products into an Excel file."
+>
+> "Every Friday at 5 pm, turn this week's sales into a report. Show me the draft first."
 
-> With a cloud model, what you send to it (including the contents of files it needs to look at) leaves this computer. For your first try, use public data.
+| | A typical chat AI | AnyBot |
+|---|---|---|
+| **Doing** | Gives you steps to follow | Uses the browser, desktop apps, files, and terminal itself |
+| **Timing** | Answers when you ask | Works on a schedule and tells you when it is done or stuck |
+| **Data** | Chats live in the vendor's account | Chats, memory, and settings live on your host |
+| **Models** | That vendor's | Your choice: cloud, local Ollama, or your Claude Code or Codex subscription |
+| **Permissions** | Depends on the product | Rules for each Bot: what it may do, must ask about, or can never do |
 
-## What can it do?
+<a id="features"></a>
+## What it does
+
+### Uses the browser and the whole computer
+
+Each Bot has its own Chromium. It opens pages, clicks, fills in forms, uploads, and downloads. You can watch it work, take over at any time, and hand it back.
+
+It works in desktop apps too: it looks at the screen, clicks, types, drags, and opens programs. **Touch your mouse or keyboard and it gets out of the way**, then carries on once you stop. On Linux with Xvfb installed, a Bot can get a desktop of its own, so several can work without fighting over your screen.
+
+<img src="docs/readme/browser.en.webp" alt="A chat on the left and a live view of the Bot's browser on the right" width="900">
+
+### Shows what is waiting for you on one page
+
+"Now" puts what needs your decision, what is running, and what just finished on one page. Pick the customer or approve a deletion right there. It works in your phone's browser too.
+
+<table>
+<tr>
+<td width="74%"><img src="docs/readme/now.en.webp" alt="The Now page: two things wait for a decision, one is running"></td>
+<td width="26%"><img src="docs/readme/phone.en.webp" alt="The Now page on a phone"></td>
+</tr>
+</table>
+
+### Works on a schedule
+
+Lay the steps out as a picture: read data, check a condition, hand over to another Bot, wait for your OK, notify. Run it by hand, on a schedule, or from another system with a webhook. If the host restarts halfway, it picks up where it stopped.
+
+<img src="docs/readme/automation.en.webp" alt="The canvas of a Friday sales report workflow" width="900">
+
+### Remembers what you told it
+
+After a chat, it writes down what is worth keeping and brings it back when it matters. You can read, edit, and delete every note, and old versions are kept. Search looks at both words and meaning, across Traditional and Simplified Chinese.
+
+<img src="docs/readme/memory.en.webp" alt="The memory page: notes about people, projects, and topics" width="900">
+
+### And more
 
 | | |
-|:-:|:-:|
-| <img src="docs/readme/chat.webp" alt="A comparison table and a calculation in a chat" width="420"><br/>**Answers you can use**: comparison tables, to-do lists, and calculations you can click right away | <img src="docs/readme/approval.webp" alt="An approval card pops up before the Bot acts" width="420"><br/>**Asks before it acts**: for risky actions, you press "Allow once" |
-| <img src="docs/readme/automation.webp" alt="Workflow canvas" width="420"><br/>**Runs on a schedule**: tidy up every Friday, and show you a draft first | <img src="docs/readme/memory.webp" alt="Memory notes" width="420"><br/>**Remembers things**: notes are saved, so you can ask about them later |
+|---|---|
+| **Answers you can click** | Charts, forms, calculators, and comparison cards appear inside the chat |
+| **Works until it passes** | `/goal` sets what "done" means, then a separate check verifies it and sends it back if it falls short; `/plan` shows you the plan first |
+| **Teams of Bots** | One Bot can ask another for help, or put several in a group and @ them |
+| **Office files** | Built-in skills for Word, Excel, PowerPoint, and PDF, plus deep research and web design |
+| **Learns the job** | After a job with many steps, it saves the method as a skill; you can also install skills from GitHub, a URL, or a zip |
+| **Connects to your tools** | Supports MCP, over local commands and URLs |
+| **Several computers** | Pair another computer as a "hand" and Bots can work there |
+| **Speak up any time** | Add a detail or stop it midway; `/btw` asks a side question without interrupting |
+| **Voice chat** | Talk, and it reads the answer aloud (if your browser supports it) |
+| **Shows the cost** | Tokens and cost for every Bot and every service |
 
 <a id="start"></a>
-## First steps: three steps
+## Start in three steps
 
-**① Install**: On a Mac or Linux, open a terminal and paste:
+> For now AnyBot is built from source, which takes a few minutes the first time. The installer lists the tools it needs and installs them for you.
+
+**1. Install**
+
+On macOS or Linux, paste this in a terminal:
 
 ```sh
 git clone https://github.com/igs170911/AnyBot.git
@@ -47,95 +102,104 @@ cd AnyBot
 sh install.sh app
 ```
 
-**② Set up**: Open **AnyBot** from your apps. Set a password, then connect a model service.
+On Windows, paste this in PowerShell:
 
-| Set a password | Connect a model |
-|:-:|:-:|
-| <img src="docs/readme/setup-password.webp" alt="Set password screen" width="420"> | <img src="docs/readme/setup-model.webp" alt="Connect model screen" width="420"> |
+```powershell
+git clone https://github.com/igs170911/AnyBot.git
+cd AnyBot
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
 
-**③ Say your first sentence**: Try "Turn buy milk, mail a package, and book a train ticket into a to-do list".
+macOS needs [Homebrew](https://brew.sh) first. To see what it will do on macOS or Linux, run `sh install.sh app --dry-run`.
 
-Want the Bot to use another computer? On that computer, run `anybot join <host> <pairing-code>`. See [Flow chart: pairing a hand](docs/FLOWS.en.md#hand).
-For Windows, `.pkg`, `.deb`, and `.rpm` installers, see [docs/INSTALL.en.md](docs/INSTALL.en.md).
+**2. Open AnyBot, set a password, connect a model**
 
-<a id="how"></a>
+Open **AnyBot** from your apps, or go to `http://localhost:7700` in a browser. Follow the three steps on screen, then write down the recovery key. You will need it when you move to another computer.
+
+| What you have | Choose |
+|---|---|
+| Your own [Ollama](https://ollama.com) | **Ollama on your network**: it looks on this computer and your local network |
+| An API key | **Cloud API**: OpenAI, Claude, Gemini, xAI, OpenRouter, or any OpenAI-compatible address |
+| A Claude Code or Codex subscription | **Claude Code / Codex**: uses the account already signed in on this computer |
+
+Gemini CLI, Cursor, OpenCode, and Grok Build work too; add them later under Manage → Models. If your main model fails, AnyBot can switch to the fallback you set.
+
+**3. Say something**
+
+> Turn these into a to-do list: buy milk, mail the parcel, book train tickets.
+
+To let a Bot read and write files or run commands, turn on "Files" in its settings.
+
+For installers, servers, hands, and removal, see the [install guide](docs/INSTALL.en.md).
+
+<a id="safety"></a>
+## Why you can let it act
+
+<img src="docs/readme/approval.en.webp" alt="An approval card: the Bot wants to delete files; it shows the command, the place, and the reason, and waits for you" width="900">
+
+- **It asks first.** Each Bot is set to "Ask about everything", "Follow the rules", or "Allow everything". The default is to follow the rules, which ask you before deleting files or pressing buttons such as pay, delete, or send.
+- **Some places start closed.** SSH keys, `.env` files, and `sudo` are blocked by default. AnyBot's own database, keys, and permission rules stay out of reach even with "Allow everything".
+- **Commands run in a sandbox.** Linux uses Landlock and macOS uses sandbox-exec, so a command cannot read what your rules block. Windows has no sandbox yet, so under "Follow the rules" every command asks you.
+- **Secrets stay secret.** Passwords and keys are stored encrypted and hidden when they show up in tool output. AnyBot also tries to cover card numbers and one-time codes before a screenshot is sent.
+- **You can see what it did.** Every step is recorded. A backup runs every day by default.
+
+> **Before you start**
+> - With a cloud model, what is sent to the model leaves your computer, including the files and screens it needs to read. To keep everything on your own network, use Ollama.
+> - By default, other devices on your network can reach AnyBot, protected by your password. To keep it to this computer, change that under Manage → System. Do not put it straight on the public internet.
+> - AI makes mistakes. For the first important jobs, use "Ask about everything" and keep a backup.
+
 ## How it works
 
-### The life of one message
-
 ```mermaid
-sequenceDiagram
-  autonumber
-  actor You
-  participant Screen
-  participant Host
-  participant Model
-  You->>Screen: type and press send
-  Screen->>Host: send the message
-  Host->>Host: write it in the journal (event table)
-  Host->>Model: hand over the chat, memory, and available tools
-  Model-->>Host: "I want to use a tool to read this file"
-  Host->>Host: permission gate check (see the next chart)
-  Host->>Model: give back what was read
-  Model-->>Host: write the answer word by word
-  Host-->>Screen: push live, words grow as they arrive
-  Screen-->>You: see the answer and interactive cards
+flowchart LR
+  you(["You<br/>desktop app, browser, phone"]) <--> host["Your host<br/>Bots, chats, memory, workflows"]
+  host <-->|think| model["Model<br/>Ollama, cloud API,<br/>Claude Code, Codex"]
+  host -->|act| gate{"Permission gate<br/>your rules"}
+  gate -->|allowed| tools["Browser, desktop,<br/>files, commands, MCP"]
+  gate -->|ask| you
+  gate -->|blocked| stop["Stopped, and the Bot is told why"]
+  tools -.->|once paired| hand["Another computer (a hand)"]
 ```
 
-**In plain words**: The host is like a **journal**. Everything (what you said, what the Bot wanted to do, what happened) is written down in order. The screen just "reads" the journal aloud. So if you close the page and open it again, everything is still there. Open it on another phone and you see the same thing.
+The host is one executable with the web page inside. Data sits in SQLite on that computer, so there is no database to set up. How a message travels, how memory is searched, and how updates are verified are all drawn in the [flow charts](docs/FLOWS.en.md).
 
-### When the Bot wants to act
+<a id="dev"></a>
+## Development
 
-```mermaid
-flowchart TD
-  want["The Bot wants to do something<br/>for example: delete a file"] --> gate{"Permission gate<br/>checks your rules"}
-  gate -->|on the block list| no["❌ Blocked<br/>tells the Bot why"]
-  gate -->|on the allow list| yes["✅ Just do it"]
-  gate -->|not sure| ask["🙋 A card pops up and asks you"]
-  ask -->|you press Allow| yes
-  ask -->|you press Refuse| no
-  yes --> run["Do it inside a sandbox<br/>can only touch allowed folders"]
-  run --> back["Result goes back to the Bot"]
-  no --> back
-```
-
-Each Bot has three modes: **Ask for all**, **By rules**, and **Allow all**. In every mode, AnyBot's own folder (database, keys, permission rules) is always off limits.
-
-More flow charts (scheduled workflows, memory, pairing a hand, auto-update) are in **[docs/FLOWS.en.md](docs/FLOWS.en.md)**.
-
-<a id="agent"></a>
-## For agents
-
-> **Read [`AGENTS.md`](AGENTS.md) first.** It is the only source of the development rules: checks, coding style, folder layout, and commit format are all in it.
-
-**Install for the user** (in the repo root):
+The back end is Rust, the web page is React and TypeScript, and the desktop app is Tauri.
 
 ```sh
-sh install.sh --print          # see what this computer is missing (JSON: os, arch, missing, recommended)
+make hooks        # once after cloning: checks run before every commit
+make run          # build the web page and start the server with test data
+cargo test -p <crate> <name>                  # only what you changed
+cd web && npm exec --no -- vitest run <file>  # web tests
+./scripts/e2e.sh <spec>.spec.ts               # only your end-to-end test
+```
+
+| Looking for | Look here |
+|---|---|
+| Development rules, checks, commit format | [`AGENTS.md`](AGENTS.md) (people and AI agents both start here) |
+| How modules connect, how a request travels | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| Rules that must always hold, each with a test | [`docs/INVARIANTS.md`](docs/INVARIANTS.md) |
+| UI rules | [`docs/UI.md`](docs/UI.md) |
+
+These documents are in Traditional Chinese.
+
+<details>
+<summary><b>Let an AI agent install it for you</b></summary>
+
+In the repo root:
+
+```sh
+sh install.sh --print          # what this computer is missing (JSON: os, arch, missing, recommended)
 sh install.sh app --dry-run    # dry run, changes nothing
-sh install.sh app --yes        # make this computer a host (includes the desktop app)
-sh install.sh hands <host> <pairing-code> --yes   # make this computer a hand, connected to an existing host
+sh install.sh app --yes        # this computer is the host
+sh install.sh hands <host> <pairing-code> --yes   # this computer is a hand of an existing host
 ```
 
 Do not put pairing codes or keys in the repo or in reports. `--print` only checks the environment. It does not mean the service has started.
 
-**Develop**:
-
-```sh
-make hooks        # run once after cloning: runs static checks on every commit
-make run          # build the web page and start the server with target/dev-data
-cargo test -p <crate> <name>                # run only what you changed
-cd web && npm exec --no -- vitest run <file>  # web tests
-./scripts/e2e.sh <spec>.spec.ts            # run only your e2e
-```
-
-| Looking for… | Look here |
-|---|---|
-| Rules, checks, commit format | [`AGENTS.md`](AGENTS.md) |
-| How modules connect, how one request travels | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| UI rules (templates, components, spacing) | [`docs/UI.md`](docs/UI.md) |
-| Rules that must always hold, and their tests | [`docs/INVARIANTS.md`](docs/INVARIANTS.md) |
-| Flow charts | [`docs/FLOWS.en.md`](docs/FLOWS.en.md) |
+</details>
 
 <details>
 <summary><b>Folder map</b></summary>
@@ -189,3 +253,11 @@ docs/            rules, architecture notes, flow charts, installer notes
 ```
 
 </details>
+
+<div align="center">
+
+Questions or ideas? Open an [issue](https://github.com/igs170911/AnyBot/issues).
+
+<sub>The pictures are real AnyBot screens. The names, figures, and shop in them are sample data.</sub>
+
+</div>
