@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type SkillInfo } from "../../../lib/api";
 import { go } from "../../../lib/router";
+import { skillTitle } from "../../../lib/skillTitle";
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
 import { ErrorNote } from "../../../ui/ErrorNote";
@@ -28,7 +29,7 @@ export function download(id: number) {
 
 function matches(s: SkillInfo, q: string, source: string): boolean {
   if (source !== "all" && s.source !== source) return false;
-  const text = `${s.name} ${s.description}`.toLowerCase();
+  const text = `${skillTitle(s)} ${s.name} ${s.description}`.toLowerCase();
   return text.includes(q.trim().toLowerCase());
 }
 
@@ -136,9 +137,10 @@ export function SkillList() {
             <ListRow
               key={s.id}
               icon={Puzzle}
-              title={s.name}
+              title={skillTitle(s)}
               href={`#/manage/skills/${s.id}`}
               meta={[
+                skillTitle(s) !== s.name && s.name,
                 s.description,
                 tr("skills.list.version", { n: s.version }),
                 s.uses > 0

@@ -41,7 +41,7 @@ export const tasks: Messages["tasks"] = {
   noPrice: "No price set",
   openChat: "Open this conversation",
   loadFailed: "Could not load",
-  empty: "No tasks yet",
+  empty: "No tasks yet. Everything you ask a Bot to do is listed here.",
   emptyFiltered: "No tasks match",
   stuck: "May be stuck",
   dur: { s: "{n} s", m: "{m} min {s} s", h: "{h} h {m} min" },

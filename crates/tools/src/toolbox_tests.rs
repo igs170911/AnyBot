@@ -270,3 +270,54 @@ async fn a_source_adds_its_tools_for_the_bot_it_names_and_the_gate_can_hide_them
         .with_source(Arc::new(OneSource(hidden)));
     assert!(b.offered(&s.db, s.bot).await.is_empty());
 }
+
+struct Kinded(&'static str, bool);
+
+impl Tool for Kinded {
+    fn name(&self) -> &str {
+        self.0
+    }
+    fn description(&self) -> &str {
+        ""
+    }
+    fn schema(&self) -> Value {
+        json!({ "type": "object" })
+    }
+    fn category(&self) -> Option<&str> {
+        Some(self.0)
+    }
+    fn ready(&self) -> bool {
+        self.1
+    }
+    fn run(&self, _args: Value, _ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        Box::pin(async { ToolOutput::ok("") })
+    }
+}
+
+// INV-ability-1
+#[tokio::test]
+async fn a_category_is_either_offered_or_named_as_switched_off() {
+    let s = setup("toolbox-off", 1).await;
+    let kinds: Vec<Arc<dyn Tool>> = vec![
+        Arc::new(Kinded("files", true)),
+        Arc::new(Kinded("browser", true)),
+        Arc::new(Kinded("screen", false)),
+        Arc::new(Kinded("manage", true)),
+    ];
+    let b = Toolbox::empty().with_tools(kinds);
+    for on in [[false, false], [true, false], [false, true], [true, true]] {
+        for (cat, v) in ["files", "browser"].iter().zip(on) {
+            let key = format!("bot.tools.{cat}");
+            let to = anybot_store::Target::Bot(1);
+            s.db.set_setting(&key, to, json!(v), "test").await.unwrap();
+        }
+        let offered = b.offered(&s.db, 1).await;
+        let off = b.switched_off(&s.db, 1).await;
+        for (cat, v) in ["files", "browser"].iter().zip(on) {
+            assert_eq!(offered.iter().any(|t| t.name() == *cat), v, "{cat} {on:?}");
+            assert_eq!(off.contains(cat), !v, "{cat} {on:?}");
+        }
+        assert!(!off.contains(&"screen"), "this computer cannot do it");
+        assert!(!off.contains(&"manage"), "a Bot does not ask for that");
+    }
+}

@@ -106,6 +106,8 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
     });
     await shootAll(page, "chat-switcher", async () => {
       await page.goto("/#/faces");
+      // the chat must be gone first, or the list opened in the last look is still up
+      await expect(page.locator(".ts-btn")).toHaveCount(0);
       await page.goto(`/#/chat/${bot}`);
       await page.locator(".top .ts-btn").click();
       await expect(

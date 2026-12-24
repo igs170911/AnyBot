@@ -82,7 +82,7 @@ describe("chart blocks", () => {
 });
 
 describe("mermaid pie", () => {
-  it("becomes_a_doughnut_with_a_legend", () => {
+  it("becomes_a_doughnut_whose_slices_say_name_and_share", () => {
     const o = chartOption(
       "mermaid",
       'pie showData\n  title 寵物\n  "狗" : 386\n  "貓" : 85.5\n',
@@ -91,14 +91,15 @@ describe("mermaid pie", () => {
     expect(o.series).toEqual([
       {
         type: "pie",
-        radius: ["38%", "68%"],
+        radius: ["46%", "72%"],
+        label: { formatter: "{b}\n{d}%" },
         data: [
           { name: "狗", value: 386 },
           { name: "貓", value: 85.5 },
         ],
       },
     ]);
-    expect(o.legend).toBeTruthy();
+    expect(o.legend).toBeUndefined();
     expect(o.tooltip).toMatchObject({ trigger: "item" });
   });
 

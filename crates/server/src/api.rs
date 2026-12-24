@@ -31,6 +31,7 @@ mod now;
 mod old_events_tests;
 mod ops;
 mod pages;
+mod pictures;
 mod providers;
 mod push;
 #[cfg(test)]
@@ -101,6 +102,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(now::routes())
         .merge(ops::routes())
         .merge(pages::routes())
+        .merge(pictures::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

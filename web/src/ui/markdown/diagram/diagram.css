@@ -14,8 +14,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s1);
-  padding: var(--s1) var(--s1) var(--s1) var(--s2);
-  border-bottom: 1px solid var(--line);
+  padding: var(--s1) var(--s1) calc(var(--s1) / 2) var(--s2);
   color: var(--sub);
   font-family: var(--font-ui);
   font-size: var(--fs-caption);
@@ -28,15 +27,46 @@
   gap: var(--s1);
   color: var(--ink);
   font-weight: 600;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .md .md-diagram-tools {
+  flex: none;
   gap: var(--s1);
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* the tools wait until someone is on the picture; a finger has no hover, so there they stay */
+@media (hover: hover) {
+  .md .md-diagram:not(.full) .md-diagram-tools {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .md .md-diagram:hover .md-diagram-tools,
+  .md .md-diagram:focus-within .md-diagram-tools {
+    opacity: 1;
+  }
+}
+
+/* content that is made of cards sits on the page as it is */
+.md .md-diagram.bare {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.md .md-diagram.bare .md-diagram-bar {
+  order: 1;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.md .md-diagram.bare .md-diagram-title {
+  display: none;
 }
 
 .md .md-diagram-tool {

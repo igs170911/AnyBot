@@ -90,7 +90,7 @@ var v=e.data.vars||{};for(var k in v)document.documentElement.style.setProperty(
 })();`;
 
 /** The whole document for the iframe's `srcdoc`. */
-export function buildSrcdoc(html: string, vars: Vars): string {
+export function buildSrcdoc(html: string, vars: Vars, bare = false): string {
   const words: Words = {
     prev: t("ui.md.prev"),
     next: t("ui.md.next"),
@@ -107,6 +107,6 @@ export function buildSrcdoc(html: string, vars: Vars): string {
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
     `<style>:root{${declarations(vars)}}${BASE_CSS}${KIT_CSS}</style>` +
-    `<script>${BRIDGE}\nwindow.abWords=${JSON.stringify(words).replaceAll("<", "\\u003c")};\n${KIT_SCRIPT}</script></head><body>${html}</body></html>`
+    `<script>${BRIDGE}\nwindow.abWords=${JSON.stringify(words).replaceAll("<", "\\u003c")};\n${KIT_SCRIPT}</script></head><body${bare ? ' class="bare"' : ""}>${html}</body></html>`
   );
 }

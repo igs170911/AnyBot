@@ -14,6 +14,9 @@ export const MAX_TEXT = 2000;
 /** A widget sends at most one message in this many milliseconds (a loop cannot flood the chat). */
 export const SEND_GAP_MS = 1500;
 
+/** Parts that are cards already: a frame around them would be a box in a box. */
+const OWN_CARDS = /^\s*<ab-(grid|stat)\b/;
+
 export function Widget({ code }: { code: string }) {
   const t = useT();
   const [csv, setCsv] = useState<string | null>(null);
@@ -24,7 +27,10 @@ export function Widget({ code }: { code: string }) {
   const [height, setHeight] = useState(0);
   const theme = useThemeName();
   // Built once per source: a theme change is posted in, never a reload.
-  const srcdoc = useMemo(() => buildSrcdoc(code, readVars()), [code]);
+  const srcdoc = useMemo(
+    () => buildSrcdoc(code, readVars(), OWN_CARDS.test(code)),
+    [code],
+  );
   useEffect(() => {
     let last = Number.NEGATIVE_INFINITY;
     const onMessage = (e: MessageEvent) => {
@@ -62,7 +68,12 @@ export function Widget({ code }: { code: string }) {
     );
   }, [theme]);
   return (
-    <DiagramFrame kind="widget" code={code} lang="html">
+    <DiagramFrame
+      kind="widget"
+      code={code}
+      lang="html"
+      bare={OWN_CARDS.test(code)}
+    >
       {() => (
         <>
           <iframe

@@ -158,7 +158,7 @@ export function ToolToggles({
 }
 
 /** How far each tool may go: a level turns the tool on or off and sets its rules in one go. */
-function CapabilityLevels({ bot }: { bot: number }) {
+function CapabilityLevels({ bot, mode }: { bot: number; mode: string }) {
   useT();
   const [caps, setCaps] = useState<CapabilityState[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -227,6 +227,11 @@ function CapabilityLevels({ bot }: { bot: number }) {
                 onChange={(v) => void apply(cap.id, v as CapabilityLevel)}
               />
             </div>
+            {mode === "rules" || cap.level === "off" ? (
+              <p className="line-say">
+                {t(`ui.ability.say.${cap.id}_${cap.level}` as Key)}
+              </p>
+            ) : null}
             {cap.mismatch ? (
               <div className="line">
                 <span className="sub">{mismatchLabel(cap.mismatch)}</span>
@@ -261,7 +266,9 @@ export function AbilityCards({
   return (
     <section className="card">
       <h3>{t("ui.ability.title")}</h3>
-      {capBot !== undefined ? <CapabilityLevels bot={capBot} /> : null}
+      {capBot !== undefined ? (
+        <CapabilityLevels bot={capBot} mode={mode} />
+      ) : null}
       <ToolToggles only={["bot.tools.manage"]} settings={settings} set={set} />
       {botId ? (
         <SkillsLine botId={botId} settings={settings} set={set} />
@@ -275,6 +282,9 @@ export function AbilityCards({
           onChange={(v) => set("bot.permission_mode", v)}
         />
       </div>
+      {mode === "ask_all" ? (
+        <p className="line-say">{t("ui.ability.askAllSay")}</p>
+      ) : null}
       {mode === "allow_all" ? (
         <p className="line-warn">{t("gate.rules.modeAllowAll")}</p>
       ) : null}

@@ -77,7 +77,7 @@ test("steps are folded until 顯示步驟 and show one line per tool", async ({
   await openSteps(page);
   const line = page.locator(".step-line");
   await expect(line).toHaveCount(1);
-  await expect(line).toContainText("now");
+  await expect(line).toContainText("看現在的時間");
   await expect(line.getByText("完成")).toBeVisible();
   await expect(line).toHaveAttribute("title", /UTC/);
   await line.click();
@@ -157,7 +157,7 @@ test("the line above the box says which tool is running, and stop ends it", asyn
   const bot = await loopBot(context, "中止Bot", svc);
   await page.goto(`/#/chat/${bot}`);
   await say(page, "等一下");
-  await expect(page.locator(".mood")).toContainText("正在使用 wait");
+  await expect(page.locator(".mood")).toContainText("正在等一下再繼續");
   await page.getByRole("button", { name: "停止", exact: true }).click();
   await expect(page.locator(".reply .meta")).toContainText("已停止");
   await openSteps(page);

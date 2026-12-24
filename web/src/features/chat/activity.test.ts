@@ -22,7 +22,9 @@ describe("activity", () => {
     expect(activityText(step("read_file", { path: "/a/b/app.txt" }))).toBe(
       "正在讀 app.txt",
     );
-    expect(activityText(step("now", {}))).toBe("正在使用 now");
+    expect(activityText(step("now", {}))).toBe("正在看現在的時間");
+    // a tool nobody wrote words for keeps its name
+    expect(activityText(step("zz", {}))).toBe("正在使用 zz");
   });
 
   it("cuts_a_long_command", () => {

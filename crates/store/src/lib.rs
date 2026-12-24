@@ -46,6 +46,7 @@ mod skills;
 mod tasks;
 mod threads;
 mod tidy;
+mod web_pictures;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod scratch;
@@ -113,6 +114,7 @@ pub use threads::{
     ThreadRow, TitleHit,
 };
 pub use tidy::{DETAIL_CAP, Tidied};
+pub use web_pictures::WebPicture;
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {

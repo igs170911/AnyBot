@@ -15,7 +15,7 @@ export const flows = {
   oneFailed: "這個工作流讀不到",
   runsFailed: "執行紀錄讀不到",
   versionsFailed: "版本歷史讀不到",
-  empty: "還沒有工作流",
+  empty: "還沒有工作流。把常做的幾個步驟串起來，自動跑完。",
   phoneNote: "畫布只在電腦上；要修改請到電腦上，或請 Bot 改。",
   canvas: "畫布",
   runs: "執行紀錄",

@@ -4,7 +4,7 @@
  */
 
 const PLAIN =
-  "body{padding:var(--s3);overflow-wrap:anywhere}*{box-sizing:border-box}" +
+  "body{padding:var(--s3);overflow-wrap:anywhere}body.bare{padding:0}body>:last-child{margin-bottom:0}*{box-sizing:border-box}" +
   "h1,h2,h3{margin:var(--s2) 0 var(--s1);font-weight:600;line-height:1.3}" +
   "h1{font-size:var(--fs-section)}h2,h3{font-size:var(--fs-body)}" +
   "p{margin:0 0 var(--s1)}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}" +
@@ -31,7 +31,9 @@ const PARTS =
   "ab-choice{cursor:pointer}ab-choice:hover,ab-choice:focus-visible{border-color:var(--acc);outline:none}" +
   "ab-choice[data-picked]{border-color:var(--acc);background:var(--acc-soft)}" +
   "ab-grid{display:grid;gap:var(--s1);margin:0 0 var(--s1);grid-template-columns:repeat(var(--ab-cols,3),minmax(0,1fr))}" +
-  "@media (max-width:480px){ab-grid{grid-template-columns:minmax(0,1fr)}}" +
+  "@media (max-width:480px){ab-grid{grid-template-columns:minmax(0,1fr)}" +
+  "ab-grid:has(>ab-stat){grid-template-columns:repeat(2,minmax(0,1fr))}" +
+  "ab-grid>ab-stat:last-child:nth-child(odd){grid-column:1/-1}}" +
   "ab-grid>*{margin:0;min-width:0}ab-card>ab-card,ab-card>ab-checklist,ab-card>ab-tabs{border:0;padding-inline:0}" +
   "ab-stat{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s2)}" +
   ".ab-stat-label{color:var(--sub);font-size:var(--fs-caption)}" +

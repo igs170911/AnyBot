@@ -36,8 +36,9 @@ export function Image(props: { src?: string; alt?: string }) {
   const t = useT();
   const { src, alt = "" } = props;
   const [loaded, setLoaded] = useState(false);
+  const [gone, setGone] = useState(false);
   const open = useContext(GalleryContext);
-  if (!src || !/^(https?:|\/)/i.test(src)) {
+  if (gone || !src || !/^(https?:|\/)/i.test(src)) {
     return <span className="md-img-off">{alt}</span>;
   }
   const show = isSameOrigin(src) || loaded;
@@ -62,6 +63,7 @@ export function Image(props: { src?: string; alt?: string }) {
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
+          onError={() => setGone(true)}
         />
       </button>
       {alt ? (

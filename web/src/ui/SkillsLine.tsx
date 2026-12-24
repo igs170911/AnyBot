@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../i18n";
 import { api, type BotSettings, type SkillInfo } from "../lib/api";
+import { skillTitle } from "../lib/skillTitle";
 import { Segmented } from "./Segmented";
 import { Toggle } from "./Toggle";
 import { savingShown } from "./toastStore";
@@ -79,9 +80,9 @@ export function SkillsLine({
       {mode === "selected"
         ? library.map((s) => (
             <div key={s.id} className="line">
-              <span title={s.description}>{s.name}</span>
+              <span title={s.description}>{skillTitle(s)}</span>
               <Toggle
-                label={s.name}
+                label={skillTitle(s)}
                 on={ticks.includes(s.id)}
                 onChange={(on) => tick(s, on)}
               />

@@ -48,6 +48,7 @@
 }
 
 .md td:first-child {
+  min-width: 6.5em;
   font-weight: 600;
 }
 
@@ -159,6 +160,23 @@
 .md section.footnotes a {
   color: var(--acc);
   text-decoration: none;
+}
+
+/* pictures next to each other in one paragraph share the row */
+.md p:has(> .md-fig + .md-fig) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--s1);
+}
+
+.md p:has(> .md-fig + .md-fig) .md-img,
+.md p:has(> .md-fig + .md-fig) .md-img-btn {
+  width: 100%;
+}
+
+.md p:has(> .md-fig + .md-fig) .md-img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 /* figures */

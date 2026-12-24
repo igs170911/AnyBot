@@ -96,14 +96,14 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
     await expect(reply.locator("table")).toBeVisible();
     await expect(reply.locator(".md-code-lang").first()).toHaveText("python");
     await expect(reply.locator(".hljs-keyword").first()).toBeVisible();
-    // flowchart: React Flow nodes, edges and a minimap
+    // flowchart: React Flow nodes and edges; so few that no map covers them
     const flow = reply.locator(".md-diagram.flow");
     await expect(flow.locator(".react-flow__node")).toHaveCount(4, {
       timeout: 15_000,
     });
     await expect(flow.locator(".react-flow__edge")).toHaveCount(3);
     await expect(flow.locator(".flow-node.diamond")).toHaveText("選語言");
-    await expect(flow.locator(".react-flow__minimap")).toBeVisible();
+    await expect(flow.locator(".react-flow__minimap")).toHaveCount(0);
 
     // mind map: clicking a branch's circle folds it
     const mind = reply.locator(".md-diagram.mindmap");
@@ -186,7 +186,7 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
     await mind.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SCREENS}/rich-phone.png` });
     await flow.scrollIntoViewIfNeeded();
-    await expect(flow.locator(".react-flow__minimap")).toBeVisible();
+    await expect(flow.locator(".react-flow__minimap")).toHaveCount(0);
     await page.screenshot({ path: `${SCREENS}/rich-phone-flow.png` });
     await page.setViewportSize({ width: 1100, height: 1500 });
 

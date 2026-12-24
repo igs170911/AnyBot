@@ -28,6 +28,7 @@ export const chat = {
     terminal: "正在操作終端機",
     screen: "正在操作 {machine} 的螢幕",
     tool: "正在使用 {name}",
+    doing: "正在{what}",
   },
   stepsLine: {
     count: "{n} 個步驟",
@@ -66,6 +67,7 @@ export const chat = {
     regenerate: "重新產生",
     you: "你",
     noReply: "還沒有回覆",
+    next: "接下來可以",
     resend: "重新傳送",
     unread: "以下為未讀",
     retry: "重送",
@@ -162,6 +164,20 @@ export const chat = {
     answered: "你回答：{text}",
     answeredLabel: "你回答過的問題",
     askedLabel: "問了哪些 Bot",
+    /** 看過程的一行、「正在…」：這個工具做什麼；沒有的用核准卡的 gate.tool。 */
+    tool: {
+      shell: "執行指令",
+      read_file: "讀檔案",
+      edit_file: "改檔案",
+      list_dir: "看資料夾",
+      search: "搜尋檔案",
+      terminal: "操作終端機",
+      browser: "用瀏覽器",
+      computer: "操作螢幕",
+      ask_bot: "問另一個 Bot",
+      anybot: "管理 AnyBot",
+      vault_list: "看存了哪些登入資訊",
+    },
   },
   loop: {
     limitLabel: "步數上限",

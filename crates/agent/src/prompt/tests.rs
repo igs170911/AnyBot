@@ -184,6 +184,8 @@ fn every_prompt_asks_for_rich_visual_first_replies() {
         "預設圖形化為主",
         "圖文穿插",
         "忌純文字牆",
+        // the buttons under the answer (web: features/chat/nextSteps.ts)
+        "```next",
         "視覺總覽",
         "## 分節",
         "> [!TIP]/[!NOTE]/[!WARNING]",

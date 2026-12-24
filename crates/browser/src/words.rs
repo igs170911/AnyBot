@@ -424,6 +424,7 @@ pub fn search_result(query: &str, source: &str, hits: &[crate::search::Hit]) -> 
     out
 }
 
+pub const FETCH_PICTURES: &str = "圖（有助理解才放，整行照抄）：";
 pub const FETCH_VIA_BROWSER: &str = "（直接讀被擋或是空的，這是用 Bot 的瀏覽器讀到的）";
 
 // The system browser (Safari, Firefox) as the fallback (#665).

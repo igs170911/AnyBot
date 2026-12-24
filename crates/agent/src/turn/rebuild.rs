@@ -53,6 +53,7 @@ impl Turn<'_> {
             skills: Some(&self.skills),
             memory: Some(&self.memory),
             bots: Some(&self.bots),
+            closed: Some(&self.closed),
             voice,
         };
         match &self.base {

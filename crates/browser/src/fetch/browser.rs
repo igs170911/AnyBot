@@ -16,10 +16,23 @@ const SETTLE: Duration = Duration::from_secs(4);
 /// The longest the whole read takes.
 const TOTAL: Duration = Duration::from_secs(30);
 
-/// The address, title and text a page shows, and the status the server gave it.
+/// The address, title and text a page shows, the status the server gave it, and its pictures.
 const SHOWN: &str =
     "[location.href, document.title, (document.body && document.body.innerText) || '',
-    (performance.getEntriesByType('navigation')[0] || {}).responseStatus || 0]";
+    (performance.getEntriesByType('navigation')[0] || {}).responseStatus || 0,
+    [...document.images].filter(i => i.alt && i.naturalWidth >= 300 && i.naturalHeight >= 200)
+      .slice(0, 12).map(i => [i.currentSrc || i.src, i.alt])]";
+
+fn pictures(v: Option<&serde_json::Value>) -> Vec<(String, String)> {
+    let all = v.and_then(|v| v.as_array()).into_iter().flatten();
+    all.filter_map(|p| {
+        Some((
+            p.get(0)?.as_str()?.to_owned(),
+            p.get(1)?.as_str()?.to_owned(),
+        ))
+    })
+    .collect()
+}
 
 impl WebFetch {
     /// Open `url` in a tab of this turn, read what it shows, and close the tab.
@@ -58,6 +71,7 @@ impl WebFetch {
             url: s(0),
             title: s(1),
             text,
+            pictures: pictures(v.get(4)),
             too_big: false,
             html: true,
         })

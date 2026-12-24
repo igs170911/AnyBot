@@ -36,6 +36,24 @@ describe("Widget", () => {
     document.documentElement.style.removeProperty("--ink");
   });
 
+  it("puts_no_box_around_content_that_is_made_of_cards", () => {
+    const shell = (code: string) => {
+      const { container } = render(<Widget code={code} />);
+      return {
+        bare: container.querySelector(".md-diagram.bare") !== null,
+        doc: container.querySelector("iframe")?.getAttribute("srcdoc") ?? "",
+      };
+    };
+    const cards = shell(
+      '<ab-grid><ab-stat label="a" value="1"></ab-stat></ab-grid>',
+    );
+    expect(cards.bare).toBe(true);
+    expect(cards.doc).toContain('<body class="bare">');
+    const plain = shell("<h2>hi</h2><button>go</button>");
+    expect(plain.bare).toBe(false);
+    expect(plain.doc).toContain("<body><h2>");
+  });
+
   it("resizes_to_the_height_the_widget_reports", () => {
     const { frame, win } = setup();
     post(win, { type: "anybot-widget", kind: "height", h: 240 });

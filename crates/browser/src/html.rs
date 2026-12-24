@@ -1,6 +1,8 @@
 //! Turning what a web server sent into text: the character set, the title and
 //! the words of an HTML page without its scripts, styles and tags.
 
+pub mod pictures;
+
 /// What was read from a page.
 pub struct Fetched {
     /// The final address (filled in by the caller).
@@ -13,6 +15,8 @@ pub struct Fetched {
     pub too_big: bool,
     /// Whether it was an HTML page (one that may fill itself in with scripts).
     pub html: bool,
+    /// The addresses and descriptions of its pictures, as the page wrote them.
+    pub pictures: Vec<(String, String)>,
 }
 
 /// Whether a `Content-Type` is text we can read.
@@ -205,8 +209,14 @@ pub fn read(body: &[u8], content_type: &str) -> Fetched {
     } else {
         (decoded.trim().to_owned(), String::new())
     };
+    let pictures = if is_html {
+        pictures::find(&decoded, &title)
+    } else {
+        Vec::new()
+    };
     Fetched {
         url: String::new(),
+        pictures,
         title,
         text,
         too_big: false,

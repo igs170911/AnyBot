@@ -117,13 +117,17 @@ export function ChatShell(props: {
   }, [thread, reload]);
   // what was read no longer says 「沒做完」 or shows a blue dot
   // (only then: a new list draws the whole page again)
+  const listed = useRef(bots);
+  listed.current = bots;
   useEffect(
     () =>
       onRead((read) => {
-        const says = bots?.find((b) => b.state?.thread_id === read)?.state;
+        const says = listed.current?.find(
+          (b) => b.state?.thread_id === read,
+        )?.state;
         if (says?.need === "failed" || says?.need === "unread") reload();
       }),
-    [bots, reload],
+    [reload],
   );
   // Look again when a message lands (activity order) or a Bot or section changes.
   // A Bot at work sends many of these in a row: ask once after they settle.
@@ -195,16 +199,19 @@ export function ChatShell(props: {
       </div>
     );
   // a phone with no chat open shows the Bot list instead of an empty page
-  if (phone && !bot && atHome && bots) {
+  // (nothing until the list is read: the computer's layout would flash by, search box and all)
+  if (phone && !bot && atHome) {
     return (
       <div className="app">
         <main className="main">
-          <PhoneHome
-            bots={bots}
-            answering={answering}
-            changed={reload}
-            onLoggedOut={props.onLoggedOut}
-          />
+          {bots ? (
+            <PhoneHome
+              bots={bots}
+              answering={answering}
+              changed={reload}
+              onLoggedOut={props.onLoggedOut}
+            />
+          ) : null}
         </main>
       </div>
     );

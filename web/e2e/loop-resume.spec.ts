@@ -30,7 +30,7 @@ test("a restart in the middle of a tool goes on by itself, without running the t
     await page.goto(`/#/chat/${bot}`);
     await page.getByLabel("訊息").fill("等一下再說");
     await page.getByLabel("訊息").press("Enter");
-    await expect(page.locator(".mood")).toContainText("正在使用 wait");
+    await expect(page.locator(".mood")).toContainText("正在等一下再繼續");
     const state = await ctx.storageState();
     await ctx.close();
     await server.kill();

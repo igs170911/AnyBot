@@ -367,6 +367,24 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>vitest</code> 全過；<code>neverMiss</code>、<code>nowHome</code>、<code>railmenu</code>、<code>expand</code>、<code>gate</code>、<code>notify</code>、<code>pwa</code>、<code>update</code>、<code>pages</code> 的 e2e 通過；1440×900、1440×720、390×844、平板、深色都截圖和示意圖並排看過。</p>
 <p><b>沒驗證</b>：<code>rail</code>、<code>fixes</code>、<code>threads</code> 的 e2e 要 husky，這台連不到（規格已照新版面改）；Safari、真的手機。</p>
 
+## 待搬：更符合人性、聊天互動更豐富（12-24）
+
+<p><b>來源</b>：使用者 12-24：「UI UX 做得更好更符合人性使用」「聊天視窗裡面的互動要更豐富一點，可以主動使用的，但是要兼顧 token 效率，不要送太多」。</p>
+<p><b>改了</b>：<code>crates/tools/src/toolbox.rs</code>（<code>switched_off</code>）、<code>crates/agent</code>（<code>words.rs</code>、<code>prompt.rs</code>、<code>turn/start.rs</code>）、網頁的 <code>nextSteps.ts</code>、<code>ui/SendChips</code>、<code>TickedSend</code>、<code>AbilityCards</code>、<code>lib/toolName.ts</code>、<code>lib/skillTitle.ts</code>、<code>lastBot.ts</code>、空頁的字；<code>docs/UI.md</code>、<code>INVARIANTS.md</code>（INV-ability-1）。</p>
+<p><b>決定</b>：①「下一步」是文末一個 <code>next</code> 區塊，一行一句，最多三顆按鈕，只在最後一則；不做成工具（工具每輪都要帶說明）。②勾選清單的「送出勾選的」全在網頁做，不花 token。③說明用的字從「顯示方式」裡刪掉重複的補回來，提示詞上限沒有調高。④「沒打開的能力」只有關著時才放進提示詞，全開的 Bot 一個字都不多；管理 AnyBot 不列，Bot 不該主動要這個權限。⑤等級的白話說明只在「照規則」時顯示，其他模式下「會先問你」不是真的。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>friendly.spec.ts</code>（桌面、手機）：按下一步會送出、勾選的送回去、關著檔案權限時給連結並捲到那一格、打開後就做得到。順手修：手機剛打開時電腦版的搜尋框會閃一下，把先打的字吃掉（<code>phone_list_finds_by_description</code> 修之前 5 次壞 2 次，修之後 10 次全過）。</p>
+<p><b>沒驗證</b>：真的模型（這台沒有 husky）會不會在對的時候寫下一步、會不會照著給連結；<code>neverMiss.spec.ts</code> 的「沒做完」那一項在 main 上也時好時壞（3 次壞 2 次），沒動它。</p>
+
+## 待搬：回答圖文並茂（12-24）
+
+<p><b>來源</b>：使用者 12-24：「我指的聊天互動是像是，圖表呀，問問題ai會幫我做成圖文並茂，人類更好理解的樣子，圖片，圖表表格等東西那個意思」「或好看的排版更圖形化的」。</p>
+<p><b>改了</b>：<code>web/src/ui/markdown</code>（<code>diagram/chartDress.ts</code>、<code>chartOption.ts</code>、<code>tokens.ts</code>、<code>Frame.tsx</code>、<code>FlowChart.tsx</code>、<code>flowLayout.ts</code>、<code>tableData.ts</code>、<code>Image.tsx</code>、<code>widget/</code>）、<code>crates/browser</code>（<code>html/pictures.rs</code>、<code>fetch/picture.rs</code>）、<code>crates/store</code>（<code>web_pictures.rs</code>、遷移 0089）、<code>crates/server/src/api/pictures.rs</code>。</p>
+<p><b>決定</b>：①Bot 原本就會畫圖（提示詞已經要求），缺的是好看和網路圖片；好看由網頁做，固定提示詞一個字都沒加。②圖片用代號，不用網址：比較短，而且 Bot 編不出來（INV-pic-1）。③讀網頁有圖時才多幾行，最多四張。④主機去拿圖、瀏覽器快取一週，不存在主機；原網站刪掉後只剩說明文字。⑤手腳上的瀏覽器不列圖（它的資料庫不是聊天看的那一份）。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/figures.spec.ts</code>（真的讀 nodejs.org、圖片直接顯示，桌面淺色、手機深色各一張截圖）、<code>rich</code>、<code>widget</code>、<code>friendly</code> 的 e2e 通過；圖片的單元測試含轉址到內部位址、SVG、太大都不給。</p>
+<p><b>沒驗證</b>：真的模型會不會挑對圖、放對位置（這台沒有 husky）；<code>make check-all</code>。</p>
+
 ## 待搬：工作流的觸發加「網頁有變化」（12-24）
 
 <p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 1 項。後面是一鍵連接 App、示範一次就學會。</p>

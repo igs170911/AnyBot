@@ -6,6 +6,7 @@ import { codedText } from "../../lib/codedText";
 import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { RowButton } from "../../ui/RowButton";
+import { SendChips } from "../../ui/SendChips";
 import { AnsweredLine } from "./AnsweredLine";
 import { AskedLine } from "./AskedLine";
 import { stepsSummary } from "./activity";
@@ -38,6 +39,8 @@ export function Reply(props: {
   /** Set when this is the last thing in the chat and may be written again. */
   again?: () => void;
   fallback?: () => void;
+  /** Says one of the things the Bot offered to do next; set like `again`, so an older answer offers none. */
+  onNext?: (text: string) => void;
   errors?: ErrorEnv;
   pick: (n: number) => void;
   reacts?: ReactProps;
@@ -134,6 +137,14 @@ export function Reply(props: {
             streaming={shown.status === "running"}
           />
         </div>
+      ) : null}
+      {props.onNext && shown === item && parts.next.length ? (
+        <SendChips
+          key={shown.turn_id}
+          label={t("chat.msg.next")}
+          items={parts.next}
+          send={props.onNext}
+        />
       ) : null}
       <McpAppCards steps={shown.steps} threadId={props.threadId} />
       <FileCards steps={shown.steps} botId={shown.speaker ?? props.botId} />
