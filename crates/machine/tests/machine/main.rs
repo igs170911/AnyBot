@@ -3,6 +3,10 @@
 mod asks;
 mod bug_props;
 mod calls;
+#[cfg(test)]
+mod fake_hand;
+#[cfg(test)]
+mod fake_host;
 mod files;
 mod jobs;
 mod live;

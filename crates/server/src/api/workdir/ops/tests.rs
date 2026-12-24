@@ -267,3 +267,55 @@ async fn routes_create_upload_rename_and_log_workdir_changed() {
     assert!(changed[1].data.body.contains("\"upload\""));
     assert!(changed[2].data.body.contains("\"rename\""));
 }
+
+// What does not fit is refused with its own reason, and nothing is written
+#[test]
+fn the_root_itself_a_way_out_and_a_place_that_is_no_folder_are_refused() {
+    let root = scratch("ops-refused").join("work");
+    std::fs::create_dir_all(root.join("dir/secret")).unwrap();
+    std::fs::write(root.join("file"), "x").unwrap();
+    let private = |p: &Path| p.ends_with("secret");
+    for (dir, why) in [
+        ("..", "workdir_outside"),
+        ("/etc", "workdir_outside"),
+        ("none", "not_found_file"),
+        ("file", "not_found_file"),
+        ("dir/secret", "workdir_outside"),
+    ] {
+        assert_eq!(create_dir(&root, dir, "new", &private), Err(why), "{dir}");
+        assert_eq!(write_upload(&root, dir, "new", b"x", &private), Err(why));
+    }
+    assert_eq!(
+        create_dir(&root, "./dir", "new", &never),
+        Ok("dir/new".to_owned())
+    );
+    for (path, name, why) in [
+        (".", "new", "workdir_root"),
+        ("none", "new", "not_found_file"),
+        // a folder that holds something of AnyBot's own, and a name that is
+        ("dir", "moved", "workdir_outside"),
+        ("file", "secret", "workdir_outside"),
+        ("file", "dir", "workdir_exists"),
+    ] {
+        let got = rename_item(&root, path, name, &private);
+        assert_eq!(got.err(), Some(why), "{path} to {name}");
+    }
+    assert!(root.join("dir/secret").is_dir() && root.join("file").is_file());
+    // a name the file system cannot hold
+    let long = "é".repeat(127);
+    let odd = write_upload(&root, "none/../..", &long, b"x", &never);
+    assert_eq!(odd, Err("workdir_outside"));
+}
+
+#[tokio::test]
+async fn a_bot_that_is_not_there_and_a_file_too_big_are_refused_over_http() {
+    let (mut c, id, work) = setup_ops_bot("ops_refused_http").await;
+    let make = json!({ "bot": 999, "path": "", "name": "a" });
+    let r = c.post("/api/workdir/mkdir", make).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text);
+    let big = vec![0u8; super::MAX_FILE_BYTES + 1];
+    let path = format!("/api/workdir/upload?bot={id}&path=&name=big.bin");
+    let r = c.send_bytes(Method::POST, &path, big).await;
+    assert_eq!(r.status, StatusCode::PAYLOAD_TOO_LARGE, "{}", r.text);
+    assert!(!work.join("big.bin").exists());
+}

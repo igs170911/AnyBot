@@ -18,7 +18,8 @@ mod tests;
 /// How long a command may take before it counts as lost.
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 
-type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value>>>>>;
+/// Who waits for which answer; `None` once the connection is over, when nobody may wait any more (INV-br-1).
+type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value>>>>>>;
 
 /// One event the browser sent.
 #[derive(Debug, Clone)]
@@ -43,7 +44,7 @@ pub struct Cdp {
 
 fn fail_all(pending: &Pending) {
     if let Ok(mut m) = pending.lock() {
-        for (_, tx) in m.drain() {
+        for (_, tx) in m.take().into_iter().flatten() {
             let _ = tx.send(Err(Error::Closed));
         }
     }
@@ -54,7 +55,10 @@ fn dispatch(text: &str, pending: &Pending, events: &broadcast::Sender<Event>) {
         return;
     };
     if let Some(id) = v.get("id").and_then(Value::as_u64) {
-        let tx = pending.lock().ok().and_then(|mut m| m.remove(&id));
+        let tx = pending
+            .lock()
+            .ok()
+            .and_then(|mut m| m.as_mut()?.remove(&id));
         if let Some(tx) = tx {
             let reply = match v.get("error") {
                 // DevTools: {error: {message}}; WebDriver BiDi: {error: "code", message}
@@ -91,7 +95,7 @@ impl Cdp {
         let (mut sink, mut stream) = ws.split();
         let (out, mut rx) = mpsc::unbounded_channel::<String>();
         let (events, _) = broadcast::channel(512);
-        let pending: Pending = Arc::default();
+        let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
         tokio::spawn(async move {
             while let Some(text) = rx.recv().await {
                 if sink.send(Message::text(text)).await.is_err() {
@@ -128,9 +132,13 @@ impl Cdp {
     pub async fn call(&self, method: &str, params: Value, session: Option<&str>) -> Result<Value> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        if let Ok(mut m) = self.pending.lock() {
-            m.insert(id, tx);
-        }
+        match self.pending.lock() {
+            Ok(mut m) => match m.as_mut() {
+                Some(m) => m.insert(id, tx),
+                None => return Err(Error::Closed),
+            },
+            Err(_) => return Err(Error::Closed),
+        };
         let mut msg = json!({ "id": id, "method": method, "params": params });
         if let Some(s) = session {
             msg["sessionId"] = json!(s);
@@ -142,7 +150,9 @@ impl Cdp {
             Ok(Ok(r)) => r,
             Ok(Err(_)) => Err(Error::Closed),
             Err(_) => {
-                if let Ok(mut m) = self.pending.lock() {
+                if let Ok(mut m) = self.pending.lock()
+                    && let Some(m) = m.as_mut()
+                {
                     m.remove(&id);
                 }
                 Err(Error::Timeout(method.to_owned()))

@@ -99,4 +99,32 @@ mod tests {
             assert!(download(&dir, &bad, k).await.is_err());
         }
     }
+
+    // FR-set-27: a package is taken only for a newer version, whose name cannot lead out of the folder
+    #[tokio::test]
+    async fn a_version_that_is_older_or_a_path_is_refused_and_a_missing_package_is_not_opened() {
+        let server = FakeServer::start().await.unwrap();
+        let dir = anybot_store::scratch::path("server-tests", "native-refused");
+        server.publish(
+            "99.2.0",
+            &[("linux-deb", std::env::consts::ARCH, b"package")],
+        );
+        let (_, release) = anybot_update::fetch_release(&server.base, &anybot_update::trusted())
+            .await
+            .unwrap();
+        for version in ["0.0.1", "../99.9.9", "99.9.9/x"] {
+            let mut odd = release.clone();
+            version.clone_into(&mut odd.version);
+            let got = download(&dir, &odd, "linux-deb").await;
+            assert!(matches!(got, Err(Error::BadList(_))), "{version}");
+        }
+        assert!(!dir.exists());
+        assert!(download(&dir, &release, "macos-pkg").await.is_err());
+        #[cfg(not(any(target_os = "macos", windows)))]
+        {
+            assert!(open(&dir.join("none.deb")).is_err());
+            let file = download(&dir, &release, "linux-deb").await.unwrap();
+            assert!(open(&file).is_ok());
+        }
+    }
 }

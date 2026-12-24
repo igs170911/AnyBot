@@ -12,6 +12,8 @@ mod layout;
 mod run_tests;
 mod schema;
 mod trigger;
+#[cfg(test)]
+mod words_tests;
 
 use std::sync::{Arc, OnceLock};
 

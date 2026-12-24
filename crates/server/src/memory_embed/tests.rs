@@ -266,3 +266,22 @@ async fn switching_the_model_saves_the_choice_and_makes_the_vectors_again() {
         json!([{"model": "words", "count": 2}])
     );
 }
+
+// A service of another kind has no address to ask for vectors: it says so and nothing is sent
+#[tokio::test]
+async fn a_service_that_cannot_make_vectors_is_named_as_the_reason() {
+    let db = temp_db("embed_kind");
+    let vault = vault_of(&db);
+    let claude = NewProvider::api("claude", "anthropic", "http://127.0.0.1:1");
+    let id = db.add_provider(claude).await.unwrap().id;
+    let e = ServiceEmbedder::of(&db, &vault, &choice("openai", id, "m")).unwrap();
+    let why = e.run(&["a".to_owned()]).await.unwrap_err();
+    assert!(
+        why.message.contains("embed_provider_kind"),
+        "{}",
+        why.message
+    );
+    let shown = format!("{e:?}");
+    assert!(shown.starts_with("ServiceEmbedder("), "{shown}");
+    assert!(ServiceEmbedder::of(&db, &vault, &choice("builtin", 0, "")).is_none());
+}

@@ -202,4 +202,45 @@ mod tests {
         assert!(slides(b"nope", "pptx").is_none());
         assert!(slides(PPTX, "ppt").is_none());
     }
+
+    /// A document of one part.
+    fn odf(xml: &str) -> Vec<u8> {
+        use std::io::Write;
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        w.start_file("content.xml", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(xml.as_bytes()).unwrap();
+        w.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn the_words_of_an_odp_come_by_slide_and_of_an_odt_in_one() {
+        let xml = "<x><text:p>before</text:p><draw:page n='1'><text:h>One</text:h><text:p>a<text:line-break/>b</text:p>\
+                   </draw:page><draw:page/><draw:page n='2'><text:p>Two</text:p><text:p> </text:p><text:p/></draw:page></x>";
+        let s = slides(&odf(xml), "odp").unwrap();
+        assert_eq!(s.len(), 2);
+        assert_eq!(
+            (s[0].title.as_str(), &s[0].lines),
+            ("One", &vec!["a b".to_owned()])
+        );
+        assert_eq!((s[1].title.as_str(), s[1].lines.len()), ("Two", 0));
+        let whole = slides(&odf(xml), "odt").unwrap();
+        assert_eq!(whole.len(), 1);
+        assert_eq!(whole[0].title, "before");
+        assert_eq!(whole[0].lines, ["One", "a b", "Two"]);
+        // the document has no such part
+        assert!(slides(PPTX, "odt").is_none());
+    }
+
+    #[test]
+    fn a_sign_that_stands_for_nothing_stays_as_it_is() {
+        for (xml, text) in [
+            ("a & b", "a & b"),
+            ("&nope; &quot;x&quot; &apos;", "&nope; \"x\" '"),
+            ("&#65;&#x110000;", "A&#x110000;"),
+            ("&far away from any end;", "&far away from any end;"),
+        ] {
+            assert_eq!(unescape(xml), text);
+        }
+    }
 }

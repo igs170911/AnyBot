@@ -268,3 +268,16 @@ fn first_line_drops_markdown_marks() {
     assert_eq!(f("- **粗體**"), "粗體");
     assert_eq!(f(""), "");
 }
+
+#[tokio::test]
+async fn a_new_choice_of_what_to_be_told_is_kept_for_this_device() {
+    let (mut c, s, id) = login("push-kinds").await;
+    let sub = subscribe_json("https://push.example/kinds");
+    let r = put(&mut c, "/api/push/subscription", sub).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    let kinds = json!({"done": false, "ask": true, "approve": false});
+    let r = put(&mut c, "/api/push/kinds", kinds).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    let kept = s.db().get_push_sub(&id).await.unwrap().unwrap();
+    assert_eq!((kept.done, kept.ask, kept.approve), (false, true, false));
+}

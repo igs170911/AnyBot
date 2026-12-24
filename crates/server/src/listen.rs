@@ -43,4 +43,28 @@ mod tests {
         assert!(moved > port && moved <= port + FALLBACK_PORTS);
         drop((first, second));
     }
+
+    #[tokio::test]
+    async fn an_address_that_is_none_or_not_this_computers_is_refused_with_the_reason() {
+        let bad = bind("not an address", 0).await.unwrap_err();
+        assert!(bad.to_string().contains("bad address not an address"));
+        // TEST-NET-1 is nobody's: no other port would help
+        let other = bind("192.0.2.1", 0).await.unwrap_err();
+        assert_ne!(other.kind(), io::ErrorKind::AddrInUse);
+    }
+
+    #[tokio::test]
+    async fn every_port_taken_is_said() {
+        let (port, _all) = (30_000u16..60_000)
+            .step_by(50)
+            .find_map(|p| {
+                let all: io::Result<Vec<_>> = (p..=p + FALLBACK_PORTS)
+                    .map(|p| std::net::TcpListener::bind(("127.0.0.1", p)))
+                    .collect();
+                all.ok().map(|l| (p, l))
+            })
+            .unwrap();
+        let e = bind("127.0.0.1", port).await.unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::AddrInUse);
+    }
 }
