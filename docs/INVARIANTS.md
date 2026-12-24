@@ -69,7 +69,8 @@
 - **INV-sched-7**：時鐘怎麼跳、計時器被問幾次，到期的時間剛好開始一輪（一次，不管錯過幾次），沒到期的不開始；工作表裡的「下一次」一定在現在之後。在哪裡成立：`crates/flows/src/timer/due.rs` 的 `tick`、`came`。
 - **INV-watch-1**：盯網頁時，只有順序、日期或「3 分鐘前」這類字不同不算變化；多一行、少一行真的內容一定算，而且說得出是哪一行。在哪裡成立：`crates/flows/src/watching.rs` 的 `changed`。
 - **INV-watch-2**：盯著的網頁沒有算數的變化，就不會開始執行，也不會問模型；第一次看只記住樣子。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
-- **INV-watch-3**：看到變化但當時排不進去執行，下一次看仍會找到同一個變化，不會漏掉。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
+- **INV-watch-3**：看到變化但當時排不進去執行、那次執行失敗、或被重新啟動切斷，下一次看仍會處理同一個變化，不會漏掉；處理完就不再說一次，連續失敗兩次會暫停。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`、`missed`。
+- **INV-watch-4**：盯的網頁要用瀏覽器才讀得到時，用一個臨時開的空白瀏覽器：沒有登入任何帳號、不離開那個網站、不連內部網路的位址，讀完就關掉並刪掉它留下的東西。在哪裡成立：`crates/browser/src/fetch/alone.rs` 的 `look`、`Fence`。
 - **INV-flow-1**：工作流等你確認時，你按的「繼續」或「停止」一定會生效，就算剛好按在引擎收尾的那一瞬間。在哪裡成立：`crates/flows/src/engine.rs` 的 `Flows::ended`。
 - **INV-flow-2**：Bot 用 `workflow` 工具怎麼改（刪步驟、拿掉線、連線，任何順序），改得成的圖一定守畫布的規則，觸發一定還在。在哪裡成立：`crates/flows/src/tool/edit.rs` 的 `remove`、`disconnect`、`connect`（測試在 `tool/words_tests.rs`）。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。

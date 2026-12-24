@@ -34,7 +34,7 @@ fn html(body: &str) -> Reply {
     )
 }
 
-fn route(path: &str, _port: u16, req: &str) -> Reply {
+fn route(path: &str, port: u16, req: &str) -> Reply {
     match path {
         "/headers" => html(&format!(
             "<p>ua={} lang={} accept={} encoding={}</p>",
@@ -77,6 +77,9 @@ fn route(path: &str, _port: u16, req: &str) -> Reply {
             "<html><head><title>JS</title></head><body><div id=a></div>\
              <script>document.getElementById('a').textContent='rendered by script'</script></body></html>",
         ),
+        "/leaves" => html(&format!(
+            "<div></div><script>location.href='http://localhost:{port}/wall'</script>"
+        )),
         "/gone" => ("403 Forbidden".into(), vec![], b"no".to_vec()),
         _ => ("404 Not Found".into(), vec![], b"no".to_vec()),
     }
@@ -226,4 +229,23 @@ async fn on_a_persons_desktop_the_own_browser_is_not_offered_but_search_and_fetc
     for tool in browser.tools(&check) {
         assert_eq!(tool.ready(), tool.name() != "browser", "{}", tool.name());
     }
+}
+
+// INV-watch-4: a watched page is read in a browser of its own, which leaves nothing behind
+#[tokio::test]
+async fn a_watched_page_that_needs_a_browser_is_read_in_one_of_its_own() {
+    let Some((tool, browser)) = with_browser().await else {
+        eprintln!("skipping: no Chromium found");
+        return;
+    };
+    let port = serve(route).await;
+    let at = |p: &str| format!("http://127.0.0.1:{port}{p}");
+    assert_eq!(tool.look(&at("/js")).await.unwrap(), "rendered by script");
+    let wall = tool.look(&at("/wall")).await.unwrap();
+    assert_eq!(wall, "the real page behind the wall");
+    assert_eq!(tool.look(&at("/gone")).await, Err(Unread::Status(403)));
+    // it leaves for another site: neither read nor taken for a change
+    assert_eq!(tool.look(&at("/leaves")).await, Err(Unread::Empty));
+    assert!(!browser.alone_dir().exists());
+    assert_eq!(browser.running().await, 0);
 }

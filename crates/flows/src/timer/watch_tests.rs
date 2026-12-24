@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anybot_store::{Db, FlowRun, FlowWatch};
+use anybot_store::{Db, FlowRun, FlowWatch, NewEvent};
 use serde_json::json;
 
 use super::fake::FakeClock;
@@ -137,11 +137,7 @@ async fn a_change_is_not_lost_when_the_line_is_full() {
     let waiting = json!({ "flow_id": r.flow, "state": "waiting", "by": "manual" });
     let queued = json!({ "flow_id": r.flow, "state": "queued", "by": "webhook" });
     let put = |b: serde_json::Value| {
-        r.db.append(anybot_store::NewEvent::new(
-            "flow.run",
-            "flow",
-            b.to_string(),
-        ))
+        r.db.append(NewEvent::new("flow.run", "flow", b.to_string()))
     };
     put(waiting).await.unwrap();
     for _ in 0..QUEUE_MAX {
@@ -186,4 +182,63 @@ async fn a_page_that_cannot_be_read_for_hours_pauses_and_a_new_address_goes_on()
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert!(job.paused_ms.is_none());
     assert!(r.look(8, Ok("chair")).await.is_empty());
+}
+
+// INV-watch-3: a change whose run a restart cut off goes on with the next look
+#[tokio::test]
+async fn a_change_is_not_lost_when_a_restart_cuts_its_run_off() {
+    let r = rig("cut-off", "").await;
+    r.look(0, Ok("a")).await;
+    let done = r.look(1, Ok("b")).await;
+    let ev = |b: serde_json::Value| NewEvent::new("flow.run", "flow", b.to_string());
+    let version = done[0].version_id;
+    let body = json!({ "flow_id": r.flow, "state": "running", "by": "watch", "version_id": version, "input": "b to c" });
+    let run = r.db.append(ev(body)).await.unwrap() as i64;
+    r.timer.flows.boot().await.unwrap();
+    let state = |runs: &[FlowRun]| runs.iter().find(|x| x.id == run).unwrap().state.clone();
+    let runs = r.db.flow_runs(r.flow, None, 9).await.unwrap();
+    assert_eq!(state(&runs), "interrupted");
+    let runs = r.look(2, Ok("b")).await;
+    assert_eq!((runs.len(), state(&runs).as_str()), (2, "done"));
+    assert_eq!(r.look(3, Ok("b")).await.len(), 2);
+}
+
+// INV-watch-3: a change whose run failed is told again, with what changed since
+#[tokio::test]
+async fn a_change_is_not_lost_when_its_run_fails() {
+    let r = rig("failed", "").await;
+    r.look(0, Ok("a")).await;
+    let model = |a: Option<&str>| {
+        r.fake.with(|s| {
+            s.models.clear();
+            s.models.extend(a.map(|a| ("m".into(), a.into())));
+        });
+    };
+    model(None);
+    let runs = r.look(1, Ok("b")).await;
+    assert_eq!((runs.len(), runs[0].state.as_str()), (1, "failed"));
+    model(Some("yes"));
+    let runs = r.look(2, Ok("c")).await;
+    assert_eq!((runs.len(), runs[0].state.as_str()), (2, "done"));
+    for line in ["\na\n", "\nb\n", "\nc\n"] {
+        assert!(runs[0].input.contains(line), "{}", runs[0].input);
+    }
+    assert_eq!(r.look(3, Ok("c")).await.len(), 2, "told once");
+    // one that keeps failing pauses instead of being told for ever
+    model(None);
+    for h in 4..8 {
+        if r.db
+            .job(KIND, r.flow)
+            .await
+            .unwrap()
+            .unwrap()
+            .paused_ms
+            .is_none()
+        {
+            r.look(h, Ok("d")).await;
+        }
+    }
+    let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
+    assert!(job.paused_why.contains("flow_failed_twice"));
+    assert_eq!(r.db.flow_runs(r.flow, None, 9).await.unwrap().len(), 4);
 }

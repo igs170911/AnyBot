@@ -8,21 +8,20 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anybot_tools::{
-    BoxFuture, Gate, GateCall, Tool, ToolContext, ToolOutput, Verdict, internal_ip,
-};
+use anybot_tools::{BoxFuture, Gate, GateCall, Tool, ToolContext, ToolOutput, Verdict};
 use serde_json::{Value, json};
 
-use crate::guard::hard_block;
 use crate::html::{self, Fetched};
 use crate::pool::Browser;
 use crate::ua;
 use crate::words;
 
+mod alone;
 mod browser;
 mod picture;
 mod plain;
 
+pub(crate) use alone::Fence;
 pub use plain::Unread;
 
 /// Most redirects followed.
@@ -63,6 +62,11 @@ impl From<String> for Miss {
             moved: None,
         }
     }
+}
+
+/// Whether `page` may be one that fills itself in with scripts.
+fn is_thin(page: &Fetched) -> bool {
+    page.html && page.text.chars().count() < THIN_CHARS
 }
 
 /// The tool.
@@ -110,22 +114,7 @@ impl WebFetch {
 
     /// The addresses of `url`'s host, or why it must not be read.
     async fn check(&self, url: &url::Url) -> Result<Vec<SocketAddr>, String> {
-        if let Some(why) = hard_block(url.as_str()) {
-            return Err(why);
-        }
-        let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']);
-        let port = url.port_or_known_default().unwrap_or(80);
-        let found: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
-            .await
-            .map_err(|e| words::fetch_failed(&e.to_string()))?
-            .collect();
-        if found.is_empty() {
-            return Err(words::fetch_failed("no address"));
-        }
-        if !self.allow_local && found.iter().any(|a| internal_ip(a.ip())) {
-            return Err(words::FETCH_INTERNAL.to_owned());
-        }
-        Ok(found)
+        alone::public_addrs(url, self.allow_local).await
     }
 
     async fn ask(&self, ctx: &ToolContext, url: &str) -> Result<(), String> {
@@ -159,11 +148,7 @@ impl WebFetch {
             return Ok(());
         }
         let Some(ctx) = ctx else {
-            let bare = |u: &url::Url| {
-                let h = u.host_str().unwrap_or_default();
-                h.strip_prefix("www.").unwrap_or(h).to_owned()
-            };
-            if bare(from) == bare(to) {
+            if alone::site(from) == alone::site(to) {
                 return Ok(());
             }
             return Err(Miss {
@@ -273,10 +258,7 @@ impl WebFetch {
             Ok(Err(miss)) if !miss.browser_may_help() => return Err(miss.why),
             Ok(r) => r,
         };
-        let thin = match &plain {
-            Ok(p) => p.html && p.text.chars().count() < THIN_CHARS,
-            Err(_) => true,
-        };
+        let thin = plain.as_ref().map_or(true, is_thin);
         if thin && self.browser.is_some() {
             match self.in_browser(url, ctx).await {
                 Ok(page)
