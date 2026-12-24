@@ -376,6 +376,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：flows、browser、store、server 相關測試和 vitest 過；<code>e2e/watch.spec.ts</code> 用真的 Chromium 盯真的公開網頁（nodejs.org），看得到內容、第一次只記住、沒有執行；它抓到「剛打完字就按現在看一次沒反應」，已修並補測試。</p>
 <p><b>沒驗證</b>：真的網頁變化後由真的模型接著做（這台連不到 husky；用假的內容測過）、<code>make check-all</code>。</p>
 
+## 待搬：一年份資料、4 個請求同時進來也要快（12-24）
+
+<p><b>來源</b>：使用者 12-24 同意三條目標：①每個套件和網頁的行覆蓋率都 ≥ 95%；②以一年份資料、4 個請求同時進來為準，95% 的一般請求小於 200 毫秒；③耗時的工作 200 毫秒內先回「已開始」並顯示進度。這一段是②和③。</p>
+<p><b>改了</b>：<code>crates/store</code>（新的 <code>tasks/find.rs</code>；<code>db/writer.rs</code>、<code>threads/list.rs</code>、<code>memory/query.rs</code>、<code>tasks/perf_tests.rs</code>）、<code>crates/agent/src/control.rs</code>、<code>crates/server</code>（新的 <code>chores.rs</code>；<code>api/runtime.rs</code>、<code>api/storage/backups.rs</code>、<code>api/memory.rs</code>）、<code>web/src/features/manage/system</code>。</p>
+<p><b>決定</b>：①讀取連線用 <code>mmap</code>：加大快取沒有用，因為每次寫入快取就整個作廢。代價是讀檔時硬碟真的壞掉，程式會直接結束，而不是回錯誤（INV-db-1）。②活動搜尋從最新的事件找起，湊滿一頁就停；兩個字的詞改用索引裡「用這兩個字開頭的片段」找。③「立即備份」「檢查資料庫」回 202，網頁自己問做完沒。④匯出 1,000 件任務和下載備份是產生檔案，不算一般請求。</p>
+<p><b>驗證</b>：25,000 件任務、62 萬筆事件、4 核心雲端主機，正式版、同一份資料、同一支腳本，4 個請求同時讀加上一直有人寫，p95 毫秒，修改前 → 修改後：Bot 清單 576 → 10、搜尋很常見的詞 3111 → 24、搜尋找不到的兩個字 1502 → 25、記憶清單 314 → 49、記憶搜尋 319 → 79、打開最長的對話 301 → 139，結論是變快。立即備份、檢查資料庫 0.6 毫秒就回（背後各做 10.9、5.4 秒，期間其他請求最多 34 毫秒）。限制：假資料、每項只量 1 秒多、沒有真的模型。可重跑：<code>cargo test --release -p anybot-store -- --ignored --nocapture a_year_of</code>。</p>
+<p><b>沒驗證</b>：依意思搜尋記憶（這台下載不到模型）、真的資料、Mac、<code>make check-all</code>。</p>
+
 ## 待搬：用量頁漏算的模型用量（12-24）
 
 <p><b>來源</b>：使用者 12-24：「把你建議的討論串也都做一次」；PR 58 列出的四項漏算。</p>
@@ -391,13 +399,22 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：①沒有原始碼時，安裝腳本下載 GitHub Release 的現成檔案並核對 SHA-256，用的是自動更新同一份 <code>latest.json</code>。②LibreOffice、Python 等大套件不在第一次安裝時裝，之後在「管理 → 系統」裝；手腳那台沒有這一頁，所以照舊一起裝。③發佈只有手動按才會做，沒有簽章金鑰也能發佈，但自動更新會拒絕那份清單。④更新來源的預設仍是空的（不主動連外），沒改。⑤桌面程式裡開新分頁的連結以前按了沒反應，改用瀏覽器打開。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 
-## 待搬：一年份資料、4 個請求同時進來也要快（12-24）
+## 待搬：第一次發佈先不含 Windows（12-24）
 
-<p><b>來源</b>：使用者 12-24 同意三條目標：①每個套件和網頁的行覆蓋率都 ≥ 95%；②以一年份資料、4 個請求同時進來為準，95% 的一般請求小於 200 毫秒；③耗時的工作 200 毫秒內先回「已開始」並顯示進度。這一段是②和③。</p>
-<p><b>改了</b>：<code>crates/store</code>（新的 <code>tasks/find.rs</code>；<code>db/writer.rs</code>、<code>threads/list.rs</code>、<code>memory/query.rs</code>、<code>tasks/perf_tests.rs</code>）、<code>crates/agent/src/control.rs</code>、<code>crates/server</code>（新的 <code>chores.rs</code>；<code>api/runtime.rs</code>、<code>api/storage/backups.rs</code>、<code>api/memory.rs</code>）、<code>web/src/features/manage/system</code>。</p>
-<p><b>決定</b>：①讀取連線用 <code>mmap</code>：加大快取沒有用，因為每次寫入快取就整個作廢。代價是讀檔時硬碟真的壞掉，程式會直接結束，而不是回錯誤（INV-db-1）。②活動搜尋從最新的事件找起，湊滿一頁就停；兩個字的詞改用索引裡「用這兩個字開頭的片段」找。③「立即備份」「檢查資料庫」回 202，網頁自己問做完沒。④匯出 1,000 件任務和下載備份是產生檔案，不算一般請求。</p>
-<p><b>驗證</b>：25,000 件任務、62 萬筆事件、4 核心雲端主機，正式版、同一份資料、同一支腳本，4 個請求同時讀加上一直有人寫，p95 毫秒，修改前 → 修改後：Bot 清單 576 → 10、搜尋很常見的詞 3111 → 24、搜尋找不到的兩個字 1502 → 25、記憶清單 314 → 49、記憶搜尋 319 → 79、打開最長的對話 301 → 139，結論是變快。立即備份、檢查資料庫 0.6 毫秒就回（背後各做 10.9、5.4 秒，期間其他請求最多 34 毫秒）。限制：假資料、每項只量 1 秒多、沒有真的模型。可重跑：<code>cargo test --release -p anybot-store -- --ignored --nocapture a_year_of</code>。</p>
-<p><b>沒驗證</b>：依意思搜尋記憶（這台下載不到模型）、真的資料、Mac、<code>make check-all</code>。</p>
+<p><b>改了</b>：<code>.github/workflows/release.yml</code>（windows 那一段關掉，發佈不等它）、<code>install.ps1</code>（一開始就說還沒好，不下載也不建置）、<code>scripts/native/release-notes.md</code>、<code>docs/INSTALL.md</code>、<code>docs/INSTALL.en.md</code>、<code>AGENTS.md</code>。</p>
+<p><b>決定</b>：在 GitHub 的 Windows 上第一次試裝才發現主程式不能在 Windows 編譯，之前的安裝檔沒有真的做出來過。使用者 12-24 選「先發 Mac 和 Linux」，Windows 接著另外做。</p>
+<p><b>Windows 還差什麼</b>：①編譯：<code>tools</code>（<code>needs.rs</code>、<code>watchdog.rs</code>）、<code>provider/acp/wire.rs</code>、<code>files</code>（<code>jobs.rs</code>、<code>watch.rs</code>、<code>precheck.rs</code>、<code>shell/pipe.rs</code>）、<code>browser</code>（<code>sys.rs</code>、<code>launch.rs</code>）、<code>app/main.rs</code> 用了只有 Unix 有的程序群組和訊號。②安全：<code>tools/paths.rs</code> 的 <code>real_path</code> 會丟掉磁碟代號，也不認得 <code>\</code>，保護 <code>~/.ssh</code> 這類規則會對不到；檔名大小寫也要當成一樣。③<code>shell</code> 工具固定用 <code>/bin/sh</code>。④沒有釘好的 Windows 版 Chromium，「這台電腦缺什麼」的清單是空的。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：GitHub Actions 的 Release（PR 74 那次）：Linux x86_64、arm64 裝起來有回應；Windows 編譯失敗；這次的結果看 PR。</p>
+
+## 待搬：一鍵連接 App（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選「三項都做，照順序」，這是第 2 項。</p>
+<p><b>改了</b>：<code>crates/mcp</code>（新 <code>sign_in.rs</code>、<code>slot/http.rs</code>）、<code>crates/store</code>（遷移 0088、新 <code>secrets/sign_in.rs</code>）、<code>crates/server</code>（新 <code>api/mcp/sign_in.rs</code>、<code>/oauth/callback</code>）、<code>web/src/features/manage/skills</code>（新 <code>AppsDialog</code>、<code>SignInDialog</code>、<code>mcpApps.ts</code>）、INV-mcp-2、INV-mcp-3。</p>
+<p><b>決定</b>：①沿用原本的 MCP 連線，不另做一套整合；按「連接 App」選一個，到它的網頁登入，回來就好。②第一批只放任何程式都能自己登記的：Notion、Todoist、Jira／Confluence、Linear、Airtable、Miro、Sentry。GitHub、Google、Figma、Canva、Asana 要先向它們申請程式編號，monday 要管理員核准，這次不放。③回來的位址一律用 localhost（服務不收區網的 http 位址）；AnyBot 在別台時，把打不開的網址貼回對話框。④自己填網址的連線，遇到要登入的也會跳出同一個登入。⑤只有一個 Bot 時直接給它用，兩個以上讓人選。⑥新的直接依賴：<code>async-trait</code>（rmcp 的憑證介面是 async trait）、<code>reqwest</code>（要交給 rmcp 帶憑證的用戶端），兩個都已經在 rmcp 底下。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：mcp、store、server、core 相關測試和 vitest 過；<code>e2e/connect.spec.ts</code> 用真的 Chromium 對測試用的登入服務走完：登入、連好、憑證被收回後再要求登入。</p>
+<p><b>沒驗證</b>：七個服務真的登入（這台的網路連不到，也不能用使用者的帳號）、<code>make check-all</code>。</p>
 
 ## 待搬：computer use 更好用（12-24）
 
@@ -407,3 +424,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：虛擬桌面（Xvfb、openbox、真的 Chrome 和 cua-driver）上同一套 28 步，改前改後各跑一次：在開著的 Chrome 開網址 8.7 → 0.8 秒、切回 Chrome 9.0 → 0.6 秒、切回記事本 9.4 → 0.6 秒（以前還會多開一個空白的）；<code>ctrl+S</code>、<code>alt</code>、<code>Page Down</code>、兩行文字、慢 1.5 秒的頁面、頁面底下的按鈕由失敗變成功。限制：各量一次，在這台容器。把修正逐項拿掉時 17 條新測試會失敗，放回來全部通過。評測情境：瀏覽、滾輪、每個字元、複製貼上、開檔對話框、註冊、長按、文書、試算表、登入、購物、重複回覆都過。</p>
 <p><b>沒過、沒驗證</b>：<code>files_are_made…</code>（這裡的 Nautilus 46 不說元件在哪，情境靠名字點就做不下去；使用者的電腦上要再跑一次）；<code>real_desktop_a_bot_works_on_a_desktop_of_its_own</code> 打字存檔都對，最後「數視窗」那一步在容器裡數到 0。要在使用者的電腦試的：真人動滑鼠時讓手、Mac 手腳、Wayland（GNOME／KDE／Hyprland）切視窗、husky 和 Grok 自己操作、<code>make real-desktop</code>、<code>make check-all</code>。</p>
+
+## 待搬：示範一次，Bot 就學會（12-24）
+
+<p><b>來源</b>：使用者 12-23：「看看grok bot 有什麼功能是我沒有的我想坐上去」；從差異清單選了「三項都做，照順序」，這是第三項。</p>
+<p><b>改了</b>：<code>crates/skills</code>（新 <code>show.rs</code>、<code>words.rs</code>）、<code>crates/browser</code>（新 <code>spot.rs</code>、<code>js/spot.js</code>、<code>pool/own.rs</code>）、<code>crates/screen</code>（新 <code>lookout.rs</code>）、<code>crates/tools</code>（新 <code>spot.rs</code>）、<code>crates/server</code>（新 <code>shows.rs</code>、<code>api/show.rs</code>）、<code>web/src/features/live</code>（新 <code>LiveFoot</code>、<code>TeachDialog</code>）。</p>
+<p><b>決定</b>：①不錄影，記「點了什麼、填了什麼」的文字，任何模型都能用，也看得到記了什麼；②密碼、驗證碼、認不出的欄位一律不記（INV-show-1）；③草稿走原本的技能確認卡，不另做一套；④Bot 回答完分頁就關了，所以示範時幫使用者開一個，停在 Bot 最後那一頁，交還就關（INV-show-2）；使用者自己打的網址只看規則有沒有擋，不出核准卡；⑤只在主機的畫面能示範，手腳機器的畫面不顯示這個按鈕。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：core、tools、skills、browser、screen、agent、server 相關測試和 vitest 過；<code>e2e/show.spec.ts</code> 用真的 Chromium 從示範、拿掉一步、寫成技能到存檔走一次（模型是假的，會檢查送出去的內容沒有密碼），截圖在 <code>target/screens/show/</code>。</p>
+<p><b>沒驗證</b>：真的模型寫出來的技能好不好用（這台連不到 husky）、真桌面上的示範（用假螢幕測過）、<code>make check-all</code>。</p>

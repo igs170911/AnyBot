@@ -1,7 +1,8 @@
 export const mcp = {
   title: "MCP connections",
   add: "Add connection",
-  empty: "Connect an outside MCP server and your Bots can use its tools",
+  empty:
+    "Connect an app you use or an outside MCP server, and your Bots can use its tools",
   loadFailed: "Could not load MCP connections",
   stdio: "A command on this computer",
   http: "URL",
@@ -22,6 +23,34 @@ export const mcp = {
   deleteAsk: "Delete {name}?",
   deleteBody: "Bots will no longer be able to use its tools.",
   deleted: "Deleted {name}",
+  connect: "Connect an app",
+  connectShort: "Connect",
+  connectOne: "Connect {name}",
+  connected: "Connected",
+  connectHint:
+    "Sign in once and your Bots can use it. A Bot still asks you before it changes anything.",
+  app: {
+    notion: "Find, read and write pages",
+    todoist: "See, add and tick off tasks",
+    atlassian: "Look up work items, change them, read pages",
+    linear: "Look up, open and change issues",
+    airtable: "Look up, add and change records",
+    miro: "Read boards and add to them",
+    sentry: "Look up what went wrong in a program",
+  },
+  signIn: {
+    go: "Sign in",
+    how: "Sign in at {name} and press Allow. You type your password only on {name}'s own page; AnyBot never sees it.",
+    open: "Sign in at {name}",
+    waiting: "Waiting for you to sign in. This updates by itself.",
+    other:
+      "AnyBot runs on another computer, so after you allow it the browser says it cannot reach localhost. That is expected. Copy the whole address of that page and paste it here.",
+    paste: "Paste the address",
+    done: "Done",
+    ready: "{name} is connected",
+    signedIn: "Signed in. Looking at what it can do…",
+    tools: "Your Bots have {n} more tools.",
+  },
   dialog: {
     add: "Add an MCP connection",
     edit: "Edit MCP connection",

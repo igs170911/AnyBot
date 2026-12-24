@@ -110,8 +110,12 @@ async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Down>) -> bool
     }
 }
 
-/// The machine of the Bot's newest `browser` call in the conversation; `None` when it never used one.
-pub(super) async fn browser_machine(state: &AppState, thread: i64) -> Option<i64> {
+/// Where the browser of the conversation is: here while the person holds it, else the machine of the Bot's newest
+/// `browser` call; `None` when it never used one.
+pub(in crate::api) async fn browser_machine(state: &AppState, thread: i64) -> Option<i64> {
+    if state.browser().is_held(thread) {
+        return Some(HOST_ID);
+    }
     let seen = pictures(state, thread).await.ok()?;
     seen.browser.map(|(m, _)| m)
 }
@@ -136,6 +140,7 @@ async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Dow
         if last.is_object() {
             let mut now = last.clone();
             now["taken"] = state.browser().is_taken(thread).into();
+            now["away"] = true.into();
             if now != told {
                 if tx.send(Down::State(now.clone())).await.is_err() {
                     return false;

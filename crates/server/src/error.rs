@@ -40,6 +40,20 @@ impl ApiError {
         &self.message
     }
 
+    /// The text of the error in `lang`.
+    pub(crate) fn message_in(&self, lang: Lang) -> String {
+        let Some(code) = &self.code else {
+            return self.message.clone();
+        };
+        let written: Vec<(&str, String)> = self
+            .params
+            .iter()
+            .map(|(k, v)| (k.as_str(), render_coded(lang, v)))
+            .collect();
+        let refs: Vec<(&str, &str)> = written.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        render(lang, &format!("err.{code}"), &refs)
+    }
+
     /// 400 with a code.
     pub fn bad(code: &str) -> Self {
         Self::coded(StatusCode::BAD_REQUEST, code)

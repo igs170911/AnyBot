@@ -31,6 +31,7 @@ pub mod pending;
 mod pending_bots_tests;
 pub mod remote;
 mod save;
+pub mod show;
 mod tool;
 pub mod trust;
 pub mod upload;

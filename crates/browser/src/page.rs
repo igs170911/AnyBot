@@ -69,6 +69,15 @@ pub struct PageState {
 }
 
 impl PageState {
+    /// The turn that opened this tab is over: what the page does from now on is of `turn`.
+    pub(crate) fn leave_turn(&self, turn: i64) {
+        if let Ok(mut c) = self.caller.lock()
+            && let Some(c) = c.as_mut()
+        {
+            c.turn_id = turn;
+        }
+    }
+
     /// The person just clicked or typed in this tab (it is theirs to steer, FR-br-14).
     pub(crate) fn touched_by_person(&self) {
         if let Ok(mut h) = self.human.lock() {

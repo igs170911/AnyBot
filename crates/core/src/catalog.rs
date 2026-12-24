@@ -6,10 +6,12 @@
 mod en;
 mod en_mcp;
 mod en_more;
+mod en_show;
 mod en_system;
 mod zh_tw;
 mod zh_tw_mcp;
 mod zh_tw_more;
+mod zh_tw_show;
 mod zh_tw_system;
 
 /// A language the server can write in.
@@ -41,8 +43,15 @@ fn find_in(lang: Lang, key: &str) -> Option<&'static str> {
             zh_tw_more::TABLE,
             zh_tw_system::TABLE,
             zh_tw_mcp::TABLE,
+            zh_tw_show::TABLE,
         ],
-        Lang::En => [en::TABLE, en_more::TABLE, en_system::TABLE, en_mcp::TABLE],
+        Lang::En => [
+            en::TABLE,
+            en_more::TABLE,
+            en_system::TABLE,
+            en_mcp::TABLE,
+            en_show::TABLE,
+        ],
     };
     tables.iter().find_map(|t| find(t, key))
 }
@@ -137,6 +146,7 @@ mod tests {
             (zh_tw_more::TABLE, en_more::TABLE),
             (zh_tw_system::TABLE, en_system::TABLE),
             (zh_tw_mcp::TABLE, en_mcp::TABLE),
+            (zh_tw_show::TABLE, en_show::TABLE),
         ];
         let holes = |v: &str| {
             let mut found: Vec<String> = v
