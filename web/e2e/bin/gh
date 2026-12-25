@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stands in for GitHub's `gh` in the end-to-end tests (scripts/e2e.sh puts it first): no test may
+# reach the real GitHub. One file for each branch with a pull request, in target/e2e-gh.
+kept="$(cd "$(dirname "$0")/../../.." && pwd)/target/e2e-gh"
+mkdir -p "$kept"
+case "$1 $2" in
+"pr view")
+  file="$kept/$(echo "$3" | tr / _)"
+  [ -f "$file" ] || { echo "no pull requests found for branch \"$3\"" >&2; exit 1; }
+  n=$(cat "$file")
+  echo "{\"number\":$n,\"url\":\"https://github.com/e2e/shop/pull/$n\",\"state\":\"OPEN\",\"statusCheckRollup\":[{\"conclusion\":\"SUCCESS\"}]}"
+  ;;
+"pr create")
+  # pr create -R <repo> --head <branch> …
+  n=$(($(ls "$kept" | wc -l) + 1))
+  echo "$n" >"$kept/$(echo "$6" | tr / _)"
+  ;;
+*) exit 1 ;;
+esac

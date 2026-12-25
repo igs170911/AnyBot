@@ -1,4 +1,4 @@
-import { CodeXml, SquarePen } from "lucide-react";
+import { CodeXml, GitBranchPlus, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
@@ -78,10 +78,11 @@ function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
   const { name, dir, threads } = project;
   const shown = all ? threads : threads.slice(0, FEW);
   const now = Date.now();
-  const another = async () => {
+  const another = async (own: boolean) => {
     try {
       // the Bot that worked here last goes on
-      const made = await api.createThread(threads[0].bot_id, dir);
+      const made = await api.createThread(threads[0].bot_id, dir, own);
+      if (own) toast.done(t("code.copied"));
       go(`#/chat/${made.bot_id}/${made.id}`);
     } catch (e) {
       toast.problem(reasonOf(e));
@@ -94,11 +95,20 @@ function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
       hint={dir}
       action={
         project.there ? (
-          <IconButton
-            icon={SquarePen}
-            label={t("code.newChat", { name })}
-            onClick={() => void another()}
-          />
+          <span className="code-new">
+            {project.git ? (
+              <IconButton
+                icon={GitBranchPlus}
+                label={t("code.newCopy", { name })}
+                onClick={() => void another(true)}
+              />
+            ) : null}
+            <IconButton
+              icon={SquarePen}
+              label={t("code.newChat", { name })}
+              onClick={() => void another(false)}
+            />
+          </span>
         ) : (
           <StatusPill status="error">{t("code.gone")}</StatusPill>
         )
@@ -113,7 +123,7 @@ function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
               bot ? <ChatFace bot={bot} bots={bots} scale={FACE} /> : undefined
             }
             title={plainText(th.title) || t("threads.newThread")}
-            meta={[bot?.name]}
+            meta={[bot?.name, th.own && t("code.own")]}
             href={`#/chat/${th.bot_id}/${th.id}`}
             status={<State thread={th} />}
             time={whenText(th.updated_ms, now)}
