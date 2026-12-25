@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { swPrecache } from "./swPlugin.ts";
+import { inlineTouchIcon } from "./touchIconPlugin.ts";
 
 /** KaTeX lists woff2, woff and ttf for each font; every browser we target reads woff2, so drop the rest. */
 function katexWoff2Only(): Plugin {
@@ -41,7 +42,13 @@ export function dropUnusedLayouts(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [dropUnusedLayouts(), katexWoff2Only(), react(), swPrecache()],
+  plugins: [
+    dropUnusedLayouts(),
+    katexWoff2Only(),
+    react(),
+    inlineTouchIcon(),
+    swPrecache(),
+  ],
   server: { proxy: { "/api": "http://127.0.0.1:7700" } },
   build: {
     // The first screen is about 670 kB (about 200 kB gzip). The bigger pieces

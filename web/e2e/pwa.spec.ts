@@ -50,6 +50,22 @@ test("manifest_and_icons_are_served", async ({ page }) => {
   expect(sw.headers()["cache-control"]).toBe("no-cache");
 });
 
+// iOS downloads the home-screen icon outside the page and refuses our own
+// certificate there, so the page has to carry the picture itself.
+test("home_screen_icon_needs_no_download", async ({ page }) => {
+  await page.goto("/");
+  const size = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>(
+      'link[rel="apple-touch-icon"]',
+    );
+    const icon = new Image();
+    icon.src = link?.href ?? "";
+    await icon.decode();
+    return [new URL(icon.src).protocol, icon.width, icon.height];
+  });
+  expect(size).toEqual(["data:", 180, 180]);
+});
+
 test("worker_registers_and_keeps_the_shell", async ({ page }) => {
   await page.goto("/");
   const script = await page.evaluate(async () => {
