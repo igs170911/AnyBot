@@ -15,7 +15,7 @@ export const MAX_TEXT = 2000;
 export const SEND_GAP_MS = 1500;
 
 /** Parts that are cards already: a frame around them would be a box in a box. */
-const OWN_CARDS = /^\s*<ab-(grid|stat)\b/;
+const OWN_CARDS = /^\s*<ab-(hero|grid|stat)\b/;
 
 export function Widget({ code }: { code: string }) {
   const t = useT();

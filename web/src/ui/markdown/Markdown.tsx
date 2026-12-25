@@ -28,6 +28,7 @@ import { Diagram } from "./diagram/Diagram";
 import { diagramKind } from "./diagram/kind";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
+import { rehypePoints } from "./rehypePoints";
 import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { remarkReading } from "./remarkReading";
 import { Table, Th } from "./Table";
@@ -244,7 +245,7 @@ export const Markdown = memo(function Markdown(props: {
             ...(math?.remark ?? []),
             ...(props.reading ? [remarkReading] : []),
           ]}
-          rehypePlugins={math?.rehype}
+          rehypePlugins={[rehypePoints, ...(math?.rehype ?? [])]}
           components={parts}
         >
           {rendered}

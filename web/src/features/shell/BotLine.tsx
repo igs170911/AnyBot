@@ -29,3 +29,14 @@ export function BotTime({ bot }: { bot: Bot }) {
     <time className="sub bot-time">{ago(bot.last_active_ms)}</time>
   ) : null;
 }
+
+/** The right end of a Bot's row in the rail: what it is at, else how long ago it spoke. One thing, so a row is one line. */
+export function BotAt({ bot }: { bot: Bot }) {
+  const t = useT();
+  const at = bot.state && AT[bot.state.need];
+  return at ? (
+    <span className={`bot-at at-${at.look}`}>{t(at.label)}</span>
+  ) : (
+    <BotTime bot={bot} />
+  );
+}

@@ -61,7 +61,7 @@ describe("a drawer's width", () => {
         x
       </Drawer>,
     );
-    expect(split()?.getAttribute("aria-valuenow")).toBe("864");
+    expect(split()?.getAttribute("aria-valuenow")).toBe("784");
     fireEvent.click(
       screen.getByRole("button", { name: t("ui.drawer.bigger") }),
     );

@@ -174,7 +174,7 @@ describe("the search at the top of the rail", () => {
 });
 
 describe("a Bot's row", () => {
-  it("says when, and what it is at when that matters more than its last words", () => {
+  it("says one thing at its end: what it is at, else when it last spoke", () => {
     fakeApi({});
     const at = (need: "waiting" | "failed" | "running" | "unread") => ({
       last_line: `line ${need}`,
@@ -198,15 +198,14 @@ describe("a Bot's row", () => {
         onLoggedOut={() => {}}
       />,
     );
-    const lines = [...document.querySelectorAll(".bot-row .last-line")];
+    const lines = [...document.querySelectorAll(".bot-row .bot-at")];
     expect(new Set(lines.map((l) => l.textContent))).toEqual(
       new Set([
         t("shell.dot.waiting"),
         t("shell.dot.failed"),
         t("shell.dot.running"),
-        "line unread",
       ]),
     );
-    expect(screen.getAllByText(t("shell.ago.min", { n: 5 }))).toHaveLength(4);
+    expect(screen.getAllByText(t("shell.ago.min", { n: 5 }))).toHaveLength(1);
   });
 });

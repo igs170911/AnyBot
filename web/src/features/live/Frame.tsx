@@ -9,12 +9,15 @@ import { Page } from "../../ui/Page";
  */
 export function Frame({
   title,
+  lead,
   tools,
   foot,
   standalone,
   children,
 }: {
   title: string;
+  /** Which picture, as a list to pick from: it stands where the title is seen. */
+  lead?: ReactNode;
   tools?: ReactNode;
   foot?: ReactNode;
   standalone?: boolean;
@@ -22,7 +25,16 @@ export function Frame({
 }) {
   if (standalone) {
     return (
-      <Page kind="full" title={title} actions={tools}>
+      <Page
+        kind="full"
+        title={title}
+        actions={
+          <>
+            {lead}
+            {tools}
+          </>
+        }
+      >
         {children}
         {foot ? <div className="live-foot">{foot}</div> : null}
       </Page>
@@ -32,6 +44,7 @@ export function Frame({
     <Drawer
       title={title}
       size="wide"
+      lead={lead}
       tools={tools}
       onClose={closeLive}
       foot={foot}

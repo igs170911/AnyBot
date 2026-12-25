@@ -99,6 +99,7 @@ export const ui = {
     source: "原始碼",
     tickedSend: "送出勾選的（{n}）",
     tickedHead: "我勾了：",
+    tableChart: "圖表",
     tableRows: "{rows} 列",
     tableSort: "按一下排序",
   },

@@ -33,7 +33,11 @@ export type LiveInput =
       mods: string[];
       /** On a screen: which key of the keyboard it is; the key stays down there while `held` names it. */
       code?: string;
+      /** On a screen: for the input method of that computer, which makes the words. */
+      there?: boolean;
     }
+  /** On a screen: that computer goes to its next input method. */
+  | { type: "ime" }
   /** On a screen: all that is still down. What is not named, or not told for a while, is let go. */
   | { type: "held"; codes: string[]; mods: string[]; buttons: number }
   | { type: "text"; text: string };
@@ -96,6 +100,55 @@ export function keyInput(e: {
   if ([...e.key].length === 1 && !shortcut)
     return { type: "text", text: e.key };
   return { type: "key", key: e.key, mods: modsOf(e) };
+}
+
+/** The characters of a US keyboard, plain and with Shift, by the place of the key. */
+const US: Record<string, string> = {
+  Backquote: "`~",
+  Minus: "-_",
+  Equal: "=+",
+  BracketLeft: "[{",
+  BracketRight: "]}",
+  Backslash: "\\|",
+  Semicolon: ";:",
+  Quote: "'\"",
+  Comma: ",<",
+  Period: ".>",
+  Slash: "/?",
+  Space: "  ",
+};
+
+/** The key at `code`, whatever the input method here makes of it. */
+function usKey(code: string, shift: boolean): string | undefined {
+  const at = shift ? 1 : 0;
+  const letter = /^Key([A-Z])$/.exec(code)?.[1];
+  if (letter) return shift ? letter : letter.toLowerCase();
+  const digit = /^Digit([0-9])$/.exec(code)?.[1];
+  if (digit) return shift ? ")!@#$%^&*("[Number(digit)] : digit;
+  return US[code]?.[at];
+}
+
+/**
+ * What a key press is for a screen whose own input method makes the words: a character is the key it is on, so
+ * that input method gets it, and what the input method of this computer would make of it does not matter.
+ */
+export function keyThere(e: {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+}): Extract<LiveInput, { type: "key" }> | null {
+  const plain = /^[ -~]$/.test(e.key);
+  const taken = [...e.key].length === 1 || QUIET.has(e.key);
+  const key = (!plain && taken && usKey(e.code, e.shiftKey)) || e.key;
+  if (QUIET.has(key)) return null;
+  if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === "v") return null;
+  const mods = modsOf(e);
+  if ([...key].length === 1 && !(e.ctrlKey || e.altKey || e.metaKey))
+    return { type: "key", key, mods: [], there: true };
+  return { type: "key", key, mods };
 }
 
 /** How many pixels a wheel line is, as Chromium scrolls one. */

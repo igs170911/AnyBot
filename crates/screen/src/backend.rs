@@ -167,6 +167,8 @@ pub enum Act {
         key: String,
         down: bool,
     },
+    /// The desktop's own input method is switched to its next one (between 中文 and English).
+    NextInputMethod,
     OpenApp {
         name: String,
         /// A file for the program to open, as an absolute path.

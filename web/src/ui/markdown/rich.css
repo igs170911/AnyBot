@@ -209,3 +209,74 @@
   line-height: 1.4;
   color: var(--sub);
 }
+
+/* a list of 「name: words」 as cards, two in a row while they are short (rehypePoints) */
+.md :is(ul, ol).md-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--s1);
+  margin: var(--s1) 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: point;
+}
+
+.md :is(ul, ol).md-points.long {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.md .md-points > li {
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  line-height: 1.6;
+}
+
+.md .md-points > li > strong {
+  display: block;
+}
+
+.md ol.md-points > li {
+  position: relative;
+  padding-left: calc(var(--s4) + var(--s3));
+  counter-increment: point;
+}
+
+.md ol.md-points > li::before {
+  position: absolute;
+  top: var(--s1);
+  left: var(--s2);
+  color: var(--acc);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  content: counter(point);
+}
+
+/* a share in a table (85%, 4/5): a bar under it as long as it says */
+.md td[data-share] {
+  position: relative;
+  padding-bottom: var(--s2);
+}
+
+.md td[data-share]::after {
+  position: absolute;
+  bottom: calc(var(--s1) / 2);
+  left: var(--s2);
+  width: calc((100% - 2 * var(--s2)) * var(--share));
+  height: 4px;
+  border-radius: var(--rpill);
+  background: var(--acc);
+  content: "";
+}
+
+.md .md-table-chart {
+  padding: 0 var(--s2) var(--s1);
+  border-top: 1px solid var(--line);
+}
+
+.md .md-table-chart > * {
+  margin: 0;
+  border: 0;
+}

@@ -150,3 +150,19 @@ fn a_backspace_among_the_text_takes_the_last_letter() {
     e.sure(&user, &titled, "ex\u{8}\u{8}a");
     assert_eq!(e.show.steps()[0].text.as_deref(), Some("tea"));
 }
+
+// INV-show-1
+#[test]
+fn keys_for_the_desktops_own_input_method_are_told_as_typing_and_not_as_letters() {
+    let to = field("To", Field::Open);
+    let mut e = entry();
+    for key in ["j", "i", "3", "Shift"] {
+        let v = json!({"type": "key", "key": key, "mods": [], "there": true});
+        note(&mut e, &v, Before::Keyboard(to.clone()));
+    }
+    let [step] = e.show.steps() else {
+        unreachable!("one step: {:?}", e.show.steps());
+    };
+    assert_eq!((step.act.as_str(), step.name.as_str()), ("type", "To"));
+    assert_eq!((&step.text, step.hidden), (&None, true));
+}

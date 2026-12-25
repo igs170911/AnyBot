@@ -385,6 +385,7 @@ impl State {
             }
             Act::Key { .. }
             | Act::Hold { .. }
+            | Act::NextInputMethod
             | Act::Drag { .. }
             | Act::Move { .. }
             | Act::Press { .. } => Ok(()),

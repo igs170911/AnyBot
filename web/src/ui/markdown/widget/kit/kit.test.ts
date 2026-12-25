@@ -130,9 +130,16 @@ describe("widget kit", () => {
       "ab-chart",
       "ab-steps",
       "ab-choice",
+      "ab-hero",
+      "ab-score",
+      "ab-parts",
+      "ab-rank",
+      "ab-pros",
+      "ab-cons",
     ])
       expect(box.querySelector(tag), tag).not.toBeNull();
-    expect(box.querySelector("b")).toBeNull();
+    // only the sample's own bold word, none from what was given
+    expect(box.querySelectorAll("b")).toHaveLength(1);
     expect(box.querySelector(".ab-stat-label")?.textContent).toBe("f<b>");
   });
 
