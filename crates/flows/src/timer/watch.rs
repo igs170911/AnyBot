@@ -4,7 +4,7 @@
 use anybot_store::FlowWatch;
 use serde_json::json;
 
-use super::due::coded;
+use super::due::{LOOK_BACK, coded};
 use super::{KIND, Timer, schedule_event};
 use crate::engine::By;
 use crate::error::Error;
@@ -40,8 +40,26 @@ impl Timer {
         Ok(true)
     }
 
+    /// What the last run for a change was told, when it failed: the change
+    /// still has to be told. One a restart cut off goes on.
+    async fn missed(&self, flow: i64) -> Result<Option<String>, Error> {
+        let runs = self.db().flow_runs(flow, None, LOOK_BACK).await?;
+        let Some(last) = runs.into_iter().find(|r| r.by == "watch") else {
+            return Ok(None);
+        };
+        if last.state != "interrupted" {
+            return Ok((last.state == "failed").then_some(last.input));
+        }
+        match self.flows.resume(last.id).await {
+            // another run is going: the next look tries again
+            Ok(()) | Err(Error::AlreadyRunning | Error::Wrong(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Look at the page workflow `flow` watches. What was seen moves on only
-    /// when the run for a change was taken, so no change is lost.
+    /// when the run for a change was taken, and a change whose run did not
+    /// get to its end is told again, so no change is lost.
     pub(super) async fn look(&self, flow: i64) -> Result<(), Error> {
         let (_, g) = self.flows.graph(flow).await?;
         let Some((w, _)) = g.watch() else {
@@ -77,13 +95,18 @@ impl Timer {
         (row.fails, row.failing_ms, row.why) = (0, None, String::new());
         let seen = sees(&page, &w.words);
         let diff = row.seen.as_ref().and_then(|b| changed(b, &seen));
-        if let Some((gone, new)) = diff {
-            if !self.bots_there(flow, &g).await? {
-                return Ok(());
-            }
-            let input = words::page_changed(&url, &gone, &new);
-            match self.flows.run(flow, By::Watch, &input).await {
-                Ok(_) | Err(Error::NoSteps) => row.changed_ms = Some(now),
+        // a run for the page watched before this one is none of this page's
+        let ran = row.changed_ms.is_some();
+        if (ran || diff.is_some()) && !self.bots_there(flow, &g).await? {
+            return Ok(());
+        }
+        let missed = if ran { self.missed(flow).await? } else { None };
+        let news = diff.map(|(gone, new)| words::page_changed(&url, &gone, &new));
+        let changed_ms = news.as_ref().map(|_| now).or(row.changed_ms);
+        let told: Vec<String> = missed.into_iter().chain(news).collect();
+        if !told.is_empty() {
+            match self.flows.run(flow, By::Watch, &told.join("\n\n")).await {
+                Ok(_) | Err(Error::NoSteps) => row.changed_ms = changed_ms,
                 // the line is full: the next look finds the change again
                 Err(Error::QueueFull) => {
                     self.db().set_flow_watch(row).await?;

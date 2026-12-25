@@ -129,6 +129,8 @@ test("naming_a_bot_asks_it_and_the_two_keep_one_conversation", async ({
     await asked.locator("a.mention").click();
     await expect(page).toHaveURL(new RegExp(`#/chat/${a}/\\d+/\\d+`));
     // the second time it is the same conversation, with both questions in it
+    // the address changes a moment before the page does: what is typed then goes to 找乙's box
+    await expect(box).toHaveAttribute("placeholder", "傳訊息給 找甲");
     await box.fill("@找乙 再算一次");
     await box.press("Enter");
     await expect(page.locator(".reply .asked-line")).toHaveCount(2);

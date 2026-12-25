@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use anybot_tools::{Field, Spot};
 use serde_json::Value;
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
@@ -16,6 +16,10 @@ use crate::redact::mask;
 
 /// The rest between two looks.
 const EVERY: Duration = Duration::from_millis(400);
+/// The rest after the person did something: the screen gets this long to show it before it is looked at.
+const SHOWS: Duration = Duration::from_millis(80);
+/// When nobody asked about the screen for this long (the page was closed), it is not looked at until somebody does.
+const IDLE: Duration = Duration::from_secs(10);
 /// How long a press waits for a look at the screen as it is since the last one.
 const WAIT: Duration = Duration::from_millis(2500);
 
@@ -28,9 +32,44 @@ struct Seen {
     front: App,
 }
 
-/// Looks at one screen until it is dropped.
+/// Who the looks are for: when somebody last asked, and the bell that ends the rest between two looks.
+struct Asked {
+    at: Mutex<Instant>,
+    bell: Notify,
+}
+
+impl Asked {
+    /// Somebody asks; whether nobody had for so long that the looking had stopped.
+    fn again(&self) -> bool {
+        let now = Instant::now();
+        let mut at = self.at.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = std::mem::replace(&mut *at, now);
+        now.duration_since(before) >= IDLE
+    }
+
+    fn idle(&self) -> bool {
+        let at = self.at.lock().unwrap_or_else(PoisonError::into_inner);
+        at.elapsed() >= IDLE
+    }
+
+    /// The rest between two looks: short once the person did something, and without an end while nobody asks.
+    async fn rest(&self) {
+        if tokio::time::timeout(EVERY, self.bell.notified())
+            .await
+            .is_ok()
+        {
+            tokio::time::sleep(SHOWS).await;
+        }
+        while self.idle() {
+            self.bell.notified().await;
+        }
+    }
+}
+
+/// Looks at one screen while somebody asks about it, until it is dropped.
 pub struct Lookout {
     seen: watch::Receiver<Option<Seen>>,
+    asked: Arc<Asked>,
     /// When the person last did something, and the field they last pressed.
     last: Mutex<(Option<Instant>, Option<Element>)>,
     task: AbortHandle,
@@ -92,6 +131,11 @@ impl Lookout {
     /// Start looking at `screen`.
     pub fn new(screen: Arc<dyn Backend>) -> Self {
         let (tx, seen) = watch::channel(None);
+        let asked = Arc::new(Asked {
+            at: Mutex::new(Instant::now()),
+            bell: Notify::new(),
+        });
+        let wanted = asked.clone();
         let task = tokio::spawn(async move {
             loop {
                 let at = Instant::now();
@@ -115,11 +159,12 @@ impl Lookout {
                         return;
                     }
                 }
-                tokio::time::sleep(EVERY).await;
+                wanted.rest().await;
             }
         });
         Self {
             seen,
+            asked,
             last: Mutex::default(),
             task: task.abort_handle(),
         }
@@ -132,9 +177,20 @@ impl Lookout {
     /// The person did something: what was seen before it does not count any more.
     pub fn acted(&self) {
         self.last().0 = Some(Instant::now());
+        self.asked.again();
+        self.asked.bell.notify_one();
+    }
+
+    /// Somebody still follows the showing: go on looking.
+    pub fn wanted(&self) {
+        if self.asked.again() {
+            // what was seen before the looking stopped is old
+            self.acted();
+        }
     }
 
     async fn now(&self) -> Option<Seen> {
+        self.wanted();
         let after = self.last().0;
         let mut seen = self.seen.clone();
         let fresh = seen.wait_for(|s| s.as_ref().is_some_and(|s| after.is_none_or(|t| s.at >= t)));
@@ -230,5 +286,32 @@ mod tests {
         ] {
             assert_eq!(field_of(role), field, "{role}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_screen_is_looked_at_only_while_somebody_asks() {
+        let screen = FakeScreen::new(DEMO);
+        let look = Lookout::new(Arc::new(screen.clone()));
+        assert_eq!(look.pressed(&press(50, 100)).await.name, "1");
+        tokio::time::sleep(IDLE * 2).await;
+        let then = screen.looks();
+        tokio::time::sleep(IDLE * 10).await;
+        assert_eq!(screen.looks(), then, "nobody asked");
+        // what is asked next is answered by a new look, not by the old one
+        screen.show("files");
+        assert_eq!(look.pressed(&press(100, 40)).await.name, "Search");
+        assert!(screen.looks() > then);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_was_done_is_seen_without_waiting_for_the_next_look() {
+        let look = Lookout::new(Arc::new(FakeScreen::new(DEMO)));
+        look.pressed(&press(50, 30)).await;
+        let began = Instant::now();
+        for _ in 0..10 {
+            look.acted();
+            look.focused().await;
+        }
+        assert!(began.elapsed() <= SHOWS * 11, "{:?}", began.elapsed());
     }
 }

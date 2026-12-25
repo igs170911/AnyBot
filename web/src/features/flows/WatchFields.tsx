@@ -161,8 +161,9 @@ function LastTime({ flowId, watch }: { flowId: number; watch: Watch }) {
   );
   // what it saw of another page says nothing about this one
   const fresh = last?.url === watch.url && last.words === watch.words;
-  // the first look at a page is under way and is no event: ask until it is there
-  const waiting = state !== null && !state.paused && !fresh;
+  // the first look at a page is no event, and just after an address is filled in the timer
+  // may not even have taken it: ask until the look is there
+  const waiting = watch.url !== "" && !state?.paused && !fresh;
   useEffect(() => {
     if (!waiting) return;
     const id = window.setInterval(load, FIRST_LOOK_MS);

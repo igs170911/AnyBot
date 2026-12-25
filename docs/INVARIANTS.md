@@ -69,7 +69,8 @@
 - **INV-sched-7**：時鐘怎麼跳、計時器被問幾次，到期的時間剛好開始一輪（一次，不管錯過幾次），沒到期的不開始；工作表裡的「下一次」一定在現在之後。在哪裡成立：`crates/flows/src/timer/due.rs` 的 `tick`、`came`。
 - **INV-watch-1**：盯網頁時，只有順序、日期或「3 分鐘前」這類字不同不算變化；多一行、少一行真的內容一定算，而且說得出是哪一行。在哪裡成立：`crates/flows/src/watching.rs` 的 `changed`。
 - **INV-watch-2**：盯著的網頁沒有算數的變化，就不會開始執行，也不會問模型；第一次看只記住樣子。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
-- **INV-watch-3**：看到變化但當時排不進去執行，下一次看仍會找到同一個變化，不會漏掉。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`。
+- **INV-watch-3**：看到變化但當時排不進去執行、那次執行失敗、或被重新啟動切斷，下一次看仍會處理同一個變化，不會漏掉；處理完就不再說一次，連續失敗兩次會暫停。在哪裡成立：`crates/flows/src/timer/watch.rs` 的 `look`、`missed`。
+- **INV-watch-4**：盯的網頁要用瀏覽器才讀得到時，用一個臨時開的空白瀏覽器：沒有登入任何帳號、不離開那個網站、不連內部網路的位址，讀完就關掉並刪掉它留下的東西。在哪裡成立：`crates/browser/src/fetch/alone.rs` 的 `look`、`Fence`。
 - **INV-flow-1**：工作流等你確認時，你按的「繼續」或「停止」一定會生效，就算剛好按在引擎收尾的那一瞬間。在哪裡成立：`crates/flows/src/engine.rs` 的 `Flows::ended`。
 - **INV-flow-2**：Bot 用 `workflow` 工具怎麼改（刪步驟、拿掉線、連線，任何順序），改得成的圖一定守畫布的規則，觸發一定還在。在哪裡成立：`crates/flows/src/tool/edit.rs` 的 `remove`、`disconnect`、`connect`（測試在 `tool/words_tests.rs`）。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。
@@ -157,6 +158,7 @@
 - **INV-chat-1**：人送出的訊息，在伺服器收下之前一直留在這個瀏覽器：送失敗、切到別的對話、重新載入頁面都還在（顯示「沒送出去」，可以重送或刪除），收下了就不再出現；重送用同一個 `client_id`，伺服器只存一次。在哪裡成立：`web/src/features/chat/outbox.ts`（測試 `outbox.test.tsx`、`useChatUnsent.test.tsx`）。
 - **INV-undo-1**：不先問就刪的東西一定拿得回來：`undoDelete` 刪成功才離開頁面並給「復原」，刪失敗或復原失敗都說原因、可以再試；接著出現的其他訊息不會把還沒過時的「復原」擠掉（最多同時三個）。在哪裡成立：`web/src/ui/undoDelete.ts`、`web/src/ui/toastStore.ts` 的 `show`（測試 `undoDelete.test.ts`、`toastStore.test.ts`）。
 - **INV-br-1**：跟瀏覽器的連線斷了之後，每個指令馬上回「關了」，不會等到逾時（30 秒）。在哪裡成立：`crates/browser/src/cdp.rs` 的 `call`、`fail_all`（測試 `cdp/tests.rs`、`sys/odd_tests.rs`）。
+- **INV-br-2**：網頁上的密碼、卡號、驗證碼（一次性密碼）欄位，內容不會出現在讀到的文字、動作的結果和截圖裡，不管網頁用哪一種寫法標示它；一般欄位照常看得到。在哪裡成立：`crates/browser/src/js/common.js` 的 `secret`（讀網頁、截圖、填欄位、示範都用這一條）。
 - **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
 - **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。
 - **INV-live-3**：走 WebSocket 的影片，網路慢就少送幾張，不會越排越多；少送之後一定從 key 重新開始，不會送一張接不上的。在哪裡成立：`crates/stream/src/pace.rs`、`crates/server/src/api/screen/video.rs`（屬性測試在 `pace.rs`）。

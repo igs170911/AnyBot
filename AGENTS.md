@@ -105,9 +105,11 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **不在 commit 關卡裡**（2026-12-04 使用者定：檢查集中在最後一次）：單元測試由寫的人跑自己改到的；e2e 做票時只跑自己那一個規格。**一批票都合進 main 之後、交驗收前，在 main 上只跑一次** `make check-all`（壞了就修、修完再跑那一次失敗的部分，不重跑全部）：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉；`scripts/e2e.sh` 有全機共用的鎖，同一時間只跑一個 e2e，其他的排隊）、覆蓋率（`make coverage`，見上表）。
 
+**GitHub 上的自動檢查**（使用者 12-24 同意新增）：`.github/workflows/check.yml`，每個 PR 和合併後的 main 跑四件事：靜態關卡（`make check-static` 加沒用到的依賴、每條 FR 對到測試）、`cargo test --workspace`、vitest、全套 e2e（分兩半同時跑）。GitHub 連不到 husky，所以設 `E2E_NO_MODEL=1`：要 husky 的 e2e 在那裡列為「略過」，只有這個工作流可以設；自己電腦上拿不到 husky 仍然要失敗。它不取代 `make check-all`（husky、真桌面、覆蓋率只有那裡跑）。
+
 **e2e 共用狀態檢查**（#438，監督者決定）：全套 e2e 共用一個伺服器和一份資料，`web/e2e/stateGuard.reporter.ts`（`playwright.config.ts` 的第二個 reporter）在每個 spec 檔案結束時讀共用預設、系統設定、秘密、技能，跟上一個檔案結束時比；不一樣就印出「哪個檔案改了什麼」並讓整次 e2e 失敗。spec 改了共用的東西要在 `afterAll`／`finally` 改回來，或只用自己建的 Bot；自己大量建的 Bot 要在 `afterEach` 刪掉。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows。發佈流程 12-24 開了（使用者：「要非常簡單就可以使用」）：`.github/workflows/release.yml`，只有手動按才發佈，改到打包的 PR 會先打包試裝；怎麼發佈見 `docs/INSTALL.md`。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試。發佈流程 12-24 開了（使用者：「要非常簡單就可以使用」）：`.github/workflows/release.yml`，只有手動按才發佈，改到打包的 PR 會先打包試裝；怎麼發佈和三個系統（Mac、Windows、Linux）怎麼安裝見 `docs/INSTALL.md`。
 
 **完成**的定義：check-fast 綠；自己改到的測試和自己的 e2e 規格綠（整批交驗收前 main 上 `make check-all` 綠一次）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
@@ -197,6 +199,7 @@ web/src/
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），打開主機網站；`make desktop` 建置，主機程式 `anybot-host` 放在殼旁邊，這台沒有 AnyBot 在跑時殼自己啟動它（使用者 12-06：桌面版不用連別台也能用）
   src/catalog/               殼自己的字（設定小頁、系統匣），zh-TW／en
+.github/workflows/check.yml    每個 PR 自動跑的檢查（第五節）
 .github/workflows/release.yml  在 Mac、Windows、Linux 打包、試裝、發佈成 GitHub Release
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）

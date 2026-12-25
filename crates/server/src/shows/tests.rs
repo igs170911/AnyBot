@@ -12,12 +12,7 @@ fn spot(name: &str) -> Spot {
 }
 
 fn entry() -> Entry {
-    Entry {
-        on: On::Browser,
-        show: Show::default(),
-        down: None,
-        since: Instant::now(),
-    }
+    Entry::new(On::Browser)
 }
 
 #[test]
@@ -93,4 +88,65 @@ fn a_step_loses_card_numbers_and_all_its_text_when_the_secrets_cannot_be_read() 
     clean(&mut s, None);
     assert!(!s.name.contains("1111"));
     assert_eq!((s.text, s.hidden), (None, true));
+}
+
+fn field(name: &str, field: Field) -> Spot {
+    Spot {
+        role: "entry".into(),
+        field,
+        ..spot(name)
+    }
+}
+
+proptest::proptest! {
+    // INV-show-1: text is written down only when the field had the keyboard before and after it
+    #[test]
+    fn text_whose_field_changed_meanwhile_is_not_written_down(
+        parts in proptest::collection::vec(("[0-9]{1,4}", proptest::bool::ANY), 1..6),
+    ) {
+        let (user, code) = (field("User", Field::Open), field("Code", Field::Secret));
+        let mut e = entry();
+        e.show.typed(&user, "a");
+        let mut kept = String::from("a");
+        for (typed, moved) in parts {
+            e.typing = Some(user.clone());
+            e.sure(&user, if moved { &code } else { &user }, &typed);
+            if moved {
+                break;
+            }
+            kept.push_str(&typed);
+        }
+        let first = &e.show.steps()[0];
+        let moved = e.typing.is_none();
+        proptest::prop_assert_eq!(&first.text, &(!moved).then(|| kept.clone()));
+        proptest::prop_assert_eq!(first.hidden, moved);
+        for s in &e.show.steps()[1..] {
+            proptest::prop_assert_eq!(&s.text, &None);
+        }
+    }
+}
+
+#[test]
+fn only_plain_text_goes_on_without_a_look() {
+    let text = |t: &str| adds(&json!({"type": "text", "text": t}));
+    assert_eq!(text("a b").as_deref(), Some("a b"));
+    assert_eq!((text(""), text("a\tb"), text("a\n")), (None, None, None));
+    let key = |k: &str, mods: Value| adds(&json!({"type": "key", "key": k, "mods": mods}));
+    assert_eq!(key("Backspace", json!([])), Some(BACK.to_string()));
+    assert_eq!(key("Backspace", json!(["ctrl"])), None);
+    assert_eq!(key("Tab", json!([])), None);
+}
+
+#[test]
+fn a_backspace_among_the_text_takes_the_last_letter() {
+    let user = field("User", Field::Open);
+    let mut e = entry();
+    e.show.typed(&user, "te");
+    // the title of the window now says that something is not saved
+    let titled = Spot {
+        place: "editor *a.txt".into(),
+        ..user.clone()
+    };
+    e.sure(&user, &titled, "ex\u{8}\u{8}a");
+    assert_eq!(e.show.steps()[0].text.as_deref(), Some("tea"));
 }

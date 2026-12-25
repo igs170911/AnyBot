@@ -1,7 +1,7 @@
 //! Reading a public page without a Bot: what a workflow that watches a page
-//! looks at. No cookies, no browser window; the same limits as `web_fetch`.
+//! looks at. No cookies and nobody's browser; the same limits as `web_fetch`.
 
-use super::{MAX_TIME, WebFetch};
+use super::{Fence, MAX_TIME, WebFetch, alone, is_thin};
 
 /// Why a page could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,9 +17,38 @@ pub enum Unread {
 }
 
 impl WebFetch {
+    /// The page in a browser of its own; `None` when there is none here.
+    async fn look_alone(&self, url: &str) -> Option<Result<String, String>> {
+        let fence = Fence {
+            site: alone::site(&url::Url::parse(url).ok()?),
+            allow_local: self.allow_local,
+        };
+        alone::look(self.browser.as_ref()?, self.gate.clone(), url, fence).await
+    }
+
     /// The words the public page at `url` shows, one line per piece of text.
+    /// One that refuses a program, or is empty until its scripts run, is read
+    /// in a browser of its own, signed in nowhere.
     pub async fn look(&self, url: &str) -> Result<String, Unread> {
         let got = tokio::time::timeout(MAX_TIME, self.get(url, None)).await;
+        let retry = match &got {
+            Ok(Ok(page)) => is_thin(page),
+            Ok(Err(miss)) => miss.browser_may_help(),
+            Err(_) => false,
+        };
+        let alone = if retry {
+            self.look_alone(url).await
+        } else {
+            None
+        };
+        match alone {
+            Some(Ok(text)) if !text.trim().is_empty() => return Ok(text),
+            // the few words there are without its scripts are not the page: taken for it, they would look like a change
+            Some(Err(_)) if matches!(&got, Ok(Ok(p)) if !p.text.trim().is_empty()) => {
+                return Err(Unread::Unreachable);
+            }
+            _ => {}
+        }
         match got {
             Err(_) => Err(Unread::Unreachable),
             Ok(Ok(page)) if page.text.trim().is_empty() => Err(Unread::Empty),

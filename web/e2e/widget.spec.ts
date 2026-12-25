@@ -194,7 +194,8 @@ test("interactive itinerary validates, resets, exports filtered rows and sends o
     await f.getByRole("button", { name: "中午" }).press("Enter");
     await expect(f.locator("ab-quiz output")).toContainText("答對了");
     await f.getByRole("searchbox").fill("交通");
-    await f.getByRole("button", { name: "CSV" }).click();
+    // by key: the rows the filter hid make the block shorter, and a click can land where the button was
+    await f.getByRole("button", { name: "CSV" }).press("Enter");
     const downloading = page.waitForEvent("download", { timeout: 5000 });
     await page
       .locator(".widget-download")

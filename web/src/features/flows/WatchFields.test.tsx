@@ -85,6 +85,20 @@ describe("a trigger that watches a page", () => {
     ).toBe(true);
   });
 
+  it("asks until the first look is there, also when the timer has not taken the page yet", async () => {
+    let asked = 0;
+    fakeApi({
+      "GET /flows/:id/watch": () =>
+        ++asked < 2
+          ? { last: null, schedule: null }
+          : { last: looked, schedule: timer },
+    });
+    show();
+    expect(
+      await screen.findByText(/^上次看：/, {}, { timeout: 4500 }),
+    ).toBeTruthy();
+  });
+
   it("shows what the page has now, or why it cannot be read", async () => {
     let ok = true;
     const api = fakeApi({

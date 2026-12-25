@@ -183,3 +183,46 @@ async fn no_model_or_no_skill_in_the_answer_says_which() {
     let got = draft(&s.db, &chatty, s.bot, "x", &[]).await.unwrap();
     assert_eq!(got, Err(Nothing::NoDraft));
 }
+
+// the new version is made of the old one only when the model is given it, whoever made it
+#[tokio::test]
+async fn the_skill_of_the_same_site_or_program_is_given_whole_to_be_merged() {
+    let s = setup("show-near", 0).await;
+    let skills = [
+        ("shop 匯出", "shop.example：匯出時用", "先按舊的「下載」"),
+        ("別的網站", "other.example：註冊時用", "不相干"),
+        ("加總", "Gnumeric：加總一欄時用", "用 SUM"),
+        ("匯出訂單", "每週一用", "同名的"),
+    ];
+    for (name, about, text) in skills {
+        let files = vec![Incoming::new("SKILL.md", save::skill_md(name, about, text))];
+        let id = pending::stage(&s.db, "bot", "1", None, files)
+            .await
+            .unwrap();
+        pending::install(&s.db, id).await.unwrap().unwrap();
+    }
+    let at = |place: &str| Step {
+        act: "click".into(),
+        name: "匯出".into(),
+        place: place.into(),
+        ..Step::default()
+    };
+    let steps = [
+        at("訂單 www.shop.example/orders"),
+        at("gnumeric a.gnumeric"),
+    ];
+    let m = Model(Err("quota".into()), Mutex::default());
+    let _ = draft(&s.db, &m, s.bot, "匯出訂單", &steps).await.unwrap();
+    let asked = m.1.lock().unwrap().clone();
+    for (_, _, text) in skills {
+        assert_eq!(asked.contains(text), text != "不相干", "{text}: {asked}");
+    }
+}
+
+#[test]
+fn both_ways_a_skill_is_written_follow_the_same_rules() {
+    for rule in ["把舊的做法和這次的合併成新的一版", "照記憶裡〔筆記標題〕"]
+    {
+        assert!(words::SHOW_SYSTEM.contains(rule) && words::LEARN_SYSTEM.contains(rule));
+    }
+}

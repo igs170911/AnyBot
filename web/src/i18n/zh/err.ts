@@ -365,7 +365,7 @@ export const err = {
   flow_watch_failed: "「盯網頁」好幾次讀不到，先暫停了：{why}",
   flow_page_status: "這個網站不讓程式讀（代碼 {status}）",
   flow_page_moved: "這個網址會轉到別的網站，請改填：{url}",
-  flow_page_empty: "讀不到字：這一頁要用瀏覽器打開才有內容",
+  flow_page_empty: "讀不到字：這一頁沒有文字，或這台沒有可用的瀏覽器",
   flow_page_unreachable: "連不到這個網址，只能看公開的網頁",
   flow_check_no: "條件不成立：{why}",
   flow_check_unclear: "看不出是或否：{words}",

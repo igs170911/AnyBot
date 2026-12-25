@@ -4,6 +4,7 @@
 
 #[cfg(test)]
 mod chain_tests;
+mod leftovers;
 #[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
@@ -63,6 +64,8 @@ pub struct Tidied {
     pub blobs: usize,
     /// Bots deleted more than 30 days ago, removed for good.
     pub bots: usize,
+    /// Last looks of deleted workflows and pictures of web pages no answer shows.
+    pub leftovers: usize,
     /// Whether empty pages of the file were given back.
     pub packed: bool,
 }
@@ -282,6 +285,7 @@ impl Db {
         out.prompts += prompts;
         out.results += results;
         out.bots = self.purge_deleted_bots(now_ms).await?;
+        out.leftovers = self.drop_leftovers(now_ms).await?;
         out.squeezed = self.squeeze().await?;
         out.blobs = self.pack_blobs(BLOB_BATCH).await;
         if self.read(pack_due).await? {

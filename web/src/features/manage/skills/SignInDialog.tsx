@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
 import type { SignInFor } from "../../../lib/api/mcp";
@@ -175,7 +175,8 @@ export function SignInDialog({
       });
   }, [key]);
   const waiting = key !== undefined && server === null;
-  useEffect(() => {
+  // listening from the moment the link shows: whoever comes back at once is noticed too
+  useLayoutEffect(() => {
     if (!waiting) return;
     // the event says it is done; coming back to this page asks too, in case it was missed
     window.addEventListener("focus", ask);

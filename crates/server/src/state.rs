@@ -307,6 +307,7 @@ impl AppState {
     /// Reads a public page the way a workflow that watches one does.
     pub(crate) fn watched_pages(&self) -> anybot_browser::WebFetch {
         anybot_browser::WebFetch::new(Arc::new(self.gate.clone()))
+            .with_browser(self.browser.clone())
     }
 
     /// The memory's background tidying and daily journal.

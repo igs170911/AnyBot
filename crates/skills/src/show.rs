@@ -132,6 +132,16 @@ impl Show {
         }
     }
 
+    /// Some of the text of the last step may have gone elsewhere than into `spot`: none of it is kept.
+    pub fn hide(&mut self, spot: &Spot) {
+        if self.typing.as_ref().is_some_and(|t| t.same(spot))
+            && let Some(last) = self.steps.last_mut()
+        {
+            last.text = None;
+            last.hidden = true;
+        }
+    }
+
     /// What the field being typed into holds now, when `spot` is still that field: better than the keys.
     pub fn holds(&mut self, spot: &Spot) {
         let same = self.typing.as_ref().is_some_and(|t| t.same(spot));
@@ -186,6 +196,30 @@ impl Show {
     }
 }
 
+/// The sites and programs the steps were done in, once each.
+fn places(steps: &[Step]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for s in steps {
+        // `title host/path` in the browser, `program title` on a screen
+        let mut words = s.place.split_whitespace();
+        let (program, last) = (words.next(), words.next_back());
+        let site = last
+            .or(program)
+            .and_then(|w| w.split_once('/'))
+            .map(|(host, _)| host);
+        let url = url::Url::parse(&s.name).ok();
+        let opened = url.as_ref().and_then(url::Url::host_str);
+        for p in [site.or(program), opened].into_iter().flatten() {
+            let p = p.trim_start_matches("www.");
+            // a short word would be in any skill
+            if p.chars().count() > 3 && !out.iter().any(|o| o == p) {
+                out.push(p.to_owned());
+            }
+        }
+    }
+    out
+}
+
 /// Why nothing came of a showing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Nothing {
@@ -203,11 +237,13 @@ pub async fn draft(
     goal: &str,
     steps: &[Step],
 ) -> Result<std::result::Result<i64, Nothing>> {
-    let known = index::index_of(&index::offered(db, bot).await);
+    let known = index::offered(db, bot).await;
+    let near = index::near(db, &known, &places(steps), &[goal.to_owned()]).await;
     let input = words::show_input(
         goal,
         &steps.iter().map(words::show_step).collect::<Vec<_>>(),
-        &known,
+        &index::index_of(&known),
+        &near,
     );
     let answer = match ask.ask(bot, words::SHOW_SYSTEM, &input).await {
         Ok(a) => a,
