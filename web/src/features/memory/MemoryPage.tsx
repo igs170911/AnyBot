@@ -249,6 +249,17 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
   const notes = data?.notes ?? [];
   const s = data?.stats;
   const filtered = JSON.stringify(filter) !== JSON.stringify(NO_MEMORY_FILTER);
+  // nothing remembered (nor deleted): only whose memory it is can be chosen
+  const bare = !!data && !filtered && notes.length === 0 && !s?.deleted;
+  const who =
+    side === "own" && bots.length > (bare ? 1 : 0) ? (
+      <Select
+        label={t("memory.side.bot")}
+        value={String(botId ?? "")}
+        onChange={(v) => setPicked(Number(v))}
+        options={bots.map((b) => ({ value: String(b.id), label: b.name }))}
+      />
+    ) : null;
   return (
     <Page
       title={t("memory.title")}
@@ -305,40 +316,34 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
             .join("・")}
         </p>
       ) : null}
-      <FilterBar
-        selects={
-          <>
-            {side === "own" && bots.length > 0 ? (
-              <Select
-                label={t("memory.side.bot")}
-                value={String(botId ?? "")}
-                onChange={(v) => setPicked(Number(v))}
-                options={bots.map((b) => ({
-                  value: String(b.id),
-                  label: b.name,
-                }))}
-              />
-            ) : null}
-            <MemoryFilters value={filter} onChange={setFilter} />
-          </>
-        }
-        search={
-          <SearchField
-            label={t("memory.list.search")}
-            value={filter.q}
-            onChange={(q) => setFilter({ ...filter, q })}
-          />
-        }
-        tools={
-          <IconButton
-            icon={Waypoints}
-            label={t("memory.map.open")}
-            onClick={() => {
-              location.hash = "#/memory/map";
-            }}
-          />
-        }
-      />
+      {bare ? (
+        <div>{who}</div>
+      ) : (
+        <FilterBar
+          selects={
+            <>
+              {who}
+              <MemoryFilters value={filter} onChange={setFilter} />
+            </>
+          }
+          search={
+            <SearchField
+              label={t("memory.list.search")}
+              value={filter.q}
+              onChange={(q) => setFilter({ ...filter, q })}
+            />
+          }
+          tools={
+            <IconButton
+              icon={Waypoints}
+              label={t("memory.map.open")}
+              onClick={() => {
+                location.hash = "#/memory/map";
+              }}
+            />
+          }
+        />
+      )}
       {filter.show !== "deleted" && where ? (
         <Suggestions changed={load} where={where} />
       ) : null}

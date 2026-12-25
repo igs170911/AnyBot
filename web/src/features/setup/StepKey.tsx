@@ -8,7 +8,7 @@ import { RecoveryWords } from "../../ui/RecoveryWords";
 
 /**
  * The last screen of the first run (FR-set-29): the 24 recovery words, once,
- * until 「我已經存好了」. If they cannot be shown here (already saved before),
+ * until 「我已經存好了」 or 「稍後再抄」 (then 「現在」 keeps a line about it). If they cannot be shown here (already saved before),
  * the chat opens; they stay on the security page.
  */
 export function StepKey({ done }: { done: () => void }) {
@@ -42,6 +42,9 @@ export function StepKey({ done }: { done: () => void }) {
         <Button onClick={() => void copy()}>
           {copied ? <Check size={16} /> : <Copy size={16} />}
           {copied ? t("security.recovery.copied") : t("security.recovery.copy")}
+        </Button>
+        <Button variant="ghost" onClick={done}>
+          {t("setup.keyLater")}
         </Button>
         <Button variant="primary" onClick={() => void saved()}>
           {t("security.recovery.saved")}

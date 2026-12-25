@@ -2,12 +2,14 @@ import { useState } from "react";
 import { RowButton } from "./RowButton";
 import "./sendChips.css";
 
-/** Things to say, one button each: a press sends its text as if it were typed. One press is enough, so the rest go quiet. */
+/** Things to say, one button each: a press sends its text as if it were typed. One press is enough, so the rest go quiet (`once`). */
 export function SendChips(props: {
   items: string[];
   send: (text: string) => void;
   /** What the group is, for a screen reader. */
   label?: string;
+  /** False when a press may only fill the box: another one can still be picked. */
+  once?: boolean;
 }) {
   const [sent, setSent] = useState(false);
   return (
@@ -16,7 +18,7 @@ export function SendChips(props: {
         <RowButton
           key={s}
           onClick={() => {
-            setSent(true);
+            setSent(props.once ?? true);
             props.send(s);
           }}
         >

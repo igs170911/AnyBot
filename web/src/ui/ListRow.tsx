@@ -68,8 +68,12 @@ export function ListRow({
       ) : (
         <span className="ui-list-text">{text}</span>
       )}
-      {status}
-      {time ? <time className="ui-list-time">{time}</time> : null}
+      {status || time ? (
+        <span className="ui-list-end">
+          {status}
+          {time ? <time className="ui-list-time">{time}</time> : null}
+        </span>
+      ) : null}
       {actions}
     </div>
   );

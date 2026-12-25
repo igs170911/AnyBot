@@ -48,6 +48,11 @@ export const ui = {
     memoryCurate: "背景整理記憶",
     postCheck: "發布前檢查",
     postRules: "檢查規則",
+    maxStepsSay: "回答一次最多做幾個動作",
+    workDirSay: "它做事和存檔案的地方",
+    memoryCurateSay: "聊完後自己把重要的事記成筆記",
+    postCheckSay: "用瀏覽器發文、留言前，先看一次內容合不合適",
+    postRulesSay: "檢查時要注意的事，例如不要寫出電話",
     loadFailed: "讀不到設定",
   },
   md: {

@@ -14,6 +14,7 @@ import { EventChip } from "../../ui/EventChip";
 import { Skeleton } from "../../ui/Skeleton";
 import { Avatar } from "./Avatar";
 import { addDays, clock, dayOf, dayStart } from "./dates";
+import type { Form } from "./formRule";
 import { type Entry, entries, nothingYet, ofDay, upcoming } from "./model";
 import { NoSchedules } from "./NoSchedules";
 import { Upcoming } from "./Upcoming";
@@ -43,7 +44,7 @@ export function PhoneList({
   bots: Bot[];
   pick: (e: Entry) => void;
   open: (s: Schedule) => void;
-  add: () => void;
+  add: (start?: Partial<Form>) => void;
 }) {
   const t = useT();
   const start = addDays(dayStart(now), -BEFORE);

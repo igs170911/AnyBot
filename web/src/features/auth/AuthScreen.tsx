@@ -64,6 +64,7 @@ export function AuthScreen({
           aria-label={t("auth.password")}
           type="password"
           autoComplete={setup ? "new-password" : "current-password"}
+          placeholder={setup ? t("auth.atLeast", { n: MIN }) : undefined}
           value={pw}
           onChange={(e) => setPw(e.target.value)}
         />

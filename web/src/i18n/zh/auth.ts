@@ -1,4 +1,5 @@
 export const auth = {
+  atLeast: "至少 {n} 個字",
   tooShort: "密碼至少要 {n} 個字",
   mismatch: "兩次輸入的不一樣",
   error: "發生錯誤",

@@ -1,6 +1,7 @@
 /** Bots: the manage page, new Bot dialog, and the chat's Bot drawer. */
 export const bots = {
   defaultAll: "所有 Bot 的預設",
+  defaultNote: "沒有另外設定的 Bot 都照這裡",
   name: "名字",
   description: "描述",
   descriptionHint: "一句話說這個 Bot 做什麼（最多 200 字）",

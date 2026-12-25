@@ -9,7 +9,7 @@ import { RowButton } from "../../ui/RowButton";
 import { SendChips } from "../../ui/SendChips";
 import { AnsweredLine } from "./AnsweredLine";
 import { AskedLine } from "./AskedLine";
-import { stepsSummary } from "./activity";
+import { stepsDid, stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
 import { GoalVerdictLine } from "./GoalVerdictLine";
@@ -26,6 +26,7 @@ import { Steps } from "./Steps";
 import { SummaryBox } from "./SummaryBox";
 import { turnParts } from "./turnParts";
 import { VersionSwitch } from "./VersionSwitch";
+import { Waiting } from "./Waiting";
 
 /** A reply: the version being looked at, and what can be done under it. */
 export type ReactProps = Omit<Parameters<typeof ReactionPills>[0], "emojis">;
@@ -89,6 +90,7 @@ export function Reply(props: {
     summaries.length > 0 ||
     !!shown.original;
   const open = !!props.steps;
+  const did = stepsDid(shown.steps ?? []);
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -98,6 +100,9 @@ export function Reply(props: {
             {shown.status === "running" && parts.trail.length
               ? stepsSummary(shown.steps ?? [], parts.said)
               : t("chat.stepsLine.view")}
+            {shown.status !== "running" && did ? (
+              <span className="steps-what">{did}</span>
+            ) : null}
           </Fold>
         </div>
       ) : null}
@@ -124,6 +129,13 @@ export function Reply(props: {
         </div>
       ) : null}
       <AnsweredLine steps={shown.steps} />
+      {shown.status === "running" &&
+      !parts.live &&
+      !parts.answer &&
+      !card &&
+      parts.trail.length === 0 ? (
+        <Waiting since={shown.at_ms} />
+      ) : null}
       {parts.live ? (
         <div className="reply-live" data-live>
           <Markdown text={parts.live} streaming />

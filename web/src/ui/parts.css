@@ -60,6 +60,19 @@
   background: var(--acc);
 }
 
+.ui-field-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ui-field-hint {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 .ui-field-control {
   flex: 1;
   min-width: 0;
@@ -67,6 +80,10 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--s1);
+}
+
+.ui-field-name + .ui-field-control {
+  flex: 0 1 auto;
 }
 
 .ui-list-row {
@@ -142,6 +159,13 @@
   flex: none;
 }
 
+.ui-list-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+}
+
 .ui-tile {
   display: flex;
   flex-direction: column;
@@ -163,6 +187,17 @@
 
 .ui-tile-name {
   font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ui-tile-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--sub);
+  font-size: var(--fs-caption);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -243,19 +278,31 @@
   flex: 1;
 }
 
+/* a phone: a switch or a short choice stays beside its label; what does not fit goes under it */
 @media (max-width: 640px) {
   .ui-field-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--s1);
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s2);
   }
 
   .ui-field-label {
+    flex: 1 0 auto;
     width: auto;
+    max-width: 100%;
+  }
+
+  .ui-field-name > .ui-field-label {
+    flex: none;
   }
 
   .ui-field-control {
+    flex: 0 1 auto;
+    max-width: 100%;
     justify-content: flex-start;
+  }
+
+  .ui-field-control:has(textarea) {
+    flex: 1 1 100%;
   }
 }
 
@@ -320,12 +367,14 @@ button.ui-list-text {
 
 .ui-field-row.stacked {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--s1);
   border-top: 0;
 }
 
 .ui-field-row.stacked .ui-field-label {
+  flex: none;
   width: auto;
 }
 
@@ -354,15 +403,31 @@ button.ui-list-text {
   background: var(--st-wait);
 }
 
-/* on a phone the text gets the whole line; the pill and buttons go below it */
+/* a phone: what one can press stays at the right of the first line; the state goes under the words */
 @media (max-width: 640px) {
   .ui-list-row {
     flex-wrap: wrap;
   }
 
   .ui-list-text {
-    /* leaves room for the 32px lead or icon in front of it */
-    flex: 1 1 calc(100% - 48px);
+    /* wide buttons that leave less than this go to a line of their own */
+    flex: 1 1 140px;
+  }
+
+  .ui-list-end {
+    order: 1;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+
+  /* under the words, not under the picture in front of them */
+  .ui-list-lead ~ .ui-list-end {
+    padding-left: calc(var(--s1) + var(--s2) + var(--s4));
+  }
+
+  .ui-list-icon ~ .ui-list-end {
+    padding-left: calc(2 * var(--s3));
   }
 
   .ui-list-meta {

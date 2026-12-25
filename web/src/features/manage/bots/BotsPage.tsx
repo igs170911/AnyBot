@@ -90,13 +90,21 @@ function Grid({
         <ul className="bot-grid">
           {matchBots(bots, q).map((b) => (
             <li key={b.id}>
-              <TileCard name={b.name} href={`#/manage/bot/${b.id}`}>
+              <TileCard
+                name={b.name}
+                note={b.description}
+                href={`#/manage/bot/${b.id}`}
+              >
                 <ChatFace bot={b} bots={bots} scale={5} />
               </TileCard>
             </li>
           ))}
           <li>
-            <TileCard name={t("bots.defaultAll")} href="#/manage/bot/default">
+            <TileCard
+              name={t("bots.defaultAll")}
+              note={t("bots.defaultNote")}
+              href="#/manage/bot/default"
+            >
               <SlidersHorizontal size={28} />
             </TileCard>
           </li>

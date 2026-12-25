@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { Schedule } from "../../lib/api/schedule";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { fillIn } from "../../lib/fillIn";
 import { bot, thread } from "../../lib/fixtures.testutil";
 import { nowFlow, nowOf, nowThread, nowWaiting } from "../../lib/now.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
@@ -64,6 +65,44 @@ function page(now = nowOf(), extra: Record<string, unknown> = {}) {
 }
 
 describe("NowPage", () => {
+  it("with nothing going on it offers ideas: one goes in the box, its subject ready to type over", async () => {
+    page();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(t("now.idea.compareTitle")),
+      }),
+    );
+    const box = screen.getByRole("textbox", {
+      name: t("now.ask"),
+    }) as HTMLTextAreaElement;
+    const { text } = fillIn(t("now.idea.compare"));
+    expect(box.value).toBe(text);
+    expect(document.activeElement).toBe(box);
+    const example = box.value.slice(box.selectionStart, box.selectionEnd);
+    expect(t("now.idea.compare")).toContain(`\u3010${example}\u3011`);
+  });
+
+  it("the ideas make room as soon as something is going on", async () => {
+    page(nowOf({ recent: [nowThread(8, { line: "Buy A" })] }));
+    await screen.findByText(/Buy A/);
+    expect(screen.queryByText(t("now.ideas"))).toBeNull();
+  });
+
+  it("keeps a line about a recovery key that was put off, until it is saved", async () => {
+    const secrets = { secrets: [], locked: null, recovery_acknowledged: false };
+    page(nowOf(), { "GET /secrets": secrets });
+    const line = await screen.findByRole("link", {
+      name: new RegExp(t("now.recovery")),
+    });
+    expect(line.getAttribute("href")).toBe("#/manage/security");
+    cleanup();
+    page(nowOf(), {
+      "GET /secrets": { ...secrets, recovery_acknowledged: true },
+    });
+    await screen.findByText(t("now.nothing"));
+    expect(screen.queryByText(t("now.recovery"))).toBeNull();
+  });
+
   it("answers what waits on the spot, and what is answered goes away", async () => {
     const item = nowWaiting(7, {
       title: "Quote",

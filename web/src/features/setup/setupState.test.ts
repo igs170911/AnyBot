@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canNext, hostOf } from "./setupState";
+import { canNext, hostOf, serviceOfKey } from "./setupState";
 
 describe("canNext", () => {
   it("next_blocked_until_a_row_is_filled", () => {
@@ -25,5 +25,17 @@ describe("hostOf", () => {
   it("shows_the_host_of_a_found_address", () => {
     expect(hostOf("http://10.0.0.30:11434/v1")).toBe("10.0.0.30");
     expect(hostOf("nonsense")).toBe("nonsense");
+  });
+});
+
+describe("serviceOfKey", () => {
+  it("tells_the_services_apart_by_how_a_key_starts", () => {
+    expect(serviceOfKey(" sk-ant-api03-x")).toBe("Claude");
+    expect(serviceOfKey("sk-or-v1-x")).toBe("OpenRouter");
+    expect(serviceOfKey("sk-proj-x")).toBe("OpenAI");
+    expect(serviceOfKey("xai-x")).toBe("xAI");
+    expect(serviceOfKey("AIzaSyx")).toBe("Gemini");
+    expect(serviceOfKey("sk-1")).toBeNull();
+    expect(serviceOfKey("")).toBeNull();
   });
 });

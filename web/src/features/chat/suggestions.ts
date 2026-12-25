@@ -17,7 +17,7 @@ export function templateOf(
   return t && t.id !== "blank" ? t.id : null;
 }
 
-/** Exactly three chips: the template's, or the generic ones. */
+/** Exactly three chips: the template's, or the generic ones. What needs a word more is marked for `fillIn`. */
 export function pickSuggestions(templateId: string | null): string[] {
   const id = templateId && TEMPLATES.includes(templateId) ? templateId : "d";
   return [1, 2, 3].map((n) => t(`chat.suggest.${id}${n}` as Key));

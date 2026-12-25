@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StepLine } from "../../lib/chatTypes";
-import { activityText, stepsSummary } from "./activity";
+import { activityText, stepsDid, stepsSummary } from "./activity";
 
 const step = (name: string, args: unknown, state = "running"): StepLine =>
   ({
@@ -45,6 +45,18 @@ describe("activity", () => {
     ).toBe("正在操作 7 的螢幕");
     expect(activityText(step("computer", { action: "screenshot" }))).toBe(
       "正在操作 host 的螢幕",
+    );
+  });
+
+  it("names_what_an_answer_took_once_each_and_the_first_three_only", () => {
+    const did = (...names: string[]) =>
+      stepsDid(names.map((n) => step(n, {}, "done")));
+    expect(did()).toBe("");
+    expect(did("zz")).toBe("");
+    const [web, now] = [did("web_search"), did("now")];
+    expect(did("web_search", "now", "web_search", "zz")).toBe(`${web}、${now}`);
+    expect(did("web_search", "now", "shell", "read_file")).toBe(
+      `${web}、${now}、${did("shell")}等`,
     );
   });
 });

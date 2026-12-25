@@ -49,7 +49,12 @@ function memory(extra: Record<string, unknown> = {}) {
     "GET /bots": { bots: [] },
     "GET /memory/suggestions": { similar: [], idle: [] },
     "GET /memory": (_b: unknown, _p: unknown, url: URL) => ({
-      stats: { ...stats, pinned_tokens: 1, pinned_budget: 2 },
+      stats: {
+        ...stats,
+        deleted: note.deleted_ms === null ? 0 : 1,
+        pinned_tokens: 1,
+        pinned_budget: 2,
+      },
       notes:
         (url.searchParams.get("deleted") === "true") ===
         (note.deleted_ms !== null)

@@ -179,14 +179,14 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
     await page.goto("/#/usage");
     await expect(page.getByTestId("us-input")).not.toHaveText("0");
     await expect(page.getByTestId("us-cost")).not.toHaveText("$0");
-    const today = new Date();
-    const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    await expect(page.locator(".ui-section", { hasText: stamp })).toContainText(
-      "交付Bot",
-    );
+    await expect(
+      page.locator(".ui-section", {
+        has: page.getByRole("heading", { name: "今天" }),
+      }),
+    ).toContainText("交付Bot");
     await expect(
       page.locator(".ui-section", { hasText: "用了哪些工具" }),
-    ).toContainText("send_file ×2");
+    ).toContainText(/檔案.* ×2/);
     await page.screenshot({ path: `${SCREENS}/usage.png` });
 
     // the files page: filter, search, layout, the work folder

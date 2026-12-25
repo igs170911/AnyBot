@@ -5,6 +5,7 @@ import type { AskedBy } from "../../lib/chatTypes";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { RowButton } from "../../ui/RowButton";
 import { BotLink } from "./BotLink";
+import { LongText } from "./LongText";
 import { MemoryUsed } from "./MemoryUsed";
 import { Files, Row } from "./MessageParts";
 import {
@@ -57,7 +58,9 @@ export function UserRow(props: {
             </p>
           ) : null}
           {text ? (
-            <BubbleText text={text} render={(t) => <Linkify text={t} />} />
+            <LongText text={text}>
+              <BubbleText text={text} render={(t) => <Linkify text={t} />} />
+            </LongText>
           ) : null}
           <Files files={props.files} />
         </div>

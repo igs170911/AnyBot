@@ -48,23 +48,26 @@ export function FileList({ bots }: { bots: Bot[] }) {
     [],
   );
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+  // no file yet: there is nothing to narrow down
+  const bare =
+    list.done &&
+    list.items.length === 0 &&
+    key === JSON.stringify(NO_FILE_FILTER);
   return (
     <>
-      <FileFilters
-        bots={bots}
-        value={filter}
-        onChange={setFilter}
-        layout={layout}
-        onLayout={setLayout}
-      />
+      {bare ? null : (
+        <FileFilters
+          bots={bots}
+          value={filter}
+          onChange={setFilter}
+          layout={layout}
+          onLayout={setLayout}
+        />
+      )}
       {list.items.length === 0 && list.done ? (
         <EmptyState
           icon={Files}
-          text={
-            key === JSON.stringify(NO_FILE_FILTER)
-              ? t("outputs.empty")
-              : t("outputs.emptyFiltered")
-          }
+          text={bare ? t("outputs.empty") : t("outputs.emptyFiltered")}
         />
       ) : (
         <ul

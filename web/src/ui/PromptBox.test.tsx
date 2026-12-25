@@ -49,3 +49,13 @@ test("nothing is sent while there is nothing to say, or while the last one is on
   expect(button().hasAttribute("disabled")).toBe(true);
   expect(onSend).not.toHaveBeenCalled();
 });
+
+test("more than fits in a line of a phone takes the whole width", () => {
+  render(<Sample onSend={() => {}} />);
+  const form = () => screen.getByRole("form").className;
+  expect(form()).toBe("ui-prompt");
+  fireEvent.change(box(), { target: { value: "幫我比較三款除濕機，用表格" } });
+  expect(form()).toContain("tall");
+  fireEvent.change(box(), { target: { value: "" } });
+  expect(form()).toBe("ui-prompt");
+});

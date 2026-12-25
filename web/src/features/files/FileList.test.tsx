@@ -134,10 +134,22 @@ describe("FileList", () => {
   });
 
   // FR-out-9
-  it("empty and filtered-empty messages; filters go to the server; layout toggles", async () => {
-    const api = fakeApi({ "GET /files": { files: [], next: null } });
+  it("with no file at all there is nothing to narrow down", async () => {
+    fakeApi({ "GET /files": { files: [], next: null } });
     render(<FileList bots={BOTS} />);
     expect(await screen.findByText(t("outputs.empty"))).toBeTruthy();
+    expect(screen.queryByLabelText(t("outputs.filter.search"))).toBeNull();
+  });
+
+  it("filtered-empty message; filters go to the server; layout toggles", async () => {
+    const api = fakeApi({
+      "GET /files": (_b: unknown, _p: unknown, url: URL) => ({
+        files: url.searchParams.get("kind") === "image" ? [] : [file("a")],
+        next: null,
+      }),
+    });
+    render(<FileList bots={BOTS} />);
+    await screen.findByRole("button", { name: "a.txt" });
     pickOption(t("outputs.filter.kind"), t("outputs.kind.image"));
     pickOption(t("outputs.filter.bot"), "Alpha");
     pickOption(t("outputs.filter.date"), t("outputs.filter.today"));

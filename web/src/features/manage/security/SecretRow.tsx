@@ -77,7 +77,9 @@ export function SecretRow({
           about,
           s.hint,
           `${t("security.row.usedIn")} ${usedText(s, bots)}`,
-          `${t("security.row.lastUsed")} ${lastUsedText(s)}`,
+          s.last_used
+            ? `${t("security.row.lastUsed")} ${lastUsedText(s)}`
+            : lastUsedText(s),
           `${t("security.row.created")} ${dateText(s.created_ms)}`,
         ]}
         actions={

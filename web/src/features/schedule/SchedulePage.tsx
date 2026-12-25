@@ -31,6 +31,12 @@ import { Upcoming } from "./Upcoming";
 import { useCalendar } from "./useCalendar";
 import "./schedule.css";
 
+/** With one Bot there is nothing to choose. */
+function onlyBot(bots: Bot[]): string {
+  const real = bots.filter((b) => b.kind === "bot");
+  return real.length === 1 && real[0] ? String(real[0].id) : "";
+}
+
 /** What the page has open over the calendar: a card, or the form. */
 type Open =
   | { schedule: Schedule; entry?: Entry }
@@ -54,7 +60,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   });
   const [ctx, setCtx] = useState<ContextTarget | null>(null);
 
-  const add = () => setOpen({ form: newForm(Date.now()) });
+  const add = (start?: Partial<Form>) =>
+    setOpen({ form: { ...newForm(Date.now(), onlyBot(bots)), ...start } });
   const bump = () => setRevision((r) => r + 1);
   const pick = (e: Entry) => {
     if (e.run?.thread_id && e.bot !== null)
@@ -112,7 +119,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
       title={t("schedule.title")}
       tabs={<AutomationTabs value="schedule" />}
       actions={
-        <Button onClick={add}>
+        <Button onClick={() => add()}>
           <Plus size={16} />
           {t("schedule.add")}
         </Button>
@@ -208,7 +215,7 @@ function Desk({
   pick: (e: Entry) => void;
   openDay: (d: number) => void;
   openSchedule: (s: Schedule) => void;
-  add: () => void;
+  add: (start?: Partial<Form>) => void;
   onEntryMenu: (e: MouseEvent, entry: Entry) => void;
   onScheduleMenu: (e: MouseEvent, s: Schedule) => void;
   onSlotMenu: (pos: { x: number; y: number }, at: number) => void;

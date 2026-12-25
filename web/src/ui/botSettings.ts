@@ -11,11 +11,20 @@ export type Kind =
   | { type: "bool" };
 
 /** The rows of the 進階 card, in order. */
-export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
+export const ADVANCED: {
+  key: string;
+  label: string;
+  /** What it does, in one line. */
+  hint: string;
+  kind: Kind;
+}[] = [
   {
     key: "bot.max_steps",
     get label() {
       return t("ui.advanced.maxSteps");
+    },
+    get hint() {
+      return t("ui.advanced.maxStepsSay");
     },
     kind: { type: "int", min: 1, max: 100000 },
   },
@@ -24,12 +33,18 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
     get label() {
       return t("files.workDir");
     },
+    get hint() {
+      return t("ui.advanced.workDirSay");
+    },
     kind: { type: "text", placeholder: "~/AnyBot/…" },
   },
   {
     key: "bot.memory.curate",
     get label() {
       return t("ui.advanced.memoryCurate");
+    },
+    get hint() {
+      return t("ui.advanced.memoryCurateSay");
     },
     kind: { type: "bool" },
   },
@@ -38,12 +53,18 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
     get label() {
       return t("ui.advanced.postCheck");
     },
+    get hint() {
+      return t("ui.advanced.postCheckSay");
+    },
     kind: { type: "bool" },
   },
   {
     key: "bot.browser.post_rules",
     get label() {
       return t("ui.advanced.postRules");
+    },
+    get hint() {
+      return t("ui.advanced.postRulesSay");
     },
     kind: { type: "area" },
   },

@@ -81,6 +81,7 @@ export const zhTW = {
     gotIt: "知道了",
     colon: "：",
     comma: "，",
+    listSep: "、",
     dot: "・",
   },
   tips: {

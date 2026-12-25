@@ -26,5 +26,27 @@ export const now = {
   flowCut: "A restart cut this off. Pick it up again?",
   paused: "Paused",
   nothing: "Nothing is waiting for you",
+  ideas: "Start with one of these",
+  idea: {
+    compareTitle: "Compare before buying",
+    compare:
+      "Compare three 【dehumidifiers】 in a table and tell me which one to pick",
+    dailyTitle: "A daily summary",
+    daily: "Every morning at eight, give me five points from the 【tech】 news",
+    planTitle: "Plan a trip",
+    plan: "Plan 【two days in Tainan】 for me, with transport and a budget",
+    writeTitle: "Write a letter",
+    write:
+      "Write a letter 【telling my landlord the air conditioner broke】, polite but clear",
+    learnTitle: "Understand something",
+    learn:
+      "Explain 【compound interest】 to me with a chart and a simple example",
+    watchTitle: "Watch a web page",
+    watch: "Look at 【this address】 every hour and tell me when it changes",
+  },
+  todo: "To do",
+  recovery: "The recovery key is not written down yet",
+  recoveryWhy:
+    "You need it to open your secrets on another or a repaired computer",
   failed: "Could not load what is going on",
 };

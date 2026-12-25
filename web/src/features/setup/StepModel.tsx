@@ -16,6 +16,7 @@ import {
   type ProviderTemplate,
 } from "../../lib/api";
 import { AgentCardGrid } from "../../ui/AgentCards";
+import { Disclosure } from "../../ui/Disclosure";
 import { RowButton } from "../../ui/RowButton";
 import { Segmented } from "../../ui/Segmented";
 import { TextField } from "../../ui/TextField";
@@ -26,6 +27,7 @@ import {
   CLOUD_KEY_PAGES,
   canNext,
   hostOf,
+  serviceOfKey,
   type Way,
 } from "./setupState";
 
@@ -61,8 +63,10 @@ function Row({
         onClick={toggle}
       >
         {icon}
-        <b>{title}</b>
-        <span>{hint}</span>
+        <span className="setup-row-text">
+          <b>{title}</b>
+          <span>{hint}</span>
+        </span>
         {passed && (
           <CircleCheck className="tick" size={20} aria-label={label} />
         )}
@@ -197,6 +201,24 @@ export function StepModel({ next }: { next: () => void }) {
       key,
     },
   };
+  const pickCloud = (name: string) => {
+    setCloud(name);
+    setCloudUrl(null);
+  };
+  /** A key says whose it is by how it starts: nobody has to pick the service as well. */
+  const typeKey = (k: string) => {
+    setKey(k);
+    mark("cloud");
+    const whose = serviceOfKey(k);
+    // an address typed by hand stays: some other service speaks through it
+    if (
+      whose &&
+      whose !== cloud &&
+      cloudUrl === null &&
+      templates.some((x) => x.name === whose)
+    )
+      pickCloud(whose);
+  };
   const ready = {
     ollama: address.ollama.url !== "",
     cloud: address.cloud.url !== "" && key.trim() !== "",
@@ -223,6 +245,74 @@ export function StepModel({ next }: { next: () => void }) {
       )}
       <ul className="setup-card">
         <Row
+          icon={<CloudCog size={20} />}
+          title={t("setup.cloudTitle")}
+          hint={t("setup.cloudHint")}
+          open={open === "cloud"}
+          passed={passes("cloud")}
+          toggle={() => toggle("cloud")}
+        >
+          <Segmented
+            label={t("setup.cloudService")}
+            value={cloud}
+            options={templates.map((x) => ({ value: x.name, label: x.name }))}
+            onChange={(v) => {
+              pickCloud(v);
+              mark("cloud");
+            }}
+          />
+          <div className="field">
+            <span>{t("setup.key")}</span>
+            <TextField
+              aria-label={t("setup.key")}
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => typeKey(e.target.value)}
+            />
+          </div>
+          <a
+            className="btn sm setup-get-key"
+            href={CLOUD_KEY_PAGES[cloud]}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("setup.getKey", { name: cloud })}
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
+          <Disclosure title={t("setup.otherAddress")}>
+            <div className="field">
+              <span>{t("setup.address")}</span>
+              <TextField
+                aria-label={t("setup.address")}
+                className="mono"
+                value={cloudUrl ?? tpl?.base_url ?? ""}
+                onChange={(e) => {
+                  setCloudUrl(e.target.value);
+                  mark("cloud");
+                }}
+              />
+            </div>
+          </Disclosure>
+          <CheckLine check={checks.cloud} />
+        </Row>
+        <Row
+          icon={<Terminal size={20} />}
+          title={t("setup.agentTitle")}
+          hint={t("setup.agentHint")}
+          open={open === "agent"}
+          passed={agentPassed}
+          toggle={() => toggle("agent")}
+        >
+          <AgentCardGrid
+            agents={agents}
+            chosen={agentPick}
+            results={results}
+            disabled={busy}
+            onPick={pickAgent}
+          />
+        </Row>
+        <Row
           icon={<Cpu size={20} />}
           title={t("setup.ollamaTitle")}
           hint={ollamaHint}
@@ -244,76 +334,6 @@ export function StepModel({ next }: { next: () => void }) {
             />
           </div>
           <CheckLine check={checks.ollama} />
-        </Row>
-        <Row
-          icon={<CloudCog size={20} />}
-          title={t("setup.cloudTitle")}
-          hint={t("setup.cloudHint")}
-          open={open === "cloud"}
-          passed={passes("cloud")}
-          toggle={() => toggle("cloud")}
-        >
-          <Segmented
-            label={t("setup.cloudService")}
-            value={cloud}
-            options={templates.map((x) => ({ value: x.name, label: x.name }))}
-            onChange={(v) => {
-              setCloud(v);
-              setCloudUrl(null);
-              mark("cloud");
-            }}
-          />
-          <div className="field">
-            <span>{t("setup.key")}</span>
-            <TextField
-              aria-label={t("setup.key")}
-              type="password"
-              autoComplete="off"
-              value={key}
-              onChange={(e) => {
-                setKey(e.target.value);
-                mark("cloud");
-              }}
-            />
-          </div>
-          <a
-            className="btn sm setup-get-key"
-            href={CLOUD_KEY_PAGES[cloud]}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("setup.getKey", { name: cloud })}
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
-          <div className="field">
-            <span>{t("setup.address")}</span>
-            <TextField
-              aria-label={t("setup.address")}
-              className="mono"
-              value={cloudUrl ?? tpl?.base_url ?? ""}
-              onChange={(e) => {
-                setCloudUrl(e.target.value);
-                mark("cloud");
-              }}
-            />
-          </div>
-          <CheckLine check={checks.cloud} />
-        </Row>
-        <Row
-          icon={<Terminal size={20} />}
-          title="Claude Code / Codex"
-          hint={t("setup.agentHint")}
-          open={open === "agent"}
-          passed={agentPassed}
-          toggle={() => toggle("agent")}
-        >
-          <AgentCardGrid
-            agents={agents}
-            chosen={agentPick}
-            results={results}
-            disabled={busy}
-            onPick={pickAgent}
-          />
         </Row>
       </ul>
       {error && <p className="msg bad">{error}</p>}

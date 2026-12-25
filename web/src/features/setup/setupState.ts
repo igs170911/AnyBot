@@ -30,6 +30,21 @@ export function hostOf(url: string): string {
   }
 }
 
+/** How a key of each service starts. A bare `sk-` says nothing: many services hand those out. */
+const KEY_STARTS: [string, string][] = [
+  ["sk-ant-", "Claude"],
+  ["sk-or-", "OpenRouter"],
+  ["xai-", "xAI"],
+  ["AIza", "Gemini"],
+  ["sk-proj-", "OpenAI"],
+];
+
+/** Which cloud service a pasted key belongs to; null when it does not say. */
+export function serviceOfKey(key: string): string | null {
+  const k = key.trim();
+  return KEY_STARTS.find(([start]) => k.startsWith(start))?.[1] ?? null;
+}
+
 /** The templates offered as cloud APIs, and the page where each hands out its keys. */
 export const CLOUD_KEY_PAGES: Record<string, string> = {
   OpenAI: "https://platform.openai.com/api-keys",

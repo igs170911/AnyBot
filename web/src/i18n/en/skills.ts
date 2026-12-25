@@ -18,6 +18,21 @@ export const skills = {
     "web-design": "Make a web page",
     xlsx: "Spreadsheets",
   },
+  builtinSay: {
+    "bot-designer": "Asks a few questions, then makes a Bot for one job",
+    "browser-automation":
+      "Clicks pages, fills in forms and works the apps on a computer",
+    check: "Goes back over work it said was done",
+    "deep-research": "Reads many sources, compares them and writes a report",
+    docx: "Writes and edits Word files: reports, proposals, minutes",
+    goal: "You say what done means; it works until it gets there",
+    pdf: "Reads, joins, splits and fills in PDFs",
+    plan: "Shows you a plan first and starts when you agree",
+    pptx: "Makes slides: pitches, progress reports, lessons",
+    "skill-creator": "Keeps a way of working as a new skill",
+    "web-design": "Makes good-looking pages and small tools",
+    xlsx: "Makes spreadsheets: formulas, charts, tidy data",
+  },
   mine: {
     title: "Skills it knows",
     all: "All",
