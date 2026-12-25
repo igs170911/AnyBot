@@ -5,7 +5,7 @@ use super::super::Ty::{Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
-pub(super) const LOOP: [EventDef; 12] = [
+pub(super) const LOOP: [EventDef; 15] = [
     ev(
         "loop.paused",
         "the turn waits at a card: step limit, stuck, or a question to the person",
@@ -118,5 +118,23 @@ pub(super) const LOOP: [EventDef; 12] = [
             f("count", Int),
             f("files", Strs),
         ],
+    ),
+    ev(
+        "follow.set",
+        "the conversation comes back to its work by itself at a time: a look the Bot planned, or another try after the model service failed",
+        &[f("why", Ts("\"check\" | \"retry\"")), f("due_ms", Int)],
+    ),
+    ev(
+        "follow.ended",
+        "that time is over: it came, or it is not wanted any more",
+        &[
+            f("why", Ts("\"check\" | \"retry\"")),
+            f("by", Ts("\"due\" | \"bot\" | \"user\"")),
+        ],
+    ),
+    ev(
+        "follow.gave_up",
+        "a turn failed and nothing more is tried by itself: the person is needed",
+        &[f("message", Str)],
     ),
 ];

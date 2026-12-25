@@ -195,7 +195,7 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     let bad = Probe::new("look", |_| ToolOutput::error("找不到檔案"));
     let rule = |r: &Request| {
         if is_aside(r) {
-            Reply::text("{\"summary\":\"一直失敗\",\"methods\":[\"換方法\"]}")
+            Reply::text("{\"summary\":\"一直失敗\",\"methods\":[\"換方法\"],\"need\":\"路徑\"}")
         } else {
             forever(r)
         }
@@ -239,6 +239,52 @@ async fn nobody_answering_ends_the_turn() {
     assert!(
         matches!(&page.items[1], Item::Bot { status: Status::Stopped, notes, .. } if notes.iter().any(|n| n.contains("note_nobody_answered")))
     );
+}
+
+/// Goes round in circles until it was told `ways` of its own ideas; it needs nothing of the person.
+fn helps_itself(ways: usize) -> impl Fn(&Request) -> Reply + Send + Sync + 'static {
+    move |r: &Request| {
+        if is_aside(r) {
+            return Reply::text(r#"{"summary":"一直失敗","methods":["改用搜尋"],"need":""}"#);
+        }
+        if all_text(r, Role::User)
+            .matches("用方法 A：改用搜尋")
+            .count()
+            >= ways
+        {
+            return Reply::text("找到了");
+        }
+        Reply::calls(&[("c", "look", json!({ "same": true }))])
+    }
+}
+
+// INV-turn-8
+#[tokio::test]
+async fn a_stuck_bot_that_needs_nothing_tries_its_own_idea_before_asking() {
+    let l = lp("pause-own", vec![Probe::ok("look")], None, helps_itself(1)).await;
+    l.say("c1", "找檔案").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    assert!(l.bodies("loop.paused").await.is_empty(), "no card");
+    let note = l.bodies("turn.note").await;
+    assert!(note[0]["text"].as_str().unwrap().contains("改用搜尋"));
+}
+
+// INV-turn-8
+#[tokio::test]
+async fn a_card_nobody_answers_lets_it_try_once_more_and_then_ends() {
+    for (ways, cards, reason) in [(2, 1, "done"), (9, 2, "stopped")] {
+        let name = format!("pause-own-late-{ways}");
+        let l = lp(&name, vec![Probe::ok("look")], None, helps_itself(ways)).await;
+        *crate::agent::lock(&l.agent.inner.pause_wait) = Duration::from_millis(150);
+        l.say("c1", "找檔案").await;
+        l.wait("turn.ended", 1).await;
+        assert_eq!(l.ended().await["reason"], reason);
+        assert_eq!(l.bodies("loop.paused").await.len(), cards);
+        let notes = l.bodies("turn.note").await;
+        let own = notes.iter().filter(|n| n.to_string().contains("own_way"));
+        assert_eq!(own.count(), 2);
+    }
 }
 
 #[test]

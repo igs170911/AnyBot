@@ -170,6 +170,15 @@ flowchart TD
 - **目標**：工作筆記裡打勾框的「目標：」「驗收：」「不做：」（`goal/notes.rs`）。目標還開著時停下來：交回給使用者的說法（`goal/bail.rs`）→ 要它自己做；還有沒勾的步驟 → 提醒下一步、還沒過的驗收、做了多久；說做完了（沒有沒勾的步驟，或這一輪把目標打勾）→ 驗收（`turn/goal_end.rs`）。
 - **驗收**：`turn/verify.rs` 另外呼叫一次 Bot 的模型（看不到圖時換一個看得到的），只給 `can_look` 的工具、每個呼叫再用 `only_looks` 檢查，經過權限閘和秘密過濾但不寫進對話（`turn/verify_look.rs`）；它讀的是目標、驗收條件、工作筆記、上一輪沒過的地方和這一輪的工具紀錄摘要（`goal/digest.rs`，最新兩張圖），不是整段對話；回 `{passed, gaps, blocking}`（`goal/verdict.rs`）。寫 `goal.verdict` 事件，聊天在回答下面顯示一行（`web/src/features/chat/GoalVerdictLine.tsx`）。沒過：目標改回沒勾、缺的地方交回去；連兩輪沒過而且缺的不一樣 → 先要它想原因換方法；`needs_person` → 卡住卡；一輪最多 5 次驗收，再沒過也是卡住卡。`/check` 的回合結束時跑同一個驗收，對照的是它之前的那個要求。
 
+## 自己回來跟進、自己修（INV-follow-1、2，INV-turn-8，INV-flow-3）
+
+等待時只記一個時間（事件 `follow.set`），不問模型，所以不花 token；上限都在 `crates/core/src/limits.rs`。
+
+- **模型服務中斷**：一輪失敗後，`crates/agent/src/follow.rs` 的 `plan_follow`（`runner.rs` 在對話閒下來時叫）看錯誤種類：連不上或暫時錯誤隔 1、5、15、60 分鐘再試，額度用完隔 1、3、5 小時；其他錯誤或試完了寫 `follow.gave_up`，`server/src/push/notify.rs` 通知使用者。工作流的卡片會等再試的結果（`answer.rs` 的 `turn_end`），但只試前三次、額度用完不等，免得後面的執行一直排隊；另一個 Bot 問的不試，由問的 Bot 自己處理。
+- **Bot 約時間回來**：`wait` 超過 600 秒就不佔著等（`crates/tools/src/follow.rs`），這一輪結束，時間到由 `Agent::follow_up` 開新的一輪。有人在等這段對話的答案時（工作流的卡片、別的 Bot 的問題）照舊最多等 600 秒。
+- **卡住**：`turn/pause.rs` 先照模型自己分析的第一個方法做，不行才跳卡。
+- **工作流失敗**：`crates/flows/src/timer/after.rs` 開一段「〔修理〕」對話交給失敗那張卡的 Bot，照它自己的權限查和改；修好後跑成功一次，自己暫停的排程就恢復。
+
 ## 即時畫面和取得控制權（#127）
 
 - 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。別的對話在用時**排隊**（`ScreenHold::queue`：一輪結束、交還或 120 秒到就醒，按停止就不等，最多 10 分鐘；等的時候步驟顯示 `@i18n:screen_queue`）。**Bot 自己的桌面**（Linux 有 Xvfb，需要清單的 `own_desktop`）：本來要排隊的 Bot 改拿一個自己的桌面（`screen/src/xvfb_desk.rs`：同一個使用者起 `Xvfb :90～189`、自己的 `dbus-daemon`（單一實例的程式開在這裡、AT-SPI 也分開）、有 openbox 就起 openbox（管焦點和 `_NET_ACTIVE_WINDOW`），驅動和它開的程式拿 `DISPLAY=:N`、去掉 `WAYLAND_DISPLAY`、`GDK_BACKEND=x11` 等；同一個 process group，看門狗在 AnyBot 死掉時收掉）。`screen/src/desks.rs` 的 `Desks` 照 Bot 記（跨回合沿用，閒置 10 分鐘或 AnyBot 停止時關掉，關掉時連 `DISPLAY=:N` 的程式一起結束），之後這個 Bot 的螢幕動作都去那裡、不再拿主機的鎖。手腳：主機看手腳回報的能力（Linux＋`own_desktop`）決定，轉送時在參數加 `desk`（正在用螢幕的 Bot 名字），手腳的 `computer`（`Screen::desk_tools`）就跑在它自己的桌面；手腳桌面的即時畫面還看不到。即時畫面：`/screen/live` 和 `/screen/stream` 帶 `?thread=` 時，主機上那段對話最後用的自己的桌面優先（影片用負數的 key），抽屜和獨立視窗都帶。Mac 只有一個指標和鍵盤焦點，只排隊。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`；瀏覽器是 `PUT /api/threads/{id}/browser/taken`，兩邊都寫 `live.taken`／`live.given_back` 事件，`GET /api/threads/{id}/live` 說這段對話的「Bot 的畫面」是瀏覽器還是哪台機器的螢幕）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。

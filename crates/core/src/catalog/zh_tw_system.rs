@@ -71,4 +71,8 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.embed_builtin_no_test", "內建模型不用測試"),
     ("err.embed_bad_answer", "服務回的嵌入資料不對（{what}）"),
+    ("flow.repair_title", "〔修理〕{name}"),
+    ("err.push_gave_up", "沒做完，需要你看一下：{why}"),
+    ("err.push_limit", "已經做了 {n} 步，要繼續嗎？"),
+    ("err.push_stuck", "卡住了，等你決定：{why}"),
 ];

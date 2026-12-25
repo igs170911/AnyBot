@@ -155,6 +155,47 @@ async fn an_approval_card_is_told_to_devices_that_want_approvals() {
     assert_eq!(fake.count(), 1);
 }
 
+/// The words of the last notice.
+async fn told(state: &AppState) -> Value {
+    let e = state.db().last_event_of(&["push.notice"]).await.unwrap();
+    serde_json::from_str(&e.unwrap().data.body).unwrap()
+}
+
+// INV-follow-2
+#[tokio::test]
+async fn a_turn_that_gave_up_and_a_stuck_card_are_told() {
+    let fake = FakePush::start().await;
+    let state = state_with_device("notify-gave-up", &format!("{}/g", fake.base)).await;
+    let mut texts = HashMap::new();
+    let ids = Some((1, 2, 3));
+    // a failure that is tried again by itself says nothing yet
+    let failed = json!({ "reason": "failed", "usage": {}, "message": "x" });
+    let e = event(&state, "turn.ended", failed, ids).await;
+    handle(&state, &e, &mut texts).await;
+    assert_eq!(fake.count(), 0);
+    let mut e = NewEvent::new(
+        "follow.gave_up",
+        "bot",
+        r#"{"message":"金鑰不對"}"#.to_owned(),
+    );
+    (e.bot_id, e.thread_id) = (Some(1), Some(2));
+    let seq = state.db().append(e).await.unwrap();
+    let e = state.db().read_since(seq - 1, 1).await.unwrap().remove(0);
+    handle(&state, &e, &mut texts).await;
+    assert_eq!(fake.count(), 1);
+    let body = told(&state).await["body"].as_str().unwrap().to_owned();
+    let said = anybot_core::render_coded(Lang::ZhTw, &body);
+    assert!(
+        said.contains("金鑰不對") && !said.contains("push_"),
+        "{said}"
+    );
+    let stuck = json!({ "kind": "stuck", "summary": "找不到檔案" });
+    let e = event(&state, "loop.paused", stuck, ids).await;
+    handle(&state, &e, &mut texts).await;
+    assert_eq!(fake.count(), 2);
+    assert_eq!(told(&state).await["kind"], "ask");
+}
+
 #[tokio::test]
 async fn events_without_a_bot_thread_and_turn_or_of_other_kinds_are_ignored() {
     let fake = FakePush::start().await;

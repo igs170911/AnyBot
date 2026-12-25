@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{BoxFuture, Tool, ToolContext, ToolOutput};
 
-/// Longest `wait`, in seconds.
+/// Longest `wait` that keeps the turn waiting, in seconds; a longer one ends the turn and comes back.
 const MAX_WAIT_S: u64 = 600;
 
 /// The tools every Bot has, before any file or command tool exists (the
@@ -71,7 +71,7 @@ impl Tool for Wait {
     fn schema(&self) -> Value {
         json!({
             "type": "object",
-            "properties": { "seconds": { "type": "number", "description": crate::words::WAIT_SECONDS } },
+            "properties": { "seconds": { "type": "number" } },
             "required": ["seconds"],
         })
     }
@@ -81,6 +81,11 @@ impl Tool for Wait {
             let Some(s) = args["seconds"].as_f64().filter(|s| *s >= 0.0) else {
                 return ToolOutput::error(crate::words::WAIT_BAD_SECONDS);
             };
+            if (s == 0.0 || s > MAX_WAIT_S as f64)
+                && let Some(out) = crate::follow::plan(&ctx, s).await
+            {
+                return out;
+            }
             let wait = Duration::from_secs_f64(s.min(MAX_WAIT_S as f64));
             tokio::select! {
                 () = tokio::time::sleep(wait) => ToolOutput::ok(crate::words::waited(s)),

@@ -185,6 +185,12 @@ async fn resume_cut_off_work(state: AppState) {
         Ok(_) => {}
         Err(e) => eprintln!("going on with cut-off work failed: {e}"),
     }
+    // from now on conversations come back by themselves when their time comes (INV-follow-1)
+    let agent = state.agent().clone();
+    tokio::select! {
+        () = agent.follow_up() => {}
+        () = state.shutting_down() => {}
+    }
 }
 
 /// Tell the handlers who is connected and whether the connection is plain http.

@@ -37,7 +37,7 @@ sequenceDiagram
 
 - The host writes **everything** in the journal (the event table) in order. The screen just reads it out. So after a refresh, or on another phone, you see the same thing.
 - The model can use tools many times in a row. Each time must pass the permission gate first.
-- If the first model breaks, AnyBot switches to the backup model you set.
+- If the first model breaks, AnyBot switches to the backup model you set. If none answers, it tries again by itself after 1, 5, 15 and 60 minutes, and tells you when that did not help either.
 
 <a id="interject"></a>
 ## You speak while the Bot is still answering
@@ -90,7 +90,10 @@ flowchart TD
   next --> done{"Result"}
   done -->|success| ok["✅ Record it, wait for the next time"]
   done -->|failure| fail["❌ Record it"]
+  fail -->|once a day at most| fix["🔧 Ask the Bot to find the cause, repair it and run it again"]
+  fix -->|it works| ok
   fail -->|two failures in a row| pause["⏸ Pause automatically, tell you why"]
+  pause -->|a later run works| time
 ```
 
 - If the computer was off and missed several runs, it makes up only **one** run after it starts. It will not run many times at once.

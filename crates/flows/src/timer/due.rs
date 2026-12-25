@@ -7,7 +7,7 @@ use anybot_store::{Db, FlowRun, Job};
 use serde_json::json;
 
 use super::{KIND, Timer, schedule_event};
-use crate::engine::{By, Flows};
+use crate::engine::By;
 use crate::error::Error;
 use crate::graph::{Graph, Judge, Kind, NodeId};
 use crate::words;
@@ -24,12 +24,12 @@ fn scheduled(r: &FlowRun) -> bool {
 }
 
 /// Whether nobody asked for the run: its time came, or its page changed.
-fn by_itself(r: &FlowRun) -> bool {
+pub(super) fn by_itself(r: &FlowRun) -> bool {
     scheduled(r) || r.by == "watch"
 }
 
 /// The Bots a workflow's cards use.
-fn bots_of(g: &Graph) -> Vec<i64> {
+pub(super) fn bots_of(g: &Graph) -> Vec<i64> {
     g.nodes
         .iter()
         .filter_map(|n| match &n.kind {
@@ -138,39 +138,6 @@ impl Timer {
             }
         }
         Ok(true)
-    }
-}
-
-/// A run's driver ended: a scheduled run that failed adds to the failures
-/// in a row and pauses at two; one that was done clears them; stopped,
-/// interrupted and the person's own runs do not count (FR-sch-10, 12).
-pub(crate) async fn run_ended(flows: &Flows, run: i64) {
-    let db = flows.db();
-    let Ok(Some(r)) = db.flow_run(run).await else {
-        return;
-    };
-    if !by_itself(&r) || !matches!(r.state.as_str(), "done" | "failed") {
-        return;
-    }
-    let failed = r.state == "failed";
-    let Ok(fails) = db.job_ended(KIND, r.flow_id, failed).await else {
-        return;
-    };
-    if failed && fails >= 2 {
-        let name = db
-            .get_flow(r.flow_id)
-            .await
-            .ok()
-            .flatten()
-            .map(|f| f.name)
-            .unwrap_or_default();
-        let why = coded(
-            "flow_failed_twice",
-            &json!({ "name": name, "n": fails, "why": r.why }),
-        );
-        let _ = db
-            .pause_job(KIND, r.flow_id, &why, schedule_event(r.flow_id, true, &why))
-            .await;
     }
 }
 

@@ -2,14 +2,33 @@
 //! not translated through the catalog; `scripts/check-i18n.mjs` skips it).
 
 pub const NOW_DESC: &str = "取得現在的日期和時間（照系統設定的時區）。";
-pub const WAIT_DESC: &str = "等待幾秒再繼續（最多 600 秒），例如等網頁或程式跑完。";
+pub const WAIT_DESC: &str =
+    "等幾秒。超過 600（等部署、回信）就先結束這輪，到時你會回來跟進；0 取消。";
 pub const WAIT_NOTES: &[crate::Note] = &[crate::Note::with(
     &["terminal"],
-    "等背景指令時，先用 terminal 看畫面，比乾等準。",
+    "等背景指令先用 terminal 看畫面。",
 )];
-pub const WAIT_SECONDS: &str = "要等幾秒";
 pub const WAIT_BAD_SECONDS: &str = "seconds 要是不小於 0 的數字";
 pub const WAIT_STOPPED: &str = "等待被停止了";
+
+/// The time to come back is set: end the turn.
+pub fn follow_set(at: &str) -> String {
+    format!(
+        "記下了：{at} 你會自己回到這段對話接著做，等的時候不花 token。現在用一兩句話告訴使用者目前的狀況和幾點會回來看，然後結束這一輪，不要再等。"
+    )
+}
+/// The time to come back was called off.
+pub const FOLLOW_OFF: &str = "取消了，不會再自己回來看。";
+/// It came back too often with nobody writing.
+pub fn follow_too_many(n: usize) -> String {
+    format!(
+        "使用者沒說話的期間已經自己回來看 {n} 次了，不能再約。把目前的狀況和還缺什麼告訴使用者；要長期盯的事改用 workflow 定時。"
+    )
+}
+/// The time to come back could not be written.
+pub fn follow_not_set(why: &str) -> String {
+    format!("沒有記下來（{why}），時間到不會自己回來。")
+}
 
 pub fn waited(s: f64) -> String {
     format!("等了 {s} 秒")

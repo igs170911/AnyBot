@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 57] = [
+pub(super) const ADMIN: [EventDef; 58] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -381,6 +381,11 @@ pub(super) const ADMIN: [EventDef; 57] = [
         "flow.schedule",
         "a scheduled workflow was paused (by the person, after failing twice in a row, or because its Bot is gone) or went on",
         &[f("flow_id", Int), f("paused", Bool), opt("why", Str)],
+    ),
+    ev(
+        "flow.repair",
+        "a Bot was asked to find out why a run of a workflow failed and to repair it, in a conversation of its own",
+        &[f("flow_id", Int), f("run_id", Int), f("thread_id", Int)],
     ),
     ev(
         "flow.step",

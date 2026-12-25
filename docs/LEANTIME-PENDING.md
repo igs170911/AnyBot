@@ -554,3 +554,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/changes.spec.ts</code> 過：修好總價、看改動、在第 3 行留言、Bot 照留言再改、退回、復原、自己改過 README 後再退回（README 沒動），1440×900 和 390×844 都沒有橫向捲動（模型是假的，工具和 git 是真的）。</p>
 <p><b>限制</b>：同一個專案裡別的對話改的，也算「你自己改過」；被 <code>.gitignore</code> 排除的、超過 20 MB 的檔案不記也不退；這台電腦要有 git；一輪做到一半插的話不能當退回點；「改動」也列出使用者自己在這段期間改的。</p>
 <p><b>沒驗證</b>：真的模型（這台連不到 husky）、真的手機、Mac、<code>make check-all</code>。</p>
+
+## 待搬：讓 Bot 主動跟進、在範圍內自己修錯（12-25）
+
+<p><b>來源</b>：使用者 12-25：Bot 要更主動跟進，壞掉時不要停在那邊，在範圍內自己修正，而且省 token；做法由我們決定。</p>
+<p><b>改了</b>：<code>crates/agent/src/follow.rs</code>（新）、<code>runner.rs</code>、<code>answer.rs</code>、<code>turn/pause.rs</code>、<code>turn/goal_end.rs</code>、<code>looping/stuck.rs</code>；<code>crates/store/src/threads/follow.rs</code>（新）；<code>crates/tools/src/follow.rs</code>（新）、<code>builtin.rs</code>；<code>crates/flows/src/timer/after.rs</code>（新，從 <code>due.rs</code> 拆出）；<code>crates/server/src/push/notify.rs</code>；<code>crates/core/src/limits.rs</code>、事件登記表；網頁只加字和一條不收起來的提示。</p>
+<p><b>決定</b>：①等待只記時間，不問模型。②不加新工具、新設定、新按鈕：約時間回來用原本的 <code>wait</code>（超過 600 秒）。③模型服務連不上隔 1、5、15、60 分鐘再試，額度用完隔 1、3、5 小時，試完才通知；金鑰錯這類再試沒用的直接通知。④卡住先照自己的方法做，一輪最多兩次。⑤工作流失敗交給 Bot 修，一天最多一次，照它原本的權限；真的跑成功才恢復排程。⑥群組失敗不自動再試（不知道該由誰接），只通知。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。和現有規格不一樣的地方：FR-loop-9 原本卡住就跳卡，現在先自己試；FR-sch-10 連續兩次失敗仍然暫停，但修好跑成功會自己恢復。規格頁要跟著改。</p>
+<p><b>驗證</b>：新測試在 agent、store、flows、server 都過；<code>e2e/comeBack.spec.ts</code> 用會斷線的假服務，在跑起來的伺服器上等真的一分鐘，沒有人按任何東西，答案自己出來。固定提示詞在上限 6100 內。</p>
+<p><b>沒驗證</b>：真的模型會不會主動用長時間的 <code>wait</code>、工作流交給真的模型修得好不好（這台連不到 husky）、<code>make check-all</code>。</p>

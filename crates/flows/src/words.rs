@@ -41,6 +41,20 @@ pub fn bot_message(task: &str, last: &str, files: bool) -> String {
     with_last(&head, last)
 }
 
+/// What the Bot that repairs a failed workflow is told: find the cause, repair what it may, show that it works.
+pub fn repair(flow: i64, name: &str, step: Option<u64>, why: &str) -> String {
+    let at = step.map_or_else(String::new, |n| format!("，停在 #{n} 這一步"));
+    format!(
+        "自動執行的工作流 #{flow}「{name}」失敗了{at}。原因：{}\n請你修好它：\n\
+         1. 先用 workflow 的 show 看步驟，找出真正的原因。\n\
+         2. 能用 workflow 的 edit 修的就直接修，只改壞掉的地方，不要改變它原本要做的事。\n\
+         3. 修好用 workflow 的 run 跑一次；這次成功，暫停的排程會自己恢復。前面的步驟會重做，如果會重複寄出、發布或付款，就不要跑，改請使用者決定。\n\
+         4. 要登入、付款、權限或使用者決定的，不要硬試，說清楚需要他做什麼。\n\
+         最後用兩三句話回報：為什麼壞、改了什麼、現在好了沒。",
+        clip(why, 600)
+    )
+}
+
 /// What a model card asks.
 pub fn model_message(prompt: &str, last: &str) -> String {
     with_last(prompt, last)

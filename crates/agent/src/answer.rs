@@ -5,6 +5,9 @@ use crate::agent::Agent;
 use crate::error::{Error, Result};
 use crate::projection::{Item, Status};
 
+/// How often a planned try is looked for while waiting for it.
+const AGAIN: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// How the last turn of a thread ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TurnEnd {
@@ -26,6 +29,11 @@ impl Agent {
         loop {
             if let Some(a) = self.active(thread_id) {
                 let _ = a.ended.subscribe().wait_for(|over| *over).await;
+                continue;
+            }
+            // the service was away: the try by itself is waited for, its failure is not the end
+            if self.tries_again(thread_id).await? {
+                tokio::time::sleep(AGAIN).await;
                 continue;
             }
             // a restart before the turn began left only the message; tried once, in case it cannot begin

@@ -11,6 +11,7 @@ mod control;
 mod cooldown;
 mod delegate;
 mod error;
+mod follow;
 mod gateway;
 mod goal;
 mod goal_words;

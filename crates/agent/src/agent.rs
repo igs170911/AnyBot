@@ -70,6 +70,8 @@ pub(crate) struct Inner {
     pub(crate) born_ms: i64,
     /// Whether the task that watches background commands runs.
     pub(crate) watching: std::sync::atomic::AtomicBool,
+    /// Told when a time to come back may have been set, so [`Agent::follow_up`] looks again.
+    pub(crate) follow_poke: tokio::sync::Notify,
     /// Set at start until the cut-off work went on (#561): opening a conversation then leaves its cut-off turn for
     /// the resume, which would find nothing to go on with if the page closed it first.
     pub(crate) holding: std::sync::atomic::AtomicBool,
@@ -147,6 +149,7 @@ impl Agent {
                 locks: Mutex::new(HashMap::new()),
                 born_ms: now_ms(),
                 watching: std::sync::atomic::AtomicBool::new(false),
+                follow_poke: tokio::sync::Notify::new(),
                 holding: std::sync::atomic::AtomicBool::new(false),
                 context: Arc::new(anybot_tools::NoContext),
                 curator: Arc::new(anybot_tools::NoCurator),
@@ -328,7 +331,10 @@ impl Agent {
                 a.stop.send_replace(true);
                 true
             }
-            None => false,
+            None => {
+                self.call_off(thread_id);
+                false
+            }
         }
     }
 

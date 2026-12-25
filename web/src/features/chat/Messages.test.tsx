@@ -103,6 +103,26 @@ describe("how an answer came about", () => {
     expect(screen.getByText("Cursor stopped")).toBeTruthy();
   });
 
+  it("says_when_it_tries_again_only_while_the_last_answer_is_the_failed_one", () => {
+    const again = (seq: number, n: string) =>
+      notice(
+        seq,
+        `@i18n:${JSON.stringify({ code: "follow_retry", params: { min: "5", n } })}`,
+      );
+    const line = (n: string) =>
+      screen.queryByText(t("err.follow_retry", { min: "5", n }));
+    const failed = { ...botItem(2, ""), status: "failed" } as ChatItem;
+    show([userItem(1, "q"), failed, again(3, "1"), again(4, "2")]);
+    expect(line("1")).toBeNull();
+    expect(line("2")).toBeTruthy();
+    cleanup();
+    show([userItem(1, "q"), botItem(2, "done"), again(3, "1")]);
+    expect(line("1")).toBeNull();
+    cleanup();
+    show([userItem(1, "q"), failed, again(3, "1"), botItem(4, "done")]);
+    expect(line("1")).toBeNull();
+  });
+
   it("keeps_a_notice_that_says_where_to_turn_something_on_in_the_chat", () => {
     const text = `@i18n:${JSON.stringify({ code: "agent_sandbox_blocked", params: { name: "Codex" } })}`;
     show([userItem(1, "q"), botItem(2, "a"), notice(3, text)]);
