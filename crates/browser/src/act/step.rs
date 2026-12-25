@@ -68,6 +68,14 @@ async fn mouse(page: &Page, kind: &str, t: &Target, button: &str, count: u32) ->
     page.input("Input.dispatchMouseEvent", p).await
 }
 
+/// One click of the left button. The move comes first, as from a real mouse:
+/// a page that is still busy drawing loses a press that comes without it.
+pub(super) async fn left_click(page: &Page, t: &Target) -> Result<()> {
+    mouse(page, "mouseMoved", t, "none", 0).await?;
+    mouse(page, "mousePressed", t, "left", 1).await?;
+    mouse(page, "mouseReleased", t, "left", 1).await
+}
+
 /// Ask the gate about the button or field by its own words, when the model
 /// named it by number: a call that gave the words was judged with the call (FR-br-12).
 async fn ask_label(page: &Page, action: &str, args: &Value, label: &str) -> Result<()> {
@@ -94,9 +102,7 @@ async fn click(
     };
     let sending = send::before(browser, page, ctx, how, &t.label).await?;
     let before = Snapshot::of(page).await;
-    mouse(page, "mouseMoved", &t, "none", 0).await?;
-    mouse(page, "mousePressed", &t, "left", 1).await?;
-    mouse(page, "mouseReleased", &t, "left", 1).await?;
+    left_click(page, &t).await?;
     let out = report(page, &before).await;
     let moved = page.state().dialog().is_some() || Snapshot::of(page).await.moved_since(&before);
     Ok((finish(browser, page, sending, out).await?, moved))

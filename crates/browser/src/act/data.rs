@@ -8,7 +8,7 @@ use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use super::nav::{normalize, page_of};
-use super::step::locate;
+use super::step::{left_click, locate};
 use super::{Snapshot, arg, report};
 use crate::error::{Error, Result};
 use crate::page::Page;
@@ -165,12 +165,7 @@ async fn download(page: &Page, args: &Value, ctx: &ToolContext) -> Result<String
         .await?;
     } else {
         let t = locate(page, args).await?;
-        let m =
-            |k: &str| json!({ "type": k, "x": t.x, "y": t.y, "button": "left", "clickCount": 1 });
-        page.input("Input.dispatchMouseEvent", m("mousePressed"))
-            .await?;
-        page.input("Input.dispatchMouseEvent", m("mouseReleased"))
-            .await?;
+        left_click(page, &t).await?;
     }
     let (name, _) = wait_download(page, events).await?;
     let mut saved = work.join(safe_name(&name));
