@@ -523,5 +523,5 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>順便修的錯</b>：改完程式後跑過測試，仍被要求再確認兩次；回答裡的「測試通過」被改字成「測試透過」。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：兩個錯的測試修之前失敗、修之後通過；<code>e2e/code.spec.ts</code> 過：選資料夾、開對話、Bot 讀到兩份說明檔、把 <code>a - b</code> 改成 <code>a + b</code>、跑 <code>npm test</code>，中間沒有問核准，下一段對話留在同一個專案（模型是假的，工具是真的）。</p>
-<p><b>限制</b>：<code>node x.js</code>、<code>python x.py</code> 這類直接叫直譯器的指令仍會問核准（原本就刻意不放進允許清單）；外接 Agent 自己也會讀專案說明檔，會讀到兩次。過程中用過一次只清暫存區的 <code>git reset</code>，沒有動到 commit 和歷史，之後改用 <code>git restore --staged</code>。</p>
+<p><b>限制</b>：<code>node x.js</code>、<code>python x.py</code> 這類直接叫直譯器的指令仍會問核准（原本就刻意不放進允許清單）；外接 Agent 自己也會讀專案說明檔，會讀到兩次。「測試通過」的修正和「寫程式」畫面在同一個 commit 裡（第一次 commit 因為測試寫在同一個檔案裡被擋，檔案留在暫存區，跟著下一個一起進去），之後把測試搬到 <code>chinese/tests.rs</code>。過程中用過一次只清暫存區的 <code>git reset</code>，沒有動到 commit 和歷史，之後改用 <code>git restore --staged</code>。</p>
 <p><b>沒驗證</b>：真的模型（這台連不到 husky）、真的手機、Mac、<code>make check-all</code>。</p>
