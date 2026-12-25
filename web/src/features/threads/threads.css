@@ -158,8 +158,8 @@
 
 .ts-sheet {
   position: fixed;
-  inset: auto 8px 8px;
-  max-height: calc(100dvh - 96px);
+  inset: auto 8px calc(8px + var(--kb));
+  max-height: calc(var(--seen) - 96px);
   padding: var(--s2) var(--s1) var(--s1);
   animation: ts-sheet-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }

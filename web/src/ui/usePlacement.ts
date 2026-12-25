@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
+import { seenHeight } from "../lib/keyboard";
 import { computePlacement, type PlacementOptions } from "./placement";
 
 export type { Align, Side } from "./placement";
@@ -39,7 +40,7 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
       const put = computePlacement(
         a,
         p,
-        { width: window.innerWidth, height: window.innerHeight },
+        { width: window.innerWidth, height: seenHeight() },
         { side, align, gap, edge },
       );
       s.left = `${put.left}px`;
@@ -56,11 +57,14 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
       place();
     };
     window.addEventListener("resize", place);
+    // the phone's keyboard opened or closed under it
+    window.visualViewport?.addEventListener("resize", place);
     window.addEventListener("scroll", again, true);
     const watch = new ResizeObserver(place);
     watch.observe(el);
     return () => {
       window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
       window.removeEventListener("scroll", again, true);
       watch.disconnect();
     };
