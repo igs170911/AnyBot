@@ -438,7 +438,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "This site refuses programs ({status})",
     ),
     ("err.flow_page_moved", "It moved to another site; use {url}"),
-    ("err.flow_page_empty", "No text: this page needs a browser"),
+    ("err.flow_page_empty", "No text, or no browser to read it"),
     (
         "err.flow_page_unreachable",
         "Only public web pages can be read",

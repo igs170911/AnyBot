@@ -39,6 +39,26 @@ async fn open_then_read_gives_text_and_numbered_elements_and_hides_secrets() {
     c.end().await;
 }
 
+// INV-br-2: a one-time code is as secret as a password, however the page names its field
+#[tokio::test]
+async fn codes_and_card_numbers_are_hidden_and_other_fields_are_not() {
+    let Some((c, site)) = start("hidden_codes").await else {
+        return;
+    };
+    c.run(json!({"action": "open", "url": site.url("codes.html")}))
+        .await;
+    let read = c
+        .run(json!({"action": "read", "mode": "elements"}))
+        .await
+        .text;
+    assert!(!read.contains("s3cret"), "{read}");
+    for n in 1..=5 {
+        assert!(read.contains(&format!("open-{n}")), "{read}");
+    }
+    assert_eq!(read.matches("（已填）").count(), 9 + 4, "{read}");
+    c.end().await;
+}
+
 // NFR-br-6
 #[tokio::test]
 async fn reading_the_same_page_again_keeps_every_number() {

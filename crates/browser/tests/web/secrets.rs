@@ -236,9 +236,9 @@ async fn a_screenshot_covers_the_password_and_card_fields_and_takes_the_blocks_a
     assert!(!out.is_error, "{}", out.text);
     let page = c.page().await;
     let seen = ok(page.evaluate("window.__seen").await, "read the log");
-    // password, card number and security code
+    // password, one-time code, card number and security code
     assert!(
-        seen.as_array().is_some_and(|a| a.iter().any(|n| n == 3)),
+        seen.as_array().is_some_and(|a| a.iter().any(|n| n == 4)),
         "{seen}"
     );
     let left = ok(

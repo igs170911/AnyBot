@@ -1,4 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { setLang } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
@@ -34,7 +40,8 @@ export function Shell(props: {
       (route.view === "" || route.view === "chat"),
   );
   const landed = useCallback(() => setLanding(false), []);
-  useEffect(() => {
+  // before the lists inside are read (their effects run later): what happens in between is then an event, not lost
+  useLayoutEffect(() => {
     startEvents();
     const stopAlert = startTabAlert();
     const stopNotices = startShellNotices();

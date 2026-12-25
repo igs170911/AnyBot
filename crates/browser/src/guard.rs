@@ -158,6 +158,9 @@ pub(crate) async fn judge(
         return Err(why);
     }
     let main_page = resource == "Document" && frame == page.tab.target_id;
+    if let Some(fence) = page.state().fence.get() {
+        return fence.check(url, main_page).await;
+    }
     // a link the person clicked while driving is their own act: only the hard blocks apply
     if !main_page
         || url == "about:blank"

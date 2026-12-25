@@ -410,7 +410,7 @@ export const err: Messages["err"] = {
   flow_watch_failed: "Paused: the page could not be read. {why}",
   flow_page_status: "This site refuses programs ({status})",
   flow_page_moved: "It moved to another site; use {url}",
-  flow_page_empty: "No text: this page needs a browser",
+  flow_page_empty: "No text, or no browser to read it",
   flow_page_unreachable: "Only public web pages can be read",
   flow_check_no: "The condition does not hold: {why}",
   flow_check_unclear: "Neither yes nor no: {words}",

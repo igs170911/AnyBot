@@ -131,3 +131,24 @@ async fn nothing_is_written_down_before_it_is_asked_for_nor_in_another_conversat
         .await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn typing_on_the_screen_does_not_wait_for_a_look_at_every_letter() {
+    let (mut c, state, fake) = login_with_screen("show_typing").await;
+    let thread = chat(&mut c, "Typist").await;
+    let url = format!("/api/threads/{thread}/show");
+    fake.show("files");
+    c.send(Method::PUT, &url, Some(json!({"machine": 1})), &[])
+        .await;
+    drive(&state, thread, press(100, 40).to_vec()).await;
+    let letters = "a long file name"
+        .chars()
+        .map(|ch| json!({"type": "text", "text": ch.to_string()}));
+    let began = std::time::Instant::now();
+    drive(&state, thread, letters.collect()).await;
+    // sixteen looks take more than six seconds
+    let took = began.elapsed();
+    assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+    let got = c.get(&url).await.json;
+    assert_eq!(got["steps"][1]["text"], "a long file name");
+}

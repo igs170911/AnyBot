@@ -282,7 +282,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.flow_page_empty",
-        "讀不到字：這一頁要用瀏覽器打開才有內容",
+        "讀不到字：這一頁沒有文字，或這台沒有可用的瀏覽器",
     ),
     (
         "err.flow_page_unreachable",

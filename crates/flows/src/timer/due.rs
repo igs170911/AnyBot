@@ -13,7 +13,7 @@ use crate::graph::{Graph, Judge, Kind, NodeId};
 use crate::words;
 
 /// How far back the last scheduled run is looked for.
-const LOOK_BACK: u32 = 50;
+pub(super) const LOOK_BACK: u32 = 50;
 
 pub(super) fn coded(code: &str, params: &serde_json::Value) -> String {
     format!("@i18n:{}", json!({ "code": code, "params": params }))

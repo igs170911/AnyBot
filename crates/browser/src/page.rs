@@ -3,7 +3,7 @@
 //! commands every action builds on.
 
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anybot_tools::{Gate, ToolContext};
@@ -12,6 +12,7 @@ use tokio::sync::watch;
 
 use crate::cdp::{Cdp, Event};
 use crate::error::{Error, Result};
+use crate::fetch::Fence;
 use crate::guard;
 use crate::instance::Tab;
 
@@ -66,6 +67,8 @@ pub struct PageState {
     secret_filled: AtomicBool,
     profile: AtomicI64,
     human: Mutex<Option<Instant>>,
+    /// Once set, no request of this tab goes past it, and no gate is asked.
+    pub(crate) fence: OnceLock<Fence>,
 }
 
 impl PageState {
@@ -107,6 +110,7 @@ impl PageState {
             secret_filled: AtomicBool::new(false),
             profile: AtomicI64::new(0),
             human: Mutex::new(None),
+            fence: OnceLock::new(),
         }
     }
 

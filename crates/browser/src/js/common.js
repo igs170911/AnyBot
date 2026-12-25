@@ -32,11 +32,18 @@
     var img = el.querySelector && el.querySelector('img[alt]');
     return clean((img && img.alt) || el.getAttribute('title') || '', 80);
   }
+  // a password, a card number or a one-time code, by what the page says about the field (INV-br-2)
+  var CODED = /(^|[^a-z])(otp|totp|2fa|mfa|cvv2?|cvc2?|csc)([^a-z]|$)|card.?(num|no([^a-z]|$))|cc.?num|one.?time|pass.?code|(verif\w*|security|auth\w*|sms).?code/i;
+  var CODED_ZH = /[驗验][證证][碼码]|[認认][證证][碼码]|[動动][態态][碼码]|安全[碼码]|卡[號号]|密[碼码]/;
   function secret(el) {
-    if (el.tagName !== 'INPUT') return false;
-    var ac = (el.getAttribute('autocomplete') || '').toLowerCase();
-    var name = (el.name || '') + ' ' + (el.id || '');
-    return el.type === 'password' || /^cc-/.test(ac) || /card.?(num|no)|cc.?num|cvv|cvc/i.test(name);
+    if (el.tagName !== 'INPUT' || /^(checkbox|radio|button|submit|reset|file|image|range|color)$/.test(el.type)) return false;
+    if (el.type === 'password' || /(^|\s)(cc-\S+|one-time-code|(current|new)-password)(\s|$)/i.test(el.getAttribute('autocomplete') || '')) return true;
+    // a code asked for one letter per box
+    if (el.maxLength === 1 && (el.form || document).querySelectorAll('input[maxlength="1"]').length >= 4) return true;
+    // `smsCode` and `sms_code` read alike
+    var named = [el.name, el.id].join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
+    var said = [named, label(el), el.placeholder].join(' ');
+    return CODED.test(said) || CODED_ZH.test(said);
   }
   return { SEL: SEL, clean: clean, visible: visible, label: label, secret: secret };
 })()

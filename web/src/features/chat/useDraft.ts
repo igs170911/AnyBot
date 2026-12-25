@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 
 /** Seconds of quiet (in ms) before the draft is saved to the server. */
@@ -23,7 +23,8 @@ export function useDraft(threadId: number | null) {
     api.saveDraft(l.id, l.text).catch(() => {});
   }, []);
 
-  useEffect(() => {
+  // together with the box, not a moment later: that would wipe what was typed at once
+  useLayoutEffect(() => {
     // Text typed while the thread was still loading goes with that thread.
     const carried = threadId !== null && live.current.id === null;
     const typed = carried ? live.current.text : "";

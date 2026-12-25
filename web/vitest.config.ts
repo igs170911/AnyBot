@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     environment: "jsdom",
+    setupFiles: ["src/i18n/preload.testutil.ts"],
     // the pixel-bot test renders every shape; on a busy machine 5 s is not enough
     testTimeout: 20000,
     // `make coverage` (scripts/coverage.sh): line coverage of web/src without

@@ -238,6 +238,14 @@ impl Browser {
         self
     }
 
+    /// Start the watchdog of `inst`.
+    pub(crate) fn watch_over(&self, inst: &Instance) {
+        let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
+        if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
+            anybot_tools::watchdog::start(&program, pgid);
+        }
+    }
+
     /// Quit every running browser (the program is stopping).
     pub async fn shutdown_all(&self) {
         let all: Vec<_> = self.inner.running.lock().await.drain().collect();
@@ -314,6 +322,11 @@ impl Browser {
             .ok_or_else(|| Error::NotAssigned(want.to_owned()))
     }
 
+    /// The profile folder of the browser that reads one page alone.
+    pub(crate) fn alone_dir(&self) -> PathBuf {
+        anybot_tools::paths::data_dir(&self.inner.db).join("browser/alone")
+    }
+
     fn profile_dir(&self, id: i64) -> PathBuf {
         anybot_tools::paths::data_dir(&self.inner.db)
             .join("browser/profiles")
@@ -344,10 +357,7 @@ impl Browser {
                     return Err(err);
                 }
             };
-            let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
-            if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
-                anybot_tools::watchdog::start(&program, pgid);
-            }
+            self.watch_over(&inst);
             self.watch_popups(profile.id, inst.cdp().clone(), inst.pgid());
             slot.insert(Running {
                 inst,

@@ -29,7 +29,7 @@
   var tag = el.tagName.toLowerCase(), rich = el.isContentEditable;
   var field = rich || tag === 'textarea' || tag === 'select' || (tag === 'input' && !EDIT.test(el.type));
   var hint = [el.name, el.id, el.getAttribute('autocomplete'), el.placeholder].filter(Boolean).join(' ');
-  var hidden = field && (AB.secret(el) || /one-time-code|password/i.test(el.getAttribute('autocomplete') || ''));
+  var hidden = field && AB.secret(el);
   // what is written in a rich text field is not its name
   var name = rich ? AB.clean(el.getAttribute('aria-label') || el.getAttribute('aria-placeholder') || el.title, 80) : AB.label(el);
   if (!name && !field) name = AB.clean(from.getAttribute('title') || (from.parentElement && from.parentElement.innerText), 60);
