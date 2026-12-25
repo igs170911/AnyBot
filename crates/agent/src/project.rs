@@ -28,7 +28,10 @@ pub(crate) async fn section(agent: &Agent, thread: &Thread, who: i64) -> String 
         return String::new();
     };
     let docs = docs(agent, thread, who, &dir).await;
-    words::project_section(&dir.display().to_string(), &docs)
+    let copy = anybot_tools::paths::copied_from(&dir).map_or_else(String::new, |main| {
+        words::own_copy(&main.display().to_string())
+    });
+    words::project_section(&dir.display().to_string(), &copy, &docs)
 }
 
 async fn docs(agent: &Agent, thread: &Thread, who: i64, dir: &Path) -> String {

@@ -14,9 +14,20 @@ export const folders: typeof zh = {
   project_not_kept: "Nothing was kept from that time, so it cannot go back",
   project_in_the_way: "Not put back: your {why} would be overwritten too",
   project_failed: "No file was touched, something went wrong: {why}",
-  project_busy: "A Bot is working in this project. Go back once it is done",
+  project_busy: "A Bot is working in this project. Try again once it is done",
   project_rewound: "Put {n} files of the project back",
   project_rewind_undone: "Undone: {n} files are as before going back",
+  repo_no_git: "There is no git on this computer",
+  repo_none:
+    "This folder does not use git, so it cannot be copied or committed",
+  repo_empty:
+    "This project has no commit yet. Commit once, then it can be copied",
+  repo_no_github:
+    "The origin of this project is not on GitHub, so no PR can be opened from here",
+  repo_no_message: "Say in a line what this changes",
+  repo_nothing: "There is nothing to send",
+  repo_failed: "git did not succeed: {why}",
+  repo_bad_url: "This is not the address of a GitHub project: {url}",
   workdir_root: "The work folder itself cannot be deleted",
   workdir_paths: "Pick between 1 and 500 items to delete",
   workdir_delete_failed: "It could not be deleted",

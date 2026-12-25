@@ -39,13 +39,30 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.project_failed", "檔案沒有動，出了錯：{why}"),
     (
         "err.project_busy",
-        "有 Bot 正在這個專案裡做事，等它做完再退回",
+        "有 Bot 正在這個專案裡做事，等它做完再試",
     ),
     ("err.project_rewound", "已把專案的 {n} 個檔案退回"),
     (
         "err.project_rewind_undone",
         "已復原，{n} 個檔案回到退回之前",
     ),
+    ("err.repo_no_git", "這台電腦沒有 git"),
+    (
+        "err.repo_none",
+        "這個資料夾沒有用 git，不能另開一份或 commit",
+    ),
+    (
+        "err.repo_empty",
+        "這個專案還沒有任何 commit，先 commit 一次才能另開一份",
+    ),
+    (
+        "err.repo_no_github",
+        "這個專案的 origin 不在 GitHub 上，沒辦法從這裡開 PR",
+    ),
+    ("err.repo_no_message", "要寫一句這次改了什麼"),
+    ("err.repo_nothing", "沒有可以送出的改動"),
+    ("err.repo_failed", "git 沒有成功：{why}"),
+    ("err.repo_bad_url", "這不是 GitHub 專案的網址：{url}"),
     ("err.project_missing", "這台電腦上沒有這個資料夾：{path}"),
     (
         "err.project_own",
