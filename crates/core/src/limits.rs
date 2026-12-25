@@ -13,10 +13,6 @@ pub const TURN_MAX_STEPS_MAX: i64 = 100_000;
 pub const TURN_MAX_STEPS_DEFAULT: i64 = 8_000;
 /// Consecutive identical tool calls that trigger the stuck pause card.
 pub const TURN_STUCK_REPEAT: usize = 3;
-/// Times a stuck turn tries its own idea before the stuck card is shown.
-pub const TURN_OWN_WAY_AT_ONCE: u32 = 1;
-/// The same, counting also the times nobody answered the card.
-pub const TURN_OWN_WAY_MAX: u32 = 2;
 /// Maximum times a response truncated at the output token ceiling is continued.
 pub const TURN_MAX_CONTINUES: u32 = 3;
 /// Maximum times an unfinished non-goal turn is nudged to keep going.
@@ -105,7 +101,6 @@ mod tests {
             assert!(TURN_MAX_STEPS_MIN <= TURN_MAX_STEPS_DEFAULT);
             assert!(TURN_MAX_STEPS_DEFAULT <= TURN_MAX_STEPS_MAX);
             assert!(TURN_STUCK_REPEAT >= 1);
-            assert!(TURN_OWN_WAY_AT_ONCE <= TURN_OWN_WAY_MAX);
             assert!(TURN_MAX_CONTINUES >= 1);
             assert!(TURN_MAX_GO_ON >= 1);
             assert!(TURN_GOAL_IDLE_MAX >= 1);

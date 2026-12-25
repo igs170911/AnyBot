@@ -19,11 +19,6 @@ use crate::meter::{Meter, add};
 /// How long a card waits for an answer (the same as an approval card).
 pub(crate) const WAIT: Duration = Duration::from_secs(30 * 60);
 
-/// How often a turn goes on with its own idea before the stuck card is shown at all.
-const AT_ONCE: u32 = anybot_core::limits::TURN_OWN_WAY_AT_ONCE;
-/// The same, counted together with the times nobody answered the card.
-const UNANSWERED: u32 = anybot_core::limits::TURN_OWN_WAY_MAX;
-
 /// Why the loop is paused.
 pub(super) enum Pause {
     /// The step limit was reached.
@@ -118,7 +113,7 @@ impl Turn<'_> {
         };
         // the Bot tries its own first idea before the person is asked, once a turn
         let own = own_way(&a).filter(|_| why != "stuck_goal_person");
-        if let Some(m) = own.filter(|_| self.tracker.helps_itself(AT_ONCE)) {
+        if let Some(m) = own.filter(|_| self.tracker.helps_itself()) {
             return self.help_itself(m).await;
         }
         let body = json!({
@@ -143,14 +138,7 @@ impl Turn<'_> {
             }
             Waited::Answer(Decision::Continue) => (hint_for(None, None), "continue"),
             Waited::Stopped => return Ok(Phase::End(End::Stopped)),
-            // nobody came: its next idea is better than stopping there, once more
-            Waited::TimedOut => match own.filter(|_| self.tracker.helps_itself(UNANSWERED)) {
-                Some(m) => {
-                    self.resolved("stuck", "method").await?;
-                    return self.help_itself(m).await;
-                }
-                None => return Ok(Phase::End(End::TimedOut)),
-            },
+            Waited::TimedOut => return Ok(Phase::End(End::TimedOut)),
         };
         self.resolved("stuck", label).await?;
         if label == "stop" {

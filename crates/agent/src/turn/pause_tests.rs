@@ -272,19 +272,22 @@ async fn a_stuck_bot_that_needs_nothing_tries_its_own_idea_before_asking() {
 
 // INV-turn-8
 #[tokio::test]
-async fn a_card_nobody_answers_lets_it_try_once_more_and_then_ends() {
-    for (ways, cards, reason) in [(2, 1, "done"), (9, 2, "stopped")] {
-        let name = format!("pause-own-late-{ways}");
-        let l = lp(&name, vec![Probe::ok("look")], None, helps_itself(ways)).await;
-        *crate::agent::lock(&l.agent.inner.pause_wait) = Duration::from_millis(150);
-        l.say("c1", "找檔案").await;
-        l.wait("turn.ended", 1).await;
-        assert_eq!(l.ended().await["reason"], reason);
-        assert_eq!(l.bodies("loop.paused").await.len(), cards);
-        let notes = l.bodies("turn.note").await;
-        let own = notes.iter().filter(|n| n.to_string().contains("own_way"));
-        assert_eq!(own.count(), 2);
-    }
+async fn its_own_idea_is_tried_once_a_turn_and_then_the_person_is_asked() {
+    let l = lp(
+        "pause-own-once",
+        vec![Probe::ok("look")],
+        None,
+        helps_itself(2),
+    )
+    .await;
+    *crate::agent::lock(&l.agent.inner.pause_wait) = Duration::from_millis(150);
+    l.say("c1", "找檔案").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "stopped");
+    assert_eq!(l.bodies("loop.paused").await.len(), 1);
+    let notes = l.bodies("turn.note").await;
+    let own = notes.iter().filter(|n| n.to_string().contains("own_way"));
+    assert_eq!(own.count(), 1);
 }
 
 #[test]

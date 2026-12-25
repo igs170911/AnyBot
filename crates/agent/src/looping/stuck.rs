@@ -21,8 +21,8 @@ pub(crate) struct Tracker {
     nudged: bool,
     /// The model was already told to change its way for the repeats going on now (#564).
     changed: bool,
-    /// How many times this turn went on with a method of its own instead of the person's choice.
-    helped: u32,
+    /// This turn already went on with a method of its own instead of asking the person.
+    helped: bool,
 }
 
 /// What being stuck calls for (#564, after the old AnyBot): the Bot changes its way first, and
@@ -73,15 +73,13 @@ impl Tracker {
             any_errors: 0,
             nudged: false,
             changed: false,
-            helped: 0,
+            helped: false,
         }
     }
 
-    /// Whether the Bot may go on with its own idea, being told so at most `most` times a turn; it counts when it may.
-    pub(crate) fn helps_itself(&mut self, most: u32) -> bool {
-        let may = self.helped < most;
-        self.helped += u32::from(may);
-        may
+    /// Whether the Bot may go on with its own idea: only the first time in a turn that this is asked.
+    pub(crate) fn helps_itself(&mut self) -> bool {
+        !std::mem::replace(&mut self.helped, true)
     }
 
     /// How many times in a row the newest calls were this very call (0 when the newest is another).
