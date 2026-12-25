@@ -18,15 +18,23 @@ fn home() -> Result<PathBuf, String> {
     std::env::home_dir().ok_or_else(|| words::missing("~"))
 }
 
-/// The Bot's work folder (FR-files-1): its `bot.work_dir` setting, or
-/// `~/AnyBot/<name>`. Not created here.
-pub async fn work_dir(db: &Db, bot_id: i64) -> Result<PathBuf, String> {
-    Ok(shared::work_dir(db, bot_id, &home()?).await)
+/// Where the Bot works (FR-files-1): the project folder of `thread`, else its
+/// `bot.work_dir` setting, or `~/AnyBot/<name>`. Not created here.
+pub async fn work_dir(db: &Db, bot_id: i64, thread: Option<i64>) -> Result<PathBuf, String> {
+    Ok(shared::work_dir(db, bot_id, thread, &home()?).await)
 }
 
-/// [`work_dir`], created when it does not exist yet.
-pub async fn ensure_work_dir(db: &Db, bot_id: i64) -> Result<PathBuf, String> {
-    let dir = work_dir(db, bot_id).await?;
+/// [`work_dir`], created when it does not exist yet. A project folder is the
+/// user's: one that is gone is said, not made again empty.
+pub async fn ensure_work_dir(db: &Db, bot_id: i64, thread: Option<i64>) -> Result<PathBuf, String> {
+    if let Some(dir) = shared::project_dir(db, thread).await {
+        return if dir.is_dir() {
+            Ok(dir)
+        } else {
+            Err(words::no_project(&dir.display().to_string()))
+        };
+    }
+    let dir = work_dir(db, bot_id, None).await?;
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| words::io_error(&dir.display().to_string(), &e.to_string()))?;
@@ -37,7 +45,7 @@ pub async fn ensure_work_dir(db: &Db, bot_id: i64) -> Result<PathBuf, String> {
 /// to its work folder, links followed and `..` removed the way the system
 /// does. The permission gate looks at the same path.
 pub async fn resolve_path(db: &Db, bot_id: i64, raw: &str) -> Result<PathBuf, String> {
-    let work = work_dir(db, bot_id).await?;
+    let work = work_dir(db, bot_id, None).await?;
     resolve(&work, raw)
 }
 

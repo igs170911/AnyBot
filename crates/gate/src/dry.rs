@@ -33,7 +33,10 @@ impl PermissionGate {
         &self,
         call: &anybot_tools::GateCall,
     ) -> Option<super::judge::Judgement> {
-        let s = self.setup(call.bot_id).await.ok()?;
+        let s = self
+            .setup(call.bot_id, super::project_thread(call))
+            .await
+            .ok()?;
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
         let own = self.inner.own.as_path();
         let c = Call {
@@ -139,7 +142,8 @@ mod tests {
         use anybot_store::NewGateRule;
         let s = setup("gate-dry-work", 1).await;
         let g = PermissionGate::new(s.db.clone(), "/h/u".into());
-        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        let work =
+            anybot_tools::paths::work_dir(&s.db, s.bot, None, std::path::Path::new("/h/u")).await;
         let write = |rel: &str| {
             call(
                 s.bot,
@@ -180,7 +184,8 @@ mod tests {
     async fn an_unasked_write_of_an_agents_command_settings_is_never_allowed() {
         let s = setup("gate-dry-settings", 1).await;
         let g = PermissionGate::new(s.db.clone(), "/h/u".into());
-        let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+        let work =
+            anybot_tools::paths::work_dir(&s.db, s.bot, None, std::path::Path::new("/h/u")).await;
         for rel in [".claude/settings.json", ".mcp.json", ".codex/config.toml"] {
             let c = call(
                 s.bot,

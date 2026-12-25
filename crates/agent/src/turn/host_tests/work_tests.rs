@@ -18,6 +18,6 @@ async fn the_request_to_an_external_agent_names_the_bots_work_folder() {
     l.say("c1", "go").await;
     l.wait("turn.ended", 1).await;
     let home = std::env::home_dir().unwrap();
-    let work = anybot_tools::paths::work_dir(&l.db, l.bot, &home).await;
+    let work = anybot_tools::paths::work_dir(&l.db, l.bot, None, &home).await;
     assert_eq!(seen.lock().unwrap().clone(), Some(work));
 }

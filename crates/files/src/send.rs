@@ -91,7 +91,7 @@ async fn send(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     if machine != "host" {
         return Err(words::machine_offline(machine));
     }
-    let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
+    let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id)).await?;
     let path = paths::resolve(&work, raw)?;
     let name = paths::shown(&work, &path);
     if paths::is_private(&ctx.db, &path) {

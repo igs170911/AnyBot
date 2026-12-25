@@ -1,0 +1,80 @@
+//! Conversations that work in a project folder (「寫程式」): making one, and
+//! listing them. A project is nothing of its own, only the folder its
+//! conversations name.
+
+#[cfg(test)]
+mod tests;
+
+use rusqlite::{OptionalExtension, params};
+
+use super::Thread;
+use super::list::{ThreadRow, listed_row, thread_cols};
+use super::manage::{insert_thread, load};
+use super::state::{failed_sql, unread_sql};
+use crate::Db;
+use crate::error::Result;
+
+impl Db {
+    /// A new, empty thread for the Bot that works in the folder `dir` (a real,
+    /// absolute path). `None` if there is no such Bot.
+    pub async fn create_project_thread(&self, bot_id: i64, dir: String) -> Result<Option<Thread>> {
+        self.write(move |conn| {
+            let Some(t) = insert_thread(conn, bot_id)? else {
+                return Ok(None);
+            };
+            conn.execute(
+                "UPDATE threads SET project_dir = ?1 WHERE id = ?2",
+                params![dir, t.id],
+            )?;
+            load(conn, t.id)
+        })
+        .await
+    }
+
+    /// The project folder of a thread; `None` when it has none.
+    pub async fn thread_project(&self, id: i64) -> Result<Option<String>> {
+        self.read(move |conn| {
+            Ok(conn
+                .prepare_cached("SELECT project_dir FROM threads WHERE id = ?1")?
+                .query_row([id], |r| r.get(0))
+                .optional()?
+                .flatten())
+        })
+        .await
+    }
+
+    /// Every project folder the Bot has a conversation in that is not deleted.
+    pub async fn bot_projects(&self, bot_id: i64) -> Result<Vec<String>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT DISTINCT project_dir FROM threads
+                 WHERE bot_id = ?1 AND project_dir IS NOT NULL AND deleted_ms IS NULL
+                 ORDER BY project_dir",
+            )?;
+            let rows = stmt.query_map([bot_id], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// The newest conversations that work in a project, of every Bot, most
+    /// recent first; not the archived ones nor those of a deleted Bot.
+    pub async fn project_threads(&self, limit: u32, device: &str) -> Result<Vec<ThreadRow>> {
+        let device = device.to_owned();
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(&format!(
+                "SELECT {}, {}, {}
+                 FROM threads t JOIN bots b ON b.id = t.bot_id
+                 WHERE t.project_dir IS NOT NULL AND t.deleted_ms IS NULL
+                   AND t.archived_ms IS NULL AND b.deleted_ms IS NULL
+                 ORDER BY t.updated_ms DESC, t.id DESC LIMIT ?2",
+                thread_cols(),
+                unread_sql(),
+                failed_sql(),
+            ))?;
+            let rows = stmt.query_map(params![device, limit], listed_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+}

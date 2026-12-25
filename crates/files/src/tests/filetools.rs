@@ -298,7 +298,7 @@ async fn the_default_work_folder_is_named_after_the_bot() {
     r.db.reset_setting("bot.work_dir", target, "test")
         .await
         .unwrap();
-    let dir = crate::work_dir(&r.db, r.bot).await.unwrap();
+    let dir = crate::work_dir(&r.db, r.bot, None).await.unwrap();
     assert!(
         dir.ends_with(std::path::Path::new("AnyBot").join("測試")),
         "{dir:?}"

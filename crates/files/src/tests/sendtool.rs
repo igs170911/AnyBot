@@ -157,14 +157,42 @@ async fn an_attachment_is_copied_into_the_inbox_and_read_back() {
     };
     r.db.add_attachment(a, b"hello".to_vec()).await.unwrap();
     let src = r.db.attachment_file("cd34").await.unwrap().unwrap();
-    let at = crate::save_to_inbox(&r.db, r.bot, &src, "notes.txt")
+    let at = crate::save_to_inbox(&r.db, (r.bot, None), &src, "notes.txt")
         .await
         .unwrap();
     assert_eq!(at, "inbox/notes.txt");
-    let again = crate::save_to_inbox(&r.db, r.bot, &src, "notes.txt")
+    let again = crate::save_to_inbox(&r.db, (r.bot, None), &src, "notes.txt")
         .await
         .unwrap();
     assert_eq!(again, "inbox/notes (2).txt", "never overwrites");
     let o = r.call("read_file", json!({ "path": at })).await;
     assert!(o.text.contains("hello"), "{}", o.text);
+}
+
+// INV-work-1
+#[tokio::test]
+async fn in_a_project_the_tools_work_there_and_attachments_stay_out_of_git() {
+    let mut r = rig("project").await;
+    let dir = r.path("code/app");
+    r.write("code/app/a.rs", "fn main() {}");
+    let named = dir.display().to_string();
+    let t = r.db.create_project_thread(r.bot, named.clone()).await;
+    r.thread = t.unwrap().unwrap().id;
+    let o = r.call("read_file", json!({ "path": "a.rs" })).await;
+    assert!(o.text.contains("fn main"), "{}", o.text);
+    let o = r.call("shell", json!({ "command": "pwd" })).await;
+    assert!(o.text.contains(&named), "{}", o.text);
+    let src = r.path("code/note.txt");
+    std::fs::write(&src, "hello").unwrap();
+    let at = crate::save_to_inbox(&r.db, (r.bot, Some(r.thread)), &src, "note.txt");
+    let at = at.await.unwrap();
+    let o = r.call("read_file", json!({ "path": at })).await;
+    assert!(o.text.contains("hello"), "{}", o.text);
+    let ignored = std::fs::read_to_string(dir.join(".anybot/.gitignore")).unwrap();
+    assert_eq!(ignored, "*\n");
+    // a project that is gone is said, not made again empty
+    std::fs::remove_dir_all(&dir).unwrap();
+    let o = r.call("read_file", json!({ "path": "a.rs" })).await;
+    assert!(o.is_error && o.text.contains(&named), "{}", o.text);
+    assert!(!dir.exists());
 }

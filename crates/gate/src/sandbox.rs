@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anybot_core::{Mode, SandboxRules, path_text};
 use anybot_store::GateRule;
+use anybot_tools::paths::real_path;
 
 use super::judge::Judgement;
 use super::matcher::Outcome;
@@ -154,6 +155,15 @@ pub(super) struct ClosedState {
     missing: AtomicBool,
 }
 
+/// Put what `out` does not have yet at its end.
+fn add_new<T: PartialEq>(out: &mut Vec<T>, more: Vec<T>) {
+    for m in more {
+        if !out.contains(&m) {
+            out.push(m);
+        }
+    }
+}
+
 impl ClosedState {
     pub(super) fn remember(&self, bot_id: i64, rules: SandboxRules, names: Vec<(String, String)>) {
         if let Ok(mut m) = self.by_bot.lock() {
@@ -205,17 +215,32 @@ impl PermissionGate {
         self.inner.closed.is_missing()
     }
 
-    /// Keep what the sandbox must close for the Bot, as of this judging.
-    pub(super) fn remember_closed(&self, bot_id: i64, setup: &Setup) {
-        let open = setup.mode == Mode::AllowAll;
-        let at = (
-            self.inner.home.as_path(),
-            setup.work.as_path(),
-            self.inner.own.as_path(),
+    /// Keep what the sandbox must close for the Bot, as of now. One Bot can work
+    /// in several folders at once, a project in each conversation: `{workdir}`
+    /// in a rule is closed in all of them (INV-work-2).
+    pub(super) async fn remember_closed(&self, bot_id: i64, mode: Mode, rules: &[GateRule]) {
+        let mut works = vec![self.work_folder(bot_id, None).await];
+        let projects = self.inner.db.bot_projects(bot_id).await;
+        works.extend(
+            projects
+                .unwrap_or_default()
+                .iter()
+                .map(|p| real_path(p, Path::new(p), Path::new(p))),
         );
-        let rules = sandbox_rules(&setup.rules, "host", open, at);
-        let names = rule_names(&setup.rules, "host", open, at);
-        self.inner.closed.remember(bot_id, rules, names);
+        let open = mode == Mode::AllowAll;
+        let (mut closed, mut names) = (SandboxRules::default(), Vec::new());
+        for work in &works {
+            let at = (
+                self.inner.home.as_path(),
+                work.as_path(),
+                self.inner.own.as_path(),
+            );
+            let more = sandbox_rules(rules, "host", open, at);
+            add_new(&mut closed.deny_read, more.deny_read);
+            add_new(&mut closed.deny_write, more.deny_write);
+            add_new(&mut names, rule_names(rules, "host", open, at));
+        }
+        self.inner.closed.remember(bot_id, closed, names);
     }
 
     /// Keep what the hand `machine` is to close for the Bot, as of this judging.

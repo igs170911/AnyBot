@@ -1,6 +1,6 @@
 //! Listing a Bot's threads and what each device has read.
 
-use rusqlite::params;
+use rusqlite::{Row, params};
 
 use super::gist::gist;
 use super::state::{failed_sql, unread_sql};
@@ -17,6 +17,24 @@ pub struct ThreadRow {
     pub unread: bool,
     /// Whether its last task did not get done, and the device has not looked since.
     pub failed: bool,
+}
+
+/// The columns of a thread, for a query that calls `threads` `t`.
+pub(super) fn thread_cols() -> String {
+    THREAD_COLUMNS
+        .split(", ")
+        .map(|c| format!("t.{c}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A row of [`thread_cols`], then unread and failed.
+pub(super) fn listed_row(r: &Row<'_>) -> rusqlite::Result<ThreadRow> {
+    Ok(ThreadRow {
+        thread: thread_row(r)?,
+        unread: r.get(11)?,
+        failed: r.get(12)?,
+    })
 }
 
 /// The latest message of a Bot, for the compact Bot list.
@@ -112,11 +130,7 @@ impl Db {
     ) -> Result<Vec<ThreadRow>> {
         let device = device.to_owned();
         self.read(move |conn| {
-            let cols = THREAD_COLUMNS
-                .split(", ")
-                .map(|c| format!("t.{c}"))
-                .collect::<Vec<_>>()
-                .join(", ");
+            let cols = thread_cols();
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {cols}, {}, {}
                  FROM threads t
@@ -131,13 +145,7 @@ impl Db {
             let (ms, id) = before.unzip();
             let rows = stmt.query_map(
                 params![device, bot_id, archived, ms, id, limit, scheduled],
-                |r| {
-                    Ok(ThreadRow {
-                        thread: thread_row(r)?,
-                        unread: r.get(10)?,
-                        failed: r.get(11)?,
-                    })
-                },
+                listed_row,
             )?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })

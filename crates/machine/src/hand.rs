@@ -365,7 +365,7 @@ impl Hand {
         let wires = (out.clone(), self.asker.clone());
         let (rules, home) = (self.rules.clone(), std::env::home_dir().unwrap_or_default());
         running.spawn(async move {
-            let work = anybot_tools::paths::work_dir(&ctx.db, bot_id, &home).await;
+            let work = anybot_tools::paths::work_dir(&ctx.db, bot_id, None, &home).await;
             let sent = SandboxRules {
                 deny_read,
                 deny_write,

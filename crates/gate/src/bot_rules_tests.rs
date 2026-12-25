@@ -92,7 +92,8 @@ async fn capability_develop_allows_workspace_delete_and_build_while_protecting_o
         action: action.into(),
         text: text.into(),
     };
-    let work = anybot_tools::paths::work_dir(&s.db, s.bot, std::path::Path::new("/h/u")).await;
+    let work =
+        anybot_tools::paths::work_dir(&s.db, s.bot, None, std::path::Path::new("/h/u")).await;
     let in_work = work.join("tmp.log").to_string_lossy().into_owned();
     assert_eq!(
         g.try_input(s.bot, &try_it("file", "delete", &in_work))

@@ -200,7 +200,10 @@ impl Turn<'_> {
     /// The Bot's work folder: where an external agent is asked to work.
     async fn work_folder(&self) -> Option<std::path::PathBuf> {
         let home = std::env::home_dir()?;
-        Some(anybot_tools::paths::work_dir(self.agent.db(), self.who, &home).await)
+        Some(
+            anybot_tools::paths::work_dir(self.agent.db(), self.who, Some(self.thread.id), &home)
+                .await,
+        )
     }
 
     async fn attempt_inner(

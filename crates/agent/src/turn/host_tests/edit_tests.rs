@@ -21,7 +21,7 @@ impl Gate for Open {
 
 async fn work(l: &L) -> String {
     let home = std::env::home_dir().unwrap();
-    anybot_tools::paths::work_dir(&l.db, l.bot, &home)
+    anybot_tools::paths::work_dir(&l.db, l.bot, None, &home)
         .await
         .display()
         .to_string()

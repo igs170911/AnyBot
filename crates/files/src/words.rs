@@ -81,6 +81,9 @@ pub const STOPPED: &str = "已停止";
 pub fn too_big(mb: u64, max: u64) -> String {
     format!("太大了（{mb} MB），最多讀 {max} MB")
 }
+pub fn no_project(path: &str) -> String {
+    format!("這段對話的專案資料夾不在了：{path}。請告訴使用者。")
+}
 pub fn missing(path: &str) -> String {
     format!("找不到 {path}")
 }

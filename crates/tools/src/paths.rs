@@ -131,7 +131,7 @@ fn folder_name(name: &str) -> String {
 
 /// The Bot's work folder (FR-files-1): its `bot.work_dir` setting (a relative
 /// one is from `home`), or `~/AnyBot/<name>`. Not created here.
-pub async fn work_dir(db: &Db, bot_id: i64, home: &Path) -> PathBuf {
+async fn bot_dir(db: &Db, bot_id: i64, home: &Path) -> PathBuf {
     let ctx = ViewCtx {
         bot: Some(bot_id),
         device: None,
@@ -150,6 +150,23 @@ pub async fn work_dir(db: &Db, bot_id: i64, home: &Path) -> PathBuf {
         _ => "bot".to_owned(),
     };
     resolve(&home.join("AnyBot").join(name))
+}
+
+/// Where a Bot works in a conversation: the project folder of `thread` when it
+/// has one, else the Bot's own work folder. The gate, the tools, the sandbox
+/// and external agents all ask here, so they mean the same folder (INV-work-1).
+/// `None`: no conversation, or a call that runs on another machine.
+pub async fn work_dir(db: &Db, bot_id: i64, thread: Option<i64>, home: &Path) -> PathBuf {
+    match project_dir(db, thread).await {
+        Some(dir) => dir,
+        None => bot_dir(db, bot_id, home).await,
+    }
+}
+
+/// The project folder of `thread`, if it has one.
+pub async fn project_dir(db: &Db, thread: Option<i64>) -> Option<PathBuf> {
+    let dir = db.thread_project(thread?).await.ok().flatten()?;
+    Some(resolve(Path::new(&dir)))
 }
 
 #[cfg(test)]
