@@ -51,6 +51,7 @@ function routes(
     }),
     "PUT /threads/:id": thread(10, 1),
     "DELETE /threads/:id": { ok: true },
+    "GET /threads/:id": thread(10, 1),
     "POST /bots/:id/threads": thread(50, 1),
   });
 }

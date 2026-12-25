@@ -210,6 +210,7 @@ export const chat = {
   },
   hello: "嗨，我是{name}",
   intro: "{desc}。試試看：",
+  introProject: "我可以讀懂和修改 {name} 裡的程式。試試看：",
   introDefault: "有什麼想聊的都可以。試試看：",
   wait: {
     seconds: "{n} 秒",
@@ -236,6 +237,9 @@ export const chat = {
     dev1: "幫我看這段程式哪裡有問題：",
     dev2: "解釋這個函式在做什麼：",
     dev3: "幫這段程式寫一個測試：",
+    project1: "先看過這個專案，告訴我它在做什麼、怎麼跑起來",
+    project2: "跑一次測試，把壞掉的修好",
+    project3: "看看還沒 commit 的改動有沒有問題",
   },
   time: {
     am: "上午{h}:{m}",

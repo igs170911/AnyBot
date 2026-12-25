@@ -3,6 +3,7 @@ import { avatar } from "./en/avatar";
 import { backup } from "./en/backup";
 import { bots } from "./en/bots";
 import { chat } from "./en/chat";
+import { code } from "./en/code";
 import { err } from "./en/err";
 import { face } from "./en/face";
 import { flows } from "./en/flows";
@@ -39,6 +40,7 @@ export const en: Messages = {
   threads,
   palette,
   notify,
+  code,
   now,
   outputs,
   pages,

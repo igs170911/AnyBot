@@ -11,6 +11,7 @@ use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::super::projects::project_folder;
 use super::{map, not_found, thread_view};
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -93,12 +94,27 @@ async fn list(
     Ok(Json(json!({ "threads": threads, "next_before": next })))
 }
 
+#[derive(Default, Deserialize)]
+struct CreateBody {
+    /// The project folder it works in (「寫程式」); absent: the Bot's own work folder.
+    project: Option<String>,
+}
+
 async fn create(
     State(state): State<AppState>,
     Path(bot_id): Path<i64>,
+    body: Option<Json<CreateBody>>,
 ) -> Result<Json<Value>, ApiError> {
     live_bot(&state, bot_id).await?;
-    let t = state.agent().create_thread(bot_id).await.map_err(map)?;
+    let project = body.and_then(|Json(b)| b.project);
+    let t = match project {
+        Some(raw) => {
+            let dir = project_folder(state.db(), &raw)?;
+            let made = state.db().create_project_thread(bot_id, dir).await?;
+            made.ok_or_else(|| ApiError::missing("not_found_bot"))?
+        }
+        None => state.agent().create_thread(bot_id).await.map_err(map)?,
+    };
     Ok(Json(thread_view(&t, state.agent().state_of(t.id))))
 }
 

@@ -286,6 +286,7 @@ export function ChatView({
           !state.forkedFrom ? (
             <EmptyState
               bot={bot}
+              threadId={chat.threadId}
               send={(text) => send(text, "queue")}
               fill={(text, select) => {
                 draft.set(text);

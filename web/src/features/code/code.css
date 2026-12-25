@@ -1,0 +1,48 @@
+/* 「寫程式」: only where things sit; the looks come from ui/ */
+.code-all {
+  display: flex;
+  justify-content: center;
+  padding: var(--s1);
+}
+
+.code-folders {
+  height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+}
+
+.code-folders .row-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s2);
+  text-align: left;
+}
+
+.code-folders .row-btn:hover {
+  background: var(--pop-hover);
+}
+
+.code-folders svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.code-none {
+  padding: var(--s2);
+  color: var(--sub);
+}
+
+.code-allow {
+  display: flex;
+  gap: var(--s1);
+}
+
+.code-allow small {
+  display: block;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}

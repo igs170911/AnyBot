@@ -191,6 +191,12 @@ export function fileUrl(id: string, how: "thumb" | "view" | "download") {
   return `/api/files/${id}/content${flag}`;
 }
 
-export function workdirUrl(bot: number, path: string, download = false) {
-  return `/api/workdir/file${queryString({ bot, path, download: download ? 1 : undefined })}`;
+/** A file of the Bot's work folder; `thread`: of the folder that conversation works in. */
+export function workdirUrl(
+  bot: number,
+  path: string,
+  download = false,
+  thread?: number,
+) {
+  return `/api/workdir/file${queryString({ bot, thread, path, download: download ? 1 : undefined })}`;
 }

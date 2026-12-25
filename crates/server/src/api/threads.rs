@@ -77,6 +77,7 @@ pub(super) fn thread_view(t: &Thread, state: ThreadState) -> Value {
         "running": matches!(state, ThreadState::Running | ThreadState::Waiting),
         "archived": t.archived_ms.is_some(),
         "updated_ms": t.updated_ms,
+        "project": t.project_dir,
         "forked_from": t.forked_from.map(|f| json!({"thread_id": f.thread_id, "seq": f.seq})),
     })
 }

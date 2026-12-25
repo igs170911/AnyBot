@@ -514,3 +514,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：盯網頁兩條和驗證碼一條的測試，換回舊程式會失敗、新程式通過。示範打 10 個字：改之前 4091 ms；改之後 16 個字的測試要求 3 秒內，通過（假螢幕，各量一次，變快）。第一次打開要下載的檔案（gzip）：398 KB → 358 KB（同一個方法各量一次）。盯網頁用真的 Chromium 對本機測試網站試過。</p>
 <p><b>沒驗證</b>：真桌面上的示範、husky、Mac 和 Windows 上的臨時瀏覽器。</p>
+
+## 待搬：寫程式模式第 1 步：開專案就能寫（12-25）
+
+<p><b>來源</b>：使用者 12-25：「要有code mode 就是寫程式特化的版本，跟claude code 一樣好用才可以」；引擎選「先做 AnyBot 自己的引擎」。之後的步驟：看改動和退回、同時做幾件事、分身和少核准、hooks，等使用者試過這一步再做。</p>
+<p><b>改了</b>：<code>crates/store</code>（遷移 0090、<code>threads/project.rs</code>）、<code>crates/tools/src/paths.rs</code>（<code>work_dir</code> 多一個對話參數）、<code>crates/gate</code>、<code>crates/files</code>、<code>crates/agent</code>（<code>project.rs</code>、<code>code_words.rs</code>）、<code>crates/server/src/api/projects.rs</code>（新）、<code>web/src/features/code/</code>（新）、<code>lib/newThread.ts</code>（取代 <code>startThread</code>）、聊天頁首和空對話、INV-work-1、INV-work-2（新）、INV-acp-2、INV-rule-1。</p>
+<p><b>決定</b>：①不另做一種「寫程式的 Bot」：同一段對話多記一個資料夾，權限閘、工具、沙盒、外接 Agent 都問同一個函式。②沒有專案表：專案就是還在的對話指到的資料夾，最後一段刪掉就不在清單。③專案說明檔每一輪重讀 <code>AGENTS.md</code>、<code>CLAUDE.md</code>（整行 <code>@路徑</code> 會帶進來，只限專案裡，最多 40,000 字），改了不用重開。④整個家目錄、根目錄、AnyBot 自己的資料夾不能當專案。⑤開專案時可以勾「直接改檔案、跑開發指令」，會改那個 Bot 的權限等級，畫面上寫明。⑥附件放在專案的 <code>.anybot/inbox/</code>，並寫好 <code>.gitignore</code>，不會混進使用者的 commit。</p>
+<p><b>順便修的錯</b>：改完程式後跑過測試，仍被要求再確認兩次；回答裡的「測試通過」被改字成「測試透過」。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：兩個錯的測試修之前失敗、修之後通過；<code>e2e/code.spec.ts</code> 過：選資料夾、開對話、Bot 讀到兩份說明檔、把 <code>a - b</code> 改成 <code>a + b</code>、跑 <code>npm test</code>，中間沒有問核准，下一段對話留在同一個專案（模型是假的，工具是真的）。</p>
+<p><b>限制</b>：<code>node x.js</code>、<code>python x.py</code> 這類直接叫直譯器的指令仍會問核准（原本就刻意不放進允許清單）；外接 Agent 自己也會讀專案說明檔，會讀到兩次。過程中用過一次只清暫存區的 <code>git reset</code>，沒有動到 commit 和歷史，之後改用 <code>git restore --staged</code>。</p>
+<p><b>沒驗證</b>：真的模型（這台連不到 husky）、真的手機、Mac、<code>make check-all</code>。</p>

@@ -1,0 +1,38 @@
+/* the project a conversation works in, beside its title */
+.chat-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 200px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  text-decoration: none;
+}
+
+.chat-project svg {
+  flex: none;
+}
+
+.chat-project span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-project:hover {
+  color: var(--ink);
+}
+
+/* a phone: only the picture, a finger wide; the name is one tap away */
+@media (max-width: 720px) {
+  .chat-project {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .chat-project span {
+    display: none;
+  }
+}

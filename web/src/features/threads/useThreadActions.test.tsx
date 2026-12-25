@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { thread } from "../../lib/fixtures.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
-import { startThread, useThreadActions } from "./useThreadActions";
+import { useThreadActions } from "./useThreadActions";
 
 beforeEach(() => {
   window.location.hash = "#/chat/1/5";
@@ -15,15 +15,6 @@ afterEach(() => {
 });
 
 describe("useThreadActions", () => {
-  it("startThread creates a thread and opens it", async () => {
-    const api = fakeApi({ "POST /bots/:id/threads": thread(42, 3) });
-    await startThread(3);
-    expect(api.called("POST /bots/:id/threads")[0].path).toBe(
-      "/bots/3/threads",
-    );
-    expect(window.location.hash).toBe("#/chat/3/42");
-  });
-
   it("rename sends the title and refreshes", async () => {
     const api = fakeApi({ "PUT /threads/:id": thread(5, 1) });
     const refresh = vi.fn(() => Promise.resolve());

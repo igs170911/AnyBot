@@ -6,12 +6,6 @@ import { deleteThread } from "../../ui/undoDelete";
 import type { ThreadActions } from "./ThreadItem";
 import { titleOf } from "./threadState";
 
-/** Make a new conversation for the Bot and open it. */
-export async function startThread(botId: number) {
-  const t = await api.createThread(botId);
-  go(`#/chat/${botId}/${t.id}`);
-}
-
 /**
  * What the rows of the conversation list can do (rename, archive, restore,
  * delete); `refresh` runs after each so the lists show the result.

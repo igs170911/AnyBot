@@ -35,6 +35,7 @@ export const shell = {
   failed: "沒有成功",
   createFailed: "建不起來",
   views: {
+    code: "寫程式",
     memory: "記憶",
     pages: "頁面",
     outputs: "檔案",

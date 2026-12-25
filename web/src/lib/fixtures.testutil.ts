@@ -34,6 +34,7 @@ export function thread(
     archived: false,
     updated_ms: 1_700_000_000_000 + id,
     forked_from: null,
+    project: null,
     ...over,
   };
 }

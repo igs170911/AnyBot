@@ -122,10 +122,13 @@ function Card({ f }: { f: Sent }) {
 export function FileCards({
   steps,
   botId,
+  threadId,
 }: {
   steps: StepLine[] | undefined;
   /** The Bot whose work folder the edits went to; without it only sent files show. */
   botId?: number;
+  /** The conversation: one in a project has its edits there. */
+  threadId?: number;
 }) {
   const files = sentFiles(steps);
   const edited = botId === undefined ? [] : editedFiles(steps);
@@ -136,7 +139,7 @@ export function FileCards({
         <Card key={f.id} f={f} />
       ))}
       {botId !== undefined && edited.length > 0 ? (
-        <EditedCards bot={botId} files={edited} />
+        <EditedCards bot={botId} thread={threadId} files={edited} />
       ) : null}
     </div>
   );

@@ -1,6 +1,8 @@
 import type { Messages } from "../zh-TW";
+import { folders } from "./errFolders";
 
 export const err: Messages["err"] = {
+  ...folders,
   unauthorized: "Please sign in",
   internal: "Something went wrong on the server",
   locked: "Too many wrong attempts. Try again in {seconds} s",
@@ -55,16 +57,6 @@ export const err: Messages["err"] = {
   table_unreadable: "This spreadsheet could not be read",
   archive_unreadable: "This archive could not be read",
   price_bad: "A price must be a number from 0 to 1,000,000",
-  workdir_outside: "That place is not inside the work folder",
-  workdir_offline:
-    "This machine is offline, so its work folder cannot be shown",
-  workdir_root: "The work folder itself cannot be deleted",
-  workdir_paths: "Pick between 1 and 500 items to delete",
-  workdir_delete_failed: "It could not be deleted",
-  workdir_exists: "That name already exists",
-  workdir_bad_name:
-    "Name cannot be empty or contain slashes or control characters",
-  workdir_op_failed: "Could not complete the file operation",
   not_found_task: "Task not found",
   not_found_device: "Device not found",
   not_found_machine: "Machine not found",

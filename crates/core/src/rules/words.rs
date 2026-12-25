@@ -18,6 +18,25 @@ pub const NOT: &[&str] = &[
     "not ",
 ];
 
+/// "Passed" as Taiwan writes it, and in Simplified (`chinese.rs`).
+pub const PASS: &str = "通過";
+pub const PASS_SIMPLIFIED: &str = "通过";
+
+/// What stands before it when it says that something passed.
+pub const PASS_AFTER: &[&str] = &[
+    "測試", "测试", "檢查", "检查", "驗證", "验证", "審核", "审核", "編譯", "编译", "全部", "全數",
+    "全数", "都", "沒", "没", "沒有", "没有", "未", "已", "已經", "已经", "個", "个", "項", "项",
+    "條", "条",
+];
+
+/// What stands after it then.
+pub const PASS_BEFORE: &[&str] = &[
+    "測試", "测试", "檢查", "检查", "驗證", "验证", "審核", "审核", "考試", "考试", "率",
+];
+
+/// A letter that ends it: nothing comes after that it could be a means of.
+pub const PASS_ENDS: &[char] = &['了', '的', '嗎', '吗'];
+
 /// Words that say where a statement comes from (the `no_source` block).
 pub const SOURCE: &[&str] = &[
     "來源",

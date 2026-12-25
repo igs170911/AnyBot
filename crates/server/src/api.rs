@@ -32,6 +32,7 @@ mod old_events_tests;
 mod ops;
 mod pages;
 mod pictures;
+mod projects;
 mod providers;
 mod push;
 #[cfg(test)]
@@ -90,6 +91,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(workdir::routes())
         .merge(https::routes())
         .merge(settings::routes())
+        .merge(projects::routes())
         .merge(providers::routes())
         .merge(push::routes())
         .merge(setup::routes())
