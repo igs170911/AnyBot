@@ -38,6 +38,9 @@
   --col: 720px;
   --focus: 2px solid var(--acc);
   --field-h: 36px;
+  /* what the phone's keyboard covers (lib/keyboard.ts), and the window height left above it */
+  --kb: 0px;
+  --seen: calc(100dvh - var(--kb));
   /* status colours: text and soft background */
   --st-ok: #2a7439;
   --st-ok-bg: #e4f2e7;
