@@ -35,6 +35,43 @@
   gap: var(--s2);
 }
 
+/* the branch, and what can be done with the work on it */
+.repo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+
+.repo-branch {
+  display: inline-flex;
+  flex: 1 1 180px;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.repo-branch svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.repo-pull {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: var(--field-h);
+}
+
+.repo-bar p {
+  flex: 1 0 100%;
+}
+
 .changes-top {
   display: flex;
   flex-wrap: wrap;
@@ -189,7 +226,7 @@
   gap: var(--s1);
 }
 
-.rewind-yours {
+.pick-files {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
@@ -200,13 +237,13 @@
   list-style: none;
 }
 
-.rewind-yours li {
+.pick-files li {
   display: flex;
   align-items: center;
   gap: var(--s1);
 }
 
-.rewind-yours li > span:last-child {
+.pick-files li > span:last-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }

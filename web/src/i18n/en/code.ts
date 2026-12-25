@@ -7,6 +7,15 @@ export const code: Messages["code"] = {
   noBots: "Add a Bot first, then open a project.",
   failed: "Could not load projects",
   newChat: "New chat in {name}",
+  newCopy:
+    "New chat in a copy of {name}, on a branch of its own: chats do not get in each other's way",
+  copied:
+    "Copied from the last commit. Changes that are not committed are not in it.",
+  own: "Own copy",
+  get: "Get it and start",
+  getHint:
+    "It goes into the AnyBot/projects folder of this computer. For a private project, sign in to GitHub on this computer first.",
+  getting: "Getting it from GitHub",
   gone: "Folder is gone",
   all: "All {n}",
   waiting: "Needs you",
@@ -15,7 +24,8 @@ export const code: Messages["code"] = {
   unread: "New reply",
   dialog: "Open project",
   folder: "Project folder",
-  folderHint: "A folder on this computer, for example ~/code/my-app",
+  folderHint:
+    "A folder on this computer, for example ~/code/my-app, or a GitHub address",
   inside: "Folders inside",
   up: "Up",
   noInside: "No folders inside",

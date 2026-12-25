@@ -32,6 +32,7 @@ const app = (over: Partial<Project> = {}): Project => ({
   dir: "/code/app",
   name: "app",
   there: true,
+  git: false,
   threads: [thread(10, 2, { title: "Fix add" })],
   ...over,
 });
@@ -185,5 +186,43 @@ describe("OpenProject", () => {
       await screen.findByText(t("err.project_missing", { path: "/bad" })),
     ).toBeTruthy();
     expect(start().disabled).toBe(true);
+  });
+
+  it("a project with git also starts a chat in a copy of its own", async () => {
+    const api = page([
+      app({ git: true, threads: [thread(10, 2, { own: true })] }),
+      app({ dir: "/plain", name: "plain" }),
+    ]);
+    const label = (name: string) => t("code.newCopy", { name });
+    fireEvent.click(await screen.findByLabelText(label("app")));
+    expect(screen.queryByLabelText(label("plain"))).toBeNull();
+    expect(screen.getByText(`Ben · ${t("code.own")}`)).toBeTruthy();
+    await waitFor(() => expect(made(api)).toBeTruthy());
+    expect(made(api).body).toEqual({ project: "/code/app", own: true });
+    await waitFor(() => expect(currentToasts()).toHaveLength(1));
+  });
+
+  it("an address of GitHub is got first, then the chat starts there", async () => {
+    const api = page([], {
+      "POST /projects/clone": () =>
+        reply(409, { error: "x", code: "repo_failed", params: { why: "no" } }),
+    });
+    fireEvent.click(await screen.findByText(t("code.openProject")));
+    const box = screen.getByLabelText(t("code.folder"));
+    fireEvent.change(box, { target: { value: "https://github.com/me/app" } });
+    expect(screen.getByText(t("code.getHint"))).toBeTruthy();
+    const get = screen.getByRole("button", { name: t("code.get") });
+    await waitFor(() => expect(get).toHaveProperty("disabled", false));
+    fireEvent.click(get);
+    const why = t("err.repo_failed" as never, { why: "no" } as never);
+    expect(await screen.findByText(why)).toBeTruthy();
+    expect(made(api)).toBeUndefined();
+    api.on("POST /projects/clone", { path: "/home/me/AnyBot/projects/app" });
+    fireEvent.click(get);
+    await waitFor(() => expect(made(api)).toBeTruthy());
+    expect(made(api).body).toEqual({ project: "/home/me/AnyBot/projects/app" });
+    // the address itself is never looked up as a folder
+    for (const c of api.called("GET /projects/folders"))
+      expect(c.url.searchParams.get("path")).toBe("");
   });
 });

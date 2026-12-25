@@ -148,3 +148,21 @@ proptest! {
         }
     }
 }
+
+#[tokio::test]
+async fn a_copy_of_the_project_says_it_is_one_and_where_the_first_is() {
+    let dir = folder(
+        "copy",
+        &[("app/a.txt", ""), ("app-1/.git", ""), ("app-1/a.txt", "")],
+    );
+    let (main, copy) = (dir.join("app"), dir.join("app-1"));
+    let git = main.join(".git/worktrees/app-1");
+    std::fs::write(copy.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+    let l = lp("project-copy", vec![], None, |_| Reply::text("ok")).await;
+    let t = thread_in(&l, &copy).await;
+    let said = section(&l.agent, &t, l.bot).await;
+    let from = format!("原本那份在 {}，", main.display());
+    assert!(said.contains(&from), "{said}");
+    let t = thread_in(&l, &main).await;
+    assert!(!section(&l.agent, &t, l.bot).await.contains("原本那份"));
+}

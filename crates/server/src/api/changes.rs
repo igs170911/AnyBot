@@ -56,8 +56,8 @@ async fn changes(
     got.map(Json).map_err(|e| refused(&e))
 }
 
-/// No Bot may be at work in the project while its files are put back.
-async fn quiet(state: &AppState, id: i64) -> Result<(), ApiError> {
+/// No Bot may be at work in the project while its files are put back or committed.
+pub(super) async fn quiet(state: &AppState, id: i64) -> Result<(), ApiError> {
     let dir = state.db().thread_project(id).await?;
     for row in state.db().project_threads(THREADS, "").await? {
         let same = row.thread.id == id || row.thread.project_dir == dir;

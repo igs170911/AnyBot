@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use anybot_files::data_dir;
 use anybot_store::{Db, Device, ThreadRow};
-use anybot_tools::paths::{inside, real_path};
+use anybot_tools::paths::{copied_from, inside, real_path};
 use axum::extract::{Query, State};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
@@ -40,28 +40,35 @@ async fn list(
     State(state): State<AppState>,
     Extension(device): Extension<Device>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut projects: Vec<(String, Vec<ThreadRow>)> = Vec::new();
+    // a conversation in a copy of its own is listed with the project it is a copy of
+    let mut projects: Vec<(String, Vec<(ThreadRow, bool)>)> = Vec::new();
     for row in state.db().project_threads(THREADS, &device.id).await? {
         let dir = row.thread.project_dir.clone().unwrap_or_default();
+        let first = copied_from(Path::new(&dir)).map(|d| d.to_string_lossy().into_owned());
+        let (own, dir) = (first.is_some(), first.unwrap_or(dir));
         match projects.iter_mut().find(|(d, _)| *d == dir) {
-            Some((_, rows)) => rows.push(row),
-            None => projects.push((dir, vec![row])),
+            Some((_, rows)) => rows.push((row, own)),
+            None => projects.push((dir, vec![(row, own)])),
         }
     }
     let mut out = Vec::new();
     for (dir, rows) in projects {
         let threads: Vec<Value> = rows
             .iter()
-            .map(|r| {
+            .map(|(r, own)| {
                 let mut v = thread_view(&r.thread, state.agent().state_of(r.thread.id));
                 v["unread"] = json!(r.unread);
                 v["failed"] = json!(r.failed);
+                v["own"] = json!(own);
                 v
             })
             .collect();
         let there = tokio::fs::metadata(&dir).await.is_ok_and(|m| m.is_dir());
-        let name = name_of(Path::new(&dir));
-        out.push(json!({ "dir": dir, "name": name, "there": there, "threads": threads }));
+        let at = Path::new(&dir);
+        let git = at.ancestors().any(|d| d.join(".git").exists());
+        out.push(json!({
+            "dir": dir, "name": name_of(at), "there": there, "git": git, "threads": threads,
+        }));
     }
     Ok(Json(json!({ "projects": out })))
 }

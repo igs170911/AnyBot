@@ -7,6 +7,8 @@ export type Project = {
   name: string;
   /** Whether the folder is still there. */
   there: boolean;
+  /** Whether it uses git: then a conversation can have a copy of its own. */
+  git: boolean;
   threads: ChatThread[];
 };
 
@@ -29,7 +31,16 @@ export const projectsApi = {
       "GET",
       `/projects/folders?path=${encodeURIComponent(path)}`,
     ),
+  /** Get a project from GitHub (or find the one that was got before): its folder. */
+  clone: (url: string) =>
+    request<{ path: string }>("POST", "/projects/clone", { url }).then(
+      (r) => r.path,
+    ),
 };
+
+/** Whether the words name a project on the net, not a folder. */
+export const isAddress = (words: string): boolean =>
+  /^\s*(https?:\/\/|ssh:\/\/|git@|github\.com\/)/i.test(words);
 
 /** What a project is called: the last part of its folder. */
 export const projectName = (dir: string): string =>

@@ -5,6 +5,11 @@
   padding: var(--s1);
 }
 
+.code-new {
+  display: inline-flex;
+  gap: var(--s1);
+}
+
 .code-folders {
   height: 220px;
   overflow-y: auto;

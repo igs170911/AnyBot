@@ -27,6 +27,7 @@ mod precheck;
 mod pty;
 mod read;
 mod read_result;
+pub mod repo;
 mod search;
 mod send;
 mod shell;

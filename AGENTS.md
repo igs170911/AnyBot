@@ -172,7 +172,7 @@ crates/
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）、使用者示範的步驟寫成技能（show）
-  files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
+  files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search；`keep/` 記下專案的樣子（看改動、退回），`repo/` 用使用者自己的 git 和 `gh` 做「另開一份、commit、開 PR、從 GitHub 抓專案」
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
@@ -220,7 +220,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
-- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch、下載釘好的 Chromium，經 `update` 的 `fetch_pinned`）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`mcp`（連使用者接上的 MCP 伺服器：本機子行程或使用者填的網址）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
+- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch、下載釘好的 Chromium，經 `update` 的 `fetch_pinned`）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`mcp`（連使用者接上的 MCP 伺服器：本機子行程或使用者填的網址）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；使用者按「開 PR」「抓下來」時，`files` 的 `repo/` 會叫這台的 `git`、`gh` 連 GitHub；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
 - `desktop/` 守同樣的 Rust 規則（`Cargo.toml` 的 `[lints]` 照抄 `[workspace.lints]`，`clippy.toml`、`rustfmt.toml` 用根目錄的）：改到它時 check-fast 跑 `make desktop-check`（fmt、clippy），`make check` 另跑 `make desktop-test`；它不依賴 `crates/` 的任何 crate，介面一律是主機網頁，殼只有「輸入主機位址／改用這台電腦」一頁。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。

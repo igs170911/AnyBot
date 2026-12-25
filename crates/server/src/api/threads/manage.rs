@@ -98,6 +98,9 @@ async fn list(
 struct CreateBody {
     /// The project folder it works in (「寫程式」); absent: the Bot's own work folder.
     project: Option<String>,
+    /// In a copy of that project for this conversation alone (a git worktree).
+    #[serde(default)]
+    own: bool,
 }
 
 async fn create(
@@ -106,10 +109,13 @@ async fn create(
     body: Option<Json<CreateBody>>,
 ) -> Result<Json<Value>, ApiError> {
     live_bot(&state, bot_id).await?;
-    let project = body.and_then(|Json(b)| b.project);
-    let t = match project {
+    let body = body.map(|Json(b)| b).unwrap_or_default();
+    let t = match body.project {
         Some(raw) => {
-            let dir = project_folder(state.db(), &raw)?;
+            let mut dir = project_folder(state.db(), &raw)?;
+            if body.own {
+                dir = super::super::repo::own_copy(&dir).await?;
+            }
             let made = state.db().create_project_thread(bot_id, dir).await?;
             made.ok_or_else(|| ApiError::missing("not_found_bot"))?
         }

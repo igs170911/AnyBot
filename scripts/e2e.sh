@@ -30,7 +30,9 @@ mkdir -p "$data" "$root/target/screens"
 # (the server reuses a model file whose size matches the pinned one, and downloads it with a sha256 check otherwise)
 models=$root/target/e2e-models
 [ -d "$models" ] && cp -r "$models" "$data/models"
-"$root/target/debug/anybot" --data "$data" >"$log" 2>&1 &
+# `gh` is a stand-in: no test opens a pull request on the real GitHub (code-pull.spec.ts)
+rm -rf "$root/target/e2e-gh"
+PATH=$root/web/e2e/bin:$PATH "$root/target/debug/anybot" --data "$data" >"$log" 2>&1 &
 pid=$!
 # on exit: stop the server, then sweep test leftovers older than a day
 trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; [ -d "$data/models" ] && rm -rf "$models" && cp -r "$data/models" "$models"; "$root/scripts/clean-scratch.sh"' EXIT

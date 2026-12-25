@@ -1,9 +1,9 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import { changesApi, type Rewound } from "../../../lib/api/changes";
-import { Checkbox } from "../../../ui/Checkbox";
 import { Dialog } from "../../../ui/Dialog";
 import { reasonOf, toast } from "../../../ui/toastStore";
+import { PickFiles } from "./PickFiles";
 
 type Asked = { seq: number; text: string; plan: Rewound };
 
@@ -95,20 +95,12 @@ function RewindDialog(props: {
           : t("changes.rewindNoBot")}
       </p>
       <p>{t("changes.rewindYours")}</p>
-      <ul className="rewind-yours">
-        {plan.yours.map((path) => (
-          <li key={path}>
-            <Checkbox
-              label={path}
-              checked={also.includes(path)}
-              onChange={(on) =>
-                setAlso(on ? [...also, path] : also.filter((p) => p !== path))
-              }
-            />
-            <span>{path}</span>
-          </li>
-        ))}
-      </ul>
+      <PickFiles
+        label={t("changes.rewindYours")}
+        files={plan.yours}
+        picked={also}
+        onChange={setAlso}
+      />
     </Dialog>
   );
 }

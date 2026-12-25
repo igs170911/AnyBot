@@ -19,6 +19,33 @@ export type Loaded = {
 
 const NOTHING: ProjectChanges = { files: [], more: 0 };
 
+/** Call `read` when a turn ends or files were put back; `live` also while one works. */
+export function useWhenChanged(
+  threadId: number | null,
+  live: boolean,
+  read: () => void,
+) {
+  useEffect(() => {
+    if (threadId === null) return;
+    let timer: number | undefined;
+    const off = onServerEvent((ev) => {
+      if (ev.thread_id !== threadId) return;
+      const ended =
+        ev.kind === "project.restored" ||
+        (ev.kind === "project.kept" &&
+          (ev.body as { at?: string }).at === "end");
+      if (!ended && !(live && ev.kind === "tool.finished")) return;
+      window.clearTimeout(timer);
+      if (ended) read();
+      else timer = window.setTimeout(read, PAUSE_MS);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      off();
+    };
+  }, [threadId, live, read]);
+}
+
 /** What the conversation changed, read again when a turn ends or files were put back; `live` also while one works. */
 export function useChanges(
   threadId: number | null,
@@ -48,24 +75,6 @@ export function useChanges(
       ticket.current++;
     };
   }, [read]);
-  useEffect(() => {
-    if (threadId === null) return;
-    let timer: number | undefined;
-    const off = onServerEvent((ev) => {
-      if (ev.thread_id !== threadId) return;
-      const ended =
-        ev.kind === "project.restored" ||
-        (ev.kind === "project.kept" &&
-          (ev.body as { at?: string }).at === "end");
-      if (!ended && !(live && ev.kind === "tool.finished")) return;
-      window.clearTimeout(timer);
-      if (ended) read();
-      else timer = window.setTimeout(read, PAUSE_MS);
-    });
-    return () => {
-      window.clearTimeout(timer);
-      off();
-    };
-  }, [threadId, live, read]);
+  useWhenChanged(threadId, live, read);
   return { ...got, reload: read };
 }

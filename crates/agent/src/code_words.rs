@@ -2,12 +2,20 @@
 //! work on code, and the project's own instructions.
 
 /// Added instead of the note on what the screen can draw.
-pub fn project_section(dir: &str, docs: &str) -> String {
-    format!("{}\n\n{RULES}{docs}", place(dir))
+pub fn project_section(dir: &str, copy: &str, docs: &str) -> String {
+    format!("{}{copy}\n\n{RULES}{docs}", place(dir))
 }
 
 fn place(dir: &str) -> String {
     format!("【專案】這段對話在 {dir} 寫程式。相對路徑從這裡算，指令也在這裡跑。")
+}
+
+/// Said when the folder is a copy of the project for this conversation alone.
+pub fn own_copy(main: &str) -> String {
+    format!(
+        "\n這是專案的另一份（git worktree），有自己的分支，只給這段對話用。原本那份在 {main}，不要改那裡的檔案。\
+git 沒有記錄的東西（安裝好的套件、.env）這裡沒有，需要時先安裝；缺設定檔就跟使用者說。"
+    )
 }
 
 const RULES: &str = "【寫程式的規則】和前面的規則不一樣時照這裡。\n\

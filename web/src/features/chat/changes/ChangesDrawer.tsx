@@ -20,6 +20,7 @@ import {
 } from "./notes";
 import { closeChanges, useChangesOpen } from "./openStore";
 import { patchLines } from "./patch";
+import { RepoBar } from "./RepoBar";
 import { useChanges } from "./useChanges";
 import "./changes.css";
 
@@ -83,6 +84,7 @@ function Changes(props: { threadId: number; send: (text: string) => void }) {
       }
     >
       <div className="changes">
+        <RepoBar threadId={threadId} />
         <div className="changes-top">
           <Segmented<Since>
             label={t("changes.which")}

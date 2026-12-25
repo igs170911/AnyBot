@@ -57,6 +57,20 @@ impl Db {
         .await
     }
 
+    /// Project folders no conversation is left in, the last one deleted (or its Bot) before `ms`.
+    pub async fn left_projects(&self, ms: i64) -> Result<Vec<String>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT t.project_dir FROM threads t LEFT JOIN bots b ON b.id = t.bot_id
+                 WHERE t.project_dir IS NOT NULL GROUP BY t.project_dir
+                 HAVING max(coalesce(t.deleted_ms, b.deleted_ms, 9223372036854775807)) < ?1",
+            )?;
+            let rows = stmt.query_map([ms], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// The newest conversations that work in a project, of every Bot, most
     /// recent first; not the archived ones nor those of a deleted Bot.
     pub async fn project_threads(&self, limit: u32, device: &str) -> Result<Vec<ThreadRow>> {
