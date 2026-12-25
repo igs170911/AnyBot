@@ -14,6 +14,9 @@ use tokio::sync::watch;
 use crate::agent::Agent;
 use crate::code_words as words;
 
+/// How the id of a call begins that checks a project's types after the Bot changed it (`turn/reply/types.rs`):
+/// the model never asked for it, so the model's own history has none of it (`prompt/steps.rs`).
+pub(crate) const TYPECHECK: &str = "typecheck-";
 /// The files a project tells coding agents about itself in, at its root.
 const DOCS: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 /// How much of them goes into the prompt, in characters.

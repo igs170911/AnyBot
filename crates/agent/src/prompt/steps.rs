@@ -293,6 +293,10 @@ impl Calls {
     ) {
         let b = body(e);
         let id = text(&b, "id");
+        // not asked for by the model: what it found is told in a `loop.hint`
+        if id.starts_with(crate::project::TYPECHECK) {
+            return;
+        }
         self.open.retain(|o| *o != id);
         let mut content = text(&b, "text");
         // judged on the whole result, before it is collapsed

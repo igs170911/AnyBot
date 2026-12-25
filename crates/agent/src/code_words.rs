@@ -43,3 +43,26 @@ pub fn rewound(files: &[&str], count: usize) -> String {
         files.join("、")
     )
 }
+
+/// One checker's errors, the changed files' first.
+pub fn type_errors_of(command: &str, here: &[String], elsewhere: &[String], more: usize) -> String {
+    let list = |l: &[String]| l.iter().map(|e| format!("\n- {e}")).collect::<String>();
+    let mut out = format!("`{command}`");
+    if !here.is_empty() {
+        out.push_str(&format!("\n你這次改的檔案：{}", list(here)));
+    }
+    if !elsewhere.is_empty() {
+        out.push_str(&format!("\n其他檔案：{}", list(elsewhere)));
+    }
+    if more > 0 {
+        out.push_str(&format!("\n還有 {more} 個沒列。"));
+    }
+    out
+}
+
+/// Said when the project's own checker finds errors after the Bot says it is done.
+pub fn type_errors(found: &str) -> String {
+    format!(
+        "（系統提醒：你改完後自動檢查，專案有錯誤。{found}\n是你這次改動造成的就修好再回答，包括別的檔案用到你改的東西；原本就有、跟這次無關的不要動，在回答裡提一句。）"
+    )
+}
