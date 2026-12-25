@@ -22,6 +22,8 @@ pub struct Claims {
     pub call_id: String,
     /// The tool.
     pub tool: String,
+    /// Whether it only holds for a run in the box.
+    pub boxed: bool,
     /// When it runs out, in milliseconds since the Unix epoch.
     pub expires_ms: i64,
 }
@@ -100,7 +102,8 @@ fn args_hash(args: &Value) -> String {
 }
 
 impl Permits {
-    /// Sign a permit for one call.
+    /// Sign a permit for one call, run as the rules let it.
+    #[cfg(test)]
     pub(crate) fn issue(
         &self,
         bot_id: i64,
@@ -109,15 +112,33 @@ impl Permits {
         args: &Value,
         now_ms: i64,
     ) -> Permit {
+        self.sign((bot_id, call_id), (tool, args), false, now_ms)
+    }
+
+    /// Sign a permit for one call: which Bot's call it is, the tool with its arguments, and
+    /// whether it may only run in the box.
+    pub(crate) fn sign(
+        &self,
+        (bot_id, call_id): (i64, &str),
+        (tool, args): (&str, &Value),
+        boxed: bool,
+        now_ms: i64,
+    ) -> Permit {
         let claims = format!(
-            "{bot_id}|{}|{}|{}|{}",
+            "{bot_id}|{}|{}|{}|{}|{}",
             hex(call_id.as_bytes()),
             hex(tool.as_bytes()),
             args_hash(args),
+            u8::from(boxed),
             now_ms.saturating_add(PERMIT_TTL_MS)
         );
         let sig = mac(&self.key, claims.as_bytes());
-        Permit::signed(format!("{}.{}", hex(claims.as_bytes()), hex(&sig)))
+        let token = format!("{}.{}", hex(claims.as_bytes()), hex(&sig));
+        if boxed {
+            Permit::boxed(token)
+        } else {
+            Permit::signed(token)
+        }
     }
 
     /// Check a token for running `tool` with `args` at `now_ms`.
@@ -138,7 +159,7 @@ impl Permits {
         }
         let text = String::from_utf8(body).map_err(|_| PermitError::Forged)?;
         let parts: Vec<&str> = text.split('|').collect();
-        let [bot, call, name, hash, exp] = parts[..] else {
+        let [bot, call, name, hash, boxed, exp] = parts[..] else {
             return Err(PermitError::Forged);
         };
         let (bot_id, expires_ms) = (
@@ -157,6 +178,7 @@ impl Permits {
             bot_id,
             call_id: call,
             tool: name,
+            boxed: boxed == "1",
             expires_ms,
         })
     }
@@ -183,7 +205,8 @@ impl Permits {
         now_ms: i64,
     ) -> Result<Claims, PermitError> {
         let c = self.verify(ctx.permit.token(), tool, args, now_ms)?;
-        if c.bot_id != ctx.bot_id || c.call_id != ctx.call_id {
+        // a permit for the box never runs anything outside it
+        if c.bot_id != ctx.bot_id || c.call_id != ctx.call_id || c.boxed != ctx.permit.is_boxed() {
             return Err(PermitError::WrongCall);
         }
         Ok(c)
@@ -324,6 +347,21 @@ mod tests {
             refused("edit_file", &args, ctx(Permit::unchecked(), 7, "c1")),
             "forged"
         );
+    }
+
+    // INV-box-3
+    #[test]
+    fn a_permit_for_the_box_cannot_be_made_one_for_outside_it() {
+        let p = Permits::default();
+        let args = json!({"command": "python3 a.py"});
+        let sign = |b| p.sign((7, "c1"), ("shell", &args), b, super::super::now_ms());
+        let check = |permit| PermitCheck::verify(&p, "shell", &args, &ctx(permit, 7, "c1"));
+        assert_eq!(check(sign(true)), Ok(()));
+        assert_eq!(check(sign(false)), Ok(()));
+        let taken_out = Permit::signed(sign(true).token().to_owned());
+        assert!(check(taken_out).is_err());
+        let put_in = Permit::boxed(sign(false).token().to_owned());
+        assert!(check(put_in).is_err());
     }
 
     #[test]

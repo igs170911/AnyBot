@@ -3,19 +3,30 @@
 use std::path::PathBuf;
 
 use landlock::{
-    ABI, Access, AccessFs, BitFlags, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr,
-    RulesetStatus,
+    ABI, Access, AccessFs, BitFlags, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset,
+    RulesetAttr, RulesetCreatedAttr, RulesetStatus, Scope,
 };
 
 use super::plan::Grant;
 
 /// The newest Landlock version this code knows; older kernels get what they have.
 const NEWEST: ABI = ABI::V5;
+/// The oldest Landlock version the box is made with (V3 added truncating).
+const BOX: ABI = ABI::V3;
 
 /// Whether this kernel has Landlock turned on.
 pub fn available() -> bool {
     Ruleset::default()
         .handle_access(AccessFs::from_all(ABI::V1))
+        .and_then(Ruleset::create)
+        .is_ok()
+}
+
+/// Whether this kernel can refuse every write, truncating too: what the box stands on.
+pub fn holds_writes() -> bool {
+    Ruleset::default()
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::from_all(BOX))
         .and_then(Ruleset::create)
         .is_ok()
 }
@@ -40,8 +51,20 @@ pub fn rights(g: Grant) -> BitFlags<AccessFs> {
 }
 
 /// From now on this process, and what it starts, may do only what `plan` allows.
-pub fn restrict(plan: &[(PathBuf, Grant)]) -> Result<(), String> {
-    let mut set = Ruleset::default()
+/// For the box a kernel that cannot refuse every write is an error, and programs outside get no signals from it (where the kernel can).
+pub fn restrict(plan: &[(PathBuf, Grant)], boxed: bool) -> Result<(), String> {
+    let mut asked = Ruleset::default();
+    if boxed {
+        asked = asked
+            .set_compatibility(CompatLevel::HardRequirement)
+            .handle_access(AccessFs::from_all(BOX))
+            .and_then(|r| {
+                r.set_compatibility(CompatLevel::BestEffort)
+                    .scope(Scope::Signal | Scope::AbstractUnixSocket)
+            })
+            .map_err(|e| e.to_string())?;
+    }
+    let mut set = asked
         .handle_access(AccessFs::from_all(NEWEST))
         .and_then(Ruleset::create)
         .map_err(|e| e.to_string())?;

@@ -52,6 +52,7 @@ impl PermissionGate {
             &Base { home, work },
         );
         self.ask_if_unsandboxed(&mut j, &call.tool).await;
+        self.box_it(&mut j, call, &s).await;
         Some(j)
     }
 }

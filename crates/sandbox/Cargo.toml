@@ -14,6 +14,9 @@ anybot-tools = { version = "0.1.0", path = "../tools" }
 # Landlock (Linux sandbox, #115): the one maintained safe wrapper (the workspace forbids unsafe); pinned because the ABI mapping changes between releases
 [dev-dependencies]
 anybot-store = { path = "../store", features = ["test-support"] }
+proptest = "=1.11.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock = "=0.4.8"
+# What Landlock cannot refuse: sockets (the box a project's commands run in). The safe wrapper Firecracker uses; it writes the filter in Rust, no C library
+seccompiler = "=0.5.0"

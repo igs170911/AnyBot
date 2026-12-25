@@ -102,6 +102,7 @@ fn the_arguments_go_there_and_back() {
         deny_write: pats(&["/h/.bashrc"]),
         work: "/h/w".into(),
         home: "/h".into(),
+        boxed: false,
     };
     let mut args: Vec<OsString> = spec.to_args().into_iter().map(Into::into).collect();
     args.extend(["--", "/bin/sh", "-c", "echo hi"].map(OsString::from));

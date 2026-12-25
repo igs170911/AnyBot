@@ -43,6 +43,15 @@ impl Engine {
         !matches!(self, Self::None)
     }
 
+    /// Whether a command can be put in the box here: written only in its project, no network.
+    pub fn boxes(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if matches!(self, Self::Landlock { .. }) {
+            return super::landlock_sys::holds_writes() && super::no_network::possible();
+        }
+        false
+    }
+
     /// A code the web translates.
     pub fn code(&self) -> &'static str {
         match self {
@@ -77,8 +86,18 @@ impl Jail {
             deny_write: r.deny_write,
             work: call.work_dir.to_path_buf(),
             home: self.home.clone(),
+            boxed: false,
         }
     }
+}
+
+/// `argv` behind the launcher that closes it in as `spec` says.
+fn launched(launcher: &Path, spec: &Spec, argv: Vec<String>) -> Vec<String> {
+    let mut out = vec![launcher.to_string_lossy().into_owned(), LAUNCH_ARG.into()];
+    out.extend(spec.to_args());
+    out.push("--".into());
+    out.extend(argv);
+    out
 }
 
 impl Sandbox for Jail {
@@ -91,13 +110,7 @@ impl Sandbox for Jail {
             return argv;
         }
         match &self.engine {
-            Engine::Landlock { launcher } => {
-                let mut out = vec![launcher.to_string_lossy().into_owned(), LAUNCH_ARG.into()];
-                out.extend(spec.to_args());
-                out.push("--".into());
-                out.extend(argv);
-                out
-            }
+            Engine::Landlock { launcher } => launched(launcher, &spec, argv),
             Engine::SandboxExec => {
                 let mut out = vec![
                     "/usr/bin/sandbox-exec".to_owned(),
@@ -109,6 +122,20 @@ impl Sandbox for Jail {
             }
             Engine::None => argv,
         }
+    }
+
+    fn boxed(&self, call: &SandboxCall<'_>, argv: Vec<String>) -> Option<Vec<String>> {
+        let Engine::Landlock { launcher } = &self.engine else {
+            return None;
+        };
+        if !self.engine.boxes() {
+            return None;
+        }
+        let spec = Spec {
+            boxed: true,
+            ..self.spec(call)
+        };
+        Some(launched(launcher, &spec, argv))
     }
 
     fn blame(&self, call: &SandboxCall<'_>) -> Option<String> {

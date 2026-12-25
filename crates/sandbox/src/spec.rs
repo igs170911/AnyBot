@@ -17,6 +17,8 @@ pub struct Spec {
     pub work: PathBuf,
     /// The home folder.
     pub home: PathBuf,
+    /// The box: written only in the work folder and a few places builds need, and no network.
+    pub boxed: bool,
 }
 
 impl Spec {
@@ -25,7 +27,7 @@ impl Spec {
         self.deny_read.is_empty() && self.deny_write.is_empty()
     }
 
-    /// As launcher arguments: `-R pat`, `-W pat`, `-C work`, `-H home`.
+    /// As launcher arguments: `-R pat`, `-W pat`, `-C work`, `-H home`, `-B yes` for the box.
     pub fn to_args(&self) -> Vec<String> {
         let mut v = Vec::new();
         for (flag, list) in [("-R", &self.deny_read), ("-W", &self.deny_write)] {
@@ -37,6 +39,9 @@ impl Spec {
         for (flag, p) in [("-C", &self.work), ("-H", &self.home)] {
             v.push(flag.to_owned());
             v.push(p.to_string_lossy().into_owned());
+        }
+        if self.boxed {
+            v.extend(["-B".to_owned(), "yes".to_owned()]);
         }
         v
     }
@@ -64,6 +69,7 @@ impl Spec {
                 "-W" => spec.deny_write.push(value),
                 "-C" => spec.work = PathBuf::from(value),
                 "-H" => spec.home = PathBuf::from(value),
+                "-B" => spec.boxed = value == "yes",
                 _ => return Err(words::unknown_flag(&flag)),
             }
         }

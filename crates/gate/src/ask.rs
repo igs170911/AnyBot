@@ -252,7 +252,7 @@ impl PermissionGate {
         )
         .await;
         if a.choice.allows() {
-            return (self.permit(call), a.choice.name());
+            return (self.permit(call, false), a.choice.name());
         }
         self.remember_refusal(call);
         (

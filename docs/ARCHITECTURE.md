@@ -59,7 +59,7 @@ flowchart TD
 | `core` | 型別、設定清單、權限模式、沙盒規則、顯示用文字目錄（`catalog/`）。不做 IO，不依賴別人 | `crates/core/src/lib.rs`、`settings.rs` |
 | `store` | 唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串、金鑰、權限規則。`migrations/` 一版一檔只往前；`db/` 開檔、遷移、唯一寫入者 | `crates/store/src/lib.rs`、`events.rs`、`db/writer.rs` |
 | `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed`、`Wraps`（包在別的工具外面的工具：`Tool` 的方法只在 `wraps.rs` 轉交一次，`scripts/check-tool-wrappers.mjs` 擋漏掉的）、`internal_ip`（browser 和 skills 連外前擋內部位址）、`PromptContext`（其他 crate 填進提示詞的技能清單和記憶）、`Curator`（agent 在一輪結束、摘要前通知記憶的背景整理）和 `ModelAsk`（問 Bot 自己的模型一句話，agent 的 `GatewayAsk` 實作）；每個 Bot 都有的內建工具：`now`、`wait`、`work_notes`（工作筆記）、`ask_user`（問題卡，回答經 `Toolbox::questions` 交回，`/api/threads/{id}/decide` 的 `answer`） | `crates/tools/src/lib.rs` |
-| `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
+| `sandbox` | 指令沙盒：Linux 用 Landlock（關在專案裡時再加 seccomp 擋網路），macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`；找不到就問要不要下載釘好的 Chromium，`provide.rs`、`chrome.rs`，放 `<data>/browsers/`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
@@ -105,7 +105,7 @@ flowchart TD
 2. **閘**：組出 `GateCall`，呼叫 `Gate::check`（介面在 `tools`，實作是 `gate` 的 `PermissionGate`）。閘依這個 Bot 的權限模式和資料庫裡的規則判斷：擋（`Verdict::Deny`，模型會收到原因）、問（寫 `gate.asked`，聊天出現核准卡，等使用者回答；使用者按停止就中止）、或允許。
 3. **permit**：允許時閘簽一張 `Permit`（`gate/src/permit.rs`，有時效、綁這一次呼叫），放進 `ToolContext`；要把呼叫交給別台機器時，對方用簽章驗證。
 4. 寫 `tool.started`，執行 `tool.run(args, ctx)`。
-5. **files／sandbox**：`files` 的工具實際讀寫檔案；指令類（`shell`、`terminal`）先經 `Sandbox::wrap`（`files/src/shell.rs`），在 Linux 變成 `anybot __anybot_sandbox … -- argv`，由 `sandbox` 的 launcher 用 Landlock 關起來再執行。被擋的路徑會在輸出裡說明是哪條規則。
+5. **files／sandbox**：`files` 的工具實際讀寫檔案；指令類（`shell`、`terminal`）先經 `Sandbox::wrap`（`files/src/shell.rs`），在 Linux 變成 `anybot __anybot_sandbox … -- argv`，由 `sandbox` 的 launcher 用 Landlock 關起來再執行。寫程式的對話裡，沒有規則說到的指令由 `gate/src/boxed.rs` 決定要不要不問就跑：憑證帶「只能關著跑」的標記，`Sandbox::boxed` 讓 launcher 只開專案和建置快取的寫入，再用 seccomp（`sandbox/src/no_network.rs`）擋掉所有 socket；這台做不到（Mac、Windows、舊核心）就照樣問。被擋的路徑會在輸出裡說明是哪條規則。
 6. **結果**：輸出太長會截斷給模型，完整的存起來用 `read_result` 讀回。
 7. 寫 `tool.finished`（結果、耗時、狀態：done／failed／denied／stopped），結果交回模型進下一步。
 

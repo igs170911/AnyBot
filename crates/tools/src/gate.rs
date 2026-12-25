@@ -20,7 +20,8 @@ pub struct GateCall {
     pub call_id: String,
     /// The tool's name.
     pub tool: String,
-    /// The tool's `category()`, if it has one.
+    /// The tool's `category()`, if it has one; `None` when something else than our own tool does it
+    /// (an external agent), so nothing that counts on how our tool runs may be concluded.
     pub category: Option<String>,
     /// The arguments.
     pub args: Value,

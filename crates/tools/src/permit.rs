@@ -17,13 +17,28 @@ mod tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Permit {
     token: String,
+    boxed: bool,
 }
 
 impl Permit {
     /// A permit holding `token`, as the gate that signed it hands it out. A
     /// token nobody signed never passes a [`PermitCheck`].
     pub fn signed(token: String) -> Self {
-        Self { token }
+        Self {
+            token,
+            boxed: false,
+        }
+    }
+
+    /// Like [`Permit::signed`], for a call that may only run in the box
+    /// ([`crate::Sandbox::boxed`]). The signature says so too.
+    pub fn boxed(token: String) -> Self {
+        Self { token, boxed: true }
+    }
+
+    /// Whether the call may only run in the box.
+    pub fn is_boxed(&self) -> bool {
+        self.boxed
     }
 
     /// The signed text, for handing to another machine.
@@ -36,6 +51,7 @@ impl Permit {
     pub fn unchecked() -> Self {
         Self {
             token: String::new(),
+            boxed: false,
         }
     }
 }
