@@ -77,3 +77,21 @@ fn the_desktop_runner_gives_what_a_program_printed_and_none_when_there_is_none()
     assert_eq!(desktop("echo", &["hi"]).as_deref(), Some("hi\n"));
     assert_eq!(desktop("no-such-program-anybot", &[]), None);
 }
+
+#[test]
+fn the_next_input_method_is_asked_of_fcitx_and_pressed_for_ibus() {
+    fn fcitx(program: &str, args: &[&str]) -> Option<String> {
+        match (program, args) {
+            ("fcitx5-remote", []) => Some("2\n".to_owned()),
+            ("fcitx5-remote", ["-t"]) => Some(String::new()),
+            _ => None,
+        }
+    }
+    fn ibus(program: &str, _: &[&str]) -> Option<String> {
+        // fcitx5-remote with no fcitx running prints nothing it could mean
+        Some(if program == "ibus" { "chewing\n" } else { "" }.to_owned())
+    }
+    assert_eq!(next(Some(fcitx)), Next::Done);
+    assert_eq!(next(Some(ibus)), Next::Press("super+space"));
+    assert_eq!(next(Some(|_, _| None)), Next::None);
+}

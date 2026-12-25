@@ -6,6 +6,7 @@ import { kitExtras } from "./extras";
 import { kitFields } from "./fields";
 import { kitInteractive } from "./interactive";
 import { kitParts } from "./parts";
+import { kitReport } from "./report";
 
 export { KIT_CSS } from "./css";
 
@@ -17,6 +18,7 @@ export const KIT_PARTS: ((win: Window) => void)[] = [
   kitChart,
   kitFields,
   kitExtras,
+  kitReport,
 ];
 
 /** The script that installs the kit in a widget page. */

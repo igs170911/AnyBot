@@ -1,5 +1,5 @@
 /**
- * `<ab-chart type="bar|line|pie|donut">`: a small SVG chart from JSON
+ * `<ab-chart type="bar|line|pie|donut|radar">`: a small SVG chart from JSON
  * `{"labels":[...],"series":[{"name":"...","values":[...]}]}` (or `{"labels":[...],"values":[...]}`), in the theme's
  * colours, with the value of each point on hover. Copied into the widget page as source text: self-contained.
  */
@@ -180,12 +180,67 @@ export function kitChart(win: Window): void {
       );
   };
 
+  // each label is a direction, each series a shape: how something does on several sides at once
+  const radar = (root: SVGElement, labels: string[], series: Series[]) => {
+    const [cx, cy, r] = [170, 134, 100];
+    const max = top(Math.max(0, ...series.flatMap((s) => s.values)));
+    const at = (i: number, part: number) => {
+      const a = (i / labels.length) * Math.PI * 2 - Math.PI / 2;
+      return [
+        cx + r * part * Math.cos(a),
+        cy + r * part * Math.sin(a),
+      ] as const;
+    };
+    const ring = (parts: number[]) =>
+      parts.map((p, i) => at(i, p).join(",")).join(" ");
+    for (const part of [0.25, 0.5, 0.75, 1])
+      root.append(
+        svg("polygon", {
+          points: ring(labels.map(() => part)),
+          class: "ab-chart-web",
+        }),
+      );
+    labels.forEach((l, i) => {
+      const [x, y] = at(i, 1);
+      root.append(
+        svg("line", { x1: cx, y1: cy, x2: x, y2: y, class: "ab-chart-web" }),
+      );
+      const [lx, ly] = at(i, 1.14);
+      const side = Math.abs(lx - cx) < 8 ? "middle" : lx > cx ? "start" : "end";
+      root.append(text(lx, ly + 4, l, side));
+    });
+    series.forEach((s) => {
+      const parts = labels.map((_, i) => Math.max(0, s.values[i] ?? 0) / max);
+      const shape = svg("polygon", { points: ring(parts) });
+      shape.setAttribute(
+        "style",
+        `fill:${color(s.idx)};fill-opacity:.18;stroke:${color(s.idx)};stroke-width:2`,
+      );
+      root.append(shape);
+      parts.forEach((p, i) => {
+        const [x, y] = at(i, p);
+        const dot = svg("circle", { cx: x, cy: y, r: 4 });
+        dot.setAttribute("style", `fill:${color(s.idx)}`);
+        root.append(
+          tip(
+            dot,
+            `${s.name ? `${s.name} ` : ""}${labels[i] ?? ""}: ${num(s.values[i] ?? 0)}`,
+          ),
+        );
+      });
+    });
+  };
+
   define("ab-chart", (el) => {
     const { labels, series } = read(kit.data(el));
     const type = el.getAttribute("type") ?? "bar";
     const title = el.getAttribute("title") ?? "";
     const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     root.setAttribute("aria-label", title);
+    if (type === "radar") {
+      root.setAttribute("viewBox", "0 0 340 260");
+      root.setAttribute("data-round", "");
+    }
     const hidden = new Set<number>();
     const active = () => series.filter((s) => !hidden.has(s.idx));
     const draw = () => {
@@ -193,6 +248,7 @@ export function kitChart(win: Window): void {
       const vis = active();
       if (type === "pie" || type === "donut")
         pie(root, labels, series[0]?.values ?? [], type === "donut");
+      else if (type === "radar") radar(root, labels, vis);
       else if (!vis.length) axes(root, 1, labels);
       else if (type === "line") lines(root, labels, vis);
       else bars(root, labels, vis);

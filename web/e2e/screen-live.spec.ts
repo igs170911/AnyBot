@@ -314,7 +314,7 @@ test("a_pinned_screen_stays_opens_in_its_own_window_and_takes_a_drag", async ({
     await expect(
       drawer.getByRole("button", { name: "取消釘住" }),
     ).toBeVisible();
-    await expect(drawer.locator("b").first()).toContainText("的螢幕（");
+    await expect(drawer.locator(".ui-drawer-lead")).toContainText("的螢幕（");
     await shot(page, "live-pinned-1440");
     // drag in the picture: the press takes it over, and the pointer goes on outside the picture
     const box = await img.boundingBox();

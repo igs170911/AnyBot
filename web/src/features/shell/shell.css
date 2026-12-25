@@ -252,17 +252,10 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: 48px;
+  min-height: 36px;
   padding: 0 calc(var(--s1) / 2) 0 var(--s2);
   color: var(--ink);
   text-decoration: none;
-}
-
-.bot-row-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .bot-dot {
@@ -295,6 +288,7 @@
   visibility: hidden;
 }
 
+.bot-at,
 .bot-time {
   flex: none;
   /* after the dot: the times stay in one column */
@@ -302,14 +296,17 @@
   font-size: var(--fs-caption);
 }
 
+.bot-at.at-wait,
 .last-line.at-wait {
   color: var(--st-wait);
 }
 
+.bot-at.at-failed,
 .last-line.at-failed {
   color: var(--st-error);
 }
 
+.bot-at.at-running,
 .last-line.at-running {
   color: var(--st-running);
 }
@@ -322,27 +319,20 @@
     right: calc(var(--s1) / 2);
   }
 
-  .bot-row:hover .bot-time,
+  .bot-row:hover :is(.bot-at, .bot-time),
   .bot-row:has(> .more-btn:focus-visible, > .more-btn[aria-expanded="true"])
-    .bot-time {
+    :is(.bot-at, .bot-time) {
     visibility: hidden;
   }
 }
 
-.bot-row-text .name,
-.bot-row-text .last-line {
+.bot-row .name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.bot-row-text .name {
   font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.bot-row-text .last-line {
-  font-size: var(--fs-caption);
 }
 
 .entries a.on {
@@ -405,8 +395,15 @@
   color: var(--ink);
 }
 
-.rail .now-entry a {
-  min-height: 40px;
+/* an icon stands in the middle of a face's width, so every name in the rail starts on one line */
+.rail:not(.compact) .manage-link > svg,
+.rail:not(.compact) .entries a > svg {
+  margin: 0 calc(var(--s1) / 2 + 1px);
+}
+
+/* the key says itself only when the pointer is on the box */
+.rail-tools .ui-search:not(:hover, :focus-within) .ui-search-key {
+  opacity: 0;
 }
 
 .rail-foot .manage-link:hover {
@@ -471,4 +468,10 @@ button.me:hover {
   font-size: var(--fs-caption);
   font-weight: 600;
   text-align: center;
+}
+
+/* only the one you are in, and one with something new, is bold */
+.bot-row a[aria-current="page"] .name,
+.bot-row a:has(> .bot-dot.unread) .name {
+  font-weight: 600;
 }

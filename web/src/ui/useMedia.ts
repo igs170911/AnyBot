@@ -30,3 +30,6 @@ export const PHONE = "(max-width: 720px)";
 /** Side panels can be dragged wider or narrower: a mouse, and a window wider than the phone layout. */
 export const RESIZABLE =
   "(hover: hover) and (pointer: fine) and (min-width: 721px)";
+
+/** Fingers, not a mouse: a phone or a tablet. */
+export const TOUCH = "(pointer: coarse)";

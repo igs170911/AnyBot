@@ -3,6 +3,8 @@
  * styling of its own, and the kit's `ab-` parts are laid out. Only theme variables, so light and dark follow.
  */
 
+import { REPORT_CSS } from "./reportCss";
+
 const PLAIN =
   "body{padding:var(--s3);overflow-wrap:anywhere}body.bare{padding:0}body>:last-child{margin-bottom:0}*{box-sizing:border-box}" +
   "h1,h2,h3{margin:var(--s2) 0 var(--s1);font-weight:600;line-height:1.3}" +
@@ -167,4 +169,4 @@ ab-quiz output[data-ok=true]{color:var(--ok)}
 ab-quiz output[data-ok=false]{color:var(--bad)}
 `;
 
-export const KIT_CSS = PLAIN + PARTS + INLINE + CONTROLS;
+export const KIT_CSS = PLAIN + PARTS + INLINE + CONTROLS + REPORT_CSS;

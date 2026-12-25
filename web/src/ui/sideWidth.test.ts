@@ -26,10 +26,21 @@ afterEach(() => {
 });
 
 describe("side widths", () => {
+  // the chat's own buttons were under the drawer in a window of 1101 to 1600px
+  it("a_wide_drawer_leaves_the_chat_its_width_in_every_window_it_stands_beside_it", () => {
+    for (const w of [1101, 1280, 1440, 1600, 1920, 2560]) {
+      at(w);
+      expect(
+        w - widthOf("rail") - widthOf("wide"),
+        `${w}`,
+      ).toBeGreaterThanOrEqual(CHAT_MIN);
+    }
+  });
+
   it("are_the_defaults_until_set", () => {
     expect(widthOf("rail")).toBe(236);
     expect(widthOf("drawer")).toBe(440);
-    expect(widthOf("wide")).toBe(864);
+    expect(widthOf("wide")).toBe(784);
     at(2400);
     expect(widthOf("wide")).toBe(1100);
   });

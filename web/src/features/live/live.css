@@ -61,19 +61,46 @@
   gap: var(--s1);
 }
 
-/* the keyboard of the picture: a text box nobody sees, so the page gets keys, input methods and pastes */
 .live-drive-box {
   position: relative;
 }
 
-.live-drive-box .ui-field {
+/* the keyboard of the picture: a text box nobody sees until an input method makes words in it */
+.live-type {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: var(--y);
+  left: var(--x);
   width: 1px;
   height: 1px;
   overflow: hidden;
   opacity: 0;
+  pointer-events: none;
+}
+
+.live-type[data-making] {
+  z-index: 1;
+  width: 240px;
+  height: auto;
+  overflow: visible;
+  opacity: 1;
+}
+
+.live-type .ui-area {
+  min-height: 0;
+  resize: none;
+}
+
+/* whose input method: under the picture, in the middle of it */
+.live-ime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+}
+
+.live-stage + .live-ime {
+  margin-top: var(--s2);
 }
 
 .live-foot {
@@ -93,6 +120,29 @@
 .live-address {
   flex: 1;
   min-width: 0;
+}
+
+.btn.live-tabs-btn {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* a narrow drawer: the address on a line of its own, as wide as the drawer */
+.ui-drawer[data-narrow] .live-bar {
+  flex-wrap: wrap;
+}
+
+.ui-drawer[data-narrow] .live-address {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+/* a phone has no second window, and its drawer covers the chat it would be pinned beside */
+@media (max-width: 720px) {
+  .icon-btn.live-far {
+    display: none;
+  }
 }
 
 .live-address .ui-field,
@@ -122,6 +172,16 @@
 .live-stage {
   /* the title, the foot and the spaces around the picture */
   --live-around: 172px;
+}
+
+/* a page has its address bar above it */
+.live-stage.with-bar {
+  --live-around: 228px;
+}
+
+/* the choice of the input method is under it */
+.live-stage.with-ime {
+  --live-around: 224px;
 }
 
 .live-stage:fullscreen {

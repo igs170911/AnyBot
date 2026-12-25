@@ -126,7 +126,7 @@ export function BrowserToolbar({
         <Button
           ref={anchor}
           variant="ghost"
-          size="sm"
+          className="live-tabs-btn"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -134,15 +134,15 @@ export function BrowserToolbar({
           <Layers size={16} aria-hidden="true" />
           {t("threads.live.bar.tabs", { n: tabs.length })}
         </Button>
-        {open ? (
-          <TabList
-            tabs={tabs}
-            drive={drive}
-            anchor={anchor}
-            close={() => setOpen(false)}
-          />
-        ) : null}
       </div>
+      {open ? (
+        <TabList
+          tabs={tabs}
+          drive={drive}
+          anchor={anchor}
+          close={() => setOpen(false)}
+        />
+      ) : null}
       {state.refused ? <ErrorNote text={codedText(state.refused)} /> : null}
     </>
   );

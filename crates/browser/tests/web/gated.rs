@@ -134,11 +134,19 @@ async fn upload_goes_through_the_file_read_gate_and_download_lands_in_the_work_f
             .iter()
             .any(|a| a.starts_with("read_file:") && a.contains("note.txt"))
     );
+    let seen = "window.seen = []; for (const k of ['mousemove', 'mousedown', 'mouseup']) addEventListener(k, () => seen.push(k), true)";
+    ok(c.page().await.evaluate(seen).await, "watch the mouse");
     let out = c
         .run(json!({"action": "download", "text": "Download file", "path": "got.txt"}))
         .await;
     assert!(!out.is_error, "{}", out.text);
     assert!(work.join("got.txt").is_file(), "{}", out.text);
+    // a press with no move before it is lost on a busy computer
+    let mouse = c.page().await.evaluate("seen.join()").await;
+    assert_eq!(
+        ok(mouse, "mouse").as_str(),
+        Some("mousemove,mousedown,mouseup")
+    );
     c.end().await;
 }
 

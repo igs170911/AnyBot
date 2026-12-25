@@ -1,0 +1,115 @@
+/* the buttons under the picture on a touch screen: four in a row, all the same size */
+.live-pad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 480px;
+  margin: var(--s2) auto 0;
+}
+
+.live-pad .seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.live-pad .seg label {
+  justify-content: center;
+  padding: 0;
+}
+
+.live-pad-type {
+  display: flex;
+  gap: var(--s1);
+}
+
+.live-pad-type .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.live-pad-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s1);
+}
+
+.btn.live-pad-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  font-size: var(--fs-caption);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.live-pad-key span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn.live-pad-key[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* the picture enlarged: one finger moves it about inside its own frame */
+.live-zoom[data-near] {
+  overflow: auto;
+  border: 1px solid var(--line);
+  overscroll-behavior: contain;
+  border-radius: var(--r2);
+}
+
+.live-zoom[data-near] .live-shot {
+  border: 0;
+  border-radius: 0;
+}
+
+.live-zoom[data-near] .live-drive-box {
+  width: calc(100% * var(--live-zoom));
+}
+
+@media (pointer: coarse) {
+  /* a finger sliding on the picture scrolls what is shown there, not this page */
+  .btn.live-drive {
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .live-zoom[data-near] .btn.live-drive:not([data-drag]) {
+    touch-action: pan-x pan-y;
+  }
+}
+
+/* a phone on its side: the picture at the left, the buttons beside it */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .live-touch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+    gap: var(--s2);
+  }
+
+  .live-touch .live-pad {
+    margin: 0;
+  }
+
+  /* the buttons scroll by; the picture stays */
+  .live-touch .live-zoom {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.live-stage:fullscreen .live-pad {
+  display: none;
+}

@@ -37,11 +37,13 @@ pub(crate) fn names(input: &Value, key: &str) -> Vec<String> {
 }
 
 /// A key the person pressed (`key` is a DOM key name, `mods` the modifier keys held) as an action: a character
-/// with no modifier but shift is typed, anything else is a combo (`ctrl+a`, `Left`, `shift+Tab`).
+/// with no modifier but shift is typed, anything else is a combo (`ctrl+a`, `Left`, `shift+Tab`). With `there` a
+/// character is a key too, pressed so that the desktop's own input method makes words of it.
 fn key_act(input: &Value) -> Option<Act> {
     let key = input.get("key")?.as_str()?;
     let mods = names(input, "mods");
-    let typed = key.chars().count() == 1 && mods.iter().all(|m| m == "shift");
+    let there = input.get("there").and_then(Value::as_bool) == Some(true);
+    let typed = !there && key.chars().count() == 1 && mods.iter().all(|m| m == "shift");
     if typed {
         return Some(Act::Type {
             text: key.to_owned(),
@@ -58,7 +60,8 @@ fn key_act(input: &Value) -> Option<Act> {
 }
 
 /// What the person did in the live view, as an action on a screen of `native` pixels: `move`, `down` and `up`
-/// (a button; with `button` `left`, `middle` or `right`, and `mods`), `wheel` (with `dx`, `dy`, `fine` and `mods`), `key` (with `mods`) and `text`.
+/// (a button; with `button` `left`, `middle` or `right`, and `mods`), `wheel` (with `dx`, `dy`, `fine` and `mods`), `key` (with `mods`, and `there`), `text` and `ime`
+/// (the desktop's next input method).
 /// A point is in the picture the page showed (`w`, `h` are its size). `None` for what is not an input.
 pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
     match input.get("type")?.as_str()? {
@@ -85,6 +88,7 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
             })
         }
         "key" => key_act(input),
+        "ime" => Some(Act::NextInputMethod),
         "text" => Some(Act::Type {
             text: input.get("text")?.as_str()?.to_owned(),
             into: None,
@@ -98,6 +102,28 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    // INV-live-10
+    #[test]
+    fn a_letter_for_the_desktops_own_input_method_is_a_key_and_not_text_put_past_it() {
+        let combo = |v: Value| match input_act(&v, (10, 10)) {
+            Some(Act::Key { combo }) => combo,
+            other => format!("{other:?}"),
+        };
+        let key = |k: &str, mods: Value| {
+            combo(json!({"type": "key", "key": k, "mods": mods, "there": true}))
+        };
+        assert_eq!(key("j", json!([])), "j");
+        assert_eq!(key("A", json!([])), "A");
+        assert_eq!(key(" ", json!([])), "space");
+        for text in ["-", "_", "+", ";", "/", "A", "Shift"] {
+            assert!(crate::keys::parse_combo(text).is_some(), "{text}");
+        }
+        assert_eq!(
+            input_act(&json!({"type": "ime"}), (10, 10)),
+            Some(Act::NextInputMethod)
+        );
+    }
 
     // FR-scr-15
     #[test]

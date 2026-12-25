@@ -4,15 +4,15 @@ import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
+import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
 import { RowButton } from "../../ui/RowButton";
 import { deleteBot } from "../../ui/undoDelete";
 import { usePopover } from "../../ui/usePopover";
 import { BotDot } from "./BotDot";
-import { BotLine, BotTime, saysWhy } from "./BotLine";
+import { BotAt, saysWhy } from "./BotLine";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
-
 import type { Answering } from "./useAnswering";
 
 /** Faces in the faces-only list: the picture (with its margin) fits the 40px column of a 64px list. */
@@ -134,7 +134,7 @@ function BotCell({
   );
 }
 
-/** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
+/** One Bot in a section, on one line: face, name, and at the right what it is at or how long ago (its last words are the tooltip); the "..." menu or a right click opens its menu. */
 export function BotRow({
   bot,
   ...rest
@@ -151,13 +151,9 @@ export function BotRow({
         onDragStart: (e) =>
           e.dataTransfer.setData("text/bot-id", String(bot.id)),
       }}
-      text={
-        <span className="bot-row-text">
-          <span className="name">{bot.name}</span>
-          <BotLine bot={bot} />
-        </span>
-      }
-      end={<BotTime bot={bot} />}
+      title={bot.last_line ? plainText(bot.last_line) : undefined}
+      text={<span className="name">{bot.name}</span>}
+      end={<BotAt bot={bot} />}
     />
   );
 }
