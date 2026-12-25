@@ -40,7 +40,8 @@ export function QuestionBar({
         const el = box.querySelector(`.msg-row.user[data-seq="${seq}"]`);
         if (!el) return [];
         const { top, bottom } = el.getBoundingClientRect();
-        return [{ seq, top, bottom }];
+        // not laid out yet: it says nothing about where it is
+        return bottom > top ? [{ seq, top, bottom }] : [];
       });
       setAt(questionAbove(rows, box.getBoundingClientRect().top, ROOM_PX));
     };

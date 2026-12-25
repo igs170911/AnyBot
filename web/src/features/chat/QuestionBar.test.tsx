@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -12,13 +18,15 @@ const items = [1, 3].map(
 
 /** Where each message is drawn; the window's top edge is at 0. */
 let tops: Record<string, number> = {};
+let height = 40;
 const into = vi.fn();
 beforeEach(() => {
+  height = 40;
   stubBrowser();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
     function (this: Element) {
       const top = tops[(this as HTMLElement).dataset.seq ?? ""] ?? 0;
-      return { top, bottom: top + 40 } as DOMRect;
+      return { top, bottom: top + height } as DOMRect;
     },
   );
   Element.prototype.scrollIntoView = function (this: Element) {
@@ -26,6 +34,7 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   into.mockClear();
 });
@@ -67,5 +76,14 @@ describe("the question over a long answer", () => {
     fireEvent.click(lines[1] as HTMLElement);
     expect(into).toHaveBeenCalledWith("3");
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("stays_away_while_nothing_is_laid_out", async () => {
+    height = 0;
+    tops = { 1: 0, 3: 0 };
+    render(<Chat />);
+    await new Promise((done) => requestAnimationFrame(() => done(null)));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
