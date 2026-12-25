@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use anybot_agent::Agent;
 use anybot_browser::Browser;
-use anybot_files::Files;
+use anybot_files::{Files, Keeper};
 use anybot_flows::Flows;
 use anybot_gate::PermissionGate;
 use anybot_machine::Hub;
@@ -74,7 +74,7 @@ pub(super) fn make_agent(
         &ManageTool,
         &anybot_mcp::Mcp,
     ),
-) -> (Agent, Files, Curation, Flows) {
+) -> (Agent, Files, Curation, Flows, Keeper) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
         vault.clone(),
@@ -133,6 +133,7 @@ pub(super) fn make_agent(
     // a finished job is looked back at and offered as a skill, with the same model (M4-29)
     let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
     let curation = Curation::new(db.clone(), memory, ask.clone());
+    let keeper = Keeper::new(db.clone());
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(
             anybot_memory::context::MemoryContext::new(
@@ -146,6 +147,8 @@ pub(super) fn make_agent(
             Arc::new(curation.clone()),
             Arc::new(hold.clone()),
             Arc::new(learner),
+            // the project a conversation works in is kept before and after every turn
+            Arc::new(keeper.clone()),
         ])));
     agent.watch_jobs();
     // a workflow's cards are turns of this same agent (FR-wf-5)
@@ -158,7 +161,7 @@ pub(super) fn make_agent(
     let flows = Flows::new(db.clone(), Arc::new(hands));
     workflow.bind(flows.clone());
     workflow.guard(Arc::new(gate.clone()));
-    (agent, files, curation, flows)
+    (agent, files, curation, flows, keeper)
 }
 
 #[cfg(test)]

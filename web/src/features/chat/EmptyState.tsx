@@ -11,6 +11,7 @@ import {
 } from "./suggestions";
 import "./empty.css";
 import { fillIn } from "../../lib/fillIn";
+import { useThreadProject } from "../../lib/threadProject";
 import { SendChips } from "../../ui/SendChips";
 
 let cached: Promise<BotTemplate[]> | null = null;
@@ -21,24 +22,6 @@ const templates = () => {
   });
   return cached;
 };
-
-/** The project a conversation works in: null is none, undefined is not known yet. */
-function useProject(threadId: number | null): string | null | undefined {
-  const [project, setProject] = useState<string | null>();
-  useEffect(() => {
-    setProject(threadId === null ? null : undefined);
-    if (threadId === null) return;
-    let alive = true;
-    api
-      .threadById(threadId)
-      .then((x) => alive && setProject(x.project))
-      .catch(() => alive && setProject(null));
-    return () => {
-      alive = false;
-    };
-  }, [threadId]);
-  return project;
-}
 
 /**
  * A chat with no messages yet: the Bot says hello and offers three things to
@@ -61,7 +44,7 @@ export function EmptyState(props: {
       alive = false;
     };
   }, []);
-  const project = useProject(threadId);
+  const project = useThreadProject(threadId);
   const tries = (
     project ? projectSuggestions() : pickSuggestions(templateOf(bot, list))
   ).map(fillIn);

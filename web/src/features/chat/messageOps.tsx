@@ -6,6 +6,7 @@ import {
   GitBranch,
   Quote,
   TextSelect,
+  Undo2,
 } from "lucide-react";
 import { t } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
@@ -41,6 +42,8 @@ export type MessageOps = {
   onResume: () => void;
   /** The thread being shown, to read a step's prompt from. */
   threadId: number | null;
+  /** 「把檔案退回到這裡」: put the project's files back to before this message; only in a project. */
+  onRewind?: (seq: number, text: string) => void;
   /** 「排程這則」: open the 「＋ 排程」 form with these words (wiki 17 FR-sch-19). */
   onSchedule?: (text: string) => void;
 };
@@ -93,6 +96,26 @@ export function forkItem(ops: MessageOps, seq: number): MenuItem {
     group: "turn",
     run: () => ops.onFork(seq),
   };
+}
+
+/** 「⋯ › 把檔案退回到這裡」, when the conversation works in a project and the message began a turn. */
+export function rewindItems(
+  ops: MessageOps,
+  text: string,
+  seq: number,
+  interjected: boolean,
+): MenuItem[] {
+  const go = ops.onRewind;
+  if (!go || interjected) return [];
+  return [
+    {
+      key: "rewind",
+      label: t("changes.rewind"),
+      icon: Undo2,
+      group: "turn",
+      run: () => go(seq, text),
+    },
+  ];
 }
 
 /** 「⋯ › 排程這則」, when the chat offers it. */

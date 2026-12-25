@@ -9,7 +9,7 @@ use std::future::Future;
 use agent::{embedder, make_agent};
 use anybot_agent::Agent;
 use anybot_browser::Browser;
-use anybot_files::Files;
+use anybot_files::{Files, Keeper};
 use anybot_flows::Flows;
 use anybot_gate::PermissionGate;
 use anybot_machine::{Hub, Timing};
@@ -51,6 +51,7 @@ pub struct AppState {
     backoff: Backoff,
     agent: Agent,
     files: Files,
+    keeper: Keeper,
     curation: Curation,
     flows: Flows,
     gate: PermissionGate,
@@ -129,7 +130,7 @@ impl AppState {
         let meaning = Semantic::new(db.clone(), builtin_embed.clone());
         let manage = crate::manage::ManageTool::default();
         let mcp = agent::mcp_of(&vault, &gate);
-        let (agent, files, curation, flows) = make_agent(
+        let (agent, files, curation, flows, keeper) = make_agent(
             &db,
             &vault,
             backoff,
@@ -141,6 +142,7 @@ impl AppState {
         Self {
             agent,
             files,
+            keeper,
             curation,
             flows,
             engine,
@@ -175,7 +177,13 @@ impl AppState {
 
     /// Build the agent, files, curation and flows again from the current parts.
     fn rebuild_agent(&mut self) {
-        (self.agent, self.files, self.curation, self.flows) = make_agent(
+        (
+            self.agent,
+            self.files,
+            self.curation,
+            self.flows,
+            self.keeper,
+        ) = make_agent(
             &self.db,
             &self.vault,
             self.backoff,
@@ -322,6 +330,11 @@ impl AppState {
     /// The file and command tools (their background commands).
     pub(crate) fn files(&self) -> &Files {
         &self.files
+    }
+
+    /// The kept projects of the conversations (what changed, and going back).
+    pub(crate) fn keeper(&self) -> &Keeper {
+        &self.keeper
     }
 
     /// The browsers (their profiles, and whether one is installed).

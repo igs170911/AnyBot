@@ -26,3 +26,12 @@ pub fn doc(name: &str, text: &str) -> String {
 pub fn cut(name: &str) -> String {
     format!("\n（{name} 太長，後面沒有放進來；需要時用 read_file 讀。）")
 }
+
+/// Said with the next message after the person put files of the project back.
+pub fn rewound(files: &[&str], count: usize) -> String {
+    let more = if count > files.len() { "…" } else { "" };
+    format!(
+        "（系統提醒：使用者把專案裡的 {count} 個檔案退回到以前的樣子：{}{more}。你之前對它們做的改動已經不在了，要用到時先重新讀。）",
+        files.join("、")
+    )
+}

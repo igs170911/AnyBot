@@ -2,6 +2,7 @@ import { auth } from "./en/auth";
 import { avatar } from "./en/avatar";
 import { backup } from "./en/backup";
 import { bots } from "./en/bots";
+import { changes } from "./en/changes";
 import { chat } from "./en/chat";
 import { code } from "./en/code";
 import { err } from "./en/err";
@@ -36,6 +37,7 @@ import type { Messages } from "./zh-TW";
 /** English. Must have exactly the keys of zh-TW.ts (the type checks it). */
 export const en: Messages = {
   chat,
+  changes,
   shell,
   threads,
   palette,

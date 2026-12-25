@@ -5,7 +5,7 @@ use super::super::Ty::{Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
-pub(super) const LOOP: [EventDef; 10] = [
+pub(super) const LOOP: [EventDef; 12] = [
     ev(
         "loop.paused",
         "the turn waits at a card: step limit, stuck, or a question to the person",
@@ -95,6 +95,28 @@ pub(super) const LOOP: [EventDef; 10] = [
             f("server", Str),
             f("tool", Str),
             f("text", Str),
+        ],
+    ),
+    ev(
+        "project.kept",
+        "the project of the conversation as it was when a turn started or ended: the snapshot, or why there is none",
+        &[
+            f("at", Ts("\"start\" | \"end\"")),
+            null("tree", Str),
+            opt("why", Str),
+            opt("skipped", Strs),
+        ],
+    ),
+    ev(
+        "project.restored",
+        "the person put files of the project back: how it was before and what it was made",
+        &[
+            opt("to_seq", Int),
+            opt("undoes", Int),
+            f("before", Str),
+            f("after", Str),
+            f("count", Int),
+            f("files", Strs),
         ],
     ),
 ];
