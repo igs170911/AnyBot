@@ -563,4 +563,4 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>e2e/code-pull.spec.ts</code>：同一個專案同時修兩個 bug，得到兩個分支，各只有自己的一個 commit、一個檔案；main 和使用者的資料夾沒變（模型和 <code>gh</code> 是假的，git 是真的）。commit 的屬性測試 <code>repo/prop_tests.rs</code>。</p>
 <p><b>限制</b>：origin 是 fork 時，PR 會開在 fork 自己裡面；只支援 GitHub；自己的一份裡沒有 <code>.env</code>、<code>node_modules</code> 這類 git 沒記錄的東西。</p>
-<p><b>沒驗證</b>：真的 <code>gh</code> 開 PR（這台的 <code>gh</code> 不能用）、真的模型、真的手機、Mac、<code>make check-all</code>。</p>
+<p><b>沒驗證</b>：從 GitHub 抓專案用真的 GitHub 試過；真的 <code>gh</code> 開 PR 沒試（這台的 <code>gh</code> 不能用）、真的模型、真的手機、Mac、<code>make check-all</code>。</p>
