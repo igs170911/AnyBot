@@ -273,3 +273,31 @@ fn a_step_on_the_screen_that_came_back_with_its_picture_was_looked_at() {
         assert!(unverified(&[seen, edit], "ok"), "{act}");
     }
 }
+
+// INV-rule-1
+#[test]
+fn the_projects_tests_check_the_code_changed_before_them() {
+    let edit = file("edit_file", "src/add.mjs");
+    let cut = Run {
+        truncated: true,
+        ..command("npm test")
+    };
+    assert!(!unverified(&[edit.clone(), command("npm test")], "ok"));
+    assert!(!unverified(&[edit.clone(), cut], "ok"), "0 says it all");
+    let failed = Run {
+        ok: false,
+        ..command("npm test")
+    };
+    for not in [command("npm test | tail"), failed] {
+        assert!(unverified(&[edit.clone(), not], "ok"));
+    }
+    assert!(
+        unverified(&[command("npm test"), edit.clone()], "ok"),
+        "changed after it"
+    );
+    let away = Run {
+        machine: Some("2".into()),
+        ..command("npm test")
+    };
+    assert!(unverified(&[edit, away], "ok"), "another machine");
+}

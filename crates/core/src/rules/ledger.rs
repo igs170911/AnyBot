@@ -3,7 +3,9 @@
 
 use std::collections::HashMap;
 
-use super::verify::{Kind, Run, Subject, changes, is_command, looks, names, subject, target_name};
+use super::verify::{
+    Kind, Run, Subject, changes, command_checks, is_command, looks, names, subject, target_name,
+};
 
 /// What kind of side effect a tool call can have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,16 +156,15 @@ fn record_non_ok(r: &Run, checks: &mut Vec<CheckRecord>) {
 }
 
 fn apply_command(r: &Run, open: &mut Vec<(Subject, EffectRecord)>, checks: &mut Vec<CheckRecord>) {
-    let status = if r.truncated {
-        CheckStatus::Unknown
-    } else {
-        CheckStatus::Passed
-    };
     let mut matched = false;
     open.retain(|(s, eff)| {
-        if !names(r, s) {
+        let status = if command_checks(r, s) {
+            CheckStatus::Passed
+        } else if names(r, s) {
+            CheckStatus::Unknown
+        } else {
             return true;
-        }
+        };
         matched = true;
         checks.push(CheckRecord {
             call_id: r.call_id.clone(),

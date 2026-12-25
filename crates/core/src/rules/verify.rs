@@ -2,6 +2,8 @@
 //! tools did, nothing else. A check clears a change only for the thing it looked at: the same
 //! file, the same page, the same screen. The list of what changes things and what checks them is fixed here.
 
+mod tested;
+
 use super::words;
 
 /// One tool call of the turn, as it ended.
@@ -116,7 +118,23 @@ fn shows(piece: &str, path: &str) -> bool {
     program.is_some_and(|p| READS.contains(&p)) && piece.contains(path)
 }
 
-/// Whether a command that ended well shows the file of `s` on the same machine: the only check a command can make of a change.
+/// Whether a command that ended well checked the change of `s`: it showed the file (all of it: what was cut
+/// off was not seen), or it ran the project's tests over the code, where the ending says it all.
+pub(super) fn command_checks(r: &Run, s: &Subject) -> bool {
+    (!r.truncated && names(r, s)) || passes(r, s)
+}
+
+/// Whether it ran the project's own checks after a change of code on the same machine.
+fn passes(r: &Run, s: &Subject) -> bool {
+    match (s.kind, s.path.as_deref(), r.command.as_deref()) {
+        (Kind::File, Some(path), Some(command)) => {
+            r.machine == s.machine && !path.is_empty() && tested::tested(command, path)
+        }
+        _ => false,
+    }
+}
+
+/// Whether a command shows the file of `s` on the same machine.
 pub(super) fn names(r: &Run, s: &Subject) -> bool {
     if r.machine != s.machine {
         return false;
@@ -166,9 +184,7 @@ pub fn open_changes(runs: &[Run]) -> Vec<OpenChange> {
     let mut open: Vec<Open> = Vec::new();
     for r in runs.iter().filter(|r| r.ok) {
         if is_command(r) {
-            if !r.truncated {
-                open.retain(|o| !names(r, &o.subject));
-            }
+            open.retain(|o| !command_checks(r, &o.subject));
         } else if r.pictured && r.name == "computer" {
             if !r.truncated {
                 open.retain(|o| {
@@ -236,7 +252,7 @@ pub(super) fn target_name(s: &Subject) -> String {
 }
 
 /// Whether a change of the turn has no check of the same thing after it, and the answer does not say so.
-/// A command that ends well checks only the file it names; a change on the screen that came back with the
+/// A command that ends well checks only the file it names, or the code when it runs the project's tests; a change on the screen that came back with the
 /// picture after it was looked at already.
 pub fn unverified(runs: &[Run], answer: &str) -> bool {
     !open_changes(runs).is_empty() && !words::UNVERIFIED_SAID.iter().any(|w| answer.contains(w))
