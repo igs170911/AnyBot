@@ -68,6 +68,10 @@ export type GoalVerdictBody = { scope: "goal" | "check"; passed: boolean; gaps: 
 export type McpAppCallBody = { server_id: number; server: string; tool: string; ok: boolean; confirmed: boolean; code?: string | null };
 /** `mcp.app_context` (v1): the screen of an MCP App in the chat left context for the model; the newest per app goes with the next message */
 export type McpAppContextBody = { server_id: number; server: string; tool: string; text: string };
+/** `project.kept` (v1): the project of the conversation as it was when a turn started or ended: the snapshot, or why there is none */
+export type ProjectKeptBody = { at: "start" | "end"; tree: string | null; why?: string | null; skipped?: string[] | null };
+/** `project.restored` (v1): the person put files of the project back: how it was before and what it was made */
+export type ProjectRestoredBody = { to_seq?: number | null; undoes?: number | null; before: string; after: string; count: number; files: string[] };
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string; risk?: string | null };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
@@ -229,6 +233,8 @@ export type EventBodies = {
   "goal.verdict": GoalVerdictBody;
   "mcp.app_call": McpAppCallBody;
   "mcp.app_context": McpAppContextBody;
+  "project.kept": ProjectKeptBody;
+  "project.restored": ProjectRestoredBody;
   "gate.decided": GateDecidedBody;
   "gate.asked": GateAskedBody;
   "gate.answered": GateAnsweredBody;
@@ -331,6 +337,8 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "goal.verdict": 1,
   "mcp.app_call": 1,
   "mcp.app_context": 1,
+  "project.kept": 1,
+  "project.restored": 1,
   "gate.decided": 1,
   "gate.asked": 1,
   "gate.answered": 1,

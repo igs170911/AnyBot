@@ -13,6 +13,7 @@ import {
   forkItem,
   type MessageOps,
   quoteItem,
+  rewindItems,
   scheduleItems,
   selectItem,
 } from "./messageOps";
@@ -30,6 +31,8 @@ export function UserRow(props: {
   seq: number;
   ops?: MessageOps;
   noReply: boolean;
+  /** Said while a turn worked: there is no moment before it to go back to. */
+  interjected?: boolean;
 }) {
   useT();
   const { ops, text, seq } = props;
@@ -40,6 +43,7 @@ export function UserRow(props: {
         quoteItem(ops, text, t("chat.msg.you")),
         ...scheduleItems(ops, text),
         forkItem(ops, seq),
+        ...rewindItems(ops, text, seq, props.interjected ?? false),
       ]
     : null;
   return (

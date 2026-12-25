@@ -47,6 +47,39 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "This machine is offline, so its work folder cannot be shown",
     ),
     (
+        "err.project_none",
+        "The project folder of this chat is gone",
+    ),
+    (
+        "err.project_no_git",
+        "There is no git on this computer, so changes cannot be kept",
+    ),
+    (
+        "err.project_too_big",
+        "There are too many or too large files in the folder to keep changes",
+    ),
+    (
+        "err.project_not_kept",
+        "Nothing was kept from that time, so it cannot go back",
+    ),
+    (
+        "err.project_in_the_way",
+        "Not put back: your {why} would be overwritten too",
+    ),
+    (
+        "err.project_failed",
+        "No file was touched, something went wrong: {why}",
+    ),
+    (
+        "err.project_busy",
+        "A Bot is working in this project. Go back once it is done",
+    ),
+    ("err.project_rewound", "Put {n} files of the project back"),
+    (
+        "err.project_rewind_undone",
+        "Undone: {n} files are as before going back",
+    ),
+    (
         "err.project_missing",
         "There is no such folder on this computer: {path}",
     ),

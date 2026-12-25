@@ -21,6 +21,7 @@ mod render_eval_cases_tests;
 mod render_eval_judge_tests;
 #[cfg(test)]
 mod render_eval_tests;
+mod rewound;
 mod screens;
 pub(crate) mod shots;
 mod steps;
@@ -253,6 +254,7 @@ fn build(
     let mut calls = steps::Calls::default();
     let mut date = String::new();
     let mut screens = screens::Screens::default();
+    let mut rewound = rewound::Rewound::default();
     let turn_notes = steps::turn_notes(events, &replaced);
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
@@ -275,6 +277,7 @@ fn build(
         }
         match kind {
             "mcp.app_context" => screens.note(e),
+            "project.restored" => rewound.note(e),
             "chat.user" => {
                 calls.flush(&mut out);
                 let mut parts = user_parts(e, files, replay.skills);
@@ -286,6 +289,7 @@ fn build(
                     }
                 }
                 parts.extend(screens.take());
+                parts.extend(rewound.take());
                 if let Some(found) = recalled.with(e.seq) {
                     parts.push(Part::Text(crate::words::memory_found(&found)));
                 }

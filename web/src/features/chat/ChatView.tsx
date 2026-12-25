@@ -15,6 +15,8 @@ import { activityText, runningStep } from "./activity";
 import { BtwPanel } from "./BtwPanel";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
+import { ChangesDrawer } from "./changes/ChangesDrawer";
+import { useRewind } from "./changes/useRewind";
 import { lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { followsAfter, type Place } from "./follow";
@@ -40,6 +42,7 @@ import { VoiceBar } from "./VoiceBar";
 import "./chat.css";
 import "./messages.css";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
+import { useThreadProject } from "../../lib/threadProject";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
@@ -176,6 +179,10 @@ export function ChatView({
       go("#/schedule");
     },
   };
+  const project = useThreadProject(chat.threadId);
+  const { rewind, dialog } = useRewind(chat.threadId, (text) =>
+    draft.set((prev) => prev || text),
+  );
   const step = runningStep(state.items);
   // the machine names the status line writes (activityText)
   useMachines();
@@ -310,7 +317,7 @@ export function ChatView({
               queue={state.queue}
               onRetry={(id) => chat.retry(id)}
               onDiscard={chat.discard}
-              ops={ops}
+              ops={project ? { ...ops, onRewind: rewind } : ops}
               unreadSeq={state.unreadSeq}
               botName={bot.name}
               botId={bot.id}
@@ -412,6 +419,13 @@ export function ChatView({
           />
         </div>
       </div>
+      {dialog}
+      {project ? (
+        <ChangesDrawer
+          threadId={chat.threadId}
+          send={(text) => void send(text, "queue")}
+        />
+      ) : null}
     </div>
   );
 }

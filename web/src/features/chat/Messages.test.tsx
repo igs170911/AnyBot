@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { ChatItem } from "../../lib/api";
-import { botItem, userItem } from "../../lib/chatKit.testutil";
+import { botItem, stubBrowser, userItem } from "../../lib/chatKit.testutil";
 import type { MemoryUse } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { Messages } from "./Messages";
@@ -53,6 +53,45 @@ describe("a message without a reply", () => {
   });
 });
 
+describe("putting the files back to a message", () => {
+  let restore = () => {};
+  beforeEach(() => {
+    restore = stubBrowser();
+  });
+  afterEach(() => restore());
+
+  const menu = (item: ChatItem, onRewind?: MessageOps["onRewind"]) => {
+    const ops = {
+      idle: true,
+      service: () => "",
+      onRewind,
+    } as unknown as MessageOps;
+    render(
+      <Messages
+        items={[item, botItem(9, "a")]}
+        pending={[]}
+        onRetry={() => {}}
+        ops={ops}
+      />,
+    );
+    fireEvent.click(screen.getAllByLabelText(t("chat.msg.moreOptions"))[0]);
+    return screen.queryByRole("menuitem", { name: t("changes.rewind") });
+  };
+
+  it("is_offered_in_a_project_for_the_message_that_began_a_turn", () => {
+    const back = vi.fn();
+    fireEvent.click(menu(userItem(4, "fix it"), back) as HTMLElement);
+    expect(back).toHaveBeenCalledWith(4, "fix it");
+  });
+
+  it("not_without_a_project_nor_for_what_was_said_while_a_turn_worked", () => {
+    expect(menu(userItem(4, "fix it"))).toBeNull();
+    cleanup();
+    const said = { ...userItem(4, "also"), interjected: true } as ChatItem;
+    expect(menu(said, vi.fn())).toBeNull();
+  });
+});
+
 describe("how an answer came about", () => {
   it("folds_the_memory_used_and_the_notices_after_it_into_one_see_how", () => {
     show([withMemory(1), botItem(2, "a"), notice(3, "Cursor stopped")]);
@@ -89,6 +128,15 @@ describe("how an answer came about", () => {
     expect(screen.getByText(codedText(text))).toBeTruthy();
     expect(codedText(text)).not.toContain("{");
   });
+
+  it.each(["project_rewound", "project_rewind_undone"])(
+    "keeps_%s_in_the_chat_the_answers_above_no_longer_fit_the_files",
+    (code) => {
+      const text = `@i18n:${JSON.stringify({ code, params: { n: "2" } })}`;
+      show([userItem(1, "q"), botItem(2, "a"), notice(3, text)]);
+      expect(screen.getByText(codedText(text))).toBeTruthy();
+    },
+  );
 
   it("folds_a_learned_skill_a_memory_note_and_a_summary_so_the_chat_stays_clean", () => {
     const note = (action: string, title: string) => ({

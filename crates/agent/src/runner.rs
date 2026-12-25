@@ -28,6 +28,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
         active: active.clone(),
     };
     loop {
+        agent.inner.curator.turn_starts(thread.id).await;
         let broke = group::run(&agent, &thread, &active).await.err();
         agent.start_title(&thread);
         agent.inner.curator.turn_ended(thread.bot_id, thread.id);

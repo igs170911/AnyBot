@@ -3,6 +3,7 @@ import { auth } from "./zh/auth";
 import { avatar } from "./zh/avatar";
 import { backup } from "./zh/backup";
 import { bots } from "./zh/bots";
+import { changes } from "./zh/changes";
 import { chat } from "./zh/chat";
 import { code } from "./zh/code";
 import { err } from "./zh/err";
@@ -38,6 +39,7 @@ import { update } from "./zh/update";
  */
 export const zhTW = {
   chat,
+  changes,
   shell,
   threads,
   palette,

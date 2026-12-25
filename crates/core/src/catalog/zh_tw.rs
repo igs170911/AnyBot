@@ -25,6 +25,27 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
     ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),
+    ("err.project_none", "這段對話的專案資料夾不在了"),
+    ("err.project_no_git", "這台電腦沒有 git，沒辦法記下改動"),
+    (
+        "err.project_too_big",
+        "資料夾裡的檔案太多或太大，沒辦法記下改動",
+    ),
+    ("err.project_not_kept", "沒有當時的紀錄，退不回去"),
+    (
+        "err.project_in_the_way",
+        "沒有退回：會連你改的 {why} 一起蓋掉",
+    ),
+    ("err.project_failed", "檔案沒有動，出了錯：{why}"),
+    (
+        "err.project_busy",
+        "有 Bot 正在這個專案裡做事，等它做完再退回",
+    ),
+    ("err.project_rewound", "已把專案的 {n} 個檔案退回"),
+    (
+        "err.project_rewind_undone",
+        "已復原，{n} 個檔案回到退回之前",
+    ),
     ("err.project_missing", "這台電腦上沒有這個資料夾：{path}"),
     (
         "err.project_own",
