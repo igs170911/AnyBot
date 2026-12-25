@@ -99,6 +99,12 @@ export const threads: Messages["threads"] = {
     screenDrive: "Click here to drive the screen of {machine}",
     full: "Full screen",
     leaveFull: "Leave full screen",
+    ime: {
+      label: "Type with",
+      here: "My input method",
+      there: "That computer's",
+      next: "Switch language",
+    },
     pad: {
       label: "Controls",
       touch: "A touch is",

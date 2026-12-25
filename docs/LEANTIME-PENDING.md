@@ -523,3 +523,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：②的 <code>live-controls.spec.ts</code> 量每個寬度的按鈕都在；手機那條用真的 Chromium 點、打字、刪字、放大、捲動。其餘寫在 PR。</p>
 <p><b>沒驗證</b>：真的手機（iPhone 的 Safari）、真的 Mac 螢幕的快捷鍵、真的模型會不會挑新的報告零件、<code>make check-all</code>。</p>
+
+## 待搬：修正：操作遠端畫面時輸入法難切換、打不出中文、點滑鼠會丟字（12-25）
+
+<p><b>來源</b>：使用者 12-25：「還有輸入法有點難切換 會被外面影響秋不了中文，滑鼠點發也是」。</p>
+<p><b>原因</b>：①每打一個字母，AnyBot 都先把那台電腦的輸入法關掉再打，所以那邊切成中文也只出英文；單按 Shift 不會送過去，Ctrl+空白鍵常被這邊的系統拿走。②用這邊的輸入法時，正在選的字在看不到的框裡，這時點滑鼠，「按下」會跑到字的前面。</p>
+<p><b>改了</b>：<code>web/src/features/live</code>（新增 <code>LiveKeys.tsx</code>、<code>KeysBy.tsx</code>）、<code>lib/liveInput.ts</code>；<code>crates/screen</code>（<code>Act::NextInputMethod</code>、<code>ime::next</code>、<code>live.rs</code>）；<code>crates/server/src/shows.rs</code>；INV-live-10。</p>
+<p><b>決定</b>：①讓使用者選用哪一邊的輸入法，不自動猜：兩邊同時是中文時猜不準。②選那台時，這邊的框設成唯讀，瀏覽器就不會叫出這邊的輸入法。③「切換中／英」：Fcitx 直接叫它切；IBus 按 Super+空白鍵，讓桌面自己的列跟著變；Mac 按 Ctrl+空白鍵。④示範給 Bot 看時用那台的輸入法打的字，只記「在這裡打了字」，因為從按鍵不知道最後是什麼字。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：點滑鼠那條測試修之前失敗（先「按下」、字在後面）、修之後通過；<code>live-ime.spec.ts</code> 用真的 Chromium 和假螢幕，看實際送出去的順序。</p>
+<p><b>沒驗證</b>：真的 Linux、Mac、Windows 桌面上的輸入法；Mac 和 Windows 上的 Safari、Firefox；<code>make check-all</code>。手腳要更新到這一版才有這個功能。</p>

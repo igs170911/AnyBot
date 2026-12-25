@@ -6,19 +6,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { composing as imeKey } from "../../lib/ime";
 import { Held } from "../../lib/liveHeld";
 import {
-  keyInput,
   type LiveInput,
   modsOf,
   wheelPixels,
   wheelTurn,
 } from "../../lib/liveInput";
-import { ownsAllKeys } from "../../lib/useFullscreen";
 import { Button } from "../../ui/Button";
-import { TextArea } from "../../ui/TextArea";
 import { TOUCH, useMedia } from "../../ui/useMedia";
+import { type KeysHandle, LiveKeys } from "./LiveKeys";
 import { LivePad } from "./LivePad";
 import { useDrive } from "./useDrive";
 import { useHand, useTouch } from "./useTouch";
@@ -45,6 +42,7 @@ export function Shot({
   send,
   whole,
   mac,
+  there,
 }: {
   /** The size of the picture in `children` (a press is told in it). */
   size: { w: number; h: number };
@@ -59,14 +57,13 @@ export function Shot({
   whole?: boolean;
   /** That screen is a Mac's. */
   mac?: boolean;
+  /** What is typed goes through the input method of that computer, not of this one. */
+  there?: boolean;
 }) {
   const surface = useRef<HTMLButtonElement>(null);
-  const keys = useRef<HTMLTextAreaElement>(null);
+  const keys = useRef<KeysHandle>(null);
   const buttons = useRef(0);
   const drags = useRef(new Set<AbortController>());
-  const composing = useRef(false);
-  /** Only the system's own key was pressed since it went down: letting it go opens the start menu there too. */
-  const metaAlone = useRef(false);
   const drive = useDrive(taken, take, send);
   const driving = useRef(drive);
   driving.current = drive;
@@ -152,8 +149,8 @@ export function Shot({
     const pressed = BUTTONS[e.button];
     if (!pressed || (pressed.name === "middle" && !whole)) return;
     e.preventDefault();
-    metaAlone.current = false;
-    keys.current?.focus({ preventScroll: true });
+    // words still being made go in where they were typed, before the press moves the cursor there
+    keys.current?.press(e, e.currentTarget.getBoundingClientRect());
     const { name: button, bit } = pressed;
     buttons.current |= bit;
     const mods = modsOf(e);
@@ -209,11 +206,6 @@ export function Shot({
     el.scrollLeft = (el.scrollLeft + w / 2) * by - w / 2;
     el.scrollTop = (el.scrollTop + h / 2) * by - h / 2;
   }, [hand.zoom, hand.spot]);
-  /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
-  const typed = (text: string) => {
-    if (keys.current) keys.current.value = "";
-    if (text) go({ type: "text", text });
-  };
   const picture = (
     <div className="live-drive-box">
       <Button
@@ -230,51 +222,12 @@ export function Shot({
       >
         {children}
       </Button>
-      <TextArea
+      <LiveKeys
         ref={keys}
-        className="live-keys"
-        aria-label={driveLabel}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          const input = keyInput({
-            key: e.key,
-            ctrlKey: e.ctrlKey,
-            altKey: e.altKey,
-            shiftKey: e.shiftKey,
-            metaKey: e.metaKey,
-            isComposing: composing.current || imeKey(e),
-            altGraph: e.getModifierState("AltGraph"),
-          });
-          metaAlone.current = e.key === "Meta";
-          if (!input) return;
-          e.preventDefault();
-          // the key is the picture's: Esc there does not close the drawer here
-          e.stopPropagation();
-          go(
-            whole && e.code && input.type === "key"
-              ? { ...input, code: e.code }
-              : input,
-          );
-        }}
-        onKeyUp={(e) => {
-          if (!whole || e.key !== "Meta" || !metaAlone.current) return;
-          if (ownsAllKeys()) go({ type: "key", key: "Meta", mods: [] });
-        }}
-        onCompositionStart={() => {
-          composing.current = true;
-        }}
-        onCompositionEnd={(e) => {
-          composing.current = false;
-          typed(e.data);
-        }}
-        onPaste={(e) => {
-          e.preventDefault();
-          typed(e.clipboardData.getData("text"));
-        }}
-        onInput={(e) => {
-          // Firefox tells the end of a composition again as an input: its words are sent and the box is empty by then
-          if (!composing.current) typed(e.currentTarget.value);
-        }}
+        label={driveLabel}
+        whole={whole === true}
+        there={whole === true && there === true}
+        go={go}
       />
     </div>
   );

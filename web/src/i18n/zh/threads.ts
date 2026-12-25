@@ -97,6 +97,12 @@ export const threads = {
     screenDrive: "點這裡操作 {machine} 的螢幕",
     full: "全螢幕",
     leaveFull: "離開全螢幕",
+    ime: {
+      label: "打字用",
+      here: "我的輸入法",
+      there: "那台電腦的輸入法",
+      next: "切換中／英",
+    },
     pad: {
       label: "操作按鈕",
       touch: "手指點下去是",
