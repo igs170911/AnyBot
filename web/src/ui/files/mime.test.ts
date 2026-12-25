@@ -7,6 +7,9 @@ describe("guessType", () => {
     expect(guessType("notes.md").kind).toBe("doc");
     expect(guessType("t.csv").kind).toBe("sheet");
     expect(guessType("main.rs")).toEqual({ mime: "text/plain", kind: "code" });
+    // the server calls these code as well
+    for (const f of ["add.mjs", "a.cs", "a.hpp", "run.bash"])
+      expect(guessType(f).kind).toBe("code");
     expect(guessType("page.html").mime).toBe("text/html");
   });
 

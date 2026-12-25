@@ -12,6 +12,7 @@ mod log_tests;
 mod manage;
 mod now;
 mod open;
+mod project;
 mod search;
 #[cfg(test)]
 mod starts_tests;
@@ -65,6 +66,8 @@ pub struct Thread {
     pub deleted_ms: Option<i64>,
     /// The thread it was forked from, if any.
     pub forked_from: Option<ForkLink>,
+    /// The project folder it works in; `None`: the Bot's own work folder.
+    pub project_dir: Option<String>,
 }
 
 impl Thread {
@@ -77,7 +80,7 @@ impl Thread {
     }
 }
 
-pub(crate) const THREAD_COLUMNS: &str = "id, bot_id, title_auto, title_custom, created_ms, updated_ms, archived_ms, deleted_ms, forked_from_thread, forked_from_seq";
+pub(crate) const THREAD_COLUMNS: &str = "id, bot_id, title_auto, title_custom, created_ms, updated_ms, archived_ms, deleted_ms, forked_from_thread, forked_from_seq, project_dir";
 
 pub(crate) fn thread_row(r: &Row<'_>) -> rusqlite::Result<Thread> {
     let from: Option<i64> = r.get(8)?;
@@ -95,6 +98,7 @@ pub(crate) fn thread_row(r: &Row<'_>) -> rusqlite::Result<Thread> {
             thread_id,
             seq: to_seq(seq.unwrap_or(0)),
         }),
+        project_dir: r.get(10)?,
     })
 }
 

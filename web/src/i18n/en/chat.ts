@@ -184,6 +184,7 @@ export const chat: Messages["chat"] = {
   },
   hello: "Hi, I'm {name}",
   intro: "{desc}. Try one:",
+  introProject: "I can read and change the code in {name}. Try one:",
   introDefault: "Ask me anything. Try one:",
   wait: {
     seconds: "{n} seconds",
@@ -210,6 +211,10 @@ export const chat: Messages["chat"] = {
     dev1: "Look for problems in this code:",
     dev2: "Explain what this function does:",
     dev3: "Write a test for this code:",
+    project1:
+      "Look through this project and tell me what it does and how to run it",
+    project2: "Run the tests and fix what is broken",
+    project3: "Check the changes that are not committed yet for problems",
   },
   time: {
     am: "{h}:{m} AM",

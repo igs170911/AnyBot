@@ -64,8 +64,13 @@ impl Turn<'_> {
         let path = match machine {
             None => match std::env::home_dir() {
                 Some(home) => {
-                    let work =
-                        anybot_tools::paths::work_dir(self.agent.db(), self.who, &home).await;
+                    let work = anybot_tools::paths::work_dir(
+                        self.agent.db(),
+                        self.who,
+                        Some(self.thread.id),
+                        &home,
+                    )
+                    .await;
                     anybot_tools::paths::real_path(raw, &home, &work)
                 }
                 None => lexical(raw),

@@ -10,7 +10,15 @@ import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
 import { EDITED_LIMIT, type Edited } from "./editedFiles";
 
-function EditedCard({ bot, f }: { bot: number; f: Edited }) {
+function EditedCard({
+  bot,
+  thread,
+  f,
+}: {
+  bot: number;
+  thread?: number;
+  f: Edited;
+}) {
   const t = useT();
   const name = f.path.split("/").pop() ?? f.path;
   const dir = f.path.includes("/")
@@ -21,7 +29,7 @@ function EditedCard({ bot, f }: { bot: number; f: Edited }) {
   const [size, setSize] = useState<number | null | undefined>(undefined);
   const [gone, setGone] = useState(false);
   const open = () =>
-    fetch(workdirUrl(bot, f.path), {
+    fetch(workdirUrl(bot, f.path, false, thread), {
       method: "HEAD",
       credentials: "same-origin",
     })
@@ -44,7 +52,7 @@ function EditedCard({ bot, f }: { bot: number; f: Edited }) {
         {kind === "image" && mime !== "image/svg+xml" ? (
           <img
             className="fc-thumb"
-            src={workdirUrl(bot, f.path)}
+            src={workdirUrl(bot, f.path, false, thread)}
             alt=""
             loading="lazy"
           />
@@ -64,7 +72,7 @@ function EditedCard({ bot, f }: { bot: number; f: Edited }) {
       </RowButton>
       <a
         className="btn sm fc-dl"
-        href={workdirUrl(bot, f.path, true)}
+        href={workdirUrl(bot, f.path, true, thread)}
         download={name}
         aria-label={`${t("outputs.download")} ${name}`}
       >
@@ -77,8 +85,8 @@ function EditedCard({ bot, f }: { bot: number; f: Edited }) {
             mime,
             kind,
             bytes: size,
-            viewUrl: workdirUrl(bot, f.path),
-            downloadUrl: workdirUrl(bot, f.path, true),
+            viewUrl: workdirUrl(bot, f.path, false, thread),
+            downloadUrl: workdirUrl(bot, f.path, true, thread),
           }}
           onClose={() => setSize(undefined)}
         />
@@ -88,7 +96,15 @@ function EditedCard({ bot, f }: { bot: number; f: Edited }) {
 }
 
 /** Cards for the files the Bot wrote or changed in a turn (no ✓: that belongs to sent files). */
-export function EditedCards({ bot, files }: { bot: number; files: Edited[] }) {
+export function EditedCards({
+  bot,
+  thread,
+  files,
+}: {
+  bot: number;
+  thread?: number;
+  files: Edited[];
+}) {
   const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? files : files.slice(0, EDITED_LIMIT);
@@ -96,7 +112,7 @@ export function EditedCards({ bot, files }: { bot: number; files: Edited[] }) {
   return (
     <>
       {shown.map((f) => (
-        <EditedCard key={f.path} bot={bot} f={f} />
+        <EditedCard key={f.path} bot={bot} thread={thread} f={f} />
       ))}
       {rest > 0 || (all && files.length > EDITED_LIMIT) ? (
         <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>

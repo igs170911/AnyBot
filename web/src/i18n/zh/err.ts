@@ -1,4 +1,7 @@
+import { folders } from "./errFolders";
+
 export const err = {
+  ...folders,
   unauthorized: "請先登入",
   internal: "伺服器發生錯誤",
   locked: "錯誤次數太多，請 {seconds} 秒後再試",
@@ -46,14 +49,6 @@ export const err = {
   table_unreadable: "讀不了這份試算表",
   archive_unreadable: "讀不了這個壓縮檔",
   price_bad: "價格要是 0 到 1,000,000 的數字",
-  workdir_outside: "這個位置不在工作資料夾裡",
-  workdir_root: "工作資料夾本身不能刪",
-  workdir_paths: "一次要選 1 到 500 個項目",
-  workdir_delete_failed: "刪不掉",
-  workdir_exists: "這個名字已經存在了",
-  workdir_bad_name: "名稱不能留空，也不能含斜線或控制字元",
-  workdir_op_failed: "無法完成檔案操作",
-  workdir_offline: "這台機器離線，看不到它的工作資料夾",
   not_found_task: "找不到這個任務",
   not_found_device: "找不到這個裝置",
   not_found_machine: "找不到這台機器",

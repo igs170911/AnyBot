@@ -73,7 +73,7 @@ async fn bot_root(state: &AppState, bot: i64, machine: Option<&str>) -> Result<P
     if state.db().get_bot(bot).await?.is_none() {
         return Err(ApiError::missing("not_found_bot"));
     }
-    work_dir(state.db(), bot)
+    work_dir(state.db(), bot, None)
         .await
         .map_err(|_| ApiError::internal())
 }

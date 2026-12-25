@@ -47,6 +47,18 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "This machine is offline, so its work folder cannot be shown",
     ),
     (
+        "err.project_missing",
+        "There is no such folder on this computer: {path}",
+    ),
+    (
+        "err.project_own",
+        "AnyBot keeps its own data here, so it cannot be a project",
+    ),
+    (
+        "err.project_wide",
+        "That covers too much. Pick the folder of the project itself",
+    ),
+    (
         "err.workdir_root",
         "The work folder itself cannot be deleted",
     ),

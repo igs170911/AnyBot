@@ -49,7 +49,7 @@ async fn eval(page: &Page, args: &Value) -> Result<String> {
 /// Put the file `args.path` into the file field `args.id` or `args.text`.
 async fn upload(page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
     let raw = arg(args, "path").ok_or_else(|| Error::Other(words::need("path")))?;
-    let work = work_dir(&ctx.db, ctx.bot_id, &home()).await;
+    let work = work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id), &home()).await;
     let path = real_path(raw, &home(), &work);
     if !path.is_file() {
         return Err(Error::Other(words::no_such_file(
@@ -140,7 +140,7 @@ async fn wait_download(
 
 /// Save what a link or `args.url` leads to in the Bot's work folder.
 async fn download(page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
-    let work = work_dir(&ctx.db, ctx.bot_id, &home()).await;
+    let work = work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id), &home()).await;
     tokio::fs::create_dir_all(&work)
         .await
         .map_err(|e| Error::Other(e.to_string()))?;

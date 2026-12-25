@@ -176,9 +176,9 @@ impl Db {
             }
             let now = now_ms();
             tx.execute(
-                "INSERT INTO threads (bot_id, created_ms, updated_ms, forked_from_thread, forked_from_seq)
-                 VALUES (?1, ?2, ?2, ?3, ?4)",
-                params![src.bot_id, now, source, seq],
+                "INSERT INTO threads (bot_id, created_ms, updated_ms, forked_from_thread, forked_from_seq, project_dir)
+                 VALUES (?1, ?2, ?2, ?3, ?4, ?5)",
+                params![src.bot_id, now, source, seq, src.project_dir],
             )?;
             let id = tx.last_insert_rowid();
             let mut e = NewEvent::new(

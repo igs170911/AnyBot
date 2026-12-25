@@ -4,6 +4,7 @@ import { avatar } from "./zh/avatar";
 import { backup } from "./zh/backup";
 import { bots } from "./zh/bots";
 import { chat } from "./zh/chat";
+import { code } from "./zh/code";
 import { err } from "./zh/err";
 import { face } from "./zh/face";
 import { flows } from "./zh/flows";
@@ -41,6 +42,7 @@ export const zhTW = {
   threads,
   palette,
   notify,
+  code,
   now,
   outputs,
   pages,

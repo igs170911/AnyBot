@@ -158,6 +158,8 @@ export type ChatThread = {
   archived: boolean;
   updated_ms: number;
   forked_from: { thread_id: number; seq: number } | null;
+  /** The project folder it works in (「寫程式」); null: the Bot's own work folder. */
+  project: string | null;
   /** Only in lists. */
   unread?: boolean;
   /** Only in lists: the last thing asked did not get done, and it was not looked at yet. */

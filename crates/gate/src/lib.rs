@@ -92,6 +92,13 @@ pub(crate) struct Setup {
     pub(crate) work: PathBuf,
 }
 
+/// The conversation whose folder `call` is about: none when it runs on another
+/// machine, where the project of this one is not.
+pub(crate) fn project_thread(call: &GateCall) -> Option<i64> {
+    let machine = call.args["machine"].as_str().unwrap_or("host");
+    (machine == "host").then_some(call.thread_id)
+}
+
 impl PermissionGate {
     /// A gate on `db`. `home` is what `~` means in rules and paths.
     pub fn new(db: Db, home: PathBuf) -> Self {
@@ -156,17 +163,21 @@ impl PermissionGate {
         }
     }
 
-    /// The Bot's work folder: its setting, or `~/AnyBot/<name>`.
-    pub async fn work_folder(&self, bot_id: i64) -> PathBuf {
-        anybot_tools::paths::work_dir(&self.inner.db, bot_id, &self.inner.home).await
+    /// Where the Bot works in `thread`: the conversation's project folder, else its own.
+    pub async fn work_folder(&self, bot_id: i64, thread: Option<i64>) -> PathBuf {
+        anybot_tools::paths::work_dir(&self.inner.db, bot_id, thread, &self.inner.home).await
     }
 
-    pub(crate) async fn setup(&self, bot_id: i64) -> Result<Setup, anybot_store::Error> {
+    pub(crate) async fn setup(
+        &self,
+        bot_id: i64,
+        thread: Option<i64>,
+    ) -> Result<Setup, anybot_store::Error> {
         let rules = self.inner.db.gate_rules(bot_id).await?;
         Ok(Setup {
             mode: self.mode_of(bot_id).await,
             rules,
-            work: self.work_folder(bot_id).await,
+            work: self.work_folder(bot_id, thread).await,
         })
     }
 
@@ -178,7 +189,7 @@ impl PermissionGate {
     /// Whether a file the user attaches is blocked by an 「attachment」 rule
     /// (FR-chat-9); the rule's target is given if so.
     pub async fn attachment_blocked(&self, bot_id: i64, name: &str) -> Option<String> {
-        let s = self.setup(bot_id).await.ok()?;
+        let s = self.setup(bot_id, None).await.ok()?;
         if s.mode == Mode::AllowAll {
             return None;
         }
@@ -243,7 +254,7 @@ impl PermissionGate {
     }
 
     async fn decide(&self, call: &GateCall) -> Verdict {
-        let (setup, broken) = match self.setup(call.bot_id).await {
+        let (setup, broken) = match self.setup(call.bot_id, project_thread(call)).await {
             Ok(s) => (s, false),
             Err(_) => {
                 let s = Setup {
@@ -277,7 +288,8 @@ impl PermissionGate {
             j.why = Why::NoRule;
         }
         if !broken {
-            self.remember_closed(call.bot_id, &setup);
+            self.remember_closed(call.bot_id, setup.mode, &setup.rules)
+                .await;
             if j.machine != "host" {
                 self.remember_hand(call.bot_id, &j.machine, &setup);
             }
@@ -317,15 +329,7 @@ impl PermissionGate {
     async fn reload(&self, bot_id: i64) {
         let mode = self.mode_of(bot_id).await;
         let rules = self.inner.db.gate_rules(bot_id).await.unwrap_or_default();
-        let work = self.work_folder(bot_id).await;
-        self.remember_closed(
-            bot_id,
-            &Setup {
-                mode,
-                rules: rules.clone(),
-                work,
-            },
-        );
+        self.remember_closed(bot_id, mode, &rules).await;
         if let Ok(mut m) = self.inner.snapshot.lock() {
             m.insert(bot_id, (mode, rules));
         }
@@ -393,6 +397,9 @@ mod bug_props_tests;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod project_tests;
 
 #[cfg(test)]
 mod anybot_tests;

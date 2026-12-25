@@ -25,6 +25,12 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
     ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),
+    ("err.project_missing", "這台電腦上沒有這個資料夾：{path}"),
+    (
+        "err.project_own",
+        "這是 AnyBot 自己存資料的地方，不能當專案",
+    ),
+    ("err.project_wide", "範圍太大了，選專案自己的資料夾"),
     ("err.workdir_root", "工作資料夾本身不能刪"),
     ("err.workdir_paths", "一次要選 1 到 500 個項目"),
     ("err.workdir_delete_failed", "刪不掉"),

@@ -130,7 +130,7 @@ async fn shell(files: Files, args: Value, mut ctx: ToolContext) -> ToolOutput {
     if let Some(why) = precheck::refuse(command, &precheck::Me::current()) {
         return ToolOutput::error(why);
     }
-    let work = match paths::ensure_work_dir(&ctx.db, ctx.bot_id).await {
+    let work = match paths::ensure_work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id)).await {
         Ok(w) => w,
         Err(e) => return ToolOutput::error(e),
     };

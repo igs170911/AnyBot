@@ -69,6 +69,12 @@ runCases("thread_requests", [
     body: {},
   },
   {
+    name: "createThread_in_a_project",
+    call: () => api.createThread(1, "/code/app"),
+    route: "POST /bots/:id/threads",
+    body: { project: "/code/app" },
+  },
+  {
     name: "updateThread",
     call: () => api.updateThread(6, { title: "T" }),
     route: "PUT /threads/:id",

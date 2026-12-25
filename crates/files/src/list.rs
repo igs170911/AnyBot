@@ -25,7 +25,7 @@ pub fn run(files: Files, args: Value, ctx: ToolContext) -> BoxFuture<'static, To
 }
 
 async fn list(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, String> {
-    let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
+    let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id)).await?;
     let path = paths::resolve(&work, arg_str(args, "path").unwrap_or("."))?;
     let name = paths::shown(&work, &path);
     if paths::is_private(&ctx.db, &path) {

@@ -52,6 +52,7 @@ const routes = () =>
       threads: [thread(10, 1, { title: "Plan" })],
       next_before: null,
     },
+    "GET /threads/:id": thread(10, 1),
     "POST /bots/:id/threads": thread(77, 1),
   });
 const btn = () =>

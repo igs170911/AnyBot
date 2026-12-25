@@ -56,7 +56,7 @@ impl PermissionGate {
         bot_id: i64,
         input: &TryInput,
     ) -> Result<Judgement, anybot_store::Error> {
-        let s = self.setup(bot_id).await?;
+        let s = self.setup(bot_id, None).await?;
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
         let own = self.inner.own.as_path();
         let (at, base) = (Where { home, work, own }, Base { home, work });

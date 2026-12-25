@@ -3,6 +3,7 @@ import {
   Brain,
   Calendar,
   ChartColumn,
+  CodeXml,
   Cpu,
   FolderOpen,
   HardDrive,
@@ -39,8 +40,16 @@ const FILES: Place = {
   href: "#/outputs",
 };
 
+const CODE: Place = {
+  id: "code",
+  label: "shell.views.code",
+  Icon: CodeXml,
+  href: "#/code",
+};
+
 /** The entries at the bottom of the rail. 日程 is the first tab of 自動化 (wiki 19 ui-v9-auto-cal). */
 export const RAIL_PLACES: Place[] = [
+  CODE,
   MEMORY,
   FILES,
   {
@@ -58,6 +67,7 @@ export const RAIL_PLACES: Place[] = [
  */
 export const PAGES: Place[] = [
   { id: "now", label: "now.title", Icon: Inbox, href: "#/now" },
+  CODE,
   FILES,
   MEMORY,
   {

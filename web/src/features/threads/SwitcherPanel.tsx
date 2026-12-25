@@ -8,11 +8,12 @@ import {
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { newThread } from "../../lib/newThread";
 import { go } from "../../lib/router";
 import { ThreadItem } from "./ThreadItem";
 import { groupThreads } from "./threadGroups";
 import { titleOf } from "./threadState";
-import { startThread, useThreadActions } from "./useThreadActions";
+import { useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
 import "./threads.css";
 import { composing, isEnter } from "../../lib/ime";
@@ -90,7 +91,7 @@ export function SwitcherPanel({
 
   const create = () =>
     void acts.attempt(async () => {
-      await startThread(bot.id);
+      await newThread(bot.id, current);
       close();
     });
   const key = (e: React.KeyboardEvent) => {

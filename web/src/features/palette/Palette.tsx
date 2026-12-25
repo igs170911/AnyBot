@@ -19,6 +19,7 @@ import { api, type Bot } from "../../lib/api";
 import { botHref } from "../../lib/botHref";
 import { composing, isEnter, isEscape } from "../../lib/ime";
 import { MOD } from "../../lib/modKey";
+import { newThread } from "../../lib/newThread";
 import { onOpenPalette } from "../../lib/paletteStore";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
@@ -34,6 +35,7 @@ import { usePaletteData } from "./usePaletteData";
 import "./palette.css";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
+import { reasonOf, toast } from "../../ui/toastStore";
 
 const ICONS: Record<Icon, ReactNode> = {
   plus: <Plus size={16} />,
@@ -95,10 +97,10 @@ export function Palette() {
       current: data.bots.find((b) => b.id === currentId),
       go,
       newThread: (b) =>
-        void api
-          .createThread(b.id)
-          .then((th) => go(`#/chat/${b.id}/${th.id}`))
-          .catch(() => {}),
+        void newThread(
+          b.id,
+          route.page === "chat" ? route.thread : undefined,
+        ).catch((e) => toast.problem(reasonOf(e))),
       toggleTheme,
       dark,
     }),

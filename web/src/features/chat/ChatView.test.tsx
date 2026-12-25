@@ -92,9 +92,13 @@ describe("ChatView", () => {
     });
     render(<ChatView bot={mkBot()} threadId={1} />);
     await screen.findByText(t("chat.hello", { name: "Ada" }));
-    const chips =
-      document.querySelectorAll<HTMLButtonElement>(".send-chips button");
-    expect(chips.length).toBeGreaterThan(0);
+    // which ones to offer is known once the conversation is read
+    const chips = await waitFor(() => {
+      const all =
+        document.querySelectorAll<HTMLButtonElement>(".send-chips button");
+      expect(all.length).toBeGreaterThan(0);
+      return all;
+    });
     const text = chips[0].textContent;
     fireEvent.click(chips[0]);
     await waitFor(() =>

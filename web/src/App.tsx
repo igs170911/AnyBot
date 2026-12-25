@@ -26,17 +26,17 @@ import { OfflineScreen } from "./features/shell/OfflineScreen";
 import { Shell } from "./features/shell/Shell";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
-import { startThread } from "./features/threads/useThreadActions";
 import { Tips } from "./features/tips/Tips";
 import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
 import { openLive } from "./lib/liveStore";
+import { newThread } from "./lib/newThread";
 import { openPageDrawer } from "./lib/pageDrawerStore";
 import { go, useRoute } from "./lib/router";
 import { IconButton } from "./ui/IconButton";
 import { useSideWidths } from "./ui/sideWidth";
 import { ToastHost } from "./ui/Toast";
-import { saving } from "./ui/toastStore";
+import { reasonOf, saving, toast } from "./ui/toastStore";
 
 /** A page the first screen does not need, loaded the first time it opens. */
 function later<P extends object>(load: () => Promise<ComponentType<P>>) {
@@ -59,6 +59,9 @@ const PagesPage = later(() =>
 );
 const ManageShell = later(() =>
   import("./features/manage/ManageShell").then((m) => m.ManageShell),
+);
+const CodePage = later(() =>
+  import("./features/code/CodePage").then((m) => m.CodePage),
 );
 const FlowsRoute = later(() =>
   import("./features/flows/FlowsRoute").then((m) => m.FlowsRoute),
@@ -180,7 +183,11 @@ function AppBody() {
                   <IconButton
                     icon={SquarePen}
                     label={t("threads.panel.new")}
-                    onClick={() => void startThread(bot.id).catch(() => {})}
+                    onClick={() =>
+                      void newThread(bot.id, thread).catch((e) =>
+                        toast.problem(reasonOf(e)),
+                      )
+                    }
                   />
                   {thread === undefined ? null : (
                     <IconButton
@@ -240,6 +247,7 @@ function AppBody() {
                 )}
               />
             );
+          if (view === "code") return <CodePage bots={bots} />;
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;

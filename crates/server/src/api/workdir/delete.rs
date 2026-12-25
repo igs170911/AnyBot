@@ -50,7 +50,7 @@ async fn delete(
     if state.db().get_bot(body.bot).await?.is_none() {
         return Err(ApiError::missing("not_found_bot"));
     }
-    let root = work_dir(state.db(), body.bot)
+    let root = work_dir(state.db(), body.bot, None)
         .await
         .map_err(|_| ApiError::internal())?;
     let root = root.canonicalize().unwrap_or(root);

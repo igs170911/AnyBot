@@ -229,7 +229,13 @@ impl Turn<'_> {
         // a file the agent changed shows like one the edit tool changed
         let detail = match (ok, edit, std::env::home_dir()) {
             (true, Some(edit), Some(home)) => {
-                let work = anybot_tools::paths::work_dir(self.agent.db(), self.who, &home).await;
+                let work = anybot_tools::paths::work_dir(
+                    self.agent.db(),
+                    self.who,
+                    Some(self.thread.id),
+                    &home,
+                )
+                .await;
                 acp_edit::detail(&work, &home, &edit)
             }
             _ => None,

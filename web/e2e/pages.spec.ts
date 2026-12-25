@@ -17,6 +17,7 @@ const ROUTES: { name: string; hash: string }[] = [
   { name: "chat", hash: "/" },
   { name: "now", hash: "/now" },
   { name: "more", hash: "/more" },
+  { name: "code", hash: "/code" },
   { name: "memory", hash: "/memory" },
   { name: "files", hash: "/outputs" },
   { name: "schedule", hash: "/schedule" },

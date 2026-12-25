@@ -1,8 +1,11 @@
+import { CodeXml } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
 import { api } from "../../lib/api";
+import { projectName } from "../../lib/api/projects";
 import { onServerEvent } from "../../lib/eventStream";
+import "./chatTitle.css";
 
 const RENAMES = new Set(["thread.titled", "thread.renamed"]);
 
@@ -19,15 +22,19 @@ export function ChatTitle({
 }) {
   useT();
   const [title, setTitle] = useState("");
+  const [project, setProject] = useState<string | null>(null);
   useEffect(() => {
     setTitle("");
+    setProject(null);
     if (threadId === undefined) return;
     let here = true;
     const load = () =>
       api
         .threadById(threadId)
         .then((t) => {
-          if (here) setTitle(t.title);
+          if (!here) return;
+          setTitle(t.title);
+          setProject(t.project);
         })
         .catch(() => {});
     void load();
@@ -46,6 +53,17 @@ export function ChatTitle({
       ) : (
         <span className="title">{title || t("chat.msg.newChat")}</span>
       )}
+      {project ? (
+        <a
+          className="chat-project"
+          href="#/code"
+          title={t("code.openAll", { dir: project })}
+          aria-label={t("code.openAll", { dir: project })}
+        >
+          <CodeXml size={16} aria-hidden="true" />
+          <span>{projectName(project)}</span>
+        </a>
+      ) : null}
       <span className="grow" />
       {menu}
     </>

@@ -3,14 +3,15 @@ import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { isEscape } from "../../lib/ime";
+import { newThread } from "../../lib/newThread";
 import { setBaseTitle } from "../../lib/tabAlert";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { usePlacement } from "../../ui/usePlacement";
 import { SwitcherPanel } from "./SwitcherPanel";
-import { startThread } from "./useThreadActions";
 import "./threads.css";
 import { BotPill } from "../../ui/BotPill";
 import { RowButton } from "../../ui/RowButton";
+import { reasonOf, toast } from "../../ui/toastStore";
 
 /**
  * The chat header's capsule (Bot face, name, chevron). It opens the Bot's
@@ -48,12 +49,14 @@ export function ThreadSwitcher({
         if (e.shiftKey || e.altKey) return;
         e.preventDefault();
         setOpen(false);
-        void startThread(bot.id).catch(() => {});
+        void newThread(bot.id, threadId).catch((e) =>
+          toast.problem(reasonOf(e)),
+        );
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [bot.id]);
+  }, [bot.id, threadId]);
 
   useEffect(() => {
     if (!open) return;

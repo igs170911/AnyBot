@@ -159,7 +159,11 @@ export function Reply(props: {
         />
       ) : null}
       <McpAppCards steps={shown.steps} threadId={props.threadId} />
-      <FileCards steps={shown.steps} botId={shown.speaker ?? props.botId} />
+      <FileCards
+        steps={shown.steps}
+        botId={shown.speaker ?? props.botId}
+        threadId={props.threadId ?? undefined}
+      />
       {asks.length ? <MarginNotes items={asks} bare /> : null}
       {shown.steps?.map((s) =>
         s.detail?.kind === "rule_propose" ? (

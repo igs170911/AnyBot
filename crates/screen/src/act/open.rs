@@ -22,7 +22,7 @@ async fn readable_file(s: &Screen, ctx: &ToolContext, raw: &str) -> Result<Strin
     let raw = raw.strip_prefix("file://").unwrap_or(raw);
     s.ask_read(ctx, raw).await?;
     let home = std::env::home_dir().unwrap_or_default();
-    let work = anybot_tools::paths::work_dir(&ctx.db, ctx.bot_id, &home).await;
+    let work = anybot_tools::paths::work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id), &home).await;
     let path = anybot_tools::paths::real_path(raw, &home, &work);
     Ok(path.to_string_lossy().into_owned())
 }

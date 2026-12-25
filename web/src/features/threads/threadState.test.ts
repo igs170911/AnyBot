@@ -10,6 +10,7 @@ const t = (over: Partial<ChatThread>): ChatThread => ({
   state: "idle",
   running: false,
   archived: false,
+  project: null,
   updated_ms: 0,
   forked_from: null,
   ...over,

@@ -4,6 +4,13 @@ import type { Bot, BotTemplate } from "../../lib/api";
 /** The templates that have three starters of their own. */
 const TEMPLATES = ["research", "writing", "computer", "support", "dev"];
 
+/** The three starters of a conversation that works in a project. */
+export const projectSuggestions = (): string[] => [
+  t("chat.suggest.project1"),
+  t("chat.suggest.project2"),
+  t("chat.suggest.project3"),
+];
+
 /**
  * The template a Bot started from, found by its description: a Bot does not
  * remember the template, but it starts with the template's description.

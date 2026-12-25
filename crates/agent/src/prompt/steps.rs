@@ -28,6 +28,9 @@ pub struct Replay<'a> {
     pub bots: Option<&'a str>,
     /// The section about what is switched off for this Bot; `None` or empty adds nothing.
     pub closed: Option<&'a str>,
+    /// The section on the project the conversation works in: it takes the place
+    /// of the note on what the screen can draw. `None` works in no project.
+    pub project: Option<&'a str>,
     /// Live voice chat turn: keep memory, omit tools/skills and heavy visual formatting.
     pub voice: bool,
 }

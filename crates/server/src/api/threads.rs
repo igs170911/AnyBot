@@ -77,6 +77,7 @@ pub(super) fn thread_view(t: &Thread, state: ThreadState) -> Value {
         "running": matches!(state, ThreadState::Running | ThreadState::Waiting),
         "archived": t.archived_ms.is_some(),
         "updated_ms": t.updated_ms,
+        "project": t.project_dir,
         "forked_from": t.forked_from.map(|f| json!({"thread_id": f.thread_id, "seq": f.seq})),
     })
 }
@@ -183,7 +184,8 @@ async fn send(
         let mut shown = super::attachments::view(&a);
         // a copy in the Bot's work folder, where read_file finds it (FR-out-4)
         if let Some(src) = state.db().attachment_file(&a.id).await?
-            && let Ok(at) = anybot_files::save_to_inbox(state.db(), bot, &src, &a.name).await
+            && let Ok(at) =
+                anybot_files::save_to_inbox(state.db(), (bot, Some(id)), &src, &a.name).await
         {
             shown["inbox"] = Value::String(at);
         }

@@ -33,7 +33,7 @@ pub(crate) async fn run(
         .for_model(models.first().map(|m| m.model.as_str()));
     let words_only = voice.is_some() || voice_chat;
     let (tools, bots) = offered(agent, who, words_only).await?;
-    let closed = closed(agent, who, words_only).await;
+    let (closed, project) = around(agent, thread, who, words_only).await;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let zone = anybot_tools::zone(db).await;
     let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
@@ -64,6 +64,7 @@ pub(crate) async fn run(
         memory,
         bots,
         closed,
+        project,
         zone,
         tracker: Tracker::new(set.stuck_count),
         steps: std::sync::Mutex::new(super::step_log::StepLog::default()),
@@ -145,6 +146,16 @@ async fn closed(agent: &Agent, who: i64, words_only: bool) -> String {
     }
     let off = agent.toolbox().switched_off(agent.db(), who).await;
     crate::words::switched_off_section(&off, who)
+}
+
+/// [`closed`], and the project the conversation works in; a turn of words only works on none.
+async fn around(agent: &Agent, thread: &Thread, who: i64, words_only: bool) -> (String, String) {
+    let project = if words_only {
+        String::new()
+    } else {
+        crate::project::section(agent, thread, who).await
+    };
+    (closed(agent, who, words_only).await, project)
 }
 
 #[cfg(test)]

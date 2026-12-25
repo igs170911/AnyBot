@@ -6,6 +6,8 @@ use std::sync::OnceLock;
 use ferrous_opencc::OpenCC;
 use ferrous_opencc::config::BuiltinConfig;
 
+use crate::rules::words::{PASS, PASS_AFTER, PASS_BEFORE, PASS_ENDS, PASS_SIMPLIFIED};
+
 fn converter(
     config: BuiltinConfig,
     cell: &'static OnceLock<Option<OpenCC>>,
@@ -31,7 +33,38 @@ pub fn to_traditional(text: &str) -> String {
 
 /// `text` in Traditional Chinese with Taiwan's words (for example the word for "software").
 pub fn to_taiwan(text: &str) -> String {
-    taiwan().map_or_else(|| text.to_owned(), |c| c.convert(text))
+    let Some(c) = taiwan() else {
+        return text.to_owned();
+    };
+    let mut out = String::new();
+    let mut from = 0;
+    for at in passed(text) {
+        out.push_str(&c.convert(&text[from..at]));
+        out.push_str(PASS);
+        from = at + PASS.len();
+    }
+    out.push_str(&c.convert(&text[from..]));
+    out
+}
+
+/// Where `text` says that something passed (a test, a check). Taiwan says it with the same word;
+/// OpenCC takes it for the mainland's "by means of", which needs something after it.
+fn passed(text: &str) -> Vec<usize> {
+    let ends = |rest: &str| match rest.chars().next() {
+        None => true,
+        Some(c) => PASS_ENDS.contains(&c) || !c.is_alphanumeric(),
+    };
+    let mut at: Vec<usize> = Vec::new();
+    for word in [PASS, PASS_SIMPLIFIED] {
+        at.extend(text.match_indices(word).map(|(i, _)| i).filter(|i| {
+            let (before, rest) = (text[..*i].trim_end(), &text[*i + word.len()..]);
+            ends(rest)
+                || PASS_AFTER.iter().any(|w| before.ends_with(w))
+                || PASS_BEFORE.iter().any(|w| rest.starts_with(w))
+        }));
+    }
+    at.sort_unstable();
+    at
 }
 
 /// Whether `text` has a Simplified character in it.
@@ -40,19 +73,4 @@ pub fn has_simplified(text: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn simplified_becomes_traditional_and_traditional_stays() {
-        assert_eq!(to_traditional("开放中文转换"), "開放中文轉換");
-        assert!(has_simplified("联系电话"));
-        assert!(!has_simplified("聯繫電話 hello"));
-        assert_eq!(
-            to_taiwan(&to_taiwan("软件")),
-            to_taiwan("软件"),
-            "twice is the same"
-        );
-        assert_eq!(to_taiwan("软件"), "軟體");
-    }
-}
+mod tests;

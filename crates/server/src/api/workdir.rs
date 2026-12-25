@@ -36,6 +36,8 @@ pub fn routes() -> Router<AppState> {
 #[derive(Deserialize)]
 struct At {
     bot: i64,
+    /// The conversation the path is from: one in a project has its files there.
+    thread: Option<i64>,
     machine: Option<String>,
     #[serde(default)]
     path: String,
@@ -56,7 +58,7 @@ async fn target(state: &AppState, at: &At) -> Result<(PathBuf, PathBuf), ApiErro
         return Err(ApiError::missing("not_found_bot"));
     }
     // looking never makes the folder: one that is not there yet is empty
-    let root = work_dir(state.db(), at.bot)
+    let root = work_dir(state.db(), at.bot, at.thread)
         .await
         .map_err(|_| ApiError::internal())?;
     let root = root.canonicalize().unwrap_or(root);

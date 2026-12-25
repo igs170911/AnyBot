@@ -223,7 +223,7 @@ fn system_text(instructions: &str, replay: &Replay<'_>) -> String {
         return parts.join("\n\n");
     }
     parts.push(crate::words::WORK_RULES);
-    parts.push(RENDER_NOTE);
+    parts.push(replay.project.unwrap_or(RENDER_NOTE));
     let skills = replay.skills.map(crate::words::skills_section);
     parts.extend(skills.as_deref());
     let memory = replay.memory.map(crate::words::memory_section);
