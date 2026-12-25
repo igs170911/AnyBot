@@ -331,6 +331,8 @@ async fn a_scheduled_bot_whose_card_nobody_answers_is_refused_and_goes_on() {
     let r = until(&mut c, id, working).await;
     let thread = step(&r, 2)["thread_id"].as_i64().unwrap();
     happened(&c, thread, "gate.asked").await;
+    // the card is written a moment before its half hour starts to count
+    settle(&c).await;
     // nobody is there: half an hour goes by
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(29 * 60)).await;
