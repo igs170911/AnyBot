@@ -54,16 +54,37 @@ const ACT = new Set([
   "project_rewind_undone",
 ]);
 
+/** Whether the notice at `at` says of the last answer, still failed, when it is tried again. */
+function triesAgain(items: ChatItem[], at: number): boolean {
+  const says = (i: ChatItem) =>
+    i.kind === "notice" && codeOf(i.text) === "follow_retry";
+  const i = items[at];
+  const last = items[lastReal(items)];
+  return (
+    !!i &&
+    says(i) &&
+    !items.slice(at + 1).some((n) => says(n) || !aside(n)) &&
+    last?.kind === "bot" &&
+    last.status === "failed"
+  );
+}
+
 /** A notice, what the tidying wrote or a summary of earlier talk: it folds into the answer it follows. */
-const foldable = (i: ChatItem | undefined) =>
-  i?.kind === "margin" ||
-  i?.kind === "summary" ||
-  (i?.kind === "notice" && !ACT.has(codeOf(i.text) ?? ""));
+function foldable(items: ChatItem[], at: number): boolean {
+  const i = items[at];
+  return (
+    i?.kind === "margin" ||
+    i?.kind === "summary" ||
+    (i?.kind === "notice" &&
+      !ACT.has(codeOf(i.text) ?? "") &&
+      !triesAgain(items, at))
+  );
+}
 
 /** Whether the line at `at` follows an answer and so sits in its 「看過程」. */
 function folded(items: ChatItem[], at: number): boolean {
   let n = at - 1;
-  while (n >= 0 && foldable(items[n])) n--;
+  while (n >= 0 && foldable(items, n)) n--;
   return items[n]?.kind === "bot";
 }
 
@@ -79,7 +100,7 @@ function around(items: ChatItem[], at: number) {
   const notices: string[] = [];
   const margin: MarginNote[] = [];
   const summaries: { text: string; seq: number }[] = [];
-  for (let n = at + 1; foldable(items[n]); n++) {
+  for (let n = at + 1; foldable(items, n); n++) {
     const i = items[n];
     if (i?.kind === "notice") notices.push(i.text);
     if (i?.kind === "margin") margin.push(...i.items);
@@ -132,7 +153,8 @@ export function Messages(props: {
                 {t("chat.msg.unread")}
               </p>
             ) : null}
-            {foldable(i) && folded(items, at) ? null : i.kind === "notice" ? (
+            {foldable(items, at) && folded(items, at) ? null : i.kind ===
+              "notice" ? (
               <p className="notice" data-seq={i.seq}>
                 {codedText(i.text)}
               </p>

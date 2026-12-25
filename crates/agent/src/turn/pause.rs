@@ -111,6 +111,11 @@ impl Turn<'_> {
         let Some(a) = self.analyze().await? else {
             return Ok(Phase::End(End::Stopped));
         };
+        // the Bot tries its own first idea before the person is asked, once a turn
+        let own = own_way(&a).filter(|_| why != "stuck_goal_person");
+        if let Some(m) = own.filter(|_| self.tracker.helps_itself()) {
+            return self.help_itself(m).await;
+        }
         let body = json!({
             "kind": "stuck",
             "reason": anybot_core::coded(why, &[]),
@@ -140,6 +145,14 @@ impl Turn<'_> {
             return Ok(Phase::End(End::Stopped));
         }
         self.add_hint(text).await?;
+        Ok(Phase::Prepare)
+    }
+
+    /// Go on with the first method of its own analysis; a note under the answer says so.
+    async fn help_itself(&mut self, method: &str) -> Result<Phase> {
+        let text = anybot_core::coded("note_stuck_own_way", &[("method", method)]);
+        self.emit("turn.note", json!({ "text": text })).await?;
+        self.add_hint(hint_for(Some((0, method)), None)).await?;
         Ok(Phase::Prepare)
     }
 
@@ -189,6 +202,12 @@ impl Turn<'_> {
             ..Analysis::default()
         })))
     }
+}
+
+/// The first method of the analysis, when it says nothing is needed of the person.
+fn own_way(a: &Analysis) -> Option<&str> {
+    let m = a.methods.first().map(|m| m.trim())?;
+    (a.need.trim().is_empty() && !m.is_empty()).then_some(m)
 }
 
 /// The analysis the model gives to `in_turn`, or else to `alone`, and what asking used.

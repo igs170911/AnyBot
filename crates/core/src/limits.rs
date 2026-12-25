@@ -54,6 +54,19 @@ pub const REPLY_RULE_MAX_MODEL_ASKS: u32 = 3;
 /// Retries after the first attempt for transient provider/network errors.
 pub const PROVIDER_MAX_RETRIES: u32 = 3;
 
+/// Minutes before each try by itself after a turn failed because the model service was away.
+pub const FOLLOW_RETRY_MINUTES: [i64; 4] = [1, 5, 15, 60];
+/// How many of those a workflow's card gets: its later runs wait in line meanwhile.
+pub const FOLLOW_FLOW_TRIES: usize = 3;
+/// Minutes before each try by itself after the service's quota was used up (plans open again after hours).
+pub const FOLLOW_QUOTA_MINUTES: [i64; 3] = [60, 180, 300];
+/// Times a Bot may plan to come back and look since the person last wrote.
+pub const FOLLOW_MAX_CHECKS: usize = 12;
+/// Furthest ahead a Bot may plan to come back, in seconds (a week).
+pub const FOLLOW_MAX_SECS: u64 = 7 * 24 * 3600;
+/// Shortest time between two repairs of one workflow, in milliseconds (a day).
+pub const FLOW_REPAIR_EVERY_MS: i64 = 24 * 3600 * 1000;
+
 /// Maximum member hand-offs caused by a single group chat message.
 pub const GROUP_MAX_HANDOFFS: usize = 8;
 /// Maximum Bots on one `ask_bot` delegation chain (caller plus two hops).
@@ -102,6 +115,10 @@ mod tests {
             assert!(VERIFY_LOOK_STEPS >= 1);
             assert!(REPLY_RULE_MAX_RETRIES >= 1 && REPLY_RULE_MAX_MODEL_ASKS >= 1);
             assert!(PROVIDER_MAX_RETRIES >= 1);
+            assert!(FOLLOW_RETRY_MINUTES[0] >= 1 && FOLLOW_QUOTA_MINUTES[0] >= 1);
+            assert!(FOLLOW_FLOW_TRIES <= FOLLOW_RETRY_MINUTES.len());
+            assert!(FOLLOW_MAX_CHECKS >= 1 && FOLLOW_MAX_SECS > 600);
+            assert!(FLOW_REPAIR_EVERY_MS > 0);
             assert!(GROUP_MAX_HANDOFFS >= 1 && DELEGATE_MAX_CHAIN >= 2);
             assert!(TASK_DETAIL_MAX_STEPS >= 1);
             assert!(LEARN_MIN_STEPS >= 1 && LEARN_MIN_STEPS < LEARN_MAX_STEPS);

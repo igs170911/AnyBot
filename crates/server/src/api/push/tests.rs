@@ -236,7 +236,7 @@ async fn an_approval_card_notifies_the_devices_that_want_it() {
 }
 
 #[tokio::test]
-async fn a_question_card_notifies_as_a_question() {
+async fn every_card_that_waits_for_the_person_notifies_as_a_question() {
     let (mut c, state, _) = login("push-ask").await;
     let fake = FakePush::start().await;
     put(
@@ -246,7 +246,7 @@ async fn a_question_card_notifies_as_a_question() {
     )
     .await;
     fake.watch(&state).await;
-    // only questions: a pause card that is not a question says nothing
+    // the step limit's card waits for an answer as well, or the work stops there and nobody knows
     let kinds = json!({"done": false, "ask": true, "approve": false});
     put(&mut c, "/api/push/kinds", kinds).await;
     happens(
@@ -258,7 +258,7 @@ async fn a_question_card_notifies_as_a_question() {
     .await;
     let ask = json!({"kind": "ask", "question": "部署到哪裡？"});
     happens(&state, 2, "loop.paused", ask).await;
-    assert_eq!(fake.topics(1).await, ["bot-2"]);
+    assert_eq!(fake.topics(2).await, ["bot-1", "bot-2"]);
 }
 
 #[test]

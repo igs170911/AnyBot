@@ -11,7 +11,7 @@ use super::notify::{Notice, first_line, notify};
 use crate::state::AppState;
 
 /// Text the device writes in its own language: `@i18n:{"code":…,"params":…}`.
-fn coded(code: &str, params: &Value) -> String {
+pub(super) fn coded(code: &str, params: &Value) -> String {
     format!("@i18n:{}", json!({ "code": code, "params": params }))
 }
 

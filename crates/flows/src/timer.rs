@@ -2,6 +2,7 @@
 //! workflow and starts a run through the engine when its time comes
 //! (FR-sch-4, 8 to 10); pausing and going on (FR-sch-9).
 
+mod after;
 mod clock;
 mod due;
 mod other;
@@ -14,14 +15,15 @@ mod watch_tests;
 use std::sync::Arc;
 
 use anybot_core::Zone;
-use anybot_store::{Db, NewEvent};
+use anybot_store::{Db, Job, NewEvent};
 use serde_json::json;
 use tokio::sync::Notify;
 
+pub(crate) use after::run_ended;
 #[cfg(test)]
 pub(crate) use clock::fake;
 pub use clock::{Clock, SystemClock};
-pub(crate) use due::{run_ended, unchanged};
+pub(crate) use due::unchanged;
 pub use other::OtherJob;
 
 use crate::engine::Flows;
@@ -57,6 +59,16 @@ fn schedule_event(flow: i64, paused: bool, why: &str) -> NewEvent {
         b["why"] = json!(why);
     }
     NewEvent::new("flow.schedule", "flow", b.to_string())
+}
+
+/// Let the paused `job` go on, its next time counted from `now`.
+async fn go_on(flows: &Flows, job: &Job, now: i64) -> Result<(), Error> {
+    let (_, g) = flows.graph(job.ref_id).await?;
+    let zone = anybot_tools::zone(flows.db()).await;
+    let next = g.timed().and_then(|r| r.next(zone, job.anchor_ms, now));
+    let ev = schedule_event(job.ref_id, false, "");
+    flows.db().resume_job(KIND, job.ref_id, next, ev).await?;
+    Ok(())
 }
 
 impl Timer {
@@ -154,13 +166,7 @@ impl Timer {
         let Some(job) = self.db().job(KIND, flow).await? else {
             return Err(Error::NotScheduled);
         };
-        let (_, g) = self.flows.graph(flow).await?;
-        let now = self.clock.now_ms();
-        let zone = self.zone().await;
-        let next = g.timed().and_then(|r| r.next(zone, job.anchor_ms, now));
-        self.db()
-            .resume_job(KIND, flow, next, schedule_event(flow, false, ""))
-            .await?;
+        go_on(&self.flows, &job, self.clock.now_ms()).await?;
         self.poke.notify_one();
         Ok(())
     }

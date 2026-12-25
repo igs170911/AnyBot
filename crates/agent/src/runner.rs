@@ -57,6 +57,10 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
                 if let Err(e) = other {
                     eprintln!("thread error: {e}");
                 }
+                let stopped = *active.stop.borrow();
+                if let Err(e) = agent.plan_follow(&thread, stopped).await {
+                    eprintln!("thread error: could not plan what comes next: {e}");
+                }
                 // Still under the thread's lock: a message sent from now on
                 // starts a new runner instead of queueing behind this one.
                 agent.deactivate(thread.id, &active);

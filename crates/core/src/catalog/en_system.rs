@@ -128,4 +128,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.embed_bad_answer",
         "The service sent embeddings that do not fit ({what})",
     ),
+    ("flow.repair_title", "[Repair] {name}"),
+    (
+        "err.push_gave_up",
+        "Not finished, please have a look: {why}",
+    ),
+    ("err.push_limit", "{n} steps done. Go on?"),
+    ("err.push_stuck", "Stuck, waiting for you: {why}"),
 ];

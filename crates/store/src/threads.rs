@@ -4,6 +4,7 @@
 mod bug_props_tests;
 mod calls;
 mod drafts;
+mod follow;
 mod gist;
 mod list;
 mod log;
@@ -21,6 +22,7 @@ mod state;
 mod tests;
 
 pub use calls::LastCall;
+pub use follow::Follow;
 pub use list::{BotActivity, ThreadRow};
 pub(crate) use log::Logs;
 pub use log::ThreadLog;

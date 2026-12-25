@@ -6,7 +6,7 @@ use anybot_store::{Event, NewEvent, PushKind};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{Outcome, vapid};
+use super::{Outcome, flow::coded, vapid};
 use crate::state::AppState;
 
 /// What a notification says.
@@ -167,12 +167,22 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
     if e.data.kind.starts_with("flow.") {
         return super::flow::handle(state, e).await;
     }
-    let (Some(bot_id), Some(thread_id), Some(turn)) =
-        (e.data.bot_id, e.data.thread_id, e.data.turn_id)
-    else {
+    let (Some(bot_id), Some(thread_id)) = (e.data.bot_id, e.data.thread_id) else {
         return;
     };
     let body: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
+    // a turn failed and nothing more is tried by itself (INV-follow-2); a workflow says so for its cards
+    if e.data.kind == "follow.gave_up" {
+        if !state.db().thread_in_flow(thread_id).await.unwrap_or(false) {
+            let why = body["message"].as_str().unwrap_or("");
+            let text = coded("push_gave_up", &json!({ "why": why }));
+            waiting(state, PushKind::Ask, bot_id, thread_id, text).await;
+        }
+        return;
+    }
+    let Some(turn) = e.data.turn_id else {
+        return;
+    };
     match e.data.kind.as_str() {
         "text.done" => {
             if let Some(t) = body["text"].as_str() {
@@ -196,26 +206,44 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
         }
         // an approval card appeared: the user is needed (#248, FR-gate-12)
         "gate.asked" => {
-            let shown = body["shown"].as_str().unwrap_or("");
+            let shown = clip(&body["shown"]);
             waiting(state, PushKind::Approve, bot_id, thread_id, shown).await;
         }
         // the Bot asks a question (FR-chat-16)
         "loop.paused" if body["kind"] == "ask" => {
-            let question = body["question"].as_str().unwrap_or("");
+            let question = clip(&body["question"]);
             waiting(state, PushKind::Ask, bot_id, thread_id, question).await;
+        }
+        "loop.paused" if body["kind"] == "limit" => {
+            let n = body["steps"].to_string();
+            let text = coded("push_limit", &json!({ "n": n }));
+            waiting(state, PushKind::Ask, bot_id, thread_id, text).await;
+        }
+        // it is stuck and its own way out did not help
+        "loop.paused" => {
+            // cut coded text could not be read any more
+            let why = match body["summary"].as_str() {
+                Some(s) if anybot_core::decode(s).is_some() => s.to_owned(),
+                _ => clip(&body["summary"]),
+            };
+            let text = coded("push_stuck", &json!({ "why": why }));
+            waiting(state, PushKind::Ask, bot_id, thread_id, text).await;
         }
         _ => {}
     }
 }
 
-/// A card waits for the user: tell the devices that want `kind`, with the
-/// start of `text` (the command or the question).
-async fn waiting(state: &AppState, kind: PushKind, bot_id: i64, thread_id: i64, text: &str) {
+/// The start of a card's words (the command or the question).
+fn clip(text: &Value) -> String {
+    text.as_str().unwrap_or("").chars().take(100).collect()
+}
+
+/// The Bot waits for the user: tell the devices that want `kind`, with `body`.
+async fn waiting(state: &AppState, kind: PushKind, bot_id: i64, thread_id: i64, body: String) {
     let name = match state.db().get_bot(bot_id).await {
         Ok(Some(b)) => b.name,
         _ => "AnyBot".to_owned(),
     };
-    let body = text.chars().take(100).collect();
     notify(state, &Notice::chat(kind, bot_id, thread_id, name, body)).await;
 }
 

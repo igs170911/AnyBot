@@ -366,6 +366,13 @@ export const err: Messages["err"] = {
   stuck_no_analysis:
     "Stuck, and the model could not be asked to sum it up ({why})",
   note_handoff_limit: "Too many hand-offs; stopping here",
+  note_stuck_own_way: "Stuck; trying another way by itself first: {method}",
+  follow_retry:
+    "The model service did not answer; trying again by itself in {min} min (try {n})",
+  follow_back: "The planned time has come; the Bot is back to follow up",
+  push_gave_up: "Not finished, please have a look: {why}",
+  push_limit: "{n} steps done. Go on?",
+  push_stuck: "Stuck, waiting for you: {why}",
   job_ended_wake:
     "Background command #{id} ended (exit {exit}); the Bot is looking at it",
   flow_not_found: "Workflow not found",

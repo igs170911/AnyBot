@@ -114,7 +114,7 @@ async fn the_analysis_of_being_stuck_is_counted_with_the_one_that_brought_nothin
         let rule = move |r: &Request| {
             billed(match is_aside(r) {
                 true if none_first && !r.tools.is_empty() => Reply::text("我再看一次"),
-                true => Reply::text(r#"{"summary":"一直失敗","methods":["換方法"]}"#),
+                true => Reply::text(r#"{"summary":"一直失敗","methods":["換方法"],"need":"路徑"}"#),
                 false => Reply::calls(&[("c", "look", json!({ "same": true }))]),
             })
         };

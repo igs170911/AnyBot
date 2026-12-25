@@ -25,6 +25,7 @@ mod curate;
 mod describe;
 mod embed;
 mod fills;
+mod follow;
 mod gate;
 pub mod group;
 mod items;

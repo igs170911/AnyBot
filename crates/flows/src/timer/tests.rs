@@ -13,19 +13,19 @@ use crate::graph::Graph;
 use crate::test_support::{Fake, WAIT_STEPS, settled};
 
 const MIN: i64 = 60_000;
-const HOUR: i64 = 60 * MIN;
-const DAY: i64 = 24 * HOUR;
+pub(super) const HOUR: i64 = 60 * MIN;
+pub(super) const DAY: i64 = 24 * HOUR;
 /// Monday 2026-12-07 08:00 in Taipei.
-const MON_8: i64 = 1_796_601_600_000;
+pub(super) const MON_8: i64 = 1_796_601_600_000;
 
-struct Rig {
-    db: Db,
-    flows: Flows,
-    fake: Fake,
-    clock: Arc<FakeClock>,
-    timer: Timer,
-    flow: i64,
-    bot: i64,
+pub(super) struct Rig {
+    pub(super) db: Db,
+    pub(super) flows: Flows,
+    pub(super) fake: Fake,
+    pub(super) clock: Arc<FakeClock>,
+    pub(super) timer: Timer,
+    pub(super) flow: i64,
+    pub(super) bot: i64,
 }
 
 fn graph(bot: i64, rule: &Value) -> Graph {
@@ -51,7 +51,7 @@ pub(crate) async fn taipei(db: &Db) {
     .unwrap();
 }
 
-async fn rig(name: &str) -> Rig {
+pub(super) async fn rig(name: &str) -> Rig {
     let db = Db::open(&anybot_store::scratch::dir("timer-tests", name)).unwrap();
     let bot = db
         .create_bot(NewBot {
@@ -96,7 +96,7 @@ impl Rig {
     /// Move the clock, tick, and wait for the runs that started to settle
     /// and their drivers to finish (failures in a row and pausing are
     /// counted after a run's state is written, so its state alone is not enough).
-    async fn at(&self, ms: i64) -> Vec<FlowRun> {
+    pub(super) async fn at(&self, ms: i64) -> Vec<FlowRun> {
         self.clock.set(ms);
         self.timer.tick().await.unwrap();
         for r in self.runs().await {
@@ -106,7 +106,7 @@ impl Rig {
         self.runs().await
     }
 
-    async fn ended(&self, run: i64) {
+    pub(super) async fn ended(&self, run: i64) {
         for _ in 0..WAIT_STEPS {
             if !self.flows.driving(run) {
                 return;
@@ -116,7 +116,7 @@ impl Rig {
         unreachable!("run {run}'s driver did not finish");
     }
 
-    async fn events(&self, kind: &str) -> Vec<Value> {
+    pub(super) async fn events(&self, kind: &str) -> Vec<Value> {
         let all = self.db.read_since(0, 1000).await.unwrap();
         all.into_iter()
             .filter(|e| e.data.kind == kind)
@@ -234,7 +234,10 @@ async fn two_failures_in_a_row_pause_it_and_the_reason_goes_along() {
         "a manual run keeps the next time"
     );
     r.at(MON_8 + HOUR + DAY).await;
-    let ask = r.fake.with(|s| s.asks[2].text.clone());
+    let ask = r.fake.with(|s| {
+        let own: Vec<_> = s.asks.iter().filter(|a| !a.repair).collect();
+        own[2].text.clone()
+    });
     assert!(ask.contains("上一次") && ask.contains("模型逾時"), "{ask}");
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert!(job.paused_ms.is_some());

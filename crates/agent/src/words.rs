@@ -257,6 +257,15 @@ pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但�
 /// Added when an idle Bot is woken up by a finished background job.
 pub const JOB_WAKE_FOLLOWUP: &str = "背景指令已經結束，請檢查結果（需要的話讀檔、把檔案傳給使用者或處理失敗原因）並直接回報使用者。";
 
+/// Told when the time the Bot planned to come back has come.
+pub fn follow_back(took: &str) -> String {
+    format!(
+        "【時間到】{took}前你約了現在回來跟進這段對話，使用者不一定在。先看你在等的事有沒有結果：有就接著做完並回報；出錯就在你能做的範圍內修好；還沒好就再約一次（每次間隔拉長），只用一句話說現況。"
+    )
+}
+/// Told when a turn the service cut off goes on.
+pub const FOLLOW_AGAIN: &str = "【接著做】上一輪因為模型服務中斷而停下，現在恢復了。從停下的地方接著做完，已經做過的不要重做；不確定有沒有做成的先確認現況。";
+
 pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";
 
 pub(crate) fn took(secs: u64) -> String {

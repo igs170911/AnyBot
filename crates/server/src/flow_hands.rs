@@ -105,6 +105,7 @@ impl AgentHands {
         let k = ask.step.to_string();
         let date = today(&self.db).await;
         let key = match (ask.scheduled, ask.step) {
+            _ if ask.repair => "flow.repair_title",
             (false, _) => "flow.thread_title",
             (true, 0 | 1) => "flow.schedule_title",
             (true, _) => "flow.schedule_step_title",

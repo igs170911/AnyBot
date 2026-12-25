@@ -117,6 +117,7 @@ async fn a_bot_that_is_gone_fails_the_card_and_files_go_along_as_attachments() {
         files,
         key: format!("k-{bot}"),
         scheduled: false,
+        repair: false,
     };
     let gone = h.start_bot(ask(99, vec![])).await.unwrap_err();
     assert!(gone.0.contains("flow_bot_gone"));
@@ -159,6 +160,7 @@ async fn a_schedule_conversation_is_titled_with_the_date() {
         files: vec![],
         key: "k-s".into(),
         scheduled: true,
+        repair: false,
     };
     let thread = h.start_bot(ask).await.unwrap();
     let t = s.db().get_thread(thread).await.unwrap().unwrap();

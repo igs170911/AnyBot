@@ -72,6 +72,12 @@ export type McpAppContextBody = { server_id: number; server: string; tool: strin
 export type ProjectKeptBody = { at: "start" | "end"; tree: string | null; why?: string | null; skipped?: string[] | null };
 /** `project.restored` (v1): the person put files of the project back: how it was before and what it was made */
 export type ProjectRestoredBody = { to_seq?: number | null; undoes?: number | null; before: string; after: string; count: number; files: string[] };
+/** `follow.set` (v1): the conversation comes back to its work by itself at a time: a look the Bot planned, or another try after the model service failed */
+export type FollowSetBody = { why: "check" | "retry"; due_ms: number };
+/** `follow.ended` (v1): that time is over: it came, or it is not wanted any more */
+export type FollowEndedBody = { why: "check" | "retry"; by: "due" | "bot" | "user" };
+/** `follow.gave_up` (v1): a turn failed and nothing more is tried by itself: the person is needed */
+export type FollowGaveUpBody = { message: string };
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string; risk?: string | null };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
@@ -194,6 +200,8 @@ export type FlowNoticeBody = { flow_id: number; text: string };
 export type PushNoticeBody = { kind: "done" | "ask" | "approve"; title: string; body: string; tag: string; url: string; thread_id?: number | null };
 /** `flow.schedule` (v1): a scheduled workflow was paused (by the person, after failing twice in a row, or because its Bot is gone) or went on */
 export type FlowScheduleBody = { flow_id: number; paused: boolean; why?: string | null };
+/** `flow.repair` (v1): a Bot was asked to find out why a run of a workflow failed and to repair it, in a conversation of its own */
+export type FlowRepairBody = { flow_id: number; run_id: number; thread_id: number };
 /** `flow.step` (v1): a card of a workflow run changed state */
 export type FlowStepBody = { run_id: number; node: number; state: "running" | "waiting" | "done" | "failed" | "skipped" | "stopped" | "interrupted"; output?: string | null; files?: string[] | null; thread_id?: number | null; port?: string | null; why?: string | null };
 
@@ -235,6 +243,9 @@ export type EventBodies = {
   "mcp.app_context": McpAppContextBody;
   "project.kept": ProjectKeptBody;
   "project.restored": ProjectRestoredBody;
+  "follow.set": FollowSetBody;
+  "follow.ended": FollowEndedBody;
+  "follow.gave_up": FollowGaveUpBody;
   "gate.decided": GateDecidedBody;
   "gate.asked": GateAskedBody;
   "gate.answered": GateAnsweredBody;
@@ -296,6 +307,7 @@ export type EventBodies = {
   "flow.notice": FlowNoticeBody;
   "push.notice": PushNoticeBody;
   "flow.schedule": FlowScheduleBody;
+  "flow.repair": FlowRepairBody;
   "flow.step": FlowStepBody;
 };
 
@@ -339,6 +351,9 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "mcp.app_context": 1,
   "project.kept": 1,
   "project.restored": 1,
+  "follow.set": 1,
+  "follow.ended": 1,
+  "follow.gave_up": 1,
   "gate.decided": 1,
   "gate.asked": 1,
   "gate.answered": 1,
@@ -400,5 +415,6 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "flow.notice": 1,
   "push.notice": 1,
   "flow.schedule": 1,
+  "flow.repair": 1,
   "flow.step": 1,
 };

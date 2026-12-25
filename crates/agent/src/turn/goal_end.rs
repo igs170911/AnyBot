@@ -70,6 +70,10 @@ impl Turn<'_> {
         let sheet = sheet(&text);
         if let Some(g) = sheet.goal.clone() {
             if !g.ticked {
+                // the Bot waits for something outside and comes back for it by itself
+                if self.agent.comes_back(self.thread.id).await? {
+                    return Ok(Phase::End(End::Done));
+                }
                 return self.stopped_with_goal_open(g, sheet, text).await;
             }
             if !g.verified && !self.ticked_at_start(&g) {
@@ -78,6 +82,9 @@ impl Turn<'_> {
         }
         if self.mode == Mode::Check {
             return self.judge(Target::Check(text)).await;
+        }
+        if self.agent.comes_back(self.thread.id).await? {
+            return Ok(Phase::End(End::Done));
         }
         if self.go_on < MAX_GO_ON {
             let has_auto_job = self.agent.has_auto_wake_job(self.thread.id).await?;
