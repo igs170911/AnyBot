@@ -102,6 +102,7 @@ export const ui: Messages["ui"] = {
     source: "Source",
     tickedSend: "Send ticked ({n})",
     tickedHead: "I ticked:",
+    tableChart: "Chart",
     tableRows: "{rows} rows",
     tableSort: "Click to sort",
   },

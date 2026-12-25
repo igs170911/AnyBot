@@ -229,7 +229,7 @@ impl Hand {
                 turn,
                 mods: self.hold_mods(screen, mods).await?,
             },
-            Act::Type { .. } | Act::Key { .. } => {
+            Act::Type { .. } | Act::Key { .. } | Act::NextInputMethod => {
                 self.keep_mods(&[]).await;
                 act
             }

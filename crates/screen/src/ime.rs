@@ -55,6 +55,37 @@ pub(crate) fn back(run: Run, restore: Restore) {
     }
 }
 
+/// How the desktop goes to its next input method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Next {
+    /// It was told and has switched.
+    Done,
+    /// This combo switches it.
+    Press(&'static str),
+    /// There is none here to switch.
+    None,
+}
+
+/// Go to the next input method of the desktop `run` runs programs on (`None`: a desktop that is not asked, such as a
+/// Mac's). IBus is switched by its own keys, so that what the desktop's bar shows stays true.
+pub(crate) fn next(run: Option<Runner>) -> Next {
+    let Some(run) = run else {
+        return Next::Press(if cfg!(target_os = "macos") {
+            "ctrl+space"
+        } else {
+            "super+space"
+        });
+    };
+    if run("fcitx5-remote", &[]).is_some_and(|s| matches!(s.trim(), "1" | "2")) {
+        let _ = run("fcitx5-remote", &["-t"]);
+        return Next::Done;
+    }
+    if run("ibus", &["engine"]).is_some_and(|s| !s.trim().is_empty()) {
+        return Next::Press("super+space");
+    }
+    Next::None
+}
+
 /// Run `program` on this desktop, giving what it printed when it ran.
 pub(crate) fn desktop(program: &str, args: &[&str]) -> Option<String> {
     let out = std::process::Command::new(program)

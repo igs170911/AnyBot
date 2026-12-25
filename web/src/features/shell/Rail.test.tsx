@@ -94,7 +94,10 @@ describe("Rail", () => {
     expect(screen.getByRole("region", { name: "Bot" })).toBeTruthy();
     const work = screen.getByRole("region", { name: "Work" });
     expect(within(work).getByText("Beta")).toBeTruthy();
-    expect(within(work).getByText("hello there")).toBeTruthy();
+    // one line a row: the last words are the tooltip
+    expect(
+      within(work).getByRole("link", { name: "Beta" }).getAttribute("title"),
+    ).toBe("hello there");
     expect(screen.getByRole("region", { name: "Fun" })).toBeTruthy();
   });
 

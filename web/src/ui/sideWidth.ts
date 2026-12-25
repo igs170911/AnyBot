@@ -30,11 +30,14 @@ const SIDES = Object.keys(VARS) as Side[];
 /** Widths of a window where localStorage throws, so a drag still holds until a reload. */
 const memory = new Map<Side, number>();
 
-/** The default of a side; the wide drawer's follows drawer.css: min(60vw, 1100px). */
+/** The default of a side; the wide drawer's follows drawer.css: 60% of the window, but the chat keeps its 420px. */
 export function defaultOf(side: Side): number {
   if (side === "rail") return RAIL.def;
   if (side === "drawer") return 440;
-  return Math.round(Math.min(window.innerWidth * 0.6, 1100));
+  const room = window.innerWidth - widthOf("rail") - CHAT_MIN;
+  return Math.round(
+    Math.max(DRAWER_MIN, Math.min(window.innerWidth * 0.6, 1100, room)),
+  );
 }
 
 /**

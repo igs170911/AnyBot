@@ -1,5 +1,9 @@
+/* a wide drawer leaves the chat beside it 420px (ui/sideWidth has the same sum) */
 :root {
-  --side-wide: min(60vw, 1100px);
+  --side-wide: max(
+    320px,
+    min(60vw, 1100px, 100vw - var(--rail-w, 236px) - 420px)
+  );
 }
 
 .ui-drawer {
@@ -62,6 +66,22 @@
   flex-shrink: 0;
 }
 
+.ui-drawer-lead {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-drawer-lead .ui-select {
+  max-width: 100%;
+}
+
+.ui-drawer-lead .ui-select-btn > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* a wide drawer sits beside the page, not over it: the page makes room (the phone has it full width) */
 @media (min-width: 1101px) {
   html[data-side-wide] .main {
@@ -96,4 +116,18 @@
     border-radius: 0;
     border-left: 0;
   }
+}
+
+/* narrow: the buttons stand closer, so the one that closes it never leaves the bar */
+.ui-drawer[data-narrow] > .ui-drawer-head {
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+}
+
+.ui-drawer[data-narrow] .ui-drawer-tools {
+  gap: 0;
+}
+
+.ui-drawer[data-narrow] > .ui-drawer-body {
+  padding: var(--s2);
 }

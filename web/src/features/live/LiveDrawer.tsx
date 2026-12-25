@@ -131,11 +131,13 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
   const hands = now ? (
     <>
       <IconButton
+        className="live-far"
         icon={ExternalLink}
         label={t("threads.live.newWindow")}
         onClick={() => inNewWindow(threadId, now.id)}
       />
       <IconButton
+        className={pin ? undefined : "live-far"}
         icon={pin ? PinOff : Pin}
         label={t(pin ? "threads.live.unpin" : "threads.live.pin")}
         aria-pressed={pin !== null}
@@ -152,7 +154,7 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
       value={now?.id ?? ""}
       options={live.sources.map((s) => ({
         value: s.id,
-        label: label(s, t),
+        label: (s.id === now?.id && heading) || label(s, t),
         disabled: !s.ok,
         note: s.ok ? undefined : why(s, t),
       }))}
@@ -160,31 +162,24 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
       onChange={chooseLive}
     />
   ) : undefined;
-  const switcher = (
-    <>
-      {choose}
-      {hands}
-    </>
-  );
   if (now?.kind === "screen" && now.machine)
     return (
       <ScreenPane
         machine={now.machine.id}
         thread={threadId}
         name={now.machine.name}
-        switcher={switcher}
-        title={heading}
+        lead={choose}
+        tools={hands}
       />
     );
   if (now?.kind === "browser")
-    return (
-      <BrowserPane threadId={threadId} switcher={switcher} title={heading} />
-    );
+    return <BrowserPane threadId={threadId} lead={choose} tools={hands} />;
   return (
     <Drawer
       title={t("threads.live.panel")}
       size="wide"
-      tools={switcher}
+      tools={hands}
+      lead={live && live.sources.length > 1 ? choose : undefined}
       onClose={closeLive}
     >
       {live && live.sources.length > 0 ? (

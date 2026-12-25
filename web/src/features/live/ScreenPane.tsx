@@ -28,9 +28,12 @@ import { EmptyState } from "../../ui/EmptyState";
 import { IconButton } from "../../ui/IconButton";
 import { StatusPill } from "../../ui/StatusPill";
 import { saving } from "../../ui/toastStore";
+import { TOUCH, useMedia } from "../../ui/useMedia";
 import { Frame } from "./Frame";
+import { KeysBy, useTypeThere } from "./KeysBy";
 import { LiveFoot } from "./LiveFoot";
 import { Shot } from "./Shot";
+import { useDrive } from "./useDrive";
 
 /** A desktop that is started again is back within this; the last picture stays meanwhile. */
 const BACK_WITHIN_MS = 8000;
@@ -49,11 +52,35 @@ function useLingering(now: boolean, ms: number) {
   return now || held;
 }
 
+/** Whether a machine is a Mac (its shortcuts are held with Command); only asked for where the pad is shown. */
+function useIsMac(machine: number, touch: boolean): boolean {
+  const [mac, setMac] = useState(false);
+  useEffect(() => {
+    if (!touch) return;
+    let here = true;
+    machinesApi
+      .list()
+      .then(
+        (l) =>
+          here &&
+          setMac(
+            l.machines.find((m) => m.id === machine)?.caps?.os === "macos",
+          ),
+      )
+      .catch(() => undefined);
+    return () => {
+      here = false;
+    };
+  }, [machine, touch]);
+  return mac;
+}
+
 /** 「○○ 的螢幕」: the live video of a machine's screen, and the person's hands on it. */
 export function ScreenPane({
   machine,
   name,
-  switcher,
+  lead,
+  tools,
   title,
   standalone,
   thread,
@@ -63,7 +90,9 @@ export function ScreenPane({
   thread?: number;
   /** The machine's name until the stream says it. */
   name: string;
-  switcher?: ReactNode;
+  /** The list of pictures, in place of the title. */
+  lead?: ReactNode;
+  tools?: ReactNode;
   /** Instead of 「○○ 的螢幕」. */
   title?: string;
   standalone?: boolean;
@@ -81,10 +110,30 @@ export function ScreenPane({
     BACK_WITHIN_MS,
   );
   const video = useScreenVideo(machine, usable, thread);
+  const touch = useMedia(TOUCH);
+  const mac = useIsMac(machine, touch);
+  const [there, setThere] = useTypeThere();
+  const take = () => screenLiveApi.take(machine, true);
+  const drive = useDrive(taken, take, send);
   const stage = useRef<HTMLDivElement>(null);
   const full = useFullscreen(stage);
   // the keys are the picture's at once, not the button's that was pressed
   const typeThere = () => stage.current?.querySelector("textarea")?.focus();
+  // a finger types into the box of its own under the picture
+  const keysBy = touch ? null : (
+    <KeysBy
+      there={there}
+      pick={(on) => {
+        setThere(on);
+        typeThere();
+      }}
+      next={() => {
+        // in line with the keys: what is typed after it is typed after the switch
+        drive({ type: "ime" });
+        typeThere();
+      }}
+    />
+  );
   const hands = usable ? (
     <LiveFoot
       thread={thread}
@@ -146,7 +195,11 @@ export function ScreenPane({
         )}
         <div
           ref={stage}
-          className={video.size ? "live-stage" : "live-video-pending"}
+          className={
+            video.size
+              ? `live-stage${touch ? "" : " with-ime"}`
+              : "live-video-pending"
+          }
           style={
             video.size
               ? ({
@@ -158,6 +211,7 @@ export function ScreenPane({
         >
           {full.on ? (
             <div className="live-full-bar">
+              {keysBy}
               {hands}
               <IconButton
                 icon={Minimize2}
@@ -168,10 +222,12 @@ export function ScreenPane({
           ) : null}
           <Shot
             whole
+            there={there && !touch}
+            mac={mac}
             size={video.size ?? { w: 0, h: 0 }}
             taken={taken}
             driveLabel={t("threads.live.screenDrive", { machine: shown })}
-            take={() => screenLiveApi.take(machine, true)}
+            take={take}
             send={send}
           >
             <video
@@ -206,15 +262,17 @@ export function ScreenPane({
             ) : null}
           </Shot>
         </div>
+        {video.size && !full.on ? keysBy : null}
       </>
     );
   }
   return (
     <Frame
       title={title ?? t("threads.live.screenTitle", { machine: shown })}
+      lead={lead}
       tools={
         <>
-          {switcher}
+          {tools}
           {full.can && video.size && usable ? (
             <IconButton
               icon={Fullscreen}

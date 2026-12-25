@@ -27,7 +27,17 @@ export function kitSample(w: SampleWords): string {
     series: [{ name: w.reach, values: [120, 340, 260, 510, 430] }],
   };
   const [s1, s2, s3] = w.steps.map(esc);
+  const sides = {
+    labels: w.days.split(","),
+    values: [80, 60, 90, 70, 50],
+  };
   return (
+    `<ab-hero kicker="${esc(w.goal)}" title="${esc(w.fans)}" sub="${esc(w.v1Body)}"><ab-score value="82" label="${esc(w.reach)}"></ab-score></ab-hero>` +
+    `<ab-parts><li key="A"><b>${s1}</b></li><li key="B" tone="ok">${s2}</li><li key="C" tone="bad">${s3}</li></ab-parts>` +
+    `<ab-grid cols="2"><ab-pros><li>${esc(w.v1)}</li><li>${esc(w.v1Body)}</li></ab-pros>` +
+    `<ab-cons><li>${esc(w.v2)}</li><li>${esc(w.v2Body)}</li></ab-cons></ab-grid>` +
+    `<ab-grid cols="2"><ab-rank><li value="42">${s2}</li><li value="96">${s1}</li><li value="17">${s3}</li></ab-rank>` +
+    `<ab-chart type="radar">${esc(JSON.stringify(sides))}</ab-chart></ab-grid>` +
     `<ab-grid cols="3">` +
     `<ab-stat label="${esc(w.fans)}" value="1,204" delta="+12%"></ab-stat>` +
     `<ab-stat label="${esc(w.posts)}" value="18" delta="-2"></ab-stat>` +

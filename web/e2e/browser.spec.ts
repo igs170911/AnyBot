@@ -98,9 +98,12 @@ test("a Bot's page has the browser's level and, under 進階, the check before p
   );
   expect(((await got.json()) as { value: boolean }).value).toBe(false);
   await settingsTab(page, "進階");
-  await expect(
-    page.getByRole("switch", { name: "發布前檢查" }),
-  ).toHaveAttribute("aria-checked", "false");
+  const check = page.getByRole("switch", { name: "發布前檢查" });
+  await expect(check).toHaveAttribute("aria-checked", "false");
+  // the rules are for the check: they come with it
+  await expect(page.getByLabel("檢查規則")).toHaveCount(0);
+  await check.click();
+  await expect(check).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("檢查規則").fill("不要提到價格");
   await page.getByLabel("檢查規則").blur();
   await expect(page.getByText("已儲存")).toBeVisible();

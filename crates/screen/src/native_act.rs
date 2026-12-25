@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::json;
 
 use crate::backend::{Act, Error, NotReady, Result};
+use crate::ime::Next;
 use crate::input::{Button, Input};
 use crate::keys::{keysym_to_hold, mods_of, parse_combo};
 use crate::native::Native;
@@ -37,9 +38,11 @@ fn pointer_after(act: &Act) -> Option<(i32, i32)> {
         | Act::Wheel { at, .. } => Some(*at),
         Act::Drag { to, .. } => Some(*to),
         Act::Type { into: Some(el), .. } => Some(el.rect.center()),
-        Act::Type { into: None, .. } | Act::Key { .. } | Act::Hold { .. } | Act::OpenApp { .. } => {
-            None
-        }
+        Act::Type { into: None, .. }
+        | Act::Key { .. }
+        | Act::Hold { .. }
+        | Act::NextInputMethod
+        | Act::OpenApp { .. } => None,
     }
 }
 
@@ -250,6 +253,19 @@ impl Native {
                 let sym = keysym_to_hold(&key)
                     .ok_or_else(|| Error::Failed(format!("unknown key: {key}")))?;
                 on_input(input, move |i| i.hold(sym, down)).await
+            }
+            Act::NextInputMethod => {
+                let ime = self.ime;
+                on_input(input, move |i| match crate::ime::next(ime) {
+                    Next::Done => Ok(()),
+                    Next::Press(combo) => {
+                        let c = parse_combo(combo)
+                            .ok_or_else(|| Error::Failed(format!("unknown key: {combo}")))?;
+                        i.key(c.mods, c.keysym)
+                    }
+                    Next::None => Err(Error::Failed("no input method here".to_owned())),
+                })
+                .await
             }
             Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }

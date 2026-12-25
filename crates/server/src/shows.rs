@@ -286,6 +286,13 @@ fn note(e: &mut Entry, input: &Value, before: Before) {
         Before::Keyboard(spot) if text(input, "type") == "text" => {
             e.show.typed(&spot, text(input, "text"));
         }
+        // a key for the desktop's own input method: the words it makes are not known from it
+        Before::Keyboard(spot) if input["there"].as_bool() == Some(true) => {
+            if text(input, "key").chars().count() == 1 {
+                e.show.typed(&spot, "");
+                e.show.hide(&spot);
+            }
+        }
         Before::Keyboard(spot) => {
             let mods: Vec<String> = input["mods"]
                 .as_array()

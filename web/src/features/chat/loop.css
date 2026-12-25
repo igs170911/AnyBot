@@ -204,6 +204,7 @@
   color: var(--sub);
   font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ctx-chip:hover,
@@ -225,6 +226,11 @@
   .ctx-chip {
     justify-content: center;
   }
+}
+
+/* beside a wide drawer the chat is narrow: the ring and the number say it */
+html[data-side-wide] .ctx-word {
+  display: none;
 }
 
 .ctx-ring-bg {

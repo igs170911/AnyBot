@@ -74,3 +74,24 @@ async fn letters_typed_key_by_key_go_past_the_persons_input_method_which_comes_b
         ]
     );
 }
+
+// INV-live-10
+#[tokio::test]
+async fn a_key_for_the_input_method_of_the_desktop_leaves_it_on() {
+    fn never(program: &str, _: &[&str]) -> Option<String> {
+        unreachable!("{program} was run for one key")
+    }
+    let d = dir("key-to-ime");
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let n: Arc<dyn Backend> = Arc::new(native(&d, Some(input.clone())).input_method_by(never));
+    let j =
+        serde_json::json!({"type": "key", "key": "j", "code": "KeyJ", "mods": [], "there": true});
+    let done = anybot_screen::Person::default().input(&n, &j).await;
+    assert!(done.is_ok(), "{done:?}");
+    let calls = input.calls();
+    assert_eq!(calls.last().map(String::as_str), Some("key 0 0x6a"));
+    assert!(!calls.iter().any(|c| c.starts_with("type")), "{calls:?}");
+}

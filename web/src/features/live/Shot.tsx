@@ -1,17 +1,24 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { composing as imeKey } from "../../lib/ime";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Held } from "../../lib/liveHeld";
 import {
-  keyInput,
   type LiveInput,
   modsOf,
   wheelPixels,
   wheelTurn,
 } from "../../lib/liveInput";
-import { ownsAllKeys } from "../../lib/useFullscreen";
 import { Button } from "../../ui/Button";
-import { TextArea } from "../../ui/TextArea";
+import { TOUCH, useMedia } from "../../ui/useMedia";
+import { type KeysHandle, LiveKeys } from "./LiveKeys";
+import { LivePad } from "./LivePad";
 import { useDrive } from "./useDrive";
+import { useHand, useTouch } from "./useTouch";
 
 type Turn = Extract<LiveInput, { type: "wheel" }>;
 
@@ -34,6 +41,8 @@ export function Shot({
   take,
   send,
   whole,
+  mac,
+  there,
 }: {
   /** The size of the picture in `children` (a press is told in it). */
   size: { w: number; h: number };
@@ -46,14 +55,15 @@ export function Shot({
   send: (input: LiveInput) => void;
   /** The picture is a whole screen: it has a middle button, keys that stay down and a wheel with notches. */
   whole?: boolean;
+  /** That screen is a Mac's. */
+  mac?: boolean;
+  /** What is typed goes through the input method of that computer, not of this one. */
+  there?: boolean;
 }) {
   const surface = useRef<HTMLButtonElement>(null);
-  const keys = useRef<HTMLTextAreaElement>(null);
+  const keys = useRef<KeysHandle>(null);
   const buttons = useRef(0);
   const drags = useRef(new Set<AbortController>());
-  const composing = useRef(false);
-  /** Only the system's own key was pressed since it went down: letting it go opens the start menu there too. */
-  const metaAlone = useRef(false);
   const drive = useDrive(taken, take, send);
   const driving = useRef(drive);
   driving.current = drive;
@@ -139,8 +149,8 @@ export function Shot({
     const pressed = BUTTONS[e.button];
     if (!pressed || (pressed.name === "middle" && !whole)) return;
     e.preventDefault();
-    metaAlone.current = false;
-    keys.current?.focus({ preventScroll: true });
+    // words still being made go in where they were typed, before the press moves the cursor there
+    keys.current?.press(e, e.currentTarget.getBoundingClientRect());
     const { name: button, bit } = pressed;
     buttons.current |= bit;
     const mods = modsOf(e);
@@ -165,17 +175,44 @@ export function Shot({
     window.addEventListener("mousemove", move, { signal });
     window.addEventListener("mouseup", release, { signal });
   };
-  /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
-  const typed = (text: string) => {
-    if (keys.current) keys.current.value = "";
-    if (text) go({ type: "text", text });
-  };
-  return (
+  const touch = useMedia(TOUCH);
+  const hand = useHand();
+  useTouch(
+    surface,
+    touch,
+    hand,
+    at,
+    (input, down) => {
+      if (down !== undefined) buttons.current = down;
+      go(input);
+    },
+    whole === true,
+  );
+  // enlarged by the button, the place touched last comes to the middle; by two fingers, the middle stays
+  const frame = useRef<HTMLDivElement>(null);
+  const zoomed = useRef(hand.zoom);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const by = hand.zoom / zoomed.current;
+    zoomed.current = hand.zoom;
+    if (!el || by === 1) return;
+    const { clientWidth: w, clientHeight: h } = el;
+    if (by === hand.zoom) {
+      const spot = hand.spot.current;
+      el.scrollLeft = spot ? (spot.x / spot.w) * el.scrollWidth - w / 2 : 0;
+      el.scrollTop = spot ? (spot.y / spot.h) * el.scrollHeight - h / 2 : 0;
+      return;
+    }
+    el.scrollLeft = (el.scrollLeft + w / 2) * by - w / 2;
+    el.scrollTop = (el.scrollTop + h / 2) * by - h / 2;
+  }, [hand.zoom, hand.spot]);
+  const picture = (
     <div className="live-drive-box">
       <Button
         ref={surface}
         variant="ghost"
         className="live-drive"
+        data-drag={hand.act === "drag" || undefined}
         aria-label={driveLabel}
         onMouseDown={press}
         onMouseMove={(e) => {
@@ -185,52 +222,34 @@ export function Shot({
       >
         {children}
       </Button>
-      <TextArea
+      <LiveKeys
         ref={keys}
-        className="live-keys"
-        aria-label={driveLabel}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          const input = keyInput({
-            key: e.key,
-            ctrlKey: e.ctrlKey,
-            altKey: e.altKey,
-            shiftKey: e.shiftKey,
-            metaKey: e.metaKey,
-            isComposing: composing.current || imeKey(e),
-            altGraph: e.getModifierState("AltGraph"),
-          });
-          metaAlone.current = e.key === "Meta";
-          if (!input) return;
-          e.preventDefault();
-          // the key is the picture's: Esc there does not close the drawer here
-          e.stopPropagation();
-          go(
-            whole && e.code && input.type === "key"
-              ? { ...input, code: e.code }
-              : input,
-          );
-        }}
-        onKeyUp={(e) => {
-          if (!whole || e.key !== "Meta" || !metaAlone.current) return;
-          if (ownsAllKeys()) go({ type: "key", key: "Meta", mods: [] });
-        }}
-        onCompositionStart={() => {
-          composing.current = true;
-        }}
-        onCompositionEnd={(e) => {
-          composing.current = false;
-          typed(e.data);
-        }}
-        onPaste={(e) => {
-          e.preventDefault();
-          typed(e.clipboardData.getData("text"));
-        }}
-        onInput={(e) => {
-          // Firefox tells the end of a composition again as an input: its words are sent and the box is empty by then
-          if (!composing.current) typed(e.currentTarget.value);
-        }}
+        label={driveLabel}
+        whole={whole === true}
+        there={whole === true && there === true}
+        go={go}
       />
+    </div>
+  );
+  if (!touch) return picture;
+  return (
+    <div className="live-touch">
+      <div
+        ref={frame}
+        className="live-zoom"
+        data-near={hand.zoom > 1 || undefined}
+        style={
+          {
+            "--live-zoom": hand.zoom,
+            // enlarged inside the same frame: the buttons under it stay where they are
+            aspectRatio:
+              hand.zoom > 1 && size.h > 0 ? `${size.w} / ${size.h}` : undefined,
+          } as CSSProperties
+        }
+      >
+        {picture}
+      </div>
+      <LivePad hand={hand} size={size} drive={go} whole={whole} mac={mac} />
     </div>
   );
 }

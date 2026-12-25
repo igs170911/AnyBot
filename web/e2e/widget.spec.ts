@@ -208,7 +208,8 @@ test("interactive itinerary validates, resets, exports filtered rows and sends o
       "\uFEFF項目,費用\r\n交通,90",
     );
     await f.getByRole("tab", { name: "偏好" }).click();
-    await submit.click();
+    // by key again: the longer tab makes the block taller, and it is still growing
+    await submit.press("Enter");
     await expect(
       page
         .locator(".chat-col")

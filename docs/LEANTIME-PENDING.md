@@ -514,3 +514,22 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：盯網頁兩條和驗證碼一條的測試，換回舊程式會失敗、新程式通過。示範打 10 個字：改之前 4091 ms；改之後 16 個字的測試要求 3 秒內，通過（假螢幕，各量一次，變快）。第一次打開要下載的檔案（gzip）：398 KB → 358 KB（同一個方法各量一次）。盯網頁用真的 Chromium 對本機測試網站試過。</p>
 <p><b>沒驗證</b>：真桌面上的示範、husky、Mac 和 Windows 上的臨時瀏覽器。</p>
+
+## 待搬：全面提升使用體驗，第三批：左欄、右欄、手機操作電腦、圖文並茂（12-25）
+
+<p><b>來源</b>：使用者 12-25：「最左邊的那欄是不是有一些地方看起來規劃的不夠簡潔／右邊那欄有些地方放大縮小會不見，然後電腦使用的方式手機也可以多一些按鈕互動，但是要整齊好看的，不要太多步驟才找得到的／中間…類型要越豐富越好…圖文並茂，像是車牌分析他就寫得很美，可以推廣」。</p>
+<p><b>改了</b>：<code>web/src/features/shell</code>（<code>BotRow</code>、<code>BotLine</code>、css）；<code>web/src/ui/Drawer</code>、<code>sideWidth</code>；<code>web/src/features/live</code>（新增 <code>LivePad.tsx</code>、<code>useTouch.ts</code>）；<code>web/src/ui/markdown</code>（新增 <code>rehypePoints.ts</code>、<code>widget/kit/report.ts</code>，改 <code>Table</code>、<code>tableData</code>、<code>chart</code>）；<code>crates/agent/src/prompt.rs</code> 的 <code>RENDER_NOTE</code>；<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①左欄一個 Bot 一行，右邊只放狀態或時間，最後一句話移到提示；圖示和頭像對齊。②修正：右欄拉窄時「關閉」跑出畫面、1101 到 1600px 寬的視窗裡聊天上面的按鈕被右欄蓋住、矮視窗裡瀏覽器畫面被切掉。寬抽屜的預設從視窗的 60% 改成最多 60%、而且一定留給聊天 420px。③手機的按鈕全部攤開，不收選單；點法（點兩下、右鍵、拖曳）用一次就回到「點一下」。④報告零件加進互動區塊，固定提示詞仍在 822 以內（從別的字省出來）。⑤條列變卡片、表格變圖表由網頁做，不花 token。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：②的 <code>live-controls.spec.ts</code> 量每個寬度的按鈕都在；手機那條用真的 Chromium 點、打字、刪字、放大、捲動。其餘寫在 PR。</p>
+<p><b>沒驗證</b>：真的手機（iPhone 的 Safari）、真的 Mac 螢幕的快捷鍵、真的模型會不會挑新的報告零件、<code>make check-all</code>。</p>
+
+## 待搬：修正：操作遠端畫面時輸入法難切換、打不出中文、點滑鼠會丟字（12-25）
+
+<p><b>來源</b>：使用者 12-25：「還有輸入法有點難切換 會被外面影響秋不了中文，滑鼠點發也是」。</p>
+<p><b>原因</b>：①每打一個字母，AnyBot 都先把那台電腦的輸入法關掉再打，所以那邊切成中文也只出英文；單按 Shift 不會送過去，Ctrl+空白鍵常被這邊的系統拿走。②用這邊的輸入法時，正在選的字在看不到的框裡，這時點滑鼠，「按下」會跑到字的前面。</p>
+<p><b>改了</b>：<code>web/src/features/live</code>（新增 <code>LiveKeys.tsx</code>、<code>KeysBy.tsx</code>）、<code>lib/liveInput.ts</code>；<code>crates/screen</code>（<code>Act::NextInputMethod</code>、<code>ime::next</code>、<code>live.rs</code>）；<code>crates/server/src/shows.rs</code>；INV-live-10。</p>
+<p><b>決定</b>：①讓使用者選用哪一邊的輸入法，不自動猜：兩邊同時是中文時猜不準。②選那台時，這邊的框設成唯讀，瀏覽器就不會叫出這邊的輸入法。③「切換中／英」：Fcitx 直接叫它切；IBus 按 Super+空白鍵，讓桌面自己的列跟著變；Mac 按 Ctrl+空白鍵。④示範給 Bot 看時用那台的輸入法打的字，只記「在這裡打了字」，因為從按鍵不知道最後是什麼字。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：點滑鼠那條測試修之前失敗（先「按下」、字在後面）、修之後通過；<code>live-ime.spec.ts</code> 用真的 Chromium 和假螢幕，看實際送出去的順序。</p>
+<p><b>沒驗證</b>：真的 Linux、Mac、Windows 桌面上的輸入法；Mac 和 Windows 上的 Safari、Firefox；<code>make check-all</code>。手腳要更新到這一版才有這個功能。</p>
