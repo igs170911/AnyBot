@@ -11,7 +11,7 @@
 
 [**開始安裝**](#start) · [能做什麼](#features) · [安全](#safety) · [開發](#dev) · [English](README.en.md)
 
-🇹🇼 台灣製造 · macOS · Linux（Windows 版還在做）
+🇹🇼 台灣製造 · macOS · Linux · Windows（試用）
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
@@ -90,23 +90,29 @@ Bot 有自己的 Chromium，會開網頁、點擊、填表、上傳和下載。�
 <a id="start"></a>
 ## 三步開始用
 
-> 目前要從原始碼建置，第一次會花幾分鐘。需要的工具，安裝程式會列出來幫你裝。
-
 **1. 安裝**
 
-支援 macOS 和 Linux，Windows 版還在做。在終端機貼上：
+macOS、Linux，在終端機貼上：
 
 ```sh
-git clone https://github.com/igs170911/AnyBot.git
-cd AnyBot
-sh install.sh app
+curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
 ```
 
-macOS 要先裝好 [Homebrew](https://brew.sh)。想先看它會做什麼，執行 `sh install.sh app --dry-run`。
+Windows 10／11（試用），在 PowerShell 貼上：
 
-**2. 打開 AnyBot，設密碼、接模型**
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
 
-從應用程式選單打開 **AnyBot**，或用瀏覽器開 `http://localhost:7700`。照畫面走完三步，最後把還原金鑰抄下來，換電腦時會用到。
+不想用指令？[下載安裝檔](docs/INSTALL.md)，雙擊就能裝。安裝檔還沒有付費簽章，Mac 和 Windows 第一次打開會擋下來，那一頁有寫怎麼放行。
+
+裝好會自己打開。之後要更新，再貼一次同一行，對話和設定都會留著。
+
+> **Windows 還在試用。** 目前只確認裝得起來、能打開。讓 Bot 跑指令、開瀏覽器和操作螢幕，都還沒在真的 Windows 上試過。
+
+**2. 設密碼、接模型**
+
+照畫面走完三步，最後把還原金鑰抄下來，換電腦時會用到。
 
 | 你有什麼 | 選這個 |
 |---|---|
@@ -122,7 +128,7 @@ Gemini CLI、Cursor、OpenCode、Grok Build 也能接，進去之後在「管理
 
 要讓 Bot 讀寫檔案、跑指令，在它的設定裡打開「檔案」。
 
-其他裝法（安裝包、伺服器、手腳、移除）見 [安裝說明](docs/INSTALL.md)。
+其他裝法（伺服器、手腳、從原始碼建置）、更新和移除見 [安裝說明](docs/INSTALL.md)。
 
 <a id="safety"></a>
 ## 敢讓它動手，是因為有這些
@@ -131,7 +137,7 @@ Gemini CLI、Cursor、OpenCode、Grok Build 也能接，進去之後在「管理
 
 - **先問再做。** 每個 Bot 可以選「全部問我」「照規則」「全部放行」，預設照規則。照規則時，刪檔案，或是按下付款、刪除、送出這類按鈕，都會先問你。
 - **有些地方一開始就關上。** SSH 金鑰、`.env`、`sudo` 預設禁止。AnyBot 自己的資料庫、金鑰和權限規則，就算選「全部放行」也碰不到。
-- **指令關在沙盒裡。** Linux 用 Landlock，macOS 用 sandbox-exec，規則擋下的位置，指令也讀不到。沒有沙盒可用的電腦，「照規則」時每個指令都會問你。
+- **指令關在沙盒裡。** Linux 用 Landlock，macOS 用 sandbox-exec，規則擋下的位置，指令也讀不到。Windows 沒有沙盒，所以「照規則」時每個指令都會問你。
 - **秘密不外流。** 密碼和金鑰加密存放，工具輸出裡出現時會遮掉。送出螢幕畫面前，也會盡量遮住卡號和驗證碼。
 - **做過什麼都查得到。** 每一步都有紀錄。預設每天自動備份。
 
@@ -153,7 +159,7 @@ flowchart LR
   tools -.->|配對後| hand["別台電腦（手腳）"]
 ```
 
-主機是一個執行檔，網頁也包在裡面，資料放在這台的 SQLite，不用另外架資料庫。一則訊息怎麼走、記憶怎麼找、更新怎麼驗證，都畫在 [流程圖](docs/FLOWS.md)。
+主機是一個執行檔，網頁也包在裡面，資料放在這台的 SQLite，不用另外架資料庫。一則訊息怎麼走、記憶怎麼找，都畫在 [流程圖](docs/FLOWS.md)。
 
 <a id="dev"></a>
 ## 開發

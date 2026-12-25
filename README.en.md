@@ -11,7 +11,7 @@ Before it deletes, pays, or sends, it stops and asks you.
 
 [**Get started**](#start) · [What it does](#features) · [Safety](#safety) · [Development](#dev) · [繁體中文](README.md)
 
-🇹🇼 Made in Taiwan · macOS · Linux (Windows is in the works)
+🇹🇼 Made in Taiwan · macOS · Linux · Windows (trial)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.en.webp">
@@ -90,23 +90,29 @@ After a chat, it writes down what is worth keeping and brings it back when it ma
 <a id="start"></a>
 ## Start in three steps
 
-> For now AnyBot is built from source, which takes a few minutes the first time. The installer lists the tools it needs and installs them for you.
-
 **1. Install**
 
-AnyBot runs on macOS and Linux; Windows is in the works. Paste this in a terminal:
+On macOS or Linux, paste this in a terminal:
 
 ```sh
-git clone https://github.com/igs170911/AnyBot.git
-cd AnyBot
-sh install.sh app
+curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
 ```
 
-macOS needs [Homebrew](https://brew.sh) first. To see what it will do, run `sh install.sh app --dry-run`.
+On Windows 10 or 11 (trial), paste this in PowerShell:
 
-**2. Open AnyBot, set a password, connect a model**
+```powershell
+irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
+```
 
-Open **AnyBot** from your apps, or go to `http://localhost:7700` in a browser. Follow the three steps on screen, then write down the recovery key. You will need it when you move to another computer.
+Prefer not to use commands? [Download an installer](docs/INSTALL.en.md) and double-click it. The installers do not have a paid signature yet, so macOS and Windows block them the first time; that page shows how to allow them.
+
+AnyBot opens by itself when it is done. To update later, paste the same line again. Your chats and settings stay.
+
+> **Windows is still a trial.** So far we have only confirmed that it installs and opens. Bots running commands, using the browser, and controlling the screen have not been tried on a real Windows computer yet.
+
+**2. Set a password, connect a model**
+
+Follow the three steps on screen, then write down the recovery key. You will need it when you move to another computer.
 
 | What you have | Choose |
 |---|---|
@@ -122,7 +128,7 @@ Gemini CLI, Cursor, OpenCode, and Grok Build work too; add them later under Mana
 
 To let a Bot read and write files or run commands, turn on "Files" in its settings.
 
-For installers, servers, hands, and removal, see the [install guide](docs/INSTALL.en.md).
+For servers, hands, building from source, updates, and removal, see the [install guide](docs/INSTALL.en.md).
 
 <a id="safety"></a>
 ## Why you can let it act
@@ -131,7 +137,7 @@ For installers, servers, hands, and removal, see the [install guide](docs/INSTAL
 
 - **It asks first.** Each Bot is set to "Ask about everything", "Follow the rules", or "Allow everything". The default is to follow the rules, which ask you before deleting files or pressing buttons such as pay, delete, or send.
 - **Some places start closed.** SSH keys, `.env` files, and `sudo` are blocked by default. AnyBot's own database, keys, and permission rules stay out of reach even with "Allow everything".
-- **Commands run in a sandbox.** Linux uses Landlock and macOS uses sandbox-exec, so a command cannot read what your rules block. Where no sandbox is available, every command asks you under "Follow the rules".
+- **Commands run in a sandbox.** Linux uses Landlock and macOS uses sandbox-exec, so a command cannot read what your rules block. Windows has no sandbox, so under "Follow the rules" every command asks you.
 - **Secrets stay secret.** Passwords and keys are stored encrypted and hidden when they show up in tool output. AnyBot also tries to cover card numbers and one-time codes before a screenshot is sent.
 - **You can see what it did.** Every step is recorded. A backup runs every day by default.
 
@@ -153,7 +159,7 @@ flowchart LR
   tools -.->|once paired| hand["Another computer (a hand)"]
 ```
 
-The host is one executable with the web page inside. Data sits in SQLite on that computer, so there is no database to set up. How a message travels, how memory is searched, and how updates are verified are all drawn in the [flow charts](docs/FLOWS.en.md).
+The host is one executable with the web page inside. Data sits in SQLite on that computer, so there is no database to set up. How a message travels and how memory is searched are drawn in the [flow charts](docs/FLOWS.en.md).
 
 <a id="dev"></a>
 ## Development
