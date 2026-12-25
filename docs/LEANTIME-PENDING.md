@@ -563,3 +563,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。和現有規格不一樣的地方：FR-loop-9 原本卡住就跳卡，現在先自己試；FR-sch-10 連續兩次失敗仍然暫停，但修好跑成功會自己恢復。規格頁要跟著改。</p>
 <p><b>驗證</b>：新測試在 agent、store、flows、server 都過；<code>e2e/comeBack.spec.ts</code> 用會斷線的假服務，在跑起來的伺服器上等真的一分鐘，沒有人按任何東西，答案自己出來。固定提示詞在上限 6100 內。</p>
 <p><b>沒驗證</b>：真的模型會不會主動用長時間的 <code>wait</code>、工作流交給真的模型修得好不好（這台連不到 husky）、<code>make check-all</code>。</p>
+
+## 待搬：寫程式模式第 3 步：同時做好幾件（12-25）
+
+<p><b>來源</b>：使用者 12-25：「就按照你規劃」「你可以想辦法幫我決定就好」。</p>
+<p><b>改了</b>：<code>crates/files/src/repo.rs</code> 和 <code>repo/</code>（新）、<code>crates/tools/src/paths.rs</code>（<code>copied_from</code>）、<code>crates/server/src/api/repo.rs</code> 和 <code>repo/</code>（新）、<code>api/projects.rs</code>、<code>threads/manage.rs</code>、每小時清理、<code>crates/store</code>（<code>left_projects</code>）、<code>crates/agent</code>（提示詞多說一句「這是另一份」）、<code>web/src/features/chat/changes/</code>（<code>RepoBar</code>、兩個對話框）、<code>features/code/</code>、INV-work-5、INV-work-6、<code>scripts/e2e.sh</code>（測試用的假 <code>gh</code> 在 <code>web/e2e/bin</code>）。</p>
+<p><b>決定</b>：①「自己的一份」是 git worktree，放在 <code>~/AnyBot/worktrees/</code>，分支叫 <code>anybot/&lt;專案&gt;-&lt;n&gt;</code>；沒有新的資料表欄位，看資料夾裡的 <code>.git</code> 就知道是不是。②從最後一次 commit 開始，使用者沒 commit 的修改不帶過去，畫面會說。③commit 只含打勾的檔案：一般資料夾預設只勾 Bot 在這段對話改的，自己的一份全勾；使用者已經暫存的其他東西不動；專案的 hook 照跑。④直接在 main 上做的，開 PR 時推到 <code>anybot/chat-&lt;對話&gt;</code>，不推 main，也不切換使用者的分支。⑤開 PR 用這台的 <code>gh</code>；沒裝或沒登入就只推分支，給開 PR 的網址並說原因。⑥只有人按了才推；Bot 自己跑 <code>git push</code> 照樣要問。⑦對話刪掉 7 天後，乾淨的那一份會收掉（不加 <code>--force</code>），分支留著。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/code-pull.spec.ts</code>：同一個專案同時修兩個 bug，得到兩個分支，各只有自己的一個 commit、一個檔案；main 和使用者的資料夾沒變（模型和 <code>gh</code> 是假的，git 是真的）。commit 的屬性測試 <code>repo/prop_tests.rs</code>。</p>
+<p><b>限制</b>：origin 是 fork 時，PR 會開在 fork 自己裡面；只支援 GitHub；自己的一份裡沒有 <code>.env</code>、<code>node_modules</code> 這類 git 沒記錄的東西。</p>
+<p><b>沒驗證</b>：從 GitHub 抓專案用真的 GitHub 試過；真的 <code>gh</code> 開 PR 沒試（這台的 <code>gh</code> 不能用）、真的模型、真的手機、Mac、<code>make check-all</code>。</p>

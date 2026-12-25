@@ -72,12 +72,32 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.project_busy",
-        "A Bot is working in this project. Go back once it is done",
+        "A Bot is working in this project. Try again once it is done",
     ),
     ("err.project_rewound", "Put {n} files of the project back"),
     (
         "err.project_rewind_undone",
         "Undone: {n} files are as before going back",
+    ),
+    ("err.repo_no_git", "There is no git on this computer"),
+    (
+        "err.repo_none",
+        "This folder does not use git, so it cannot be copied or committed",
+    ),
+    (
+        "err.repo_empty",
+        "This project has no commit yet. Commit once, then it can be copied",
+    ),
+    (
+        "err.repo_no_github",
+        "The origin of this project is not on GitHub, so no PR can be opened from here",
+    ),
+    ("err.repo_no_message", "Say in a line what this changes"),
+    ("err.repo_nothing", "There is nothing to send"),
+    ("err.repo_failed", "git did not succeed: {why}"),
+    (
+        "err.repo_bad_url",
+        "This is not the address of a GitHub project: {url}",
     ),
     (
         "err.project_missing",

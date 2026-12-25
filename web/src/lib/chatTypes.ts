@@ -164,5 +164,7 @@ export type ChatThread = {
   unread?: boolean;
   /** Only in lists: the last thing asked did not get done, and it was not looked at yet. */
   failed?: boolean;
+  /** Only in the list of projects: it works in a copy of the project of its own. */
+  own?: boolean;
 };
 export type ThreadPage = { threads: ChatThread[]; next_before: string | null };

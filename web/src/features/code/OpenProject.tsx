@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
-import { type FolderLook, projectsApi } from "../../lib/api/projects";
+import {
+  type FolderLook,
+  isAddress,
+  projectsApi,
+} from "../../lib/api/projects";
 import { type CapabilityLevel, gateApi } from "../../lib/gateApi";
 import { go } from "../../lib/router";
 import { Checkbox } from "../../ui/Checkbox";
@@ -13,6 +17,7 @@ import { RowButton } from "../../ui/RowButton";
 import { Select } from "../../ui/Select";
 import { TextField } from "../../ui/TextField";
 import { reasonOf } from "../../ui/toastStore";
+import { Working } from "../../ui/Working";
 
 /** Wait for the typing to pause before looking at the folder. */
 const TYPING_MS = 250;
@@ -35,9 +40,10 @@ function useFolder(path: string) {
           setProblem("");
         })
         .catch((e) => mine === latest.current && setProblem(reasonOf(e)));
-    const timer = window.setTimeout(ask, path ? TYPING_MS : 0);
     // what was found is about the folder named before
     setLook(null);
+    if (isAddress(path)) return setProblem("");
+    const timer = window.setTimeout(ask, path ? TYPING_MS : 0);
     return () => window.clearTimeout(timer);
   }, [path]);
   return { look, problem };
@@ -83,16 +89,17 @@ export function OpenProject({
   const { look, problem } = useFolder(path);
   const bot = bots.find((b) => b.id === picked) ?? bots[0];
   const level = useFileLevel(bot.id);
+  const address = isAddress(path);
   const asks = level !== null && level !== "develop";
   const choose = (p: string) => {
     setError("");
     setPath(p);
   };
   const start = async () => {
-    if (!look) return;
     setBusy(true);
     try {
-      const made = await api.createThread(bot.id, look.path);
+      const dir = address ? await projectsApi.clone(path) : look?.path;
+      const made = await api.createThread(bot.id, dir);
       if (asks && allow)
         await gateApi.setCapability(bot.id, "files", "develop");
       go(`#/chat/${bot.id}/${made.id}`);
@@ -109,9 +116,9 @@ export function OpenProject({
       title={t("code.dialog")}
       onClose={close}
       confirm={{
-        label: t("code.start"),
+        label: t(address ? "code.get" : "code.start"),
         onClick: () => void start(),
-        disabled: busy || !look?.ready || level === null,
+        disabled: busy || !(address || look?.ready) || level === null,
       }}
     >
       <FieldRow stacked label={t("code.folder")}>
@@ -125,27 +132,32 @@ export function OpenProject({
           onChange={(e) => choose(e.target.value)}
         />
       </FieldRow>
-      <ul className="code-folders" aria-label={t("code.inside")}>
-        {look?.up ? (
-          <li>
-            <RowButton onClick={() => choose(look.up ?? "")}>
-              <CornerLeftUp size={16} aria-hidden="true" />
-              {t("code.up")}
-            </RowButton>
-          </li>
-        ) : null}
-        {look?.folders.map((name) => (
-          <li key={name}>
-            <RowButton onClick={() => choose(inside(name))}>
-              <Folder size={16} aria-hidden="true" />
-              {name}
-            </RowButton>
-          </li>
-        ))}
-        {look?.folders.length === 0 ? (
-          <li className="code-none">{t("code.noInside")}</li>
-        ) : null}
-      </ul>
+      {address ? (
+        <p className="code-none">{t("code.getHint")}</p>
+      ) : (
+        <ul className="code-folders" aria-label={t("code.inside")}>
+          {look?.up ? (
+            <li>
+              <RowButton onClick={() => choose(look.up ?? "")}>
+                <CornerLeftUp size={16} aria-hidden="true" />
+                {t("code.up")}
+              </RowButton>
+            </li>
+          ) : null}
+          {look?.folders.map((name) => (
+            <li key={name}>
+              <RowButton onClick={() => choose(inside(name))}>
+                <Folder size={16} aria-hidden="true" />
+                {name}
+              </RowButton>
+            </li>
+          ))}
+          {look?.folders.length === 0 ? (
+            <li className="code-none">{t("code.noInside")}</li>
+          ) : null}
+        </ul>
+      )}
+      {busy && address ? <Working label={t("code.getting")} /> : null}
       <FieldRow stacked label={t("code.who")}>
         <Select
           label={t("code.who")}

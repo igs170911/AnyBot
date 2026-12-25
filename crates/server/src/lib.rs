@@ -260,6 +260,7 @@ async fn hourly_file_cleanup(state: AppState) {
             eprintln!("cleaning old screenshots failed: {e}");
         }
         purge_skills(&state).await;
+        api::repo::drop_left_copies(&state).await;
         let db = state.db().clone();
         let _ = tokio::task::spawn_blocking(move || anybot_files::sweep_legacy_outputs(&db)).await;
         tokio::select! {

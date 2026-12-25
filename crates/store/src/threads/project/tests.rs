@@ -80,3 +80,19 @@ async fn archived_deleted_and_lost_ones_are_not_listed() {
     assert_eq!(folders(&db).await, [(ids[2], "/p/2".to_owned())]);
     assert_eq!(db.bot_projects(a).await.unwrap(), ["/p/2"]);
 }
+
+#[tokio::test]
+async fn a_project_is_left_once_its_last_conversation_is_long_deleted() {
+    let db = Db::open(&temp_dir("project-left")).unwrap();
+    let b = bot(&db, "寫手").await;
+    let mut ids = Vec::new();
+    for dir in ["/p/one", "/p/one", "/p/two", "/p/three"] {
+        let t = db.create_project_thread(b, dir.into()).await.unwrap();
+        ids.push(t.unwrap().id);
+    }
+    db.delete_thread(ids[0]).await.unwrap();
+    db.delete_thread(ids[2]).await.unwrap();
+    let (none, later) = (Vec::<String>::new(), i64::MAX - 1);
+    assert_eq!(db.left_projects(1_000).await.unwrap(), none, "just deleted");
+    assert_eq!(db.left_projects(later).await.unwrap(), ["/p/two"]);
+}

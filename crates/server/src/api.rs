@@ -38,6 +38,7 @@ mod providers;
 mod push;
 #[cfg(test)]
 mod refusals_tests;
+pub(crate) mod repo;
 mod runtime;
 mod schedule;
 mod screen;
@@ -94,6 +95,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(settings::routes())
         .merge(projects::routes())
         .merge(changes::routes())
+        .merge(repo::routes())
         .merge(providers::routes())
         .merge(push::routes())
         .merge(setup::routes())

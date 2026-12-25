@@ -169,6 +169,19 @@ pub async fn project_dir(db: &Db, thread: Option<i64>) -> Option<PathBuf> {
     Some(resolve(Path::new(&dir)))
 }
 
+/// The folder that `dir` is a git worktree of, the same place inside it; `None` when it is no worktree.
+/// Read from the `.git` file git leaves in one (`gitdir: <main>/.git/worktrees/<name>`).
+pub fn copied_from(dir: &Path) -> Option<PathBuf> {
+    let root = dir.ancestors().find(|d| d.join(".git").exists())?;
+    let said = std::fs::read_to_string(root.join(".git")).ok()?;
+    let at = Path::new(said.strip_prefix("gitdir:")?.trim());
+    let all = at.parent().filter(|p| p.ends_with(".git/worktrees"))?;
+    let main = all.parent()?.parent()?;
+    let inner = dir.strip_prefix(root).ok()?;
+    // written the way every other path is: no `/` at the end
+    Some(main.join(inner).components().collect())
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Component;
