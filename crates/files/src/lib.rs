@@ -19,6 +19,7 @@ mod env;
 mod group;
 mod inbox;
 mod jobs;
+mod keep;
 mod list;
 mod output;
 mod paths;
@@ -50,6 +51,7 @@ use anybot_tools::{BoxFuture, Note, PermitCheck, RefuseAll, Tool, ToolContext, T
 pub use anybot_tools::watchdog::WATCH_ARG;
 pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
+pub use keep::{Changed, Changes, KeepError, Keeper, Rewound, Since};
 pub(crate) use output::read_stored;
 pub use output::sweep_legacy_outputs;
 pub use paths::{data_dir, ensure_work_dir, is_private, resolve_path, work_dir};

@@ -10,6 +10,12 @@ pub trait Curator: Send + Sync {
     /// A turn of `thread` (of `bot`) ended. Returns at once.
     fn turn_ended(&self, bot: i64, thread: i64);
 
+    /// A turn of `thread` is about to start; the turn waits for this.
+    fn turn_starts(&self, thread: i64) -> BoxFuture<'_, ()> {
+        let _ = thread;
+        Box::pin(async {})
+    }
+
     /// Take in what `thread` said so far before it is summarised (FR-mem-26).
     fn before_summary(&self, thread: i64) -> BoxFuture<'_, ()> {
         let _ = thread;
@@ -41,6 +47,14 @@ impl Curator for Curators {
         for one in &self.0 {
             one.turn_ended(bot, thread);
         }
+    }
+
+    fn turn_starts(&self, thread: i64) -> BoxFuture<'_, ()> {
+        Box::pin(async move {
+            for one in &self.0 {
+                one.turn_starts(thread).await;
+            }
+        })
     }
 
     fn before_summary(&self, thread: i64) -> BoxFuture<'_, ()> {
