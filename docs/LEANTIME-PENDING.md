@@ -525,3 +525,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：兩個錯的測試修之前失敗、修之後通過；<code>e2e/code.spec.ts</code> 過：選資料夾、開對話、Bot 讀到兩份說明檔、把 <code>a - b</code> 改成 <code>a + b</code>、跑 <code>npm test</code>，中間沒有問核准，下一段對話留在同一個專案（模型是假的，工具是真的）。</p>
 <p><b>限制</b>：<code>node x.js</code>、<code>python x.py</code> 這類直接叫直譯器的指令仍會問核准（原本就刻意不放進允許清單）；外接 Agent 自己也會讀專案說明檔，會讀到兩次。「測試通過」的修正和「寫程式」畫面在同一個 commit 裡（第一次 commit 因為測試寫在同一個檔案裡被擋，檔案留在暫存區，跟著下一個一起進去），之後把測試搬到 <code>chinese/tests.rs</code>。過程中用過一次只清暫存區的 <code>git reset</code>，沒有動到 commit 和歷史，之後改用 <code>git restore --staged</code>。</p>
 <p><b>沒驗證</b>：真的模型（這台連不到 husky）、真的手機、Mac、<code>make check-all</code>。</p>
+
+## 待搬：寫程式模式第 2 步：看得到改動、退得回去（12-25）
+
+<p><b>來源</b>：使用者 12-25：「就按照你規劃」。</p>
+<p><b>改了</b>：<code>crates/files/src/keep.rs</code> 和 <code>keep/</code>（新）、<code>crates/tools/src/curate.rs</code>（多一個「一輪要開始了」）、<code>crates/agent</code>（一輪開始前通知、<code>prompt/rewound.rs</code>）、<code>crates/server/src/api/changes.rs</code>（新）、事件 <code>project.kept</code>／<code>project.restored</code>、<code>web/src/features/chat/changes/</code>（新）、<code>lib/threadProject.ts</code>（新）、INV-work-3、INV-work-4、<code>docs/UI.md</code>、<code>docs/ARCHITECTURE.md</code>。</p>
+<p><b>決定</b>：①快照用系統的 git，存在 AnyBot 自己的資料夾，不在專案裡加任何東西。②兩輪之間變過的檔案算使用者改的：退回時預設不動，列出來讓人勾。③退回之前先存現況，10 秒內可以從提示復原。④退回只動檔案，不刪對話；下一則訊息會告訴模型檔案已經退回。⑤留言不另外存成一種東西，送出後就是一則普通訊息。⑥<code>files</code> 測試加 <code>proptest</code>：任意順序的 Bot 改動和使用者改動，退回後 Bot 的檔案要原樣、使用者的不動。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/changes.spec.ts</code> 過：修好總價、看改動、在第 3 行留言、Bot 照留言再改、退回、復原、自己改過 README 後再退回（README 沒動），1440×900 和 390×844 都沒有橫向捲動（模型是假的，工具和 git 是真的）。</p>
+<p><b>限制</b>：同一個專案裡別的對話改的，也算「你自己改過」；被 <code>.gitignore</code> 排除的、超過 20 MB 的檔案不記也不退；這台電腦要有 git；一輪做到一半插的話不能當退回點；「改動」也列出使用者自己在這段期間改的。</p>
+<p><b>沒驗證</b>：真的模型（這台連不到 husky）、真的手機、Mac、<code>make check-all</code>。</p>

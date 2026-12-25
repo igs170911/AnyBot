@@ -1,0 +1,245 @@
+/* the button in the chat header */
+.changes-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s1);
+  min-height: var(--field-h);
+  padding: 0 var(--s1);
+  border-radius: var(--r1);
+  color: var(--sub);
+}
+
+.changes-btn:hover {
+  background: var(--raise);
+}
+
+.changes-counts {
+  flex: none;
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+
+.changes-counts .diff-add {
+  color: var(--st-ok);
+}
+
+.changes-counts .diff-del {
+  color: var(--st-error);
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.changes-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s2);
+}
+
+.changes-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+/* one file */
+.change {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow: clip;
+}
+
+.change-head {
+  position: sticky;
+  top: calc(-1 * var(--s3));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) var(--s2);
+  background: var(--raise);
+  text-align: left;
+}
+
+.change-head svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.change-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.change-how,
+.change-none {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.change-none {
+  margin: 0;
+  padding: var(--s2);
+}
+
+.change-line {
+  position: relative;
+  display: flex;
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
+.change-line[data-kind="add"] {
+  background: var(--st-ok-bg);
+}
+
+.change-line[data-kind="del"] {
+  background: var(--st-error-bg);
+}
+
+.change-line code {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--s1);
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.change-sign {
+  flex: none;
+  width: 2ch;
+  white-space: pre;
+  color: var(--sub);
+  user-select: none;
+}
+
+.change-no {
+  flex: none;
+  align-self: flex-start;
+  width: 6ch;
+  padding-right: var(--s1);
+  color: var(--sub);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: right;
+  user-select: none;
+}
+
+.change-no:hover,
+.change-line:has(.change-no:hover),
+.change-line:has(.change-no:focus-visible) {
+  box-shadow: inset 2px 0 0 var(--acc);
+  color: var(--ink);
+}
+
+.change-gap {
+  padding: 0 var(--s2);
+  background: var(--raise);
+  color: var(--sub);
+  text-align: center;
+}
+
+.line-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2);
+  border-block: 1px solid var(--line);
+  background: var(--card);
+}
+
+.line-note.shown {
+  flex-direction: row;
+  align-items: flex-start;
+  background: var(--amberbg);
+}
+
+.line-note-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line-note-text b {
+  display: block;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.line-note-do {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
+}
+
+.rewind-yours {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.rewind-yours li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.rewind-yours li > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* a finger: the whole line can be pressed, and is tall enough to hit */
+@media (pointer: coarse) {
+  .change-line {
+    padding-block: calc(var(--s1) / 2);
+  }
+
+  .change-no::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* a wide panel beside the chat leaves the header little room: the title goes first */
+html[data-side-wide] .changes-btn .changes-counts,
+html[data-side-wide] .chat-project:has(+ .changes-btn) {
+  display: none;
+}
+
+/* a phone: only the picture in the header, in the place of the project's */
+@media (max-width: 720px) {
+  .changes-btn {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .changes-btn .changes-counts,
+  .chat-project:has(+ .changes-btn) {
+    display: none;
+  }
+}

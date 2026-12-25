@@ -5,6 +5,7 @@ import { t, useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { projectName } from "../../lib/api/projects";
 import { onServerEvent } from "../../lib/eventStream";
+import { ChangesButton } from "./changes/ChangesButton";
 import "./chatTitle.css";
 
 const RENAMES = new Set(["thread.titled", "thread.renamed"]);
@@ -63,6 +64,9 @@ export function ChatTitle({
           <CodeXml size={16} aria-hidden="true" />
           <span>{projectName(project)}</span>
         </a>
+      ) : null}
+      {project && threadId !== undefined ? (
+        <ChangesButton threadId={threadId} />
       ) : null}
       <span className="grow" />
       {menu}

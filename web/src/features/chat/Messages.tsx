@@ -44,12 +44,14 @@ function lastReal(items: ChatItem[]): number {
   return -1;
 }
 
-/** Notices the person has to act on: they stay in the chat, not in 「看過程」. */
+/** Notices the person has to act on, or did themself after the answer: they stay in the chat, not in 「看過程」. */
 const ACT = new Set([
   "agent_sandbox_blocked",
   "agent_acted_unasked",
   "agent_acted_unasked_what",
   "agent_step_blocked",
+  "project_rewound",
+  "project_rewind_undone",
 ]);
 
 /** A notice, what the tidying wrote or a summary of earlier talk: it folds into the answer it follows. */
@@ -146,6 +148,7 @@ export function Messages(props: {
                 memory={answered(items, at) ? undefined : i.memory}
                 askedBy={i.asked_by}
                 botReactions={i.bot_reactions}
+                interjected={i.interjected}
                 seq={i.seq}
                 ops={ops}
                 noReply={at === last && !!ops?.idle && pending.length === 0}
