@@ -564,3 +564,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/code-pull.spec.ts</code>：同一個專案同時修兩個 bug，得到兩個分支，各只有自己的一個 commit、一個檔案；main 和使用者的資料夾沒變（模型和 <code>gh</code> 是假的，git 是真的）。commit 的屬性測試 <code>repo/prop_tests.rs</code>。</p>
 <p><b>限制</b>：origin 是 fork 時，PR 會開在 fork 自己裡面；只支援 GitHub；自己的一份裡沒有 <code>.env</code>、<code>node_modules</code> 這類 git 沒記錄的東西。</p>
 <p><b>沒驗證</b>：從 GitHub 抓專案用真的 GitHub 試過；真的 <code>gh</code> 開 PR 沒試（這台的 <code>gh</code> 不能用）、真的模型、真的手機、Mac、<code>make check-all</code>。</p>
+
+## 待搬：手機加入主畫面沒有圖示（12-25）
+
+<p><b>來源</b>：使用者 12-25：「手機設成桌面 圖沒出來？ 是因為憑證關係嗎」。</p>
+<p><b>原因</b>：圖檔和路徑正常。iPhone 在網頁之外另外下載主畫面圖示，那個下載不接受 AnyBot 自己發的憑證（Apple 論壇和別的專案都有人回報；這裡沒有 iPhone，沒有親自重現）。</p>
+<p><b>改了</b>：<code>web/touchIconPlugin.ts</code>（新）、<code>vite.config.ts</code>、<code>tsconfig.json</code>、<code>public/apple-touch-icon.png</code>、<code>e2e/pwa.spec.ts</code>。</p>
+<p><b>決定</b>：建置時把圖示直接寫進 <code>index.html</code>，手機不用再下載。圖示改成 128 色（80 KB 變 23 KB），因為每次打開網頁都會帶著它；原本的網址還在。</p>
+<p><b>驗證</b>：新測試 <code>home_screen_icon_needs_no_download</code> 修之前失敗、修之後通過；整個 <code>pwa.spec.ts</code> 通過。</p>
+<p><b>沒驗證</b>：真的 iPhone、<code>make check-all</code>。</p>
