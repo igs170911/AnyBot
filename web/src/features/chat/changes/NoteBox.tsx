@@ -1,7 +1,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { isEscape } from "../../../lib/ime";
+import { isEnter, isEscape } from "../../../lib/ime";
 import { Button } from "../../../ui/Button";
 import { IconButton } from "../../../ui/IconButton";
 import { TextArea } from "../../../ui/TextArea";
@@ -27,12 +27,12 @@ export function NoteEditor(props: {
         aria-label={t("changes.noteLabel", { line: placeOf(note) })}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (isEscape(e.nativeEvent)) {
+          if (isEscape(e)) {
             // only this box, not the drawer around it
             e.stopPropagation();
             e.nativeEvent.stopImmediatePropagation();
             close();
-          } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save(text);
+          } else if (isEnter(e) && (e.ctrlKey || e.metaKey)) save(text);
         }}
       />
       <span className="line-note-do">
