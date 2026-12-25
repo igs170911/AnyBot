@@ -6,6 +6,7 @@ mod answer;
 mod aside;
 mod aside_words;
 mod ask;
+mod code_words;
 mod control;
 mod cooldown;
 mod delegate;
@@ -22,6 +23,7 @@ mod meter;
 mod pause;
 #[cfg(test)]
 mod perf_tests;
+mod project;
 mod projection;
 mod prompt;
 mod prompt_blobs;

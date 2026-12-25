@@ -183,6 +183,8 @@ struct Turn<'a> {
     /// The Bots this one may ask for help, listed in the prompt (empty when it cannot ask), and the section on what is switched off for it.
     bots: String,
     closed: String,
+    /// The section on the project the conversation works in; empty when it has none.
+    project: String,
     /// The time zone of the Bot's "today", read when the turn started (FR-set-14).
     zone: anybot_core::Zone,
     set: LoopSettings,
@@ -214,15 +216,13 @@ struct Turn<'a> {
     hints: Vec<String>,
     /// The rules that run on the answer before it is sent.
     replies: reply::Replies,
-    /// The last call stopped at the output limit, and how many times the
-    /// answer was continued after that (#292).
+    /// The last call stopped at the output limit, and how often the answer went on after it (#292).
     cut: (bool, u32),
     /// How many times the model was told to go on after stopping with work left.
     go_on: u32,
     /// What the turn keeps about its goal (/goal, /check).
     goal: goal_end::GoalRun,
-    /// Calls the first step makes instead of asking the model: the Bots the
-    /// user @-named (#449 9.2).
+    /// Calls the first step makes instead of asking the model: the Bots the user @-named (#449 9.2).
     forced: Vec<Call>,
     /// The kind of turn the person's message started (/plan, its approval, /check).
     mode: crate::goal::mode::Mode,

@@ -54,6 +54,9 @@ impl Turn<'_> {
             memory: Some(&self.memory),
             bots: Some(&self.bots),
             closed: Some(&self.closed),
+            project: Some(&self.project)
+                .filter(|p| !p.is_empty())
+                .map(String::as_str),
             voice,
         };
         match &self.base {

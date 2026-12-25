@@ -28,6 +28,8 @@ const MODEL = [
   "crates/agent/src/verify_words.rs",
   // what a side question (/btw) is asked with
   "crates/agent/src/aside_words.rs",
+  // how to work on code in a project folder
+  "crates/agent/src/code_words.rs",
   "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",
   // the words the rules look for in text and say to the model (09-2)
