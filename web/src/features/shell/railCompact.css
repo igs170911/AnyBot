@@ -1,6 +1,7 @@
 /* under 140px only faces and icons: names are the tooltips, every action stays (menus, right click) */
 .rail.compact .rail-label,
-.rail.compact .bot-row-text,
+.rail.compact .bot-row .name,
+.rail.compact .bot-at,
 .rail.compact .bot-time,
 .rail.compact .pinned-grid .name {
   display: none;

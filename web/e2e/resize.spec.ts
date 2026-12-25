@@ -132,10 +132,10 @@ test("a_wide_drawer_keeps_its_own_width", async ({ page, context }) => {
   await page.getByRole("button", { name: "打開寬抽屜" }).click();
   const drawer = page.locator(".ui-drawer[data-size=wide]");
   await expect(drawer).toBeVisible();
-  // today's default: 60% of the window
-  expect(await width(drawer)).toBe(864);
+  // at most 60% of the window, and the chat keeps its 420px
+  expect(await width(drawer)).toBe(784);
   await drag(page, drawerLine(page), 300);
-  expect(await width(drawer)).toBe(564);
+  expect(await width(drawer)).toBe(484);
   // the ordinary drawers keep theirs
   await drawer.getByRole("button", { name: "關閉" }).click();
   await page.getByRole("button", { name: "打開抽屜" }).click();
@@ -144,9 +144,9 @@ test("a_wide_drawer_keeps_its_own_width", async ({ page, context }) => {
   await plain.getByRole("button", { name: "關閉" }).click();
   await page.reload();
   await page.getByRole("button", { name: "打開寬抽屜" }).click();
-  expect(await width(drawer)).toBe(564);
+  expect(await width(drawer)).toBe(484);
   await drawerLine(page).dblclick();
-  expect(await width(drawer)).toBe(864);
+  expect(await width(drawer)).toBe(784);
 });
 
 test("a_phone_has_no_splitter", async ({ page, context }) => {

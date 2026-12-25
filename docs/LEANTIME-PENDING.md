@@ -514,3 +514,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：盯網頁兩條和驗證碼一條的測試，換回舊程式會失敗、新程式通過。示範打 10 個字：改之前 4091 ms；改之後 16 個字的測試要求 3 秒內，通過（假螢幕，各量一次，變快）。第一次打開要下載的檔案（gzip）：398 KB → 358 KB（同一個方法各量一次）。盯網頁用真的 Chromium 對本機測試網站試過。</p>
 <p><b>沒驗證</b>：真桌面上的示範、husky、Mac 和 Windows 上的臨時瀏覽器。</p>
+
+## 待搬：全面提升使用體驗，第三批：左欄、右欄、手機操作電腦、圖文並茂（12-25）
+
+<p><b>來源</b>：使用者 12-25：「最左邊的那欄是不是有一些地方看起來規劃的不夠簡潔／右邊那欄有些地方放大縮小會不見，然後電腦使用的方式手機也可以多一些按鈕互動，但是要整齊好看的，不要太多步驟才找得到的／中間…類型要越豐富越好…圖文並茂，像是車牌分析他就寫得很美，可以推廣」。</p>
+<p><b>改了</b>：<code>web/src/features/shell</code>（<code>BotRow</code>、<code>BotLine</code>、css）；<code>web/src/ui/Drawer</code>、<code>sideWidth</code>；<code>web/src/features/live</code>（新增 <code>LivePad.tsx</code>、<code>useTouch.ts</code>）；<code>web/src/ui/markdown</code>（新增 <code>rehypePoints.ts</code>、<code>widget/kit/report.ts</code>，改 <code>Table</code>、<code>tableData</code>、<code>chart</code>）；<code>crates/agent/src/prompt.rs</code> 的 <code>RENDER_NOTE</code>；<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①左欄一個 Bot 一行，右邊只放狀態或時間，最後一句話移到提示；圖示和頭像對齊。②修正：右欄拉窄時「關閉」跑出畫面、1101 到 1600px 寬的視窗裡聊天上面的按鈕被右欄蓋住、矮視窗裡瀏覽器畫面被切掉。寬抽屜的預設從視窗的 60% 改成最多 60%、而且一定留給聊天 420px。③手機的按鈕全部攤開，不收選單；點法（點兩下、右鍵、拖曳）用一次就回到「點一下」。④報告零件加進互動區塊，固定提示詞仍在 822 以內（從別的字省出來）。⑤條列變卡片、表格變圖表由網頁做，不花 token。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：②的 <code>live-controls.spec.ts</code> 量每個寬度的按鈕都在；手機那條用真的 Chromium 點、打字、刪字、放大、捲動。其餘寫在 PR。</p>
+<p><b>沒驗證</b>：真的手機（iPhone 的 Safari）、真的 Mac 螢幕的快捷鍵、真的模型會不會挑新的報告零件、<code>make check-all</code>。</p>

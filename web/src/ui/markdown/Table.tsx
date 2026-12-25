@@ -1,4 +1,10 @@
-import { ArrowDown, ArrowUp, Download, Table2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChartColumn,
+  Download,
+  Table2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import {
   createContext,
@@ -10,7 +16,15 @@ import {
 } from "react";
 import { useT } from "../../i18n";
 import { CopyButton } from "./CopyButton";
-import { compareCells, isNumeric, toCsv, toTsv } from "./tableData";
+import { Diagram } from "./diagram/Diagram";
+import {
+  chartOf,
+  compareCells,
+  isNumeric,
+  sharesOf,
+  toCsv,
+  toTsv,
+} from "./tableData";
 
 type Sort = { col: number; dir: "asc" | "desc" } | null;
 
@@ -63,6 +77,9 @@ export function Table({ children }: { children?: ReactNode }) {
   const ref = useRef<HTMLTableElement>(null);
   const [sort, setSort] = useState<Sort>(null);
   const [rowCount, setRowCount] = useState(0);
+  // the same numbers as a picture: the page draws it, the Bot wrote nothing for it
+  const [chart, setChart] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState(false);
   useLayoutEffect(() => {
     const table = ref.current;
     if (!table) return;
@@ -74,6 +91,15 @@ export function Table({ children }: { children?: ReactNode }) {
     for (let c = 0; c < cols; c++) {
       const cells = body.map((r) => r.cells[c]).filter((x) => x !== undefined);
       const numeric = isNumeric(cells.map(cellText));
+      const shares = c > 0 ? sharesOf(cells.map(cellText)) : null;
+      for (const [i, cell] of cells.entries()) {
+        const share = shares?.[i];
+        if (share === undefined) delete cell.dataset.share;
+        else {
+          cell.dataset.share = "1";
+          cell.style.setProperty("--share", `${share}`);
+        }
+      }
       const long = !numeric && cells.some((x) => cellText(x).length > LONG);
       for (const r of rows) {
         const cell = r.cells[c];
@@ -82,6 +108,13 @@ export function Table({ children }: { children?: ReactNode }) {
         cell.dataset.long = long ? "1" : "";
       }
     }
+    const head = rows.find((r) => r.parentElement?.tagName === "THEAD");
+    const words = (r: HTMLTableRowElement) => Array.from(r.cells).map(cellText);
+    // in the order it was written, whatever it is sorted by now
+    const written = [...body].sort(
+      (a, b) => Number(a.dataset.i) - Number(b.dataset.i),
+    );
+    setChart(head ? chartOf(words(head), written.map(words)) : null);
   });
   const grid = useCallback(
     () =>
@@ -138,6 +171,17 @@ export function Table({ children }: { children?: ReactNode }) {
           {t("ui.md.tableRows", { rows: rowCount })}
         </span>
         <span className="md-table-tools">
+          {chart ? (
+            <button
+              type="button"
+              className="md-copy md-chart-btn"
+              aria-pressed={drawn}
+              onClick={() => setDrawn(!drawn)}
+            >
+              <ChartColumn size={13} />
+              <span>{t("ui.md.tableChart")}</span>
+            </button>
+          ) : null}
           <CopyButton getText={() => toTsv(grid())} className="md-table-copy" />
           <button type="button" className="md-copy md-csv" onClick={download}>
             <Download size={13} />
@@ -150,6 +194,11 @@ export function Table({ children }: { children?: ReactNode }) {
           <table ref={ref}>{children}</table>
         </SortContext.Provider>
       </div>
+      {drawn && chart ? (
+        <div className="md-table-chart">
+          <Diagram kind="chart" code={chart} lang="chart" />
+        </div>
+      ) : null}
     </div>
   );
 }

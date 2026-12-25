@@ -95,6 +95,29 @@
   min-width: 0;
 }
 
+.btn.live-tabs-btn {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* a narrow drawer: the address on a line of its own, as wide as the drawer */
+.ui-drawer[data-narrow] .live-bar {
+  flex-wrap: wrap;
+}
+
+.ui-drawer[data-narrow] .live-address {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+/* a phone has no second window, and its drawer covers the chat it would be pinned beside */
+@media (max-width: 720px) {
+  .icon-btn.live-far {
+    display: none;
+  }
+}
+
 .live-address .ui-field,
 .live-address .ui-input {
   width: 100%;
@@ -122,6 +145,11 @@
 .live-stage {
   /* the title, the foot and the spaces around the picture */
   --live-around: 172px;
+}
+
+/* a page has its address bar above it */
+.live-stage.with-bar {
+  --live-around: 228px;
 }
 
 .live-stage:fullscreen {

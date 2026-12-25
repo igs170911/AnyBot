@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { composing as imeKey } from "../../lib/ime";
 import { Held } from "../../lib/liveHeld";
 import {
@@ -11,7 +18,10 @@ import {
 import { ownsAllKeys } from "../../lib/useFullscreen";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
+import { TOUCH, useMedia } from "../../ui/useMedia";
+import { LivePad } from "./LivePad";
 import { useDrive } from "./useDrive";
+import { useHand, useTouch } from "./useTouch";
 
 type Turn = Extract<LiveInput, { type: "wheel" }>;
 
@@ -34,6 +44,7 @@ export function Shot({
   take,
   send,
   whole,
+  mac,
 }: {
   /** The size of the picture in `children` (a press is told in it). */
   size: { w: number; h: number };
@@ -46,6 +57,8 @@ export function Shot({
   send: (input: LiveInput) => void;
   /** The picture is a whole screen: it has a middle button, keys that stay down and a wheel with notches. */
   whole?: boolean;
+  /** That screen is a Mac's. */
+  mac?: boolean;
 }) {
   const surface = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLTextAreaElement>(null);
@@ -165,17 +178,49 @@ export function Shot({
     window.addEventListener("mousemove", move, { signal });
     window.addEventListener("mouseup", release, { signal });
   };
+  const touch = useMedia(TOUCH);
+  const hand = useHand();
+  useTouch(
+    surface,
+    touch,
+    hand,
+    at,
+    (input, down) => {
+      if (down !== undefined) buttons.current = down;
+      go(input);
+    },
+    whole === true,
+  );
+  // enlarged by the button, the place touched last comes to the middle; by two fingers, the middle stays
+  const frame = useRef<HTMLDivElement>(null);
+  const zoomed = useRef(hand.zoom);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const by = hand.zoom / zoomed.current;
+    zoomed.current = hand.zoom;
+    if (!el || by === 1) return;
+    const { clientWidth: w, clientHeight: h } = el;
+    if (by === hand.zoom) {
+      const spot = hand.spot.current;
+      el.scrollLeft = spot ? (spot.x / spot.w) * el.scrollWidth - w / 2 : 0;
+      el.scrollTop = spot ? (spot.y / spot.h) * el.scrollHeight - h / 2 : 0;
+      return;
+    }
+    el.scrollLeft = (el.scrollLeft + w / 2) * by - w / 2;
+    el.scrollTop = (el.scrollTop + h / 2) * by - h / 2;
+  }, [hand.zoom, hand.spot]);
   /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
   const typed = (text: string) => {
     if (keys.current) keys.current.value = "";
     if (text) go({ type: "text", text });
   };
-  return (
+  const picture = (
     <div className="live-drive-box">
       <Button
         ref={surface}
         variant="ghost"
         className="live-drive"
+        data-drag={hand.act === "drag" || undefined}
         aria-label={driveLabel}
         onMouseDown={press}
         onMouseMove={(e) => {
@@ -231,6 +276,27 @@ export function Shot({
           if (!composing.current) typed(e.currentTarget.value);
         }}
       />
+    </div>
+  );
+  if (!touch) return picture;
+  return (
+    <div className="live-touch">
+      <div
+        ref={frame}
+        className="live-zoom"
+        data-near={hand.zoom > 1 || undefined}
+        style={
+          {
+            "--live-zoom": hand.zoom,
+            // enlarged inside the same frame: the buttons under it stay where they are
+            aspectRatio:
+              hand.zoom > 1 && size.h > 0 ? `${size.w} / ${size.h}` : undefined,
+          } as CSSProperties
+        }
+      >
+        {picture}
+      </div>
+      <LivePad hand={hand} size={size} drive={go} whole={whole} mac={mac} />
     </div>
   );
 }

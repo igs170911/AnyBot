@@ -1,5 +1,5 @@
 import { Globe } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useT } from "../../i18n";
 import {
   browserLiveApi,
@@ -17,12 +17,15 @@ import { useDrive } from "./useDrive";
 /** 「Bot 的瀏覽器」: the live picture of the tab the Bot works in. */
 export function BrowserPane({
   threadId,
-  switcher,
+  lead,
+  tools,
   title,
   standalone,
 }: {
   threadId: number;
-  switcher?: ReactNode;
+  /** The list of pictures, in place of the title. */
+  lead?: ReactNode;
+  tools?: ReactNode;
   /** Instead of 「Bot 的瀏覽器」. */
   title?: string;
   standalone?: boolean;
@@ -40,7 +43,8 @@ export function BrowserPane({
   return (
     <Frame
       title={title ?? t("threads.live.title")}
-      tools={switcher}
+      lead={lead}
+      tools={tools}
       standalone={standalone}
       foot={
         <LiveFoot
@@ -55,22 +59,31 @@ export function BrowserPane({
         <>
           <BrowserToolbar state={state} drive={drive} />
           {frame ? (
-            <Shot
-              size={frame}
-              taken={taken}
-              driveLabel={t("threads.live.driveLabel")}
-              take={() => browserLiveApi.take(threadId, true)}
-              send={view.send}
+            <div
+              className="live-stage with-bar"
+              style={
+                frame.w && frame.h
+                  ? ({ "--live-ratio": frame.w / frame.h } as CSSProperties)
+                  : undefined
+              }
             >
-              <img
-                className="live-shot"
-                alt={t("threads.live.alt")}
-                src={frame.url}
-                width={frame.w || undefined}
-                height={frame.h || undefined}
-                draggable={false}
-              />
-            </Shot>
+              <Shot
+                size={frame}
+                taken={taken}
+                driveLabel={t("threads.live.driveLabel")}
+                take={() => browserLiveApi.take(threadId, true)}
+                send={view.send}
+              >
+                <img
+                  className="live-shot"
+                  alt={t("threads.live.alt")}
+                  src={frame.url}
+                  width={frame.w || undefined}
+                  height={frame.h || undefined}
+                  draggable={false}
+                />
+              </Shot>
+            </div>
           ) : (
             <EmptyState icon={Globe} text={t("threads.live.waiting")} />
           )}

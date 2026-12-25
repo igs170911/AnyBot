@@ -28,6 +28,7 @@ import { EmptyState } from "../../ui/EmptyState";
 import { IconButton } from "../../ui/IconButton";
 import { StatusPill } from "../../ui/StatusPill";
 import { saving } from "../../ui/toastStore";
+import { TOUCH, useMedia } from "../../ui/useMedia";
 import { Frame } from "./Frame";
 import { LiveFoot } from "./LiveFoot";
 import { Shot } from "./Shot";
@@ -49,11 +50,36 @@ function useLingering(now: boolean, ms: number) {
   return now || held;
 }
 
+/** Whether a machine is a Mac (its shortcuts are held with Command); only asked for where the pad is shown. */
+function useIsMac(machine: number): boolean {
+  const touch = useMedia(TOUCH);
+  const [mac, setMac] = useState(false);
+  useEffect(() => {
+    if (!touch) return;
+    let here = true;
+    machinesApi
+      .list()
+      .then(
+        (l) =>
+          here &&
+          setMac(
+            l.machines.find((m) => m.id === machine)?.caps?.os === "macos",
+          ),
+      )
+      .catch(() => undefined);
+    return () => {
+      here = false;
+    };
+  }, [machine, touch]);
+  return mac;
+}
+
 /** 「○○ 的螢幕」: the live video of a machine's screen, and the person's hands on it. */
 export function ScreenPane({
   machine,
   name,
-  switcher,
+  lead,
+  tools,
   title,
   standalone,
   thread,
@@ -63,7 +89,9 @@ export function ScreenPane({
   thread?: number;
   /** The machine's name until the stream says it. */
   name: string;
-  switcher?: ReactNode;
+  /** The list of pictures, in place of the title. */
+  lead?: ReactNode;
+  tools?: ReactNode;
   /** Instead of 「○○ 的螢幕」. */
   title?: string;
   standalone?: boolean;
@@ -81,6 +109,7 @@ export function ScreenPane({
     BACK_WITHIN_MS,
   );
   const video = useScreenVideo(machine, usable, thread);
+  const mac = useIsMac(machine);
   const stage = useRef<HTMLDivElement>(null);
   const full = useFullscreen(stage);
   // the keys are the picture's at once, not the button's that was pressed
@@ -168,6 +197,7 @@ export function ScreenPane({
           ) : null}
           <Shot
             whole
+            mac={mac}
             size={video.size ?? { w: 0, h: 0 }}
             taken={taken}
             driveLabel={t("threads.live.screenDrive", { machine: shown })}
@@ -212,9 +242,10 @@ export function ScreenPane({
   return (
     <Frame
       title={title ?? t("threads.live.screenTitle", { machine: shown })}
+      lead={lead}
       tools={
         <>
-          {switcher}
+          {tools}
           {full.can && video.size && usable ? (
             <IconButton
               icon={Fullscreen}

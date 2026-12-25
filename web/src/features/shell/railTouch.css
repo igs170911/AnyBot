@@ -20,4 +20,8 @@
   .rail .rail-foot .manage-link {
     min-height: var(--field-h);
   }
+
+  .rail:not(.compact) .bot-row a {
+    min-height: var(--field-h);
+  }
 }
