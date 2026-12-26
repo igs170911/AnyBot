@@ -65,17 +65,27 @@ button {
   cursor: default;
 }
 
-/* The frame is pinned to the window: a page that scrolled or bounced past its end (scrollIntoView,
-   the trackpad's rubber band, a phone making room for its keyboard) left the rail and the page
-   pushed up with a blank band under them. It ends where the phone's keyboard begins. */
+/* The frame fills the window and ends where the phone's keyboard begins, so there is nothing to
+   scroll behind it. On a phone it is not `fixed`: that would put the sheets opened in it under
+   what lies over the whole page (the first-use tips). */
 html {
   overscroll-behavior: none;
 }
 
 .app {
-  position: fixed;
-  inset: 0 0 var(--kb);
   display: flex;
+  height: calc(100% - var(--kb));
+}
+
+/* With a mouse (desktop, the Mac shell's WebKit) it is pinned to the window: a page that
+   scrolled or bounced past its end (scrollIntoView, the trackpad's rubber band) left the rail and
+   the page pushed up with a blank band under them. */
+@media (hover: hover) and (pointer: fine) {
+  .app {
+    position: fixed;
+    inset: 0;
+    height: auto;
+  }
 }
 
 .rail {

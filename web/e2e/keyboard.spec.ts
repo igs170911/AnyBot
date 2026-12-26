@@ -93,7 +93,8 @@ test("the box, the newest line and the lists stay above the phone's keyboard", a
 
     await box.pressSequentially("/");
     await expect(page.locator(".slash-list")).toBeVisible();
-    expect(await bottom(page, ".slash-list")).toBeLessThan(TOP);
+    // it is placed again when the Bot's skills arrive and make it longer
+    await expect.poll(() => bottom(page, ".slash-list")).toBeLessThan(TOP);
     await page.screenshot({ path: `${SCREENS}/keyboard-slash-390.png` });
 
     await box.fill("");
