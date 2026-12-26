@@ -291,6 +291,7 @@ test("work is written down, dragged to the right to start, back to stop, and put
   await expect(small.getByRole("heading", { level: 2 })).toHaveText([
     "等你",
     "還沒做",
+    "記得做",
   ]);
   await small.screenshot({ path: `${SCREENS}/board-phone.png` });
   await small.getByRole("button", { name: /^開始：訂下週/ }).tap();
