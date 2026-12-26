@@ -1,10 +1,11 @@
 //! Posting, with guards (FR-br-16 to FR-br-21): what counts as a send, the log
-//! that stops a profile answering one article twice, the gate's "submit" rule,
+//! that stops a profile answering one article twice (new posts from one page are
+//! not repeats, INV-br-3), the gate's "submit" rule,
 //! and the re-read after the step that decides what is written down.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anybot_store::NewBrowserPost;
+use anybot_store::{NewBrowserPost, Repeat};
 use anybot_tools::ToolContext;
 use serde_json::{Value, json};
 
@@ -38,11 +39,7 @@ pub enum How {
     Enter,
 }
 
-/// Whether `label` is exactly one of the send words (spaces at the ends and case ignored), FR-br-16.
-pub fn is_send_word(label: &str) -> bool {
-    let l = label.trim().to_lowercase();
-    words::SEND_WORDS.contains(&l.as_str())
-}
+pub use anybot_store::is_send_word;
 
 /// Whether a query name only says where a visitor came from.
 fn tracking(name: &str) -> bool {
@@ -106,6 +103,11 @@ pub fn excerpt(text: &str) -> String {
         .chars()
         .take(EXCERPT_CHARS)
         .collect()
+}
+
+/// The words as the log keeps them.
+fn kept(text: &str) -> String {
+    text.chars().take(KEPT_CHARS).collect()
 }
 
 fn now_ms() -> i64 {
@@ -174,12 +176,17 @@ pub async fn before(
         thread_id: ctx.thread_id,
     };
     let days = browser.int_setting("browser.post_keep_days", 60).await;
+    let repeat = Repeat::at(&p.post_key, &kept(&p.text), days);
+    let slip = repeat.is_slip();
     let seen = browser
         .db()
-        .recent_browser_post(p.profile_id, &p.post_key, days)
+        .recent_browser_post(p.profile_id, &p.post_key, repeat)
         .await
         .map_err(|e| Error::Other(words::post_log_unreadable(&e.to_string())))?;
     if let Some(old) = seen {
+        if slip {
+            return Err(Error::Other(anybot_store::JUST_SENT.to_owned()));
+        }
         let gone = (now_ms() - old.created_ms) / DAY_MS;
         return Err(Error::Other(words::already_replied(gone, &url)));
     }
@@ -251,7 +258,7 @@ async fn record(browser: &Browser, p: &Pending, link: &str) -> Result<()> {
         site: p.site.clone(),
         post_url: p.post_key.clone(),
         sent_url: link.to_owned(),
-        text: p.text.chars().take(KEPT_CHARS).collect(),
+        text: kept(&p.text),
     };
     browser
         .db()

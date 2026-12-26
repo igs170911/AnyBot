@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anybot_screen::Screen;
 use anybot_screen::test_support::FakeScreen;
-use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, PostFilter};
+use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, PostFilter, Repeat};
 use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
 use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::{Value, json};
@@ -141,8 +141,31 @@ async fn a_second_reply_at_the_same_address_is_refused_and_nothing_is_clicked() 
         bot: r.setup.bot + 1,
         thread: r.setup.thread,
     };
-    let found = other.db.recent_desktop_post(other.bot, KEY, None, 60).await;
+    let found = other
+        .db
+        .recent_desktop_post(other.bot, KEY, Repeat::at(KEY, WORDS, 60))
+        .await;
     assert!(found.is_ok_and(|f| f.is_none()));
+}
+
+// FR-br-17, INV-br-3
+#[tokio::test]
+async fn one_new_post_after_another_goes_out_from_the_same_home_page() {
+    let r = rig_at("post-home", "compose", "https://www.threads.net/").await;
+    r.reply(json!({"action": "click", "name": "發佈"})).await;
+    r.fake.show("compose");
+    r.call(json!({"action": "screenshot"})).await;
+    // the same words again right away are a slip
+    let again = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(
+        again.is_error && again.text.contains("剛剛已經送出"),
+        "{}",
+        again.text
+    );
+    r.call(json!({"action": "type", "name": "Write a reply", "text": "Another post, later on"}))
+        .await;
+    let next = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(!next.is_error, "{}", next.text);
 }
 
 // FR-br-16, FR-br-17

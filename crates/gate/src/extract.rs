@@ -182,6 +182,20 @@ pub fn attachment(name: &str) -> Action {
     Action::new("attachment", "upload", name.to_owned())
 }
 
+/// A step of the browser; a post is asked about once, as a post, and a rule that blocks its button still blocks it.
+fn browser_step(args: &Value, out: &mut Extracted) {
+    let domain = domain_of(arg(args, "url").unwrap_or(""));
+    let mut a = Action::new("browser", browser_action(args), domain);
+    a.text = arg(args, "text").unwrap_or("").to_lowercase();
+    if a.action == "submit" {
+        let mut button = Action::new("browser", "click", a.target.clone());
+        button.text.clone_from(&a.text);
+        button.block_only = true;
+        out.actions.push(button);
+    }
+    out.actions.push(a);
+}
+
 /// What a tool does as a whole, for deciding whether a rule hides it.
 pub fn scope_of(tool: &str) -> (&'static str, &'static str) {
     match tool {
@@ -217,11 +231,17 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
         {
             out.deferred = true;
         }
+        // a button named by a send word may be a post or not: the tool looks for words in a box and asks again with
+        // the tab's address, as `submit` or as `click`
+        (_, Some("browser"))
+            if arg(args, "action") == Some("click")
+                && args.get("url").is_none()
+                && arg(args, "text").is_some_and(anybot_store::is_send_word) =>
+        {
+            out.deferred = true;
+        }
         (_, Some("browser")) => {
-            let url = arg(args, "url").unwrap_or("");
-            let mut a = Action::new("browser", browser_action(args), domain_of(url));
-            a.text = arg(args, "text").unwrap_or("").to_lowercase();
-            out.actions.push(a);
+            browser_step(args, &mut out);
         }
         // what the screen tool does is judged by the tool itself, once it has looked: the program,
         // the window and the text on the button are only known then (FR-scr-10, FR-scr-12)

@@ -4,10 +4,10 @@ use super::*;
 #[test]
 fn a_send_is_a_send_word_or_ctrl_enter() {
     for w in ["送出", " Reply ", "POST", "發布", "張貼"] {
-        assert!(send_word(w), "{w}");
+        assert!(is_send_word(w), "{w}");
     }
     for w in ["Reply all", "取消", "", "Cancel"] {
-        assert!(!send_word(w), "{w}");
+        assert!(!is_send_word(w), "{w}");
     }
     for k in ["ctrl+Enter", "Ctrl+Return", "cmd+enter", "ctrl+shift+Enter"] {
         assert!(send_key(k), "{k}");

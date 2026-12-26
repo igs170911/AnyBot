@@ -604,3 +604,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/code-review.spec.ts</code>：設 <code>npm test</code>、Bot 第一次改錯被退回、自己修好；改標題後自己開網頁看；<code>/review</code> 標出一行、按「請它修」後真的改好；全程沒有跳核准，1440×900 和 390×844 沒有橫向捲動（模型是假的，指令、瀏覽器、git 是真的）。</p>
 <p><b>限制</b>：<code>/review</code> 只看得到這段對話開始以後的改動；用指令（不是改檔工具）改的檔案不會觸發自動跑；指令超過 10 分鐘就轉到背景，不等它；沒有開發伺服器的靜態網頁它看不到。</p>
 <p><b>沒驗證</b>：真的模型找錯找得準不準（這台連不到 husky）、Mac、真的手機、<code>make check-all</code>。</p>
+
+## 待搬：修正：Bot 發過一則之後就不能再發（12-26）
+
+<p><b>來源</b>：使用者 12-26：「發文要可以幫我發，現在一直卡住不給發文」。</p>
+<p><b>原因</b>：防止「同一篇回兩次」的檢查（FR-br-17）用網址認文章。發新貼文的網址每次都一樣（首頁、撰寫頁、社團、聊天室），所以第一則發出去之後，60 天內在同一頁發任何內容都被當成重複回覆擋下來。瀏覽器和螢幕兩個工具都這樣。</p>
+<p><b>改了</b>：<code>crates/store/src/post_place.rs</code>（新）、<code>browser_posts.rs</code>、<code>send_words.rs</code>、<code>crates/browser/src/send.rs</code>、<code>crates/screen/src/posting.rs</code>、<code>post_words.rs</code>、INV-br-3。</p>
+<p><b>決定</b>：①看得出是一篇文章的網址，照舊 60 天內只回一次。②其他頁面只擋十分鐘內一模一樣的字。③認不出來的網址當成「不是文章」：寧可少擋，不要擋住使用者交代的事。規格頁 FR-br-17 要跟著改。</p>
+<p><b>.2 每個網站問一次</b>（使用者 12-26 選的）：原本按鈕寫「送出／Send」的網站，一則文會問兩次（按鈕一次、發文一次），而且第一張卡片沒有「一律允許」。現在一則只問一次，按過「一律允許」那個網站就直接發。改了 <code>crates/gate/src/extract.rs</code>、<code>crates/browser/src/act/step.rs</code>、INV-br-4。<b>限制</b>：用螢幕操作（不是內建瀏覽器）按「送出／Send」仍然每次問，那裡不一定讀得到網址。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：瀏覽器和螢幕各一個「連發兩則」的測試，修之前失敗（「這個帳號今天回過這一篇…/compose/post」），修之後通過；網址分類有屬性測試。</p>
+<p><b>沒驗證</b>：真的 X、Threads、Facebook 帳號（不登入使用者的帳號）、<code>make check-all</code>。</p>
