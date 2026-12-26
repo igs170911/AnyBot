@@ -100,7 +100,7 @@ export function MachinesPage() {
             onUpdate={() => update([m.id])}
             onInstalled={() => void load()}
             onRetryScreen={() =>
-              void saving(
+              saving(
                 () => machinesApi.screenRetry(m.id),
                 t(
                   needsMacSwitch(m)

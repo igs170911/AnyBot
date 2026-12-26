@@ -46,6 +46,24 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     ))
 }
 
+/// Get the screen tool's driver into the data folder `dir` now, so the screen works from the first start (the
+/// installer asks for it); what kept it from coming, in English for the command line.
+pub fn fetch_driver(dir: &Path) -> Result<std::path::PathBuf, String> {
+    let shipped = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|p| p.join("tools")));
+    let provision = Provision::new(dir.join("tools"), shipped, anybot_screen::pinned());
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(provision.ensure())
+        .map_err(|n| match n.params["why"].as_str() {
+            Some(why) => format!("{}: {why}", n.code),
+            None => n.code,
+        })
+}
+
 /// `screen` with desktops of their own for the Bots (Linux with Xvfb, the need `own_desktop`): a Bot that finds
 /// another conversation on the screen works there instead of waiting. Their files are under `<data folder>/desks`;
 /// a watchdog ends them when AnyBot dies. Tests and the end-to-end build have none.
@@ -105,10 +123,12 @@ fn watch_step(was_off: bool, status: &Status) -> Watch {
 }
 
 /// Warm up the screen driver in the background at startup so the machine is ready without
-/// making the user open 管理 › 機器 and click Retry first.
+/// making the user open 管理 › 機器 and click Retry first. A service starts before the person signs in to the
+/// desktop, so it waits for one to show up.
 pub(crate) async fn warm_up(state: crate::AppState) {
-    if !has_screen() {
-        return;
+    tokio::select! {
+        () = desktop_up(has_screen, std::time::Duration::from_secs(5)) => {}
+        () = state.shutting_down() => return,
     }
     let _ = state.screen().backend().status().await;
     let _ = state.hub().changed(anybot_store::HOST_ID);
@@ -137,6 +157,13 @@ pub(crate) async fn restart_when_switched_on(state: crate::AppState) {
             () = tokio::time::sleep(std::time::Duration::from_secs(3)) => {}
             () = state.shutting_down() => return,
         }
+    }
+}
+
+/// Resolves once `has` says there is a desktop, looking every `step`.
+async fn desktop_up(has: impl Fn() -> bool, step: std::time::Duration) {
+    while !has() {
+        tokio::time::sleep(step).await;
     }
 }
 
@@ -230,6 +257,18 @@ mod tests {
     }
     use anybot_screen::test_support::FakeScreen;
     use serde_json::json;
+
+    // a service that started before the person signed in to the desktop gave up on the screen for good
+    #[tokio::test]
+    async fn a_desktop_that_shows_up_later_is_waited_for() {
+        let looks = std::cell::Cell::new(0);
+        let has = || {
+            looks.set(looks.get() + 1);
+            looks.get() == 3
+        };
+        desktop_up(has, std::time::Duration::from_millis(1)).await;
+        assert_eq!(looks.get(), 3);
+    }
 
     // FR-scr-24
     #[tokio::test]

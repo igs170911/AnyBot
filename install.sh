@@ -562,6 +562,14 @@ ensure_xcode() {
 # how the host is started in the background: with the PATH the person's terminal has (a version from before
 # `__anybot_run` is started as it always was)
 run_arg() { if "$LIB/anybot-host" __anybot_run --print-path >/dev/null 2>&1 </dev/null; then echo ' __anybot_run'; fi; }
+# what seeing and working the screen needs, fetched now rather than at the first start (AnyBot brings it: no
+# password). Not having it does not end the install: AnyBot tries again by itself
+screen_driver() {
+  { [ "$DESKTOP" = 1 ] && [ "$DRY" = 0 ] && [ -n "$(run_arg)" ]; } || return 0
+  say "getting what working the screen needs"
+  if why=$("$LIB/anybot-host" __anybot_screen_driver "$DATA" 2>&1 >/dev/null </dev/null); then say "screen: ready to use"
+  else say "screen: not yet ($why); AnyBot tries again when it starts, or press Retry in Manage > Machines"; fi
+}
 put() { run install -m 755 "$1" "$LIB/$2.new" && run mv -f "$LIB/$2.new" "$LIB/$2"; }
 # the `anybot` command (join, reset-password): a link to the host, never over another program
 link_command() {
@@ -818,6 +826,7 @@ else install_needs; fi
 [ "$MODE" = needs ] && exit 0
 if [ "$QUICK$MODE$OS" = 1appmacos ]; then install_mac_package; exit 0; fi
 install_binary
+screen_driver
 
 if [ "$MODE" = app ]; then
   [ "$QUICK" = 1 ] || coding_agents

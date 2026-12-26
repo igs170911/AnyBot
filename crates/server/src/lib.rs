@@ -53,6 +53,7 @@ pub use hand::{join, pair_service};
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
 pub use runtime::Run;
+pub use screen_here::fetch_driver as fetch_screen_driver;
 pub use state::AppState;
 pub use update::back_out as back_out_update;
 

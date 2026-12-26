@@ -277,6 +277,47 @@ mod fake {
         }
     }
 
+    // the screen works from the first start, on the host and on a hand; without a desktop nothing is fetched
+    #[test]
+    fn what_the_screen_needs_is_fetched_with_the_install_and_a_failure_does_not_end_it() {
+        let run = |name: &str, mode: &[&str], desktop: &str, driver: &str| {
+            let f = Fake::debian(name);
+            let bin = f.root.join("anybot");
+            let log = f.calls.display();
+            let body = format!(
+                "echo \"anybot $*\" >> {log}\n[ \"$1\" != __anybot_screen_driver ] || {{ {driver}; }}"
+            );
+            write_program(&bin, &body);
+            let bin = bin.display().to_string();
+            let rest = [
+                "--yes",
+                "--skip-packages",
+                "--desktop",
+                desktop,
+                "--bin",
+                &bin,
+            ];
+            let o = f.run(&[mode, &rest].concat());
+            assert!(o.status.success(), "{}", text(&o));
+            let asked = format!("anybot __anybot_screen_driver {}\n", f.data.display());
+            (text(&o), f.calls().contains(&asked))
+        };
+        let (out, asked) = run("screen-app", &["app"], "yes", "true");
+        assert!(asked && out.contains("screen: ready to use"), "{out}");
+        let hands = ["hands", "10.0.0.5", "482913"];
+        let (out, asked) = run("screen-hand", &hands, "yes", "true");
+        assert!(asked && out.contains("screen: ready to use"), "{out}");
+        let offline = "echo 'download_failed: offline' >&2; exit 1";
+        let (out, _) = run("screen-offline", &["app"], "yes", offline);
+        assert!(
+            out.contains("screen: not yet (download_failed: offline)"),
+            "{out}"
+        );
+        assert!(out.contains("app menu"), "the rest goes on: {out}");
+        let (out, asked) = run("screen-none", &["app"], "no", "true");
+        assert!(!asked && !out.contains("screen:"), "{out}");
+    }
+
     // a version from before `__anybot_run` is started as it always was, or the service would not start
     #[test]
     fn an_older_program_is_started_without_what_it_does_not_know() {

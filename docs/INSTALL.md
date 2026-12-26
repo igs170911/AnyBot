@@ -65,6 +65,7 @@ flowchart TD
 | `--bin <執行檔>`／`--from <發行網址>` | 用現成的執行檔，或從發行來源下載（讀和自動更新同一份 `latest.json`，核對 SHA-256） |
 
 `app`（`make install`）裝完會列出這台找得到哪些 Claude Code、Codex、OpenCode；沒有的一個一個問要不要裝（用各家官方的一行安裝，預設不裝；`--yes` 或沒有終端機時只印出指令）。Claude Code 和 Codex 要靠 Node.js 22 以上才接得上，沒有或太舊時會從 nodejs.org 下載一份核對過的到 `~/AnyBot/.tools/node`，不用密碼、不動系統原本的。
+有桌面時，`app` 和 `hands` 都會先把看螢幕、操作螢幕要用的元件下載好（AnyBot 自己帶的，不用密碼）；下載不到會說原因，安裝照樣完成，之後 AnyBot 啟動時或在「管理 → 機器」按「重試螢幕操作」再試。
 主機在背景跑時也找得到你終端機用得到的程式（登入 shell 的 PATH、`~/.local/bin`、`~/.opencode/bin`、nvm、Homebrew 等），做法在 `scripts/native/anybot-run`。
 
 Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 用 `install.ps1`。

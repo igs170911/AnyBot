@@ -3,6 +3,15 @@
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
 
+## 待搬：裝好就能用螢幕（12-26）
+
+<p><b>來源</b>：使用者 12-26：「Install 十應該也要幫她安裝手腳該有的 不然螢幕用不了欸 還是說在機器那邊要讓他可以使用呢」。</p>
+<p><b>改了</b>：<code>install.sh</code>（<code>screen_driver</code>）、<code>crates/app/src/main.rs</code>（<code>__anybot_screen_driver</code>）、<code>crates/server/src/screen_here.rs</code>、<code>web/src/features/manage/machines/MachineRow.tsx</code>。</p>
+<p><b>決定</b>：①螢幕底層本來就會在第一次啟動時自己下載，只是沒人看得到、失敗也不知道；改成安裝時就抓好並說結果，主機和手腳都一樣。②主機比桌面早啟動時以前就放棄了，改成等桌面出現。③「機器」頁的重試從選單搬到原因旁邊（只留一處）。④不另外做安裝頁或設定。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_desktop_that_shows_up_later_is_waited_for</code>、<code>what_the_screen_needs_is_fetched_with_the_install_and_a_failure_does_not_end_it</code>、<code>MachinesPage.test.tsx</code>；真的從發行來源下載一次。</p>
+<p><b>沒驗證</b>：真的桌面（這台沒有）、Mac；手腳比桌面早啟動時，仍要重新連上主機才會更新「有沒有螢幕」。</p>
+
 ## 待搬：背景服務找不到 Claude Code、Codex、OpenCode（12-26）
 
 <p><b>來源</b>：使用者 12-26：安裝完抓不到 Claude Code 等；他的主機連測 5 次 OpenCode 都是 <code>agent_missing</code>，程式在 <code>~/.opencode/bin</code>。「你幫我 make install 也要確認跟安裝」。</p>
