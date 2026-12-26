@@ -616,6 +616,15 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：瀏覽器和螢幕各一個「連發兩則」的測試，修之前失敗（「這個帳號今天回過這一篇…/compose/post」），修之後通過；網址分類有屬性測試。</p>
 <p><b>沒驗證</b>：真的 X、Threads、Facebook 帳號（不登入使用者的帳號）、<code>make check-all</code>。</p>
 
+## 待搬：手機操作電腦螢幕加上鍵盤（12-26）
+
+<p><b>來源</b>：使用者 12-26：「到螢幕那邊也要有個鍵盤」。</p>
+<p><b>改了</b>：<code>web/src/features/live</code>（新的 <code>KeyBoard.tsx</code>、<code>PadButton.tsx</code>、<code>useKeyboardAway.ts</code>；<code>LiveKeys.tsx</code>、<code>LivePad.tsx</code>、<code>Shot.tsx</code>、<code>livePad.css</code>）、<code>web/src/lib/stickyMods.ts</code>（新）、INV-live-11、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①用手機自己的鍵盤，不另外畫一個：中文輸入法、語音輸入都能用。②原本的打字框（打完再按「打進去」）拿掉，打字只留一種方法。③鍵盤開著時只留手機沒有的鍵，畫面和鍵都在鍵盤上面。④Ctrl、Alt、Shift、Win 按一下，只跟下一個鍵一起按。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>LivePad.test.tsx</code>、<code>stickyMods.test.ts</code>（屬性測試）；<code>e2e/live-controls.spec.ts</code> 在 390×844 用輸入法打中文、Ctrl+A 全選再改字，畫面和鍵都在鍵盤上面、每個鍵寬 ≥44px。直的、橫的、全螢幕都截圖看過。</p>
+<p><b>沒驗證</b>：真的 iPhone 和 Android（鍵盤高度是模擬的）、整個螢幕的畫面（這台下載不到編碼器，用 Bot 的瀏覽器畫面試，兩邊是同一個元件）、<code>make check-all</code>。</p>
+
 ## 待搬：修正：對話用量照模型真正的上限算（12-26）
 
 <p><b>來源</b>：使用者 12-26 附截圖「島編 142%」：「還是沒有及時壓縮 或是可以調整大一點context 之類的？」，說明後選「跟真實的吧」。</p>

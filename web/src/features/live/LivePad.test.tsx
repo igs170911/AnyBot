@@ -149,20 +149,96 @@ describe("fingers on the picture", () => {
   });
 });
 
-describe("the buttons under the picture", () => {
-  it("type_words_there_and_an_empty_box_sends_enter", () => {
+describe("the phone's keyboard", () => {
+  const box = () =>
+    screen.getByRole("textbox", { name: "drive" }) as HTMLTextAreaElement;
+  /** What a phone's keyboard does: the box has what it had and the new character, or one less. */
+  const input = (change: (was: string) => string) => {
+    box().value = change(box().value);
+    fireEvent.input(box());
+  };
+  const text = (words: string) => ({ type: "text", text: words });
+
+  // INV-live-11
+  it("types_there_at_once_and_a_backspace_or_an_enter_without_a_name_is_one", () => {
     shown();
-    const box = screen.getByRole("textbox", { name: "打字到畫面上" });
-    fireEvent.change(box, { target: { value: "王小明" } });
-    fireEvent.submit(box);
-    fireEvent.submit(box);
+    press("鍵盤");
+    expect(document.activeElement).toBe(box());
+    input((was) => `${was}王`);
+    input((was) => `${was}a`);
+    input((was) => was.slice(0, -1));
+    input((was) => was.slice(0, -1));
+    input((was) => `${was}\n`);
+    const key = (k: string) => ({ type: "key", key: k, mods: [] });
     expect(sent).toEqual([
-      { type: "text", text: "王小明" },
-      { type: "key", key: "Enter", mods: [] },
+      text("王"),
+      text("a"),
+      key("Backspace"),
+      key("Backspace"),
+      key("Enter"),
     ]);
-    expect((box as HTMLInputElement).value).toBe("");
   });
 
+  // INV-live-11
+  it("ctrl_is_held_for_the_next_key_only_also_when_the_keyboard_starts_a_word_with_it", () => {
+    shown({ whole: true });
+    press("鍵盤");
+    press("Ctrl");
+    expect(
+      screen.getByRole("button", { name: "Ctrl" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.compositionStart(box());
+    fireEvent.compositionUpdate(box(), { data: "s" });
+    input((was) => `${was}s`);
+    fireEvent.compositionEnd(box(), { data: "s" });
+    input((was) => `${was}s`);
+    press("Alt");
+    press("Tab");
+    press("Tab");
+    expect(what()).toEqual(["ctrl+s", "text", "alt+Tab", "Tab"]);
+  });
+
+  // INV-live-10
+  it("words_being_made_go_first_when_the_picture_or_a_key_is_pressed_and_it_stays_open", () => {
+    const el = shown();
+    press("鍵盤");
+    for (const then of [() => tap(el, 50, 40), () => press("Esc")]) {
+      sent = [];
+      fireEvent.compositionStart(box());
+      fireEvent.compositionUpdate(box(), { data: "你好" });
+      then();
+      fireEvent.compositionEnd(box(), { data: "你好" });
+      expect(sent.filter((i) => i.type === "text")).toEqual([text("你好")]);
+      expect(sent[0]).toEqual(text("你好"));
+      expect(sent.length).toBeGreaterThan(1);
+    }
+    expect(document.activeElement).toBe(box());
+    expect(screen.getByRole("button", { name: "收起" })).toBeTruthy();
+  });
+
+  it("closes_with_its_button_and_when_the_phone_puts_it_away", () => {
+    const seen = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+    vi.stubGlobal("visualViewport", seen);
+    const height = (px: number) => {
+      seen.height = px;
+      act(() => void seen.dispatchEvent(new Event("resize")));
+    };
+    shown();
+    press("鍵盤");
+    height(460);
+    height(500);
+    press("收起");
+    expect(screen.getByRole("button", { name: "鍵盤" })).toBeTruthy();
+    height(800);
+    press("鍵盤");
+    height(460);
+    height(800);
+    expect(screen.getByRole("button", { name: "鍵盤" })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("the buttons under the picture", () => {
   it("hold_a_macs_shortcuts_with_command", () => {
     shown({ whole: true, mac: true });
     for (const name of ["全選", "複製", "貼上", "復原", "換視窗", "Esc"])

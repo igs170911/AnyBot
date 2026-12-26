@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,15 +10,19 @@ import {
 import { Held } from "../../lib/liveHeld";
 import {
   type LiveInput,
+  type LivePoint,
   modsOf,
   wheelPixels,
   wheelTurn,
 } from "../../lib/liveInput";
+import { type Mod, toggled, withMods } from "../../lib/stickyMods";
 import { Button } from "../../ui/Button";
 import { TOUCH, useMedia } from "../../ui/useMedia";
+import { KeyBoard } from "./KeyBoard";
 import { type KeysHandle, LiveKeys } from "./LiveKeys";
 import { LivePad } from "./LivePad";
 import { useDrive } from "./useDrive";
+import { useKeyboardAway } from "./useKeyboardAway";
 import { useHand, useTouch } from "./useTouch";
 
 type Turn = Extract<LiveInput, { type: "wheel" }>;
@@ -177,12 +182,35 @@ export function Shot({
   };
   const touch = useMedia(TOUCH);
   const hand = useHand();
+  const [typing, setTyping] = useState(false);
+  const [mods, setMods] = useState<Mod[]>([]);
+  const closed = useCallback(() => {
+    setTyping(false);
+    setMods([]);
+  }, []);
+  useKeyboardAway(typing, () => keys.current?.close());
+  /** A key of the phone or of the row above it: with what is held for it, once. */
+  const type = (input: LiveInput) => {
+    const held = withMods(mods, input);
+    if (held) setMods([]);
+    go(held ?? input);
+  };
+  /** The keyboard is the picture's, and the words being made are seen at `spot`. */
+  const typeAt = (spot: LivePoint | null) => {
+    const r = surface.current?.getBoundingClientRect();
+    if (!spot || !r) return keys.current?.open();
+    const clientX = r.left + (spot.x / spot.w) * r.width;
+    const clientY = r.top + (spot.y / spot.h) * r.height;
+    keys.current?.press({ clientX, clientY }, r);
+  };
   useTouch(
     surface,
     touch,
     hand,
     at,
     (input, down) => {
+      // words still being made go in where they were typed, before the press moves the cursor there
+      if (typing && input.type === "down") typeAt(input);
       if (down !== undefined) buttons.current = down;
       go(input);
     },
@@ -227,7 +255,10 @@ export function Shot({
         label={driveLabel}
         whole={whole === true}
         there={whole === true && there === true}
-        go={go}
+        go={type}
+        touch={touch}
+        armed={mods.length > 0}
+        onClosed={closed}
       />
     </div>
   );
@@ -249,7 +280,28 @@ export function Shot({
       >
         {picture}
       </div>
-      <LivePad hand={hand} size={size} drive={go} whole={whole} mac={mac} />
+      <KeyBoard
+        open={typing}
+        mods={mods}
+        whole={whole}
+        mac={mac}
+        show={() => {
+          setTyping(true);
+          typeAt(hand.spot.current);
+        }}
+        hide={() => keys.current?.close()}
+        hold={(mod) => {
+          keys.current?.open();
+          setMods((now) => toggled(now, mod));
+        }}
+        press={(key) => {
+          keys.current?.open();
+          type({ type: "key", key, mods: [] });
+        }}
+      />
+      {typing ? null : (
+        <LivePad hand={hand} size={size} drive={go} whole={whole} mac={mac} />
+      )}
     </div>
   );
 }
