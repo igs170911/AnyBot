@@ -24,6 +24,13 @@ pub trait Sandbox: Send + Sync {
         argv
     }
 
+    /// The command line to start `argv` in the box: it can write only in the work folder and
+    /// where builds keep their things, and has no network. `None` when this machine cannot do
+    /// that; the command must not run then, since nobody was asked about it.
+    fn boxed(&self, _call: &SandboxCall<'_>, _argv: Vec<String>) -> Option<Vec<String>> {
+        None
+    }
+
     /// The rule to blame when a command printed "Permission denied" (macOS: "Operation not permitted") and this
     /// sandbox is active; `None` when there is no sandbox.
     fn blame(&self, _call: &SandboxCall<'_>) -> Option<String> {

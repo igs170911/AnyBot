@@ -252,6 +252,12 @@ impl Db {
 
     /// What the user said last in a thread (a message of theirs, an interjection too).
     pub async fn last_user_text(&self, thread_id: i64) -> Result<Option<String>> {
+        let body = self.last_user_body(thread_id).await?;
+        Ok(body.and_then(|v| v["text"].as_str().map(str::to_owned)))
+    }
+
+    /// The last message to the Bot in a thread, whole.
+    pub async fn last_user_body(&self, thread_id: i64) -> Result<Option<serde_json::Value>> {
         self.read(move |conn| {
             let body: Option<String> = conn
                 .query_row(
@@ -261,9 +267,7 @@ impl Db {
                     |r| r.get(0),
                 )
                 .optional()?;
-            Ok(body
-                .and_then(|b| serde_json::from_str::<serde_json::Value>(&b).ok())
-                .and_then(|v| v.get("text").and_then(|t| t.as_str().map(str::to_owned))))
+            Ok(body.and_then(|b| serde_json::from_str(&b).ok()))
         })
         .await
     }

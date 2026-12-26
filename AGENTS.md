@@ -169,10 +169,10 @@ crates/
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers、groups…
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Wraps（包在別的工具外面的工具都實作它，方法只轉交一次）、internal_ip（連外前擋內部位址）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
-  sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
-  gate/      權限閘：規則判斷、核准卡、permit 簽章
+  sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）；關在專案裡、沒有網路的跑法（Linux，seccomp）
+  gate/      權限閘：規則判斷、核准卡、permit 簽章、哪些指令關在專案裡就不用問（boxed）
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）、使用者示範的步驟寫成技能（show）
-  files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search；`keep/` 記下專案的樣子（看改動、退回），`repo/` 用使用者自己的 git 和 `gh` 做「另開一份、commit、開 PR、從 GitHub 抓專案」
+  files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search；`keep/` 記下專案的樣子（看改動、退回），`repo/` 用使用者自己的 git 和 `gh` 做「另開一份、commit、開 PR、從 GitHub 抓專案」，也借一份專案給分身改、再放回來（`lend.rs`）
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它

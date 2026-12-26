@@ -77,7 +77,7 @@ impl Rig {
         }
     }
 
-    fn tool(&self, name: &str) -> Arc<dyn Tool> {
+    pub fn tool(&self, name: &str) -> Arc<dyn Tool> {
         self.files
             .tools()
             .into_iter()

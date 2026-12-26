@@ -107,7 +107,9 @@ impl AppState {
         let home = std::env::home_dir().unwrap_or_else(|| "/".into());
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
-        let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
+        let gate = PermissionGate::new(db.clone(), home)
+            .with_sandbox_support(available)
+            .with_box_support(engine.boxes());
         let browser = host_browser(&db, &gate, &vault);
         let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default())
             .with_gate(Arc::new(gate.clone()))

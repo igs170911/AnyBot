@@ -11,6 +11,7 @@ mod phases;
 #[cfg(test)]
 mod phases_tests;
 pub(crate) mod runs;
+mod types;
 
 use anybot_core::{Applied, Ctx, Run, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};

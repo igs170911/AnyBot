@@ -8,6 +8,7 @@
 
 mod anybot;
 mod ask;
+mod boxed;
 mod draft;
 mod dry;
 mod extract;
@@ -71,6 +72,8 @@ struct Inner {
     timeout: Option<Duration>,
     /// What the sandbox reads (#115).
     closed: Arc<sandbox::ClosedState>,
+    /// Whether commands can be kept in their project here.
+    boxes: Arc<boxed::BoxState>,
 }
 
 /// The gate. Cheap to clone.
@@ -113,6 +116,7 @@ impl PermissionGate {
                 permits: Permits::default(),
                 timeout: None,
                 closed: Arc::default(),
+                boxes: Arc::default(),
             }),
         }
     }
@@ -132,6 +136,7 @@ impl PermissionGate {
                 permits: i.permits.clone(),
                 timeout: Some(wait),
                 closed: i.closed.clone(),
+                boxes: i.boxes.clone(),
             }),
         }
     }
@@ -214,14 +219,10 @@ impl PermissionGate {
         let _ = self.inner.db.append(e).await;
     }
 
-    pub(crate) fn permit(&self, call: &GateCall) -> Verdict {
-        Verdict::Allow(self.inner.permits.issue(
-            call.bot_id,
-            &call.call_id,
-            &call.tool,
-            &call.args,
-            now_ms(),
-        ))
+    pub(crate) fn permit(&self, call: &GateCall, boxed: bool) -> Verdict {
+        let who = (call.bot_id, call.call_id.as_str());
+        let what = (call.tool.as_str(), &call.args);
+        Verdict::Allow(self.inner.permits.sign(who, what, boxed, now_ms()))
     }
 
     fn refusal_key(call: &GateCall) -> String {
@@ -287,6 +288,7 @@ impl PermissionGate {
             j.outcome = Outcome::Ask;
             j.why = Why::NoRule;
         }
+        self.box_it(&mut j, call, &setup).await;
         if !broken {
             self.remember_closed(call.bot_id, setup.mode, &setup.rules)
                 .await;
@@ -298,7 +300,7 @@ impl PermissionGate {
         match j.outcome {
             Outcome::Allow => {
                 self.log(call, &j, &setup.rules, "allow", "rule").await;
-                self.permit(call)
+                self.permit(call, j.why == Why::Boxed)
             }
             Outcome::Block => {
                 self.log(call, &j, &setup.rules, "block", "rule").await;

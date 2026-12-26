@@ -21,6 +21,14 @@ pub struct LoopView {
     /// The latest check of the goal or of /check this turn ran, if it ran one.
     #[ts(optional = nullable)]
     pub verdict: Option<GoalVerdict>,
+    /// How much of the turn's text its finished steps account for, in bytes.
+    #[serde(skip)]
+    #[ts(skip)]
+    told: usize,
+    /// Some of that text was read from the steps: the deltas are gone once a turn is over.
+    #[serde(skip)]
+    #[ts(skip)]
+    from_steps: bool,
 }
 
 /// What the independent check of a goal (or of /check) decided: one line under the answer.
@@ -165,7 +173,7 @@ fn text(v: &Value, key: &str) -> String {
 
 /// A call started while the model was still writing it was recorded with what was written then; the step that names it
 /// has the whole call.
-fn whole_calls(steps: &mut [StepItem], step: &Value) -> bool {
+fn whole_calls(steps: &mut [StepItem], step: &Value) {
     for c in step
         .get("calls")
         .and_then(Value::as_array)
@@ -176,8 +184,58 @@ fn whole_calls(steps: &mut [StepItem], step: &Value) -> bool {
             s.args = c.get("args").cloned().unwrap_or(Value::Null);
         }
     }
-    // the event is the turn's own, not a step line's: not taken here
-    false
+}
+
+/// The turn's text as its finished steps tell it, and where in it the calls were made. The turn's own
+/// events, so what they do to the item goes on after this.
+fn words(view: &mut LoopView, said: &mut String, kind: &str, b: &Value) {
+    if kind == "text.done" {
+        // a rule threw words away or changed them: where the calls were in the text cannot be told
+        if view.from_steps && !text(b, "text").starts_with(said.as_str()) {
+            view.steps.iter_mut().for_each(|s| s.at = Some(0));
+        }
+        return;
+    }
+    whole_calls(&mut view.steps, b);
+    if say_again(said, view.told, &text(b, "text")) {
+        view.from_steps = true;
+        // a call begun while the model wrote is written down before what was said ahead of it
+        let (at, ids) = (utf16(said), called(b));
+        for s in view.steps.iter_mut().filter(|s| ids.contains(&s.id)) {
+            s.at = Some(at);
+        }
+    }
+    view.told = said.len();
+}
+
+/// Put what a step said into the turn's text, unless its deltas brought it already (the text goes on after `told`).
+fn say_again(said: &mut String, told: usize, step: &str) -> bool {
+    if step.is_empty() || said.len() > told {
+        return false;
+    }
+    if !said.is_empty() && !said.ends_with('\n') {
+        said.push_str("\n\n");
+    }
+    said.push_str(step);
+    true
+}
+
+/// The turn is over: what had not ended was stopped.
+fn stop_open(steps: &mut [StepItem]) {
+    let open = |s: &&mut StepItem| matches!(s.state.as_str(), "waiting" | "running");
+    for s in steps.iter_mut().filter(open) {
+        s.state = "stopped".into();
+    }
+}
+
+fn called(step: &Value) -> Vec<String> {
+    let calls = step.get("calls").and_then(Value::as_array);
+    calls.into_iter().flatten().map(|c| text(c, "id")).collect()
+}
+
+/// The length of `s` as the page counts it.
+fn utf16(s: &str) -> u64 {
+    s.encode_utf16().count() as u64
 }
 
 /// Apply a loop event to the turn's item. `false` if it is not one.
@@ -188,16 +246,20 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
     else {
         return false;
     };
+    let b = body(e);
+    if matches!(e.data.kind.as_str(), "step.model" | "text.done") {
+        words(looped, said, &e.data.kind, &b);
+        return false;
+    }
     let LoopView {
         steps,
         card,
         resume,
         verdict,
+        ..
     } = &mut **looped;
-    let b = body(e);
     let id = text(&b, "id");
     match e.data.kind.as_str() {
-        "step.model" => return whole_calls(steps, &b),
         "tool.call" => steps.push(StepItem {
             id,
             name: text(&b, "name"),
@@ -210,7 +272,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             detail: None,
             duration_ms: None,
             seq: e.seq,
-            at: Some(said.encode_utf16().count() as u64),
+            at: Some(utf16(said)),
         }),
         "tool.progress" => {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
@@ -252,12 +314,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
         "turn.ended" => {
             *card = None;
             *resume = resume_of(&b);
-            for s in steps
-                .iter_mut()
-                .filter(|s| matches!(s.state.as_str(), "waiting" | "running"))
-            {
-                s.state = "stopped".into();
-            }
+            stop_open(steps);
         }
         _ => return false,
     }

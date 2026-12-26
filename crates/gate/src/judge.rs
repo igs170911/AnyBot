@@ -33,6 +33,8 @@ pub enum Why {
     OwnData,
     /// The `anybot` tool is about to widen what a Bot may do: asked in every mode.
     Loosen,
+    /// No rule is about the command, and it is kept in its project with no network (INV-box-2).
+    Boxed,
 }
 
 impl Why {
@@ -49,6 +51,7 @@ impl Why {
             Self::NoSandbox => "no_sandbox",
             Self::OwnData => "own_data",
             Self::Loosen => "loosen",
+            Self::Boxed => "boxed",
         }
     }
 }

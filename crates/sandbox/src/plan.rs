@@ -86,6 +86,41 @@ pub fn plan(no_read: &[PathBuf], no_write: &[PathBuf], work: &Path) -> Vec<(Path
     rules.into_iter().collect()
 }
 
+/// The allowed list of the box: reading as in [`plan`]; writing only in `work` and `places`
+/// (those that are there), and of these not what may not be written.
+pub fn boxed(
+    no_read: &[PathBuf],
+    no_write: &[PathBuf],
+    work: &Path,
+    places: &[PathBuf],
+) -> Vec<(PathBuf, Grant)> {
+    let no_write: Vec<PathBuf> = no_write.iter().map(|p| real(p)).collect();
+    let mut rules: BTreeMap<PathBuf, Grant> = plan(no_read, &no_write, work)
+        .into_iter()
+        .map(|(p, g)| (p, Grant { write: false, ..g }))
+        .collect();
+    let mut open = |p: PathBuf, dir: bool| {
+        let g = rules.entry(p).or_default();
+        (g.dir, g.write) = (dir, true);
+    };
+    for place in std::iter::once(work).chain(places.iter().map(PathBuf::as_path)) {
+        // (Not there: nothing to allow.)
+        let Ok(place) = std::fs::canonicalize(place) else {
+            continue;
+        };
+        if no_write.iter().any(|d| place.starts_with(d)) {
+            continue;
+        }
+        if place.is_dir() && no_write.iter().any(|d| d.starts_with(&place)) {
+            around(&place, &no_write, &mut open);
+        } else {
+            let dir = place.is_dir();
+            open(place, dir);
+        }
+    }
+    rules.into_iter().collect()
+}
+
 #[cfg(test)]
 #[path = "plan_tests.rs"]
 mod tests;

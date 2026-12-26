@@ -46,12 +46,22 @@ fn become_program(_: &[OsString]) -> std::io::Error {
 
 #[cfg(target_os = "linux")]
 fn apply(spec: &Spec) -> Result<(), String> {
-    use super::{expand, landlock_sys, plan};
+    use super::{expand, landlock_sys, no_network, plan};
     use std::path::PathBuf;
     let search: Vec<PathBuf> = vec![spec.work.clone(), spec.home.clone()];
     let no_read = expand::paths(&spec.deny_read, &search);
     let no_write = expand::paths(&spec.deny_write, &search);
-    landlock_sys::restrict(&plan::plan(&no_read, &no_write, &spec.work))
+    if !spec.boxed {
+        return landlock_sys::restrict(&plan::plan(&no_read, &no_write, &spec.work), false);
+    }
+    let places = no_network::BUILD_PLACES;
+    let places: Vec<PathBuf> = places
+        .iter()
+        .map(|p| spec.home.join(p))
+        .chain(no_network::SYSTEM_PLACES.iter().map(PathBuf::from))
+        .collect();
+    landlock_sys::restrict(&plan::boxed(&no_read, &no_write, &spec.work, &places), true)?;
+    no_network::close()
 }
 
 #[cfg(not(target_os = "linux"))]

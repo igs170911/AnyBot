@@ -117,7 +117,13 @@ async fn prepare(
         work_dir: work,
         output: "",
     };
-    let argv = files.sandbox.wrap(&call, line_argv(&run));
+    let argv = if ctx.permit.is_boxed() {
+        // nobody was asked about it, so without the box it does not run
+        let boxed = files.sandbox.boxed(&call, line_argv(&run));
+        boxed.ok_or_else(|| words::NO_BOX.to_owned())?
+    } else {
+        files.sandbox.wrap(&call, line_argv(&run))
+    };
     Ok(Prepared {
         argv,
         display: command.to_owned(),
@@ -186,6 +192,21 @@ enum Done {
     Stopped,
 }
 
+/// What a command prints when the box kept it from something: a file outside the project, or the network.
+const BOX_REFUSED: [&str; 11] = [
+    "Permission denied",
+    "Operation not permitted",
+    "PermissionError",
+    "EACCES",
+    "EPERM",
+    "resolve host",
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "name resolution",
+    "Name or service not known",
+    "socket",
+];
+
 /// The text of a command that ended, the way the model gets it (FR-files-8).
 pub async fn ended_text(
     files: &Files,
@@ -207,8 +228,13 @@ pub async fn ended_text(
         work_dir: work,
         output: &text,
     };
+    if ctx.permit.is_boxed() {
+        if code != 0 && BOX_REFUSED.iter().any(|s| text.contains(s)) {
+            text.push('\n');
+            text.push_str(words::BOXED);
+        }
     // Landlock refuses with EACCES, sandbox-exec (macOS) with EPERM
-    if (text.contains("Permission denied") || text.contains("Operation not permitted"))
+    } else if (text.contains("Permission denied") || text.contains("Operation not permitted"))
         && let Some(rule) = files.sandbox.blame(&call)
     {
         text.push('\n');

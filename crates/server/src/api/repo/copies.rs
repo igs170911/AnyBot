@@ -9,10 +9,9 @@ use crate::state::AppState;
 /// A copy stays this long after its last conversation was deleted: that can be taken back.
 const KEEP_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
-/// A folder of AnyBot's in the person's home, beside the Bots' work folders.
+/// [`crate::copies::place`], for a request.
 pub(super) fn place(what: &str) -> Result<PathBuf, ApiError> {
-    let home = std::env::home_dir().ok_or_else(ApiError::internal)?;
-    Ok(home.join("AnyBot").join(what))
+    crate::copies::place(what).ok_or_else(ApiError::internal)
 }
 
 /// A copy of the project `dir` for one conversation: the folder it is to work in.

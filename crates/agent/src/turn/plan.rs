@@ -13,12 +13,22 @@ use crate::goal::mode::{Mode, slash_arg};
 use crate::goal::notes::{approve_plan, goal, has_plan, lowered, start_goal};
 use crate::goal_words;
 
+/// What the model is told instead of running `name(args)` in a turn of the kind `mode`.
+pub(super) fn refused_in(mode: Mode, name: &str, args: &Value) -> Option<String> {
+    match mode {
+        Mode::Plan if !anybot_core::plan_allows(name, args) => Some(goal_words::plan_refused(name)),
+        Mode::Look if !anybot_core::only_looks(name, args) => {
+            Some(crate::code_words::look_refused(name))
+        }
+        _ => None,
+    }
+}
+
 impl Turn<'_> {
-    /// What the model is told instead of running `name(args)`, when a plan is being written and the call does
-    /// not only look; `None` when the call may run.
+    /// What the model is told instead of running `name(args)`, when a plan is being written (or a helper only
+    /// finds something out) and the call does not only look; `None` when the call may run.
     pub(super) fn plan_refusal(&self, name: &str, args: &Value) -> Option<String> {
-        (self.mode == Mode::Plan && !anybot_core::plan_allows(name, args))
-            .then(|| goal_words::plan_refused(name))
+        refused_in(self.mode, name, args)
     }
 
     /// The work notes may not lower an open goal: its goal and criteria stay word for word until the check
@@ -81,7 +91,7 @@ impl Turn<'_> {
                 }
                 Ok(())
             }
-            Mode::Plain | Mode::Plan | Mode::Check => Ok(()),
+            Mode::Plain | Mode::Plan | Mode::Look | Mode::Check => Ok(()),
         }
     }
 

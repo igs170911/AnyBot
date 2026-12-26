@@ -147,3 +147,26 @@ async fn folders_without_git_and_addresses_that_are_not_of_github_are_refused() 
     assert_eq!(r.json["code"], "project_none");
     assert!(mine.1.is_empty());
 }
+
+// INV-help-2
+#[tokio::test]
+async fn the_agent_lends_its_helpers_copies_of_a_project_and_takes_their_changes_back() {
+    let (_, state, _, mut mine) = signed_in("repo_lend").await;
+    std::fs::write(mine.0.join("b.txt"), "mine\n").unwrap();
+    let copies = state.agent().toolbox().copies().clone();
+    let (one, two) = (copies.lend(&mine.0).await, copies.lend(&mine.0).await);
+    let (one, two) = (one.unwrap(), two.unwrap());
+    mine.1.extend([one.dir().to_owned(), two.dir().to_owned()]);
+    std::fs::write(one.dir().join("a.txt"), "one's\n").unwrap();
+    std::fs::write(two.dir().join("c.txt"), "two's\n").unwrap();
+    let (a, c) = tokio::join!(one.bring_back(&mine.0), two.bring_back(&mine.0));
+    assert_eq!(a.unwrap(), [mine.0.join("a.txt")]);
+    assert_eq!(c.unwrap(), [mine.0.join("c.txt")]);
+    let read = |f: &str| std::fs::read_to_string(mine.0.join(f)).unwrap();
+    assert_eq!(
+        (read("a.txt"), read("b.txt")),
+        ("one's\n".into(), "mine\n".into())
+    );
+    assert!(!mine.1[0].exists() && !mine.1[1].exists());
+    assert!(copies.lend(Path::new("/")).await.is_err(), "no repository");
+}

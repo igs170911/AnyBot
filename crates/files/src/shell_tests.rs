@@ -39,6 +39,11 @@ impl Sandbox for Prefix {
         v.extend(argv);
         v
     }
+    fn boxed(&self, _: &SandboxCall<'_>, argv: Vec<String>) -> Option<Vec<String>> {
+        let mut v = vec!["/usr/bin/env".to_owned(), "WRAPPED=box".to_owned()];
+        v.extend(argv);
+        Some(v)
+    }
     fn blame(&self, call: &SandboxCall<'_>) -> Option<String> {
         Some(format!("seen:{}", call.output.lines().count()))
     }
@@ -223,6 +228,38 @@ async fn the_sandbox_wraps_the_command_and_a_denial_names_its_rule() {
         "{}",
         o.text
     );
+}
+
+/// A permit that only holds in the box.
+fn boxed(r: &Rig) -> anybot_tools::ToolContext {
+    let mut ctx = r.ctx();
+    ctx.permit = anybot_tools::Permit::boxed(String::new());
+    ctx
+}
+
+// INV-box-3
+#[tokio::test]
+async fn a_call_let_through_for_the_box_runs_in_it_or_not_at_all() {
+    let args = json!({ "command": "echo $WRAPPED; touch ran" });
+    let r = rig_with("shell-boxed", Some(Arc::new(Prefix))).await;
+    let o = r.tool("shell").run(args.clone(), boxed(&r)).await;
+    assert_eq!(o.text, "box\n");
+    // no box on this machine: nothing runs
+    let r = rig("shell-boxed-none").await;
+    let o = r.tool("shell").run(args, boxed(&r)).await;
+    assert!(o.is_error && o.text == words::NO_BOX, "{}", o.text);
+    assert!(!r.path("ran").exists());
+}
+
+#[tokio::test]
+async fn a_command_the_box_stopped_says_how_to_ask_for_more() {
+    let r = rig("shell-boxed-words").await;
+    let ctx = boxed(&r);
+    let said = "PermissionError: [Errno 1] Operation not permitted";
+    let text = ended_text(&r.files, &ctx, &r.work, 1, said).await;
+    assert!(text.ends_with(words::BOXED), "{text}");
+    let own = ended_text(&r.files, &ctx, &r.work, 1, "assertion failed").await;
+    assert!(!own.contains(words::BOXED), "{own}");
 }
 
 #[tokio::test]

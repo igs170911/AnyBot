@@ -9,6 +9,7 @@ use anybot_store::Thread;
 use super::{Base, Outcome, Rescue, Turn};
 use crate::agent::{Active, Agent};
 use crate::error::Result;
+use crate::goal::mode::{Mode, mode_of};
 use crate::group::Voice;
 use crate::looping::{Estimator, LoopSettings, Tracker};
 
@@ -32,10 +33,10 @@ pub(crate) async fn run(
         .await
         .for_model(models.first().map(|m| m.model.as_str()));
     let words_only = voice.is_some() || voice_chat;
-    let (tools, bots) = offered(agent, who, words_only).await?;
+    let (tools, bots) = offered(agent, thread, who, words_only).await?;
     let (closed, project) = around(agent, thread, who, words_only).await;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
-    let zone = anybot_tools::zone(db).await;
+    let mode = mode_for(agent, thread, &replies.user, words_only).await?;
     let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
     let mut turn = Turn {
         agent,
@@ -57,6 +58,7 @@ pub(crate) async fn run(
         outcome: Outcome::default(),
         awaiting: BTreeMap::new(),
         call_error: None,
+        zone: anybot_tools::zone(db).await,
         regenerates: crate::agent::lock(&active.regen).take(),
         who,
         base,
@@ -65,7 +67,6 @@ pub(crate) async fn run(
         bots,
         closed,
         project,
-        zone,
         tracker: Tracker::new(set.stuck_count),
         steps: std::sync::Mutex::new(super::step_log::StepLog::default()),
         allowed: set.max_steps,
@@ -88,7 +89,7 @@ pub(crate) async fn run(
         goal,
         forced: Vec::new(),
         early: Default::default(),
-        mode: crate::goal::mode::mode_of(&replies.user, voice.is_some() || voice_chat),
+        mode,
         replies,
     };
     turn.reload().await?;
@@ -124,6 +125,7 @@ async fn base_of(
 /// member answers with words only; its tools come later.
 async fn offered(
     agent: &Agent,
+    thread: &Thread,
     who: i64,
     in_group: bool,
 ) -> Result<(Vec<std::sync::Arc<dyn anybot_tools::Tool>>, String)> {
@@ -132,11 +134,23 @@ async fn offered(
     }
     let mut tools = agent.toolbox().offered(agent.db(), who).await;
     let mut bots = String::new();
-    if let Some(ask) = agent.ask_bot_offer(who).await? {
+    if crate::delegate::looks_only(agent, thread.id).await? {
+        tools.retain(|t| anybot_core::can_look(t.name()));
+        return Ok((tools, bots));
+    }
+    if let Some(ask) = agent.ask_bot_offer(who, thread).await? {
         tools.push(ask);
         bots = agent.askable_list(who).await?;
     }
     Ok((tools, bots))
+}
+
+/// The kind of turn the last message starts: what `user` says there, unless a helper is to look only.
+async fn mode_for(agent: &Agent, thread: &Thread, user: &str, words_only: bool) -> Result<Mode> {
+    if !words_only && crate::delegate::looks_only(agent, thread.id).await? {
+        return Ok(Mode::Look);
+    }
+    Ok(mode_of(user, words_only))
 }
 
 /// What is switched off for the Bot, for its prompt; a turn of words only has no tools to miss.
@@ -168,12 +182,12 @@ mod tests {
     async fn a_bot_starts_with_its_tools_and_a_group_member_with_words_only() {
         let look = Probe::new("look", |_| anybot_tools::ToolOutput::ok("ok"));
         let l = lp("start-base", vec![look], None, |_| Reply::text("ok")).await;
-        let (tools, _) = offered(&l.agent, l.bot, false).await.unwrap();
+        let thread = l.db.get_thread(l.thread).await.unwrap().unwrap();
+        let (tools, _) = offered(&l.agent, &thread, l.bot, false).await.unwrap();
         assert!(tools.iter().any(|t| t.name() == "look"));
-        let (tools, bots) = offered(&l.agent, l.bot, true).await.unwrap();
+        let (tools, bots) = offered(&l.agent, &thread, l.bot, true).await.unwrap();
         assert!(tools.is_empty() && bots.is_empty());
 
-        let thread = l.db.get_thread(l.thread).await.unwrap().unwrap();
         let member = l.db.get_bot(l.bot).await.unwrap().unwrap();
         let own = base_of(&l.agent, &thread, None, true).await.unwrap();
         assert!(matches!(own, Base::Bot(text, true) if text == member.instructions));

@@ -29,6 +29,9 @@ impl Turn<'_> {
     /// Check the answer the model just finished. `Some` is the next phase when the answer is
     /// sent back; `None` when it goes out (marked or not).
     pub(in crate::turn) async fn check_reply(&mut self) -> Result<Option<Phase>> {
+        if let Some(next) = self.check_types().await? {
+            return Ok(Some(next));
+        }
         let any = self
             .replies
             .rules

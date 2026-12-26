@@ -10,8 +10,6 @@ use crate::meter::{Meter, add};
 
 /// Longest piece sent to the summary model in one request, in characters.
 const CHUNK_CHARS: usize = 40_000;
-/// Longest summary asked for, in tokens.
-const SUMMARY_TOKENS: u32 = 1_500;
 /// How many of the user's own latest sayings are kept as written.
 pub(crate) const RECENT_SAYINGS: usize = 12;
 /// What a picture costs, in tokens.
@@ -119,7 +117,42 @@ pub(crate) fn render(messages: &[Message]) -> String {
     out
 }
 
-const SUMMARY_SYSTEM: &str = crate::words::SUMMARY_SYSTEM;
+/// How a summary is written: its fixed format, and how long it may be in tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Style {
+    system: &'static str,
+    tokens: u32,
+}
+
+impl Style {
+    const TALK: Self = Self {
+        system: crate::words::SUMMARY_SYSTEM,
+        tokens: 1_500,
+    };
+    /// Work on a project goes on from more: what was read and learnt, each file changed, what was run.
+    const CODE: Self = Self {
+        system: crate::code_words::SUMMARY_SYSTEM,
+        tokens: 4_000,
+    };
+
+    /// The style for a conversation (`code`: it works in a project) with a model that reads `window`
+    /// tokens: a long summary would fill a small one again.
+    pub(crate) fn of(code: bool, window: u64) -> Self {
+        if code && window >= u64::from(Self::CODE.tokens) * 8 {
+            Self::CODE
+        } else {
+            Self::TALK
+        }
+    }
+}
+
+/// Who writes a summary, and how.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Writer<'a> {
+    pub provider_id: i64,
+    pub model: &'a str,
+    pub style: Style,
+}
 
 /// A summary shorter than this has left things out, when what it covers is
 /// longer than [`LONG_SOURCE_CHARS`] (#293).
@@ -128,9 +161,9 @@ const LONG_SOURCE_CHARS: usize = 2_000;
 
 /// The request for a summary of `body`; `short` is an earlier answer that
 /// was too short, to be written again.
-fn summary_request(model: &str, body: &str, short: Option<&str>) -> Request {
+fn summary_request(by: Writer<'_>, body: &str, short: Option<&str>) -> Request {
     let mut messages = vec![
-        Message::text(Role::System, SUMMARY_SYSTEM),
+        Message::text(Role::System, by.style.system),
         Message::text(Role::User, body),
     ];
     if let Some(s) = short {
@@ -139,11 +172,11 @@ fn summary_request(model: &str, body: &str, short: Option<&str>) -> Request {
         messages.push(Message::text(Role::User, again));
     }
     Request {
-        model: model.to_owned(),
+        model: by.model.to_owned(),
         messages,
         tools: Vec::new(),
         thinking: Thinking::Fast,
-        max_tokens: Some(SUMMARY_TOKENS),
+        max_tokens: Some(by.style.tokens),
         session: None,
         host: None,
         cwd: None,
@@ -195,31 +228,29 @@ fn chunks(text: &str) -> Vec<String> {
 /// summary (T-3, T-6).
 pub(crate) async fn summarize(
     meter: &Meter,
-    provider_id: i64,
-    model: &str,
+    by: Writer<'_>,
     text: String,
 ) -> (Result<String, ProviderError>, Usage) {
     let mut total = Usage::default();
-    let got = summary_of(meter, provider_id, model, text, &mut total).await;
+    let got = summary_of(meter, by, text, &mut total).await;
     (got, total)
 }
 
 async fn summary_of(
     meter: &Meter,
-    provider_id: i64,
-    model: &str,
+    by: Writer<'_>,
     text: String,
     total: &mut Usage,
 ) -> Result<String, ProviderError> {
     let pieces = chunks(&text);
     let long = text.chars().count() > LONG_SOURCE_CHARS;
     if pieces.len() <= 1 {
-        return ask_summary(meter, provider_id, model, &text, long, total).await;
+        return ask_summary(meter, by, &text, long, total).await;
     }
     let mut set = JoinSet::new();
     for (i, piece) in pieces.into_iter().enumerate() {
-        let (meter, req) = (meter.clone(), summary_request(model, &piece, None));
-        set.spawn(async move { (i, meter.ask(provider_id, req, None).await) });
+        let (meter, req) = (meter.clone(), summary_request(by, &piece, None));
+        set.spawn(async move { (i, meter.ask(by.provider_id, req, None).await) });
     }
     let mut parts: Vec<(usize, String)> = Vec::new();
     // every part is read to its end, also after one failed: it is paid for, and says what it used only there
@@ -240,7 +271,7 @@ async fn summary_of(
     }
     parts.sort_by_key(|(i, _)| *i);
     let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
-    ask_summary(meter, provider_id, model, &merged.join("\n\n"), long, total).await
+    ask_summary(meter, by, &merged.join("\n\n"), long, total).await
 }
 
 fn other(message: String) -> ProviderError {
@@ -254,22 +285,21 @@ fn other(message: String) -> ProviderError {
 /// more, and is a failure if it is still too short.
 async fn ask_summary(
     meter: &Meter,
-    provider_id: i64,
-    model: &str,
+    by: Writer<'_>,
     body: &str,
     long: bool,
     total: &mut Usage,
 ) -> Result<String, ProviderError> {
     let got = meter
-        .ask(provider_id, summary_request(model, body, None), None)
+        .ask(by.provider_id, summary_request(by, body, None), None)
         .await;
     add(total, got.used);
     let first = got.words()?;
     if !long || first.chars().count() >= MIN_SUMMARY_CHARS {
         return Ok(first);
     }
-    let req = summary_request(model, body, Some(&first));
-    let got = meter.ask(provider_id, req, None).await;
+    let req = summary_request(by, body, Some(&first));
+    let got = meter.ask(by.provider_id, req, None).await;
     add(total, got.used);
     let again = got.words()?;
     if again.chars().count() >= MIN_SUMMARY_CHARS {

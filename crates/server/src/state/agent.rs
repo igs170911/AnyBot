@@ -111,6 +111,7 @@ pub(super) fn make_agent(
         .with_tools(screen_tools(screen, browser, hold, &questions, gate))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_source(Arc::new(mcp.clone()))
+        .with_copies(Arc::new(crate::copies::ProjectCopies::default()))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,

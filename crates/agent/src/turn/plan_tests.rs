@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use anybot_provider::{Request, Role};
-use serde_json::json;
+use serde_json::{Value, json};
 
+use crate::goal::mode::Mode;
 use crate::test_support::lp::lp;
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
 
@@ -117,4 +118,16 @@ async fn approving_the_plan_ends_planning_and_turns_its_goal_into_the_goal() {
     );
     let hints = l.bodies("loop.hint").await;
     assert!(hints[0]["text"].as_str().unwrap().contains("【計畫核准】"));
+}
+
+// INV-help-1
+#[test]
+fn a_look_only_turn_refuses_what_acts_even_when_the_tool_is_there() {
+    let refuses =
+        |mode, name: &str, args: Value| super::plan::refused_in(mode, name, &args).is_some();
+    assert!(refuses(Mode::Look, "edit_file", json!({ "path": "a" })));
+    assert!(refuses(Mode::Look, "shell", json!({ "command": "ls" })));
+    assert!(refuses(Mode::Look, "ask_bot", json!({ "bot": "自己" })));
+    assert!(!refuses(Mode::Look, "read_file", json!({ "path": "a" })));
+    assert!(!refuses(Mode::Plain, "edit_file", json!({ "path": "a" })));
 }

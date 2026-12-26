@@ -1,7 +1,7 @@
 // Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
 
 /** `chat.user` (v1): a message of the person; starts a task */
-export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null; canvas?: { id: number; name: string } | null; voice?: boolean | null };
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[]; helper?: "look" | "work" } | null; canvas?: { id: number; name: string } | null; voice?: boolean | null };
 /** `chat.imported` (v1): a message brought from the old version (wiki 22): who wrote it, its words, its own time and the tools a reply used, one line each */
 export type ChatImportedBody = { role: "user" | "bot"; text: string; at: number; tools?: string[] | null };
 /** `chat.notice` (v1): a line of the chat itself */

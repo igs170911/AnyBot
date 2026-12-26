@@ -11,7 +11,9 @@ use super::Turn;
 use super::machine::{End, TOO_LONG};
 use crate::agent::lock;
 use crate::error::Result;
-use crate::looping::{boundary_seq, boundary_when, percent, recent_user, render, summarize};
+use crate::looping::{
+    Style, Writer, boundary_seq, boundary_when, percent, recent_user, render, summarize,
+};
 use crate::meter::Meter;
 use crate::prompt::Files;
 
@@ -168,6 +170,7 @@ impl Turn<'_> {
             crate::looping::RECENT_SAYINGS,
             &self.zone,
         );
+        let style = Style::of(!self.project.is_empty(), self.set.window);
         let meter = self.meter("summary");
         let curator = self.agent.inner.curator.clone();
         let thread = self.thread.id;
@@ -175,7 +178,12 @@ impl Turn<'_> {
         tokio::spawn(async move {
             // what was said is taken into memory before the summary can swallow it (FR-mem-26)
             curator.before_summary(thread).await;
-            let (result, usage) = summarize(&meter, m.provider_id, &model, text).await;
+            let by = Writer {
+                provider_id: m.provider_id,
+                model: &model,
+                style,
+            };
+            let (result, usage) = summarize(&meter, by, text).await;
             let _ = tx.send(Written {
                 result,
                 usage,

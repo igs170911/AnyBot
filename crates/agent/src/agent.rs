@@ -75,6 +75,8 @@ pub(crate) struct Inner {
     /// Set at start until the cut-off work went on (#561): opening a conversation then leaves its cut-off turn for
     /// the resume, which would find nothing to go on with if the page closed it first.
     pub(crate) holding: std::sync::atomic::AtomicBool,
+    /// How many helpers of the Bots work at once, all of them together.
+    pub(crate) helpers: tokio::sync::Semaphore,
     /// Fills the sections of the prompt other crates own (skills, memory).
     pub(crate) context: Arc<dyn anybot_tools::PromptContext>,
     /// The memory's background tidying of conversations.
@@ -151,6 +153,7 @@ impl Agent {
                 watching: std::sync::atomic::AtomicBool::new(false),
                 follow_poke: tokio::sync::Notify::new(),
                 holding: std::sync::atomic::AtomicBool::new(false),
+                helpers: tokio::sync::Semaphore::new(crate::delegate::MAX_HELPERS),
                 context: Arc::new(anybot_tools::NoContext),
                 curator: Arc::new(anybot_tools::NoCurator),
                 described: Mutex::new(HashMap::new()),

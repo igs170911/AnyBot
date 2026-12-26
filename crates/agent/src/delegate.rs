@@ -14,6 +14,9 @@ mod fresh_tests;
 mod handoff;
 #[cfg(test)]
 mod handoff_tests;
+mod helper;
+#[cfg(test)]
+mod helper_tests;
 #[cfg(test)]
 mod mention_tests;
 #[cfg(test)]
@@ -31,6 +34,8 @@ use crate::interject::thread_event;
 #[cfg(test)]
 use crate::projection::Item;
 use crate::projection::project;
+pub(crate) use helper::{MAX_HELPERS, looks_only};
+
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// Most Bots on one chain of asking: the one the user talks to and two more.
@@ -40,6 +45,8 @@ pub(crate) const MAX_CHAIN: usize = anybot_core::limits::DELEGATE_MAX_CHAIN;
 /// another turn of the same agent.
 pub(crate) struct AskBot {
     pub agent: Agent,
+    /// The Bot may also ask itself: a helper on the same project ([`helper`]).
+    pub helps: bool,
 }
 
 impl Tool for AskBot {
@@ -47,10 +54,14 @@ impl Tool for AskBot {
         "ask_bot"
     }
     fn description(&self) -> &str {
-        crate::words::ASK_BOT_DESC
+        if self.helps {
+            crate::code_words::ASK_BOT_OR_HELPER
+        } else {
+            crate::words::ASK_BOT_DESC
+        }
     }
     fn schema(&self) -> Value {
-        json!({
+        let mut schema = json!({
             "type": "object",
             "properties": {
                 "bot": { "type": "string", "description": crate::words::ASK_BOT_NAME },
@@ -58,15 +69,42 @@ impl Tool for AskBot {
                 "fresh": { "type": "boolean", "description": crate::words::ASK_BOT_FRESH },
             },
             "required": ["bot", "question"],
-        })
+        });
+        if self.helps {
+            helper::add_to(&mut schema["properties"]);
+        }
+        schema
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
-            match self.agent.ask_bot(&args, &ctx).await {
+            match self.agent.ask_bot(&args, &ctx, self.helps).await {
                 Ok(out) => out,
                 Err(e) => ToolOutput::error(e.to_string()),
             }
         })
+    }
+}
+
+/// A question on its way to a Bot.
+struct Asked {
+    /// The Bot asked.
+    name: String,
+    /// The conversation it answers in.
+    thread: Thread,
+    /// What the asker's step keeps: the link to that conversation, and how it ended.
+    link: Value,
+    /// Who asked, for the message in that conversation.
+    by: Value,
+}
+
+impl Asked {
+    fn new(bot: &Bot, thread: Thread, chain: &[i64]) -> Self {
+        Self {
+            name: bot.name.clone(),
+            link: json!({ "kind": "asked_bot", "bot_id": bot.id, "thread_id": thread.id }),
+            by: json!({ "chain": chain }),
+            thread,
+        }
     }
 }
 
@@ -132,12 +170,8 @@ impl Agent {
     /// whoever asked the Bot for this turn (read from the message that began
     /// it), then the Bot itself.
     pub(crate) async fn chain_of(&self, thread_id: i64, bot_id: i64) -> Result<Vec<i64>> {
-        let history = self.db().thread_history(thread_id).await?;
-        let mut chain = history
-            .iter()
-            .rev()
-            .find(|e| e.data.kind == "chat.user")
-            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+        let last = self.db().last_user_body(thread_id).await?;
+        let mut chain = last
             .map(|b| ids_of(&b["asked_by"]["chain"]))
             .unwrap_or_default();
         chain.push(bot_id);
@@ -148,13 +182,7 @@ impl Agent {
     /// for: one per other Bot it `@`-names, with the message as the question.
     /// Nothing if the message was itself a Bot's question.
     pub(crate) async fn mention_asks(&self, thread_id: i64, who: i64) -> Result<Vec<Value>> {
-        let history = self.db().thread_history(thread_id).await?;
-        let Some(body) = history
-            .iter()
-            .rev()
-            .find(|e| e.data.kind == "chat.user")
-            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
-        else {
+        let Some(body) = self.db().last_user_body(thread_id).await? else {
             return Ok(Vec::new());
         };
         let text = body["text"].as_str().unwrap_or_default().trim().to_owned();
@@ -176,7 +204,7 @@ impl Agent {
             .collect())
     }
 
-    async fn ask_bot(&self, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
+    async fn ask_bot(&self, args: &Value, ctx: &ToolContext, helps: bool) -> Result<ToolOutput> {
         let text = |k: &str| args[k].as_str().unwrap_or_default().trim().to_owned();
         let (name, question) = (text("bot"), text("question"));
         if name.is_empty() || question.is_empty() {
@@ -184,6 +212,9 @@ impl Agent {
         }
         let bots = self.db().list_bots(false).await?;
         let chain = self.chain_of(ctx.thread_id, ctx.bot_id).await?;
+        if let Some(me) = helper::named(&bots, ctx.bot_id, &name).filter(|_| helps) {
+            return self.help(me, &question, args, &chain, ctx).await;
+        }
         let target = match pick(&bots, &chain, &name) {
             Ok(b) => b,
             Err(why) => return Ok(ToolOutput::error(why)),
@@ -208,39 +239,45 @@ impl Agent {
                 .await?
                 .ok_or(crate::error::Error::NotFound)?
         };
-        let mut link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
+        let mut asked = Asked::new(&target, thread, &chain);
         if fresh {
-            link["fresh"] = json!(true);
+            asked.link["fresh"] = json!(true);
+            asked.by["fresh"] = json!(true);
         }
+        let out = self
+            .put_and_wait(&mut asked, asker_name, &question, ctx)
+            .await?;
+        Ok(out.with_detail(asked.link))
+    }
+
+    /// Put `question` to the Bot in its conversation and wait for its answer.
+    async fn put_and_wait(
+        &self,
+        asked: &mut Asked,
+        asker_name: &str,
+        question: &str,
+        ctx: &ToolContext,
+    ) -> Result<ToolOutput> {
+        let Asked {
+            name,
+            thread,
+            link,
+            by: asked_by,
+        } = asked;
         // the link is there while the Bot works, so the user can open its conversation
         let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
         let call_seq = ctx.emit("tool.progress", &live).await?;
-        let mut asked_by = json!({
-            "bot_id": ctx.bot_id,
-            "name": asker_name,
-            "thread_id": ctx.thread_id,
-            "turn_id": ctx.turn_id,
-            "seq": call_seq,
-            "chain": chain,
-        });
-        if fresh {
-            asked_by["fresh"] = json!(true);
-        }
+        asked_by["bot_id"] = json!(ctx.bot_id);
+        asked_by["name"] = json!(asker_name);
+        asked_by["thread_id"] = json!(ctx.thread_id);
+        asked_by["turn_id"] = json!(ctx.turn_id);
+        asked_by["seq"] = json!(call_seq);
         let (ended, mut stop, asked_seq) = self
-            .start_asked(&thread, &question, &asked_by, &ctx.call_id)
+            .start_asked(thread, question, asked_by, &ctx.call_id)
             .await?;
         // the question's place in the conversation, for the link from the answer
         link["seq"] = json!(asked_seq);
-        handoff::wait_and_relay(
-            self.db(),
-            thread.id,
-            &target.name,
-            asked_seq,
-            ended,
-            &link,
-            ctx,
-        )
-        .await;
+        handoff::wait_and_relay(self.db(), thread.id, name, asked_seq, ended, link, ctx).await;
         stop.armed = false;
         let history = self.db().thread_history(thread.id).await?;
         let turn_events: Vec<_> = history
@@ -249,8 +286,7 @@ impl Agent {
             .cloned()
             .collect();
         let items = project(&history);
-        let out = handoff::summarize(&target.name, &turn_events, &items, &mut link);
-        Ok(out.with_detail(link))
+        Ok(handoff::summarize(name, &turn_events, &items, link))
     }
 
     /// Put the question into the new thread as its first message and start
@@ -281,7 +317,11 @@ impl Agent {
         ));
         let asked_seq = self.db().append(e).await?;
         self.db().touch_thread(thread.id).await?;
-        self.start(thread);
+        if asked_by["helper"].is_string() {
+            self.start_helper(thread);
+        } else {
+            self.start(thread);
+        }
         let ended = self
             .active(thread.id)
             .map_or_else(|| watch::channel(true).1, |a| a.ended.subscribe());
@@ -326,17 +366,23 @@ impl Agent {
         Ok(lines.join("\n"))
     }
 
-    /// `ask_bot` for the turn of `who`, unless there is no other Bot to ask
-    /// or a rule hides it (the gate was refreshed when the tools were listed).
-    pub(crate) async fn ask_bot_offer(&self, who: i64) -> Result<Option<Arc<dyn Tool>>> {
+    /// `ask_bot` for the turn of `who` in `thread`, unless there is no other Bot to ask (and no
+    /// helper to have) or a rule hides it (the gate was refreshed when the tools were listed).
+    pub(crate) async fn ask_bot_offer(
+        &self,
+        who: i64,
+        thread: &Thread,
+    ) -> Result<Option<Arc<dyn Tool>>> {
         if self.toolbox().gate().hides(who, "ask_bot") {
             return Ok(None);
         }
         let others = self.db().list_bots(false).await?;
         let any = others.iter().any(|b| b.kind == "bot" && b.id != who);
+        let helps = self.may_have_helpers(who, thread).await?;
         let tool: Arc<dyn Tool> = Arc::new(AskBot {
             agent: self.clone(),
+            helps,
         });
-        Ok(any.then_some(tool))
+        Ok((any || helps).then_some(tool))
     }
 }

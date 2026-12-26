@@ -11,8 +11,8 @@ mod stuck;
 mod summary_tests;
 
 pub(crate) use context::{
-    RECENT_SAYINGS, boundary_seq, boundary_when, percent, prompt_json, recent_user, render,
-    summarize,
+    RECENT_SAYINGS, Style, Writer, boundary_seq, boundary_when, percent, prompt_json, recent_user,
+    render, summarize,
 };
 pub(crate) use estimate::Estimator;
 pub(crate) use prefix::{may_be_same, starts_with_args};

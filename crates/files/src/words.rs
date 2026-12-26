@@ -176,6 +176,9 @@ pub fn exit_code(n: i32) -> String {
 pub fn sandbox_denied(rule: &str) -> String {
     format!("這是 AnyBot 沙盒擋的（{rule}），不是電腦壞了")
 }
+/// The box a coding conversation's command runs in without being asked about.
+pub const BOXED: &str = "這個指令沒有問使用者就跑，所以關在專案裡：只能寫這個專案，沒有網路，也開不了 port。如果是因為這樣失敗，用同一個指令再加 \"outside\": true 呼叫一次，會先問使用者；不要改別的寫法繞過去。";
+pub const NO_BOX: &str = "這台現在沒辦法把指令關在專案裡，所以沒有執行。用同一個指令再加 \"outside\": true 呼叫一次，會先問使用者。";
 /// macOS refused an Apple event (AppleScript error -1743): what the user has to switch on.
 pub const AUTOMATION_DENIED: &str = "macOS blocked this: the user has not allowed AnyBot Hand to control that app. Ask them to open System Settings > Privacy & Security > Automation and turn it on for AnyBot Hand, then try again.";
 /// A command tried to open a window inside the sandbox: point the model at the computer tool.

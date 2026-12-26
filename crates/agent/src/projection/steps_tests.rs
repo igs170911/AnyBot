@@ -358,3 +358,48 @@ fn a_call_started_while_written_shows_its_whole_arguments_once_its_step_is_writt
     assert_eq!(v.steps.len(), 1);
     assert_eq!(step(&v, "a").args, whole);
 }
+
+proptest::proptest! {
+    // INV-proj-3
+    #[test]
+    fn a_turn_read_back_without_its_deltas_splits_at_its_calls_like_the_live_one(
+        said in proptest::collection::vec("[a-z查。]{0,6}", 1..6),
+        early in proptest::prelude::any::<bool>(),
+    ) {
+        let (mut live, mut whole) = (Vec::new(), String::new());
+        for (i, t) in said.iter().enumerate() {
+            if !t.is_empty() {
+                let gap = if whole.is_empty() { "" } else { "\n\n" };
+                let shown = format!("{gap}{t}");
+                whole.push_str(&shown);
+                live.push(("text.delta", json!({ "text": shown })));
+            }
+            if i + 1 == said.len() {
+                live.push(("text.done", json!({ "text": whole })));
+                break;
+            }
+            let id = format!("c{i}");
+            let model = json!({ "text": t, "calls": [{ "id": id, "name": "shell", "args": {} }] });
+            live.push(("step.model", model));
+            live.push(call(&id, "shell"));
+            if early {
+                // begun while the model was still writing it: the call is written down first
+                let at = live.len() - 2;
+                live.swap(at, at + 1);
+            }
+        }
+        let stored: Vec<_> = live.iter().filter(|e| e.0 != "text.delta").cloned().collect();
+        let at = |events| view(events).steps.iter().map(|s| s.at).collect::<Vec<_>>();
+        proptest::prop_assert_eq!(at(stored), at(live));
+    }
+}
+
+#[test]
+fn words_a_rule_threw_away_do_not_move_the_answer_into_the_trail() {
+    let v = view(vec![
+        ("step.model", json!({ "text": "草稿", "calls": [] })),
+        call("c1", "shell"),
+        ("text.done", json!({ "text": "答案" })),
+    ]);
+    assert_eq!(step(&v, "c1").at, Some(0));
+}
