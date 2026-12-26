@@ -29,7 +29,7 @@ impl Turn<'_> {
     /// Check the answer the model just finished. `Some` is the next phase when the answer is
     /// sent back; `None` when it goes out (marked or not).
     pub(in crate::turn) async fn check_reply(&mut self) -> Result<Option<Phase>> {
-        if let Some(next) = self.check_types().await? {
+        if let Some(next) = self.check_work().await? {
             return Ok(Some(next));
         }
         let any = self
@@ -46,8 +46,11 @@ impl Turn<'_> {
             .db()
             .turn_tool_events(self.thread.id, self.id)
             .await?;
-        self.replies
-            .check_unverified(&super::runs::runs_of(&events), &said);
+        let mut runs = super::runs::runs_of(&events);
+        if self.replies.told_to_look {
+            super::work::leave_out_seen_pages(&mut runs);
+        }
+        self.replies.check_unverified(&runs, &said);
         let got = self.replies.run("reply", &said);
         self.rule_errors(&got, "reply").await?;
         let mut found: Vec<TextRule> = got

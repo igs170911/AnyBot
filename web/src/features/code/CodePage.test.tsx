@@ -33,6 +33,7 @@ const app = (over: Partial<Project> = {}): Project => ({
   name: "app",
   there: true,
   git: false,
+  check: null,
   threads: [thread(10, 2, { title: "Fix add" })],
   ...over,
 });
@@ -224,5 +225,37 @@ describe("OpenProject", () => {
     // the address itself is never looked up as a folder
     for (const c of api.called("GET /projects/folders"))
       expect(c.url.searchParams.get("path")).toBe("");
+  });
+
+  it("sets the command that runs after changes, and says why it could not", async () => {
+    let bad = true;
+    const api = page([app({ check: "make" })], {
+      "PUT /projects/check": () => {
+        if (!bad) return { command: "npm test" };
+        bad = false;
+        return reply(400, {
+          error: "x",
+          code: "project_check_line",
+          params: { n: "500" },
+        });
+      },
+    });
+    const shown = t("code.afterShown", { dir: "/code/app", command: "make" });
+    expect(await screen.findByText(shown)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(t("code.after", { name: "app" })));
+    const box = screen.getByLabelText<HTMLInputElement>(t("code.afterLabel"));
+    expect(box.value).toBe("make");
+    fireEvent.change(box, { target: { value: "npm test" } });
+    fireEvent.click(screen.getByText(t("common.save")));
+    expect(
+      await screen.findByText(t("err.project_check_line", { n: 500 })),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText(t("common.save")));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.called("PUT /projects/check")[1]?.body).toEqual({
+      dir: "/code/app",
+      command: "npm test",
+    });
+    expect(api.called("GET /projects")).toHaveLength(2);
   });
 });

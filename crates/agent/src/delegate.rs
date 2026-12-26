@@ -34,7 +34,7 @@ use crate::interject::thread_event;
 #[cfg(test)]
 use crate::projection::Item;
 use crate::projection::project;
-pub(crate) use helper::{MAX_HELPERS, looks_only};
+pub(crate) use helper::{MAX_HELPERS, is_helper, looks_only};
 
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 

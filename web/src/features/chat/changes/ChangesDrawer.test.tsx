@@ -11,6 +11,7 @@ import { t } from "../../../i18n";
 import type { ChangedFile } from "../../../lib/api/changes";
 import { push } from "../../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { ChangesButton } from "./ChangesButton";
 import { ChangesDrawer } from "./ChangesDrawer";
 import { setNotes } from "./notes";
@@ -159,5 +160,69 @@ describe("ChangesDrawer", () => {
     expect(long.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(long);
     expect(on("b.txt:1")).toBeTruthy();
+  });
+
+  const REVIEW = "GET /threads/:id/review";
+  const DROP = "DELETE /threads/:id/review/:seq";
+  const mark = (seq: number, over = {}) => ({
+    seq,
+    path: "src/add.mjs",
+    gone: false,
+    no: 1,
+    code: "a + b",
+    text: `wrong ${seq}`,
+    ...over,
+  });
+
+  it("shows what a review found on its line, as it comes; one that is put away stays away", async () => {
+    const api = fakeApi({
+      [ROUTE]: { files: [file()], more: 0 },
+      [REVIEW]: [],
+      [DROP]: () => reply(204),
+    });
+    draw();
+    await waitFor(() => expect(api.called(REVIEW)).toHaveLength(1));
+    // the line of the last one reads differently by now
+    api.on(REVIEW, [mark(5), mark(6, { code: "a * b" })]);
+    act(() => push("review.mark", {}));
+    await screen.findByText("wrong 5");
+    expect(screen.queryByText("wrong 6")).toBeNull();
+    expect(screen.getByText(t("changes.foundSum", { n: 1 }))).toBeTruthy();
+    fireEvent.click(screen.getByText(t("changes.markDrop")));
+    expect(screen.queryByText("wrong 5")).toBeNull();
+    await waitFor(() => expect(api.called(DROP)).toHaveLength(1));
+    expect(screen.queryByText(t("changes.count", { n: 1 }))).toBeNull();
+  });
+
+  it("what is to be fixed joins the person's own notes and goes to the Bot with them", async () => {
+    const api = fakeApi({
+      [ROUTE]: { files: [file()], more: 0 },
+      [REVIEW]: [mark(5), mark(6, { gone: true, code: "a - b" })],
+      [DROP]: () => reply(204),
+    });
+    setNotes(1, [
+      { path: "src/add.mjs", gone: false, no: 1, code: "a + b", text: "mine" },
+    ]);
+    const send = draw();
+    fireEvent.click(await screen.findByText(t("changes.fixAll")));
+    expect(screen.queryByText(t("changes.fixAll"))).toBeNull();
+    await waitFor(() => expect(api.called(DROP)).toHaveLength(2));
+    fireEvent.click(screen.getByText(t("changes.send", { n: 2 })));
+    const said = send.mock.calls[0]?.[0] as string;
+    expect(said).toContain("mine\nwrong 5");
+    expect(said).toContain("wrong 6");
+  });
+
+  it("says so when a mark could not be put away, and shows it again", async () => {
+    fakeApi({
+      [ROUTE]: { files: [file()], more: 0 },
+      [REVIEW]: [mark(5)],
+      [DROP]: () => reply(500, { error: "disk" }),
+    });
+    draw();
+    fireEvent.click(await screen.findByText(t("changes.markDrop")));
+    await waitFor(() => expect(currentToasts()).toHaveLength(1));
+    expect(await screen.findByText("wrong 5")).toBeTruthy();
+    resetToasts();
   });
 });

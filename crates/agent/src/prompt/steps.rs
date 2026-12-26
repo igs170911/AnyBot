@@ -294,7 +294,7 @@ impl Calls {
         let b = body(e);
         let id = text(&b, "id");
         // not asked for by the model: what it found is told in a `loop.hint`
-        if id.starts_with(crate::project::TYPECHECK) {
+        if crate::project::made_by_engine(&id) {
             return;
         }
         self.open.retain(|o| *o != id);

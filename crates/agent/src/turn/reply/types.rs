@@ -6,10 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use anybot_core::Run;
-use anybot_provider::{Message, Role};
-use anybot_store::Event;
 use anybot_tools::GateCall;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::code_words as words;
 use crate::error::Result;
@@ -21,42 +19,13 @@ use crate::turn::{Call, Turn};
 mod checkers;
 mod found;
 
+use super::work::Work;
 use checkers::Checker;
 
 /// How many times in one turn the Bot is sent back to its errors.
 const ROUNDS: usize = 3;
 /// Seconds a check may take before it goes on in the background (then the Bot hears of its end like of any command's).
 const WAIT_S: u64 = 120;
-
-/// When the turn was last checked.
-fn checked_at(runs: &[Run]) -> Option<u64> {
-    let ours = |r: &&Run| r.call_id.as_deref().is_some_and(|i| i.starts_with(CALL));
-    runs.iter().filter(ours).filter_map(|r| r.seq).max()
-}
-
-/// The files helpers brought back into the project after `last`, and when.
-fn brought(events: &[Event], last: Option<u64>) -> Vec<(u64, PathBuf)> {
-    let mut out = Vec::new();
-    for e in events.iter().filter(|e| Some(e.seq) > last) {
-        let body: Value = serde_json::from_str(&e.data.body).unwrap_or_default();
-        let files = body["detail"]["brought"].as_array();
-        let files = files.into_iter().flatten().filter_map(Value::as_str);
-        out.extend(files.map(|f| (e.seq, PathBuf::from(f))));
-    }
-    out
-}
-
-/// The files of this computer the turn changed since it was last checked, and how often it was.
-fn changed(runs: &[Run]) -> (Vec<&Run>, usize) {
-    let ours = |r: &&Run| r.call_id.as_deref().is_some_and(|i| i.starts_with(CALL));
-    let last = checked_at(runs);
-    let rounds = runs.iter().filter(ours).count();
-    let new = runs
-        .iter()
-        .filter(|r| r.name == "edit_file" && r.ok && r.seq > last && r.machine.is_none())
-        .collect();
-    (new, rounds)
-}
 
 /// Whether the Bot ran this checker itself after its last change, and it passed.
 fn passed_already(runs: &[Run], c: &Checker, since: Option<u64>) -> bool {
@@ -70,36 +39,18 @@ fn passed_already(runs: &[Run], c: &Checker, since: Option<u64>) -> bool {
 
 impl Turn<'_> {
     /// The model says it is done: check the code it changed. `Some` when it has errors to go back to.
-    pub(super) async fn check_types(&mut self) -> Result<Option<Phase>> {
-        if self.project.is_empty() || self.cut.0 || *self.stop.borrow() {
+    pub(super) async fn check_types(&mut self, work: &Work) -> Result<Option<Phase>> {
+        let new = work.since(CALL);
+        if new.files.is_empty() || new.rounds >= ROUNDS {
             return Ok(None);
         }
-        let db = self.agent.db();
-        let events = db.turn_tool_events(self.thread.id, self.id).await?;
-        let runs = super::runs::runs_of(&events);
-        let (new, rounds) = changed(&runs);
-        let since = new.iter().filter_map(|r| r.seq).max();
-        let brought = brought(&events, checked_at(&runs));
-        let since = since.max(brought.iter().map(|b| b.0).max());
-        let project = anybot_tools::paths::project_dir(db, Some(self.thread.id)).await;
-        let (Some(dir), Some(home)) = (project, std::env::home_dir()) else {
-            return Ok(None);
-        };
-        if (new.is_empty() && brought.is_empty()) || rounds >= ROUNDS {
-            return Ok(None);
-        }
-        let files: Vec<PathBuf> = new
-            .iter()
-            .filter_map(|r| r.path.as_deref())
-            .map(|p| anybot_tools::paths::real_path(p, &home, &dir))
-            .chain(brought.into_iter().map(|b| b.1))
-            .collect();
+        let files = &new.files;
         let mut said = Vec::new();
-        for c in checkers::of(&dir, &files) {
-            if passed_already(&runs, &c, since) {
+        for c in checkers::of(&work.dir, files) {
+            if passed_already(&work.runs, &c, new.last) {
                 continue;
             }
-            if let Some(text) = self.run_checker(&c, &files).await? {
+            if let Some(text) = self.run_checker(&c, files).await? {
                 said.push(text);
             }
         }
@@ -107,11 +58,7 @@ impl Turn<'_> {
             return Ok(None);
         }
         let text = words::type_errors(&said.join("\n\n"));
-        self.record_step().await?;
-        self.emit("loop.hint", json!({ "text": text })).await?;
-        self.messages.push(Message::text(Role::User, text));
-        self.prompt_dirty = true;
-        Ok(Some(Phase::Prepare))
+        self.go_back(text).await.map(Some)
     }
 
     /// Run one checker, if the gate lets it at once; its errors in words, if there are any.

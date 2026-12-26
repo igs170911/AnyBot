@@ -64,6 +64,11 @@ pub(super) async fn back(
             return Err(KeepError::InTheWay(store.short(&r.path).to_owned()));
         }
     }
+    // A file saved again with the same bytes is not a changed one, but read-tree only looks at its time. What
+    // really changed since `now` stays as the index has it (this then exits with 1), and read-tree refuses it.
+    let _ = store
+        .git(&["update-index", "-q", "--refresh"], None, None)
+        .await;
     store
         .git(&["read-tree", "-m", "-u", now, &goal], None, None)
         .await?;

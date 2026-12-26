@@ -1,4 +1,4 @@
-import { CodeXml, GitBranchPlus, SquarePen } from "lucide-react";
+import { CodeXml, GitBranchPlus, ListChecks, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
@@ -19,6 +19,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { StatusPill } from "../../ui/StatusPill";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { Working } from "../../ui/Working";
+import { AfterDialog } from "./AfterDialog";
 import { OpenProject } from "./OpenProject";
 import "./code.css";
 
@@ -72,10 +73,16 @@ function State({ thread }: { thread: ChatThread }) {
   return null;
 }
 
-function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
+function ProjectSection(props: {
+  project: Project;
+  bots: Bot[];
+  reload: () => void;
+}) {
+  const { project, bots, reload } = props;
   const t = useT();
+  const [asking, setAsking] = useState(false);
   const [all, setAll] = useState(false);
-  const { name, dir, threads } = project;
+  const { name, dir, threads, check } = project;
   const shown = all ? threads : threads.slice(0, FEW);
   const now = Date.now();
   const another = async (own: boolean) => {
@@ -92,10 +99,15 @@ function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
     <Section
       look="list"
       title={name}
-      hint={dir}
+      hint={check ? t("code.afterShown", { dir, command: check }) : dir}
       action={
         project.there ? (
           <span className="code-new">
+            <IconButton
+              icon={ListChecks}
+              label={t("code.after", { name })}
+              onClick={() => setAsking(true)}
+            />
             {project.git ? (
               <IconButton
                 icon={GitBranchPlus}
@@ -137,6 +149,13 @@ function ProjectSection({ project, bots }: { project: Project; bots: Bot[] }) {
           </Button>
         </div>
       ) : null}
+      {asking ? (
+        <AfterDialog
+          project={project}
+          close={() => setAsking(false)}
+          done={reload}
+        />
+      ) : null}
     </Section>
   );
 }
@@ -167,7 +186,7 @@ export function CodePage({ bots }: { bots: Bot[] }) {
         />
       ) : null}
       {projects?.map((p) => (
-        <ProjectSection key={p.dir} project={p} bots={bots} />
+        <ProjectSection key={p.dir} project={p} bots={bots} reload={load} />
       ))}
       {opening ? (
         <OpenProject

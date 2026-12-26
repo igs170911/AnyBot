@@ -12,6 +12,13 @@ export const code: Messages["code"] = {
   copied:
     "Copied from the last commit. Changes that are not committed are not in it.",
   own: "Own copy",
+  after: "Command to run after changes to {name}",
+  afterShown: "{dir} · runs after changes: {command}",
+  afterTitle: "Run after changes",
+  afterLabel: "Command",
+  afterExample: "For example npm test or make check",
+  afterHint:
+    "Runs once when a Bot has changed files here and is about to answer. If it fails, the Bot fixes it first, 3 tries at most. Leave it empty to run nothing.",
   get: "Get it and start",
   getHint:
     "It goes into the AnyBot/projects folder of this computer. For a private project, sign in to GitHub on this computer first.",

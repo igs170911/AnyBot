@@ -14,6 +14,13 @@ pub(super) struct Rig {
     pub dir: PathBuf,
 }
 
+/// The same bytes, saved in another second (git tells no finer times apart).
+pub(super) fn saved_at_another_time(path: &std::path::Path) {
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(at).unwrap();
+}
+
 /// A conversation in a fresh project folder; `inner` puts the project below a repository.
 pub(super) async fn rig(name: &str, inner: &str) -> Rig {
     let base = anybot_store::scratch::path("files-tests", name);
@@ -141,6 +148,18 @@ async fn what_a_command_renamed_and_deleted_is_seen_and_put_back() {
     assert_eq!(undone.files.len(), done.files.len());
     assert_eq!(r.read("new/deep.txt").unwrap(), "new\n");
     assert!(r.read("src/a.rs").is_none());
+}
+
+// INV-work-4
+#[tokio::test]
+async fn a_file_saved_again_as_it_is_does_not_stop_going_back() {
+    let r = rig("keep-again", "").await;
+    r.write("bot.txt", "0");
+    let first = r.turn(|| r.write("bot.txt", "bot")).await;
+    saved_at_another_time(&r.dir.join("bot.txt"));
+    let done = r.rewind(first, &[]).await;
+    assert_eq!(done.files, ["bot.txt"]);
+    assert_eq!(r.read("bot.txt").unwrap(), "0");
 }
 
 // INV-work-4
