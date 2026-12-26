@@ -1,6 +1,6 @@
 .pal-scrim {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--kb);
   z-index: 60;
   display: flex;
   justify-content: center;
@@ -12,7 +12,7 @@
 .pal {
   width: 100%;
   max-width: 600px;
-  max-height: min(480px, calc(100vh - 140px));
+  max-height: min(480px, calc(var(--seen) - 140px));
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -7,7 +7,7 @@
 
 .drawer {
   position: fixed;
-  inset: 0 0 0 auto;
+  inset: 0 0 var(--kb) auto;
   z-index: 36;
   display: flex;
   flex-direction: column;

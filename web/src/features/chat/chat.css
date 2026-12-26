@@ -187,7 +187,7 @@
   resize: none;
   background: none;
   padding: var(--s1) 0;
-  max-height: 40vh;
+  max-height: calc(var(--seen) * 0.4);
   font: inherit;
   line-height: 1.5;
 }

@@ -15,7 +15,7 @@
 
 .ui-prompt textarea {
   grid-column: 1 / -1;
-  max-height: 30vh;
+  max-height: calc(var(--seen) * 0.3);
   padding: var(--s1) 0;
   border: 0;
   outline: 0;

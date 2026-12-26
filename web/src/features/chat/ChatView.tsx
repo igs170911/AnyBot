@@ -37,6 +37,7 @@ import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import { useOlder } from "./useOlder";
 import { useProviderNames } from "./useProviderNames";
+import { useStayAtEnd } from "./useStayAtEnd";
 import { useVoiceChat } from "./useVoiceChat";
 import { VoiceBar } from "./VoiceBar";
 import "./chat.css";
@@ -127,6 +128,7 @@ export function ChatView({
     markRead(chat.threadId, lastSeq);
   }, [settled, lastSeq, chat.threadId]);
 
+  useStayAtEnd(scroller, following);
   const top = useOlder({ chat, seq, scroller, following });
 
   // Opening a thread with answers that arrived while away: go to the 「以下為未讀」 line.
@@ -323,11 +325,6 @@ export function ChatView({
               botId={bot.id}
             />
           </WidgetActions.Provider>
-          <div
-            ref={(el) => {
-              if (el && following.current) el.scrollIntoView({ block: "end" });
-            }}
-          />
         </div>
         {far ? (
           <div className="to-bottom">
