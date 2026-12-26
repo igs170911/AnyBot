@@ -128,6 +128,7 @@ impl Agent {
             session: None,
             host: None,
             cwd: None,
+            command: None,
         };
         let gateway = self.inner.gateway.clone();
         let meter = Meter::new(db.clone(), gateway, "title", Some(thread.bot_id));

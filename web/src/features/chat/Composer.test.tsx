@@ -344,6 +344,29 @@ describe("Composer 「/」 menu", () => {
     ).toBeNull();
   });
 
+  it("the_commands_of_the_external_agent_come_after_the_skills_and_say_whose_they_are", async () => {
+    fakeApi({
+      "GET /bots/1/skills": { skills },
+      "GET /threads/7/agent-commands": {
+        agent: "Claude Code",
+        commands: [
+          { name: "init", description: "Write a CLAUDE.md", hint: "" },
+          { name: "xlsx", description: "the agent's own", hint: "" },
+        ],
+      },
+    });
+    const { onSend } = setup({ threadId: 7 });
+    type("/");
+    const row = await screen.findByRole("button", { name: /init/ });
+    expect(row.textContent).toContain("Claude Code");
+    expect(screen.getAllByRole("button", { name: /xlsx/ })).toHaveLength(1);
+    type("/in");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).toBe("/init ");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("/init", "queue", []);
+  });
+
   it("escape_closes_it_and_a_space_ends_it", async () => {
     fakeApi({ "GET /bots/1/skills": { skills } });
     const { onSend } = setup();

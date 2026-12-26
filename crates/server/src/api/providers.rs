@@ -2,6 +2,7 @@
 
 mod agent;
 mod clients;
+mod commands;
 mod installed;
 mod templates;
 mod testing;
@@ -30,6 +31,7 @@ pub fn routes() -> Router<AppState> {
         .route("/providers/{id}", put(update).delete(remove))
         .route("/providers/{id}/restore", post(restore))
         .route("/providers/{id}/test", post(testing::test_saved))
+        .route("/threads/{id}/agent-commands", get(commands::list))
         .route("/providers/{id}/usage", get(usage::get))
         .route("/providers/{id}/usage/refresh", post(usage::refresh))
 }

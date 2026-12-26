@@ -31,7 +31,7 @@ mod steps_tests;
 mod tests;
 mod viewed;
 
-pub(crate) use attach::{Files, rejects_images, without_images};
+pub(crate) use attach::{Files, is_file, rejects_images, without_images};
 pub(crate) use recalled::memory_told;
 pub(crate) use shots::{is_from_tool, needs_reading};
 pub(crate) use steps::Replay;

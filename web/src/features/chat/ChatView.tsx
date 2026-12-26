@@ -399,6 +399,7 @@ export function ChatView({
           <Composer
             botName={bot.name}
             botId={bot.id}
+            threadId={chat.threadId}
             group={isGroup ? { chat: bot, members } : undefined}
             askable={isGroup ? undefined : askable}
             quote={quote}

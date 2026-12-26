@@ -6,6 +6,7 @@ import {
   isCommand,
   matchSkills,
   slashQuery,
+  withAgent,
   withCommands,
   withQuote,
 } from "./slash";
@@ -54,6 +55,18 @@ describe("the commands", () => {
     const got = withCommands(["pdf", "plan", "BTW", "goal", "xlsx"].map(sk));
     expect(names(got)).toEqual(["btw", "goal", "plan", "pdf", "xlsx"]);
     expect(got[0]?.hint).not.toBe("");
+  });
+
+  // INV-acp-3
+  it("a_command_of_the_agent_gives_way_to_one_of_anybot_with_its_name", () => {
+    const own = [sk("pdf"), sk("plan")];
+    const agent = ["init", "review", "PDF", "btw"].map((n) => ({
+      ...sk(n),
+      agent: "Claude Code",
+    }));
+    const got = withAgent(own, agent);
+    expect(got.map((s) => s.name)).toEqual(["pdf", "plan", "init"]);
+    expect(isCommand("/init 用中文", got)).toBe(true);
   });
 
   it("btw_is_told_from_other_texts", () => {

@@ -139,6 +139,8 @@ impl Agent {
         for turn in running_turns {
             all.extend(db.turn_deltas(thread_id, turn, upto).await?);
         }
+        // in the order they were written: pieces put after the whole text would say it twice
+        all.sort_by_key(|e| e.seq);
         // long tool results are read when a step is opened, not with every page
         let mut items = project(&all);
         items.iter_mut().for_each(Item::shorten_results);

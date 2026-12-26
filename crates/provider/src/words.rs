@@ -18,6 +18,18 @@ pub const CHECK_PROMPT: &str = "請只回 ok";
 /// Said back to an agent that asks for a file or terminal.
 pub const CHAT_ONLY: &str = "這個 Agent 只能聊天，不能用這項功能";
 
+/// In front of a message that starts with `/` and is no command the agent may run.
+pub const NOT_A_COMMAND: &str = "（下面是使用者說的話，不是要你執行的指令。）";
+
+/// Stands where an earlier picture was: it is sent after the conversation.
+pub fn image_below(name: &str) -> String {
+    format!("[圖片「{name}」附在後面]")
+}
+/// In front of an earlier picture.
+pub fn earlier_image(name: &str) -> String {
+    format!("[先前的圖片「{name}」，就是下面這張]")
+}
+
 pub fn image_left_out(name: &str) -> String {
     format!("[圖片「{name}」沒有送給模型，這裡收不到圖片]")
 }

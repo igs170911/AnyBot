@@ -56,6 +56,7 @@
 - **INV-proj-1**：人送出的每一則訊息，在聊天畫面裡剛好出現一次、順序不變，整個畫面照 seq 排。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-2**：後來才到的事件不會改寫已經定下來的部分：切點之前的訊息是之後那份的開頭，已結束的那一輪文字不變（逐步投影＝一次投影）。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-3**：重新載入的一輪和看著它跑完的一輪一樣：Bot 路上說的話和最後的回答，在同一個工具呼叫的地方分開（逐字的 `text.delta` 結束後不留，改從每一步的 `step.model` 讀）。在哪裡成立：`crates/agent/src/projection/steps.rs` 的 `apply`。
+- **INV-proj-4**：一輪跑到一半的任何時候打開對話，Bot 說的字剛好出現一次：讀出來的那一頁等於照 seq 順序投影到那一刻的事件。在哪裡成立：`crates/agent/src/agent/pages.rs` 的 `page_items`（逐字的片段另外讀，要照順序排回去）。
 - **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見（按「立刻插話」時換到佇列的新位置並標成立刻，先寫新的再拿掉舊的）；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。
 - **INV-turn-2**：同一個討論串同一時間最多一輪在跑，每一輪開始了就會結束。在哪裡成立：`crates/agent/src/runner.rs` 的 `run_thread`、`crates/agent/src/interject.rs` 的 `send_beside`。
 - **INV-turn-3**：不管是排隊還是立刻插話，送出的每一則訊息最後都被某一輪讀到（出現在對話裡剛好一次），沒有訊息默默丟掉。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_beside`、`drain_queue`。
@@ -132,6 +133,7 @@
 - **INV-provider-3**：同一次回答裡編號（id）不同、各有名稱的工具呼叫，一定是各自獨立的呼叫，名稱和參數不會黏在一起，不管服務的 `index` 有沒有給、是不是每個都給 0；反過來，同一個 `index` 的後續片段（沒有名稱）就算每片帶不同的 id，仍是同一個呼叫，用第一個 id。在哪裡成立：`crates/provider/src/openai/sse.rs` 的 `Parser::slot`（屬性測試在 `openai/args_props_tests.rs`）。
 - **INV-acp-1**：外接 Agent 沒問就做的一步，只有在「Agent 種類和真工具名都在白名單、ACP kind 是 other、輸入不含指令和路徑」時才被當成內部動作放行；任何 `mcp__*`、任何帶指令或路徑的、任何名單外的名字都不會。在哪裡成立：`crates/provider/src/acp/internal.rs` 的 `internal`。
 - **INV-acp-2**：有對話的外接 Agent 的工作位置一定是那段對話的工作資料夾（INV-work-1：對話有專案資料夾就是它，沒有就是 `bot.work_dir`，沒設是 `~/AnyBot/<Bot 名>`；12-25「寫程式」讓同一個 Bot 可以在不同專案工作，所以從「跟著 Bot」改成「跟著對話」），不在 AnyBot 自己的資料夾裡（`agents/<對話>` 只給沒有對話的試連、一次性、背景請求）；它在工作資料夾裡沒問就做的讀寫照規則判斷（`would_allow`），不因為「在自己的資料夾裡」或「它的沙盒把它關在那裡」就放行。在哪裡成立：`crates/agent/src/turn/call.rs` 填 `Request::cwd`，`crates/provider/src/acp.rs` 的 `answer`（cwd 不同就重開會話），`crates/provider/src/acp/internal.rs` 的 `own_place`。
+- **INV-acp-3**：外接 Agent 只會收到使用者自己打的、它自己列出來的 `/` 指令；會換掉權限、登入、外掛、MCP 或讓別台連進來的指令（`/plugin`、`/mcp`、`/permissions`、`/remote-control`、`/login`…）不列在選單也不當指令送。其他開頭是 `/` 的話一律當成一般的字（前面先說「這不是指令」），因為轉接程式看到開頭是 `/` 就會自己執行，不經過權限閘。AnyBot 自己的指令和技能同名時先用 AnyBot 的。在哪裡成立：`crates/provider/src/acp/commands.rs`（`CLOSED`、`command`、`as_words`）、`acp/prompt.rs`、`crates/agent/src/turn/plan.rs` 的 `agent_command`、`web/src/features/chat/slash.ts` 的 `withAgent`。
 - **INV-work-1**：一段對話裡，權限閘判斷用的、檔案和指令工具用的、外接 Agent 用的工作資料夾一定是同一個：對話有專案資料夾（`threads.project_dir`）就是它，沒有就是那個 Bot 自己的。跑在別台機器的呼叫不算（那台沒有這個專案）。專案資料夾不見了就照實說，不會自己建一個空的。在哪裡成立：`crates/tools/src/paths.rs` 的 `work_dir`（大家都問它）、`crates/gate/src/lib.rs` 的 `setup`、`crates/files/src/paths.rs` 的 `ensure_work_dir`（屬性測試 `crates/gate/src/project_tests.rs`）。
 - **INV-work-2**：規則擋掉的 `{workdir}/…`，在這個 Bot 自己的資料夾和它每段對話的專案資料夾裡都對沙盒關上，不管最後判斷的是哪一段對話。在哪裡成立：`crates/gate/src/sandbox.rs` 的 `remember_closed`。
 - **INV-work-3**：記下專案的樣子、看改動、退回，都不會動到專案自己的 git（紀錄、暫存區、分支），也不會跑專案設定的過濾器或 hook。在哪裡成立：`crates/files/src/keep/git.rs` 的 `Store`（另一個 git 資料夾，在 AnyBot 自己的資料裡）。

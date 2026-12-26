@@ -217,6 +217,7 @@ impl Turn<'_> {
         let cwd = self.work_folder().await;
         let req = Request {
             model: m.model.clone(),
+            command: self.agent_command(&messages),
             messages,
             tools: self.tool_defs(),
             thinking: self.thinking(m),

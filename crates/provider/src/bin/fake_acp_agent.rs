@@ -16,12 +16,16 @@
 //! little history on `session/load`), `resume` (advertise
 //! `sessionCapabilities.resume`), `slowfirst` (the prompt `hi` behaves like
 //! `slowcancel`; any other prompt is answered like `echo`), `aclient` (level A:
-//! use the client's `fs` and `terminal` methods, see `fake_acp_agent/a.rs`).
+//! use the client's `fs` and `terminal` methods, see `fake_acp_agent/a.rs`), `images` (take pictures; `echo`
+//! shows each as `<MIME N>`, N characters of base64), `commands` (list a few `/` commands after `session/new`,
+//! see `fake_acp_agent/c.rs`).
 
 #[path = "fake_acp_agent/a.rs"]
 mod a;
 #[path = "fake_acp_agent/b.rs"]
 mod b;
+#[path = "fake_acp_agent/c.rs"]
+mod c;
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -122,6 +126,9 @@ impl Agent {
         if self.has("mcp") || self.has("permopts") || self.has("aclient") {
             caps["mcpCapabilities"] = json!({ "http": true, "sse": false });
         }
+        if self.has("images") {
+            caps["promptCapabilities"] = json!({ "image": true });
+        }
         caps
     }
 
@@ -176,6 +183,9 @@ impl Agent {
             ]);
         }
         reply(id, &result);
+        if self.has("commands") {
+            c::list_commands(&result["sessionId"]);
+        }
     }
 
     fn set_option(&mut self, id: &Value, params: &Value) {
@@ -328,10 +338,8 @@ impl Agent {
             .get("sessionId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let text = params
-            .pointer("/prompt/0/text")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let text = c::prompt_text(params);
+        let text = text.as_str();
         if self.has("crash") {
             eprintln!("boom: crashed on purpose");
             std::process::exit(1);

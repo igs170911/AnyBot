@@ -161,6 +161,7 @@ impl Asking {
             session: None,
             host: None,
             cwd: None,
+            command: None,
         };
         let out = self.out.clone();
         let mut answer = tokio::select! {

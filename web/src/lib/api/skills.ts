@@ -7,6 +7,8 @@ export type SlashSkill = {
   description: string;
   /** What to type after the name (`argument-hint`); may be empty. */
   hint: string;
+  /** The external agent this is a command of (「Claude Code」); not set for AnyBot's own. */
+  agent?: string;
 };
 
 export const skillsApi = {
@@ -14,6 +16,18 @@ export const skillsApi = {
   botSkills: (botId: number) =>
     request<{ skills: SlashSkill[] }>("GET", `/bots/${botId}/skills`).then(
       (r) => r.skills,
+    ),
+
+  /** The `/` commands of the external agent this conversation talks to; none when its Bot runs on no agent. */
+  agentCommands: (threadId: number) =>
+    request<{
+      agent: string;
+      commands: { name: string; description: string; hint: string }[];
+    }>("GET", `/threads/${threadId}/agent-commands`).then((r) =>
+      // ids of their own: they are no skills, and the menu's `/btw` is -1
+      r.commands.map(
+        (c, i): SlashSkill => ({ ...c, id: -2 - i, agent: r.agent }),
+      ),
     ),
 };
 

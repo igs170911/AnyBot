@@ -6,12 +6,14 @@ mod auth;
 mod bug_props_tests;
 mod client;
 mod command;
+mod commands;
 mod env;
 mod handshake;
 mod host;
 mod internal;
 mod lean;
 mod level;
+mod live;
 mod mcp;
 mod modes;
 mod offer;
@@ -29,17 +31,19 @@ use anybot_core::coded;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use serde_json::json;
 use tokio::sync::mpsc;
 
 use crate::error::{ErrorKind, ProviderError};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
+pub use commands::AgentCommand;
 pub use handshake::Probe;
 pub use host::{Acting, FileEdit, HostCall, HostLink, PermissionAsk, ToolImage, ToolReply};
 pub use level::Level;
+use live::Live;
 pub use plan::{Plan, PlanRow};
 pub use pool::AcpPool;
-use wire::Peer;
 
 /// Whether a request offers AnyBot's tools, and whether the agent may be
 /// told that `fs` and `terminal` are done by AnyBot too.
@@ -115,61 +119,6 @@ impl AgentSpec {
     }
 }
 
-/// A running program with its session.
-pub(crate) struct Live {
-    peer: Peer,
-    session_id: String,
-    models: Vec<String>,
-    model: Option<String>,
-    /// Config option id that picks the model, if the agent uses one.
-    model_option: Option<String>,
-    /// The first prompt (instructions, earlier talk) has been sent, or the
-    /// agent took back a session that remembers it.
-    primed: bool,
-    /// Whether the agent can take this session back after a stop.
-    caps: handshake::Caps,
-    /// The agent's working folder for this conversation (made empty for it).
-    cwd: PathBuf,
-    /// When it last finished something; for the idle reaper.
-    last: tokio::time::Instant,
-    /// The agent's tool calls of this session (what the loop was told of).
-    calls: permission::Calls,
-    /// AnyBot's tools offered to the agent, if the session was opened with them.
-    mcp: Option<mcp::McpServer>,
-    /// Names of the tools the Bot may use this turn (what `fs/*` and
-    /// `terminal/*` are done with).
-    offered: Vec<String>,
-    /// Names (sorted) of AnyBot's tools listed over MCP when the session
-    /// started: agents read the list once, so a change needs a new session.
-    listed: Vec<String>,
-    /// Names (sorted) the agent was last told of in the prompt.
-    told: Vec<String>,
-    /// Commands run for the agent's `terminal/*` requests.
-    terminals: client::Terminals,
-    /// The agent used `fs/*` or `terminal/*`: it takes what we offered.
-    client_used: bool,
-    /// The person was told this agent's sandbox does not start here.
-    sandbox_told: bool,
-    /// The agent's own sandbox keeps what it does unasked inside its working
-    /// folder (`modes::confines`, and the sandbox starts here).
-    confined: bool,
-    /// The agent works in the Bot's work folder (`Request::cwd`), which is
-    /// the person's, not a folder AnyBot made for the agent alone.
-    in_work: bool,
-}
-
-impl Live {
-    /// What the next turn needs to take this session back.
-    fn parked(&self) -> handshake::Parked {
-        handshake::Parked {
-            session_id: self.session_id.clone(),
-            models: self.models.clone(),
-            model: self.model.clone(),
-            model_option: self.model_option.clone(),
-        }
-    }
-}
-
 /// An external agent as a model service. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct Acp {
@@ -214,30 +163,12 @@ impl Acp {
     pub async fn check(&self, text: &str) -> Result<Probe, Failure> {
         let cwd = self.dir.join("_probe");
         let started = handshake::start_measured(&self.spec, &cwd, self.wait).await?;
-        let mut live = Live {
-            peer: started.peer,
-            session_id: started.session_id,
-            models: started.probe.models.clone(),
-            model: started.probe.current_model.clone(),
-            model_option: started.probe.model_option.clone(),
-            primed: false,
-            cwd: cwd.clone(),
-            caps: started.caps,
-            last: tokio::time::Instant::now(),
-            calls: permission::Calls::new(),
-            mcp: None,
-            offered: Vec::new(),
-            listed: Vec::new(),
-            told: Vec::new(),
-            terminals: client::Terminals::new(),
-            client_used: false,
-            sandbox_told: false,
-            confined: false,
-            in_work: false,
-        };
+        let mut probe = started.probe.clone();
+        let mut live = Live::new(started, cwd);
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
-            let ended = turn::run(&mut live, &self.spec, text, &tx, self.pool.idle(), None).await;
+            let said = [json!({ "type": "text", "text": text })];
+            let ended = turn::run(&mut live, &self.spec, &said, &tx, self.pool.idle(), None).await;
             drop(tx);
             ended
         };
@@ -258,7 +189,6 @@ impl Acp {
         };
         let (_, last) = tokio::join!(run, listen);
         live.peer.kill().await;
-        let mut probe = started.probe;
         probe.level = probe.level.measured(live.client_used);
         match last {
             Some(Event::Done { .. }) => Ok(probe),
@@ -344,17 +274,8 @@ impl Acp {
         let names = lent_names(req);
         self.restart_if_stale(&mut live, &cwd, &names, req).await?;
         self.choose_model(&mut live, &req.model, tx).await;
-        let mut text =
-            prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
         self.tell_sandbox(&mut live, tx).await;
-        if live.mcp.is_some() && !names.is_empty() && names != live.told {
-            text = format!(
-                "{}\n\n{text}",
-                crate::words::anybot_tools(&names.join(", "))
-            );
-            live.told.clone_from(&names);
-        }
-        live.primed = true;
+        let prompt = self.prompt_for(&mut live, &names, req).await?;
         live.offered = req.tools.iter().map(|t| t.name.clone()).collect();
         if let (Some(host), Some(mcp)) = (&req.host, &live.mcp) {
             mcp.lend(req.tools.clone(), host.clone());
@@ -362,7 +283,7 @@ impl Acp {
         let ended = turn::run(
             &mut live,
             &self.spec,
-            &text,
+            &prompt,
             tx,
             self.pool.idle(),
             req.host.as_ref(),
@@ -372,6 +293,7 @@ impl Acp {
             mcp.withdraw();
         }
         live.last = tokio::time::Instant::now();
+        self.keep_commands(&live);
         if !ended.keep || key.is_none() {
             live.peer.kill().await;
             if let Some(k) = &key {
@@ -434,27 +356,12 @@ impl Acp {
         .map_err(|f| self.spec.error(f))?;
         let kind = self.spec.kind.as_str();
         let confined = modes::confines(kind, started.mode.as_deref()) && sandbox::starts(kind);
-        Ok(Live {
-            peer: started.peer,
-            session_id: started.session_id,
-            models: started.probe.models,
-            model: started.probe.current_model,
-            model_option: started.probe.model_option,
-            primed: started.resumed,
-            cwd: cwd.to_path_buf(),
-            caps: started.caps,
-            last: tokio::time::Instant::now(),
-            calls: permission::Calls::new(),
-            mcp,
-            offered: Vec::new(),
-            listed: lent_names(req),
-            told: Vec::new(),
-            terminals: client::Terminals::new(),
-            client_used: false,
-            sandbox_told: false,
-            confined,
-            in_work: req.cwd.is_some(),
-        })
+        let mut live = Live::new(started, cwd.to_path_buf());
+        live.mcp = mcp;
+        live.listed = lent_names(req);
+        live.confined = confined;
+        live.in_work = req.cwd.is_some();
+        Ok(live)
     }
 
     /// Switch the session to `model` if it differs and the agent offers it;

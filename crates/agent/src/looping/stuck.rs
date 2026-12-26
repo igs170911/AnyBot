@@ -282,6 +282,7 @@ pub(crate) fn analysis_request(model: &str, messages: &[Message]) -> Request {
         session: None,
         host: None,
         cwd: None,
+        command: None,
     }
 }
 

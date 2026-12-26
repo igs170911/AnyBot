@@ -35,6 +35,8 @@ export function Composer(props: {
   botName: string;
   /** The Bot (or group chat) the files are for: its attachment rules apply. */
   botId: number;
+  /** The conversation, for the commands of its external agent; none yet before it is loaded. */
+  threadId?: number | null;
   /** In a group chat: the chat and its members (for the ＋ line and @ names). */
   group?: { chat: Bot; members: Bot[] };
   /** In a one-to-one chat: the Bots an `@` can name, which the Bot is then asked (#449 9.2). */
@@ -78,7 +80,11 @@ export function Composer(props: {
   const names = props.group?.members ?? props.askable ?? [];
   const matches = at ? matchMembers(names, at.query) : [];
   const [slash, setSlash] = useState<SlashQuery | null>(null);
-  const skills = useBotSkills(props.botId, slash !== null);
+  const skills = useBotSkills(
+    props.botId,
+    props.threadId ?? null,
+    slash !== null,
+  );
   const slashMatches = slash
     ? matchSkills(withCommands(skills), slash.query)
     : [];

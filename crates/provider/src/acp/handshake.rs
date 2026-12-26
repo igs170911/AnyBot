@@ -35,6 +35,8 @@ pub(super) struct Caps {
     pub load: bool,
     /// `agentCapabilities.sessionCapabilities.resume`.
     pub resume: bool,
+    /// `agentCapabilities.promptCapabilities.image`: a prompt may hold pictures.
+    pub image: bool,
 }
 
 impl Caps {
@@ -48,6 +50,10 @@ impl Caps {
             resume: caps
                 .and_then(|c| c.pointer("/sessionCapabilities/resume"))
                 .is_some_and(|v| !v.is_null()),
+            image: caps
+                .and_then(|c| c.pointer("/promptCapabilities/image"))
+                .and_then(Value::as_bool)
+                == Some(true),
         }
     }
 
@@ -358,6 +364,22 @@ async fn new_session(
         }
         other => other.map_err(failure),
     }
+}
+
+/// Wait until the agent has listed its `/` commands (it does so on its own, right after the start), at most `wait`.
+pub(super) async fn wait_commands(peer: &mut Peer, wait: Duration) {
+    let listed = async {
+        while peer.commands.is_none() {
+            match peer.recv().await {
+                Incoming::Request { id, method, .. } => {
+                    let _ = super::turn::refuse(peer, id, &method).await;
+                }
+                Incoming::Closed => return,
+                _ => {}
+            }
+        }
+    };
+    let _ = timeout(wait, listed).await;
 }
 
 /// Ask the agent to switch model, through the config option `option` when

@@ -1,6 +1,7 @@
 //! The running agent programs, one per conversation, and their idle reaper.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
@@ -8,8 +9,9 @@ use std::time::Duration;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::Instant;
 
-use super::Live;
+use super::AgentCommand;
 use super::handshake::Parked;
+use super::live::Live;
 
 /// Idle time after which a program is ended.
 pub const DEFAULT_IDLE: Duration = Duration::from_secs(15 * 60);
@@ -22,6 +24,8 @@ struct Inner {
     /// Sessions whose program was ended by a stop, for the next turn to
     /// take back.
     parked: Mutex<HashMap<String, Parked>>,
+    /// The `/` commands agents listed, by service and work folder.
+    commands: Mutex<HashMap<(String, PathBuf), Vec<AgentCommand>>>,
     reaper: AtomicBool,
 }
 
@@ -52,6 +56,7 @@ impl AcpPool {
             idle,
             slots: Mutex::new(HashMap::new()),
             parked: Mutex::new(HashMap::new()),
+            commands: Mutex::new(HashMap::new()),
             reaper: AtomicBool::new(false),
         }))
     }
@@ -99,6 +104,19 @@ impl AcpPool {
     pub(super) fn take_parked(&self, key: &str) -> Option<Parked> {
         let mut all = self.0.parked.lock().unwrap_or_else(PoisonError::into_inner);
         all.remove(key)
+    }
+
+    /// The commands the agent `spec` last listed in `cwd`.
+    pub(super) fn commands(&self, spec: &str, cwd: &Path) -> Option<Vec<AgentCommand>> {
+        let all = self.0.commands.lock();
+        let all = all.unwrap_or_else(PoisonError::into_inner);
+        all.get(&(spec.to_owned(), cwd.to_path_buf())).cloned()
+    }
+
+    pub(super) fn keep_commands(&self, spec: &str, cwd: &Path, list: &[AgentCommand]) {
+        let all = self.0.commands.lock();
+        let mut all = all.unwrap_or_else(PoisonError::into_inner);
+        all.insert((spec.to_owned(), cwd.to_path_buf()), list.to_vec());
     }
 
     pub(super) fn remove(&self, key: &str) {

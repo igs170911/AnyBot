@@ -36,6 +36,15 @@ export function withCommands(skills: SlashSkill[]): SlashSkill[] {
   return [btw, ...rest].sort((a, b) => rank(a) - rank(b));
 }
 
+/** The skills, then the external agent's commands; one named like a command or skill of AnyBot gives way to it. */
+export function withAgent(
+  skills: SlashSkill[],
+  agent: SlashSkill[],
+): SlashSkill[] {
+  const taken = new Set([...FIRST, ...skills.map((s) => s.name.toLowerCase())]);
+  return [...skills, ...agent.filter((c) => !taken.has(c.name.toLowerCase()))];
+}
+
 /** The text starts with one of the commands, or with a skill of the Bot: it is no answer to its question. */
 export function isCommand(text: string, skills: SlashSkill[]): boolean {
   const name = /^\/([^\s/]+)(?:\s|$)/.exec(text.trim())?.[1]?.toLowerCase();

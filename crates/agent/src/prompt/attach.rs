@@ -103,6 +103,11 @@ pub(crate) fn parts_for(att: &Value, files: &Files) -> Vec<Part> {
     }
 }
 
+/// Whether `text` is what [`parts_for`] made of a file that is no picture.
+pub(crate) fn is_file(text: &str) -> bool {
+    text.starts_with("[附件「")
+}
+
 /// The messages with every picture the person sent replaced by a line saying the model cannot see it (for a model
 /// that refused pictures). The pictures a tool took are left out without a word: the tool's own text already says what
 /// is on the screen, and a line about a picture sitting between two tool results was read by husky as an instruction
