@@ -17,20 +17,35 @@
   padding: 0;
 }
 
-.live-pad-type {
-  display: flex;
-  gap: var(--s1);
-}
-
-.live-pad-type .ui-field {
-  flex: 1;
-  min-width: 0;
-}
-
 .live-pad-keys {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s1);
+}
+
+/* the phone's keyboard: one button right under the picture, and while it is open the keys it has not */
+.live-board {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  max-width: 480px;
+  margin: var(--s2) auto 0;
+  background: var(--card);
+}
+
+.btn.live-board-open {
+  width: 100%;
+}
+
+.live-board[data-open] {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s1);
+}
+
+/* while typing, the room above the keyboard is the picture's; the rest is back when it closes */
+.ui-drawer:has(.live-board[data-open]) :is(.ui-drawer-foot, .live-bar) {
+  display: none;
 }
 
 .btn.live-pad-key {
@@ -99,17 +114,80 @@
     gap: var(--s2);
   }
 
+  .live-touch .live-board,
   .live-touch .live-pad {
+    grid-column: 2;
+    width: 100%;
     margin: 0;
+  }
+
+  .live-board[data-open] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ui-drawer:has(.live-board[data-open]) .ui-drawer-head {
+    display: none;
   }
 
   /* the buttons scroll by; the picture stays */
   .live-touch .live-zoom {
     position: sticky;
     top: 0;
+    grid-row: 1 / span 2;
   }
 }
 
+/* full screen: the picture, and the keyboard's button in the corner */
 .live-stage:fullscreen .live-pad {
   display: none;
+}
+
+.live-stage:fullscreen .live-touch {
+  display: block;
+  width: 100%;
+}
+
+.live-stage:fullscreen .live-board {
+  position: fixed;
+  right: var(--s2);
+  bottom: calc(var(--kb) + var(--s2));
+  width: auto;
+  margin: 0;
+  border-radius: var(--r1);
+}
+
+.live-stage:fullscreen .live-board[data-open] {
+  left: 0;
+  right: 0;
+  bottom: var(--kb);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: none;
+  padding: var(--s1);
+  border-radius: 0;
+}
+
+/* the picture ends above the rows of keys and the keyboard */
+.live-stage:fullscreen:has(.live-board[data-open]) {
+  --live-keys: 124px;
+
+  place-items: start center;
+}
+
+.live-stage:fullscreen:has(.live-board[data-open]) .live-drive-box {
+  width: min(
+    100vw,
+    (100dvh - var(--kb) - var(--live-keys)) *
+    var(--live-ratio)
+  );
+}
+
+/* on its side there is little height: every key in one row */
+@media (orientation: landscape) and (max-height: 500px) {
+  .live-stage:fullscreen .live-board[data-open] {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .live-stage:fullscreen:has(.live-board[data-open]) {
+    --live-keys: 66px;
+  }
 }

@@ -151,6 +151,24 @@ test.describe("on a phone", () => {
     hasTouch: true,
     isMobile: true,
   });
+  // Chromium here has no on-screen keyboard: what an iPhone reports when it opens is played
+  test.beforeEach(({ context }) =>
+    context.addInitScript(() => {
+      const seen = Object.assign(new EventTarget(), {
+        height: innerHeight,
+        scale: 1,
+        offsetTop: 0,
+      });
+      Object.defineProperty(window, "visualViewport", { value: seen });
+    }),
+  );
+  const phoneKeys = (page: Page, px: number) =>
+    page.evaluate((k) => {
+      const seen = window.visualViewport as unknown as { height: number };
+      seen.height = document.documentElement.clientHeight - k;
+      window.visualViewport?.dispatchEvent(new Event("resize"));
+    }, px);
+
   test("fingers_and_the_buttons_under_the_picture_drive_the_page", async ({
     page,
     context,
@@ -158,11 +176,9 @@ test.describe("on a phone", () => {
     test.setTimeout(150_000);
     const { drawer, done } = await open(context, page, "手機操作");
     const title = (words: string) =>
-      expect(drawer.getByRole("textbox", { name: "網址" })).toHaveAttribute(
-        "title",
-        words,
-        { timeout: 10_000 },
-      );
+      expect(
+        drawer.getByRole("textbox", { name: "網址", includeHidden: true }),
+      ).toHaveAttribute("title", words, { timeout: 10_000 });
     const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
     /** Touch the picture at a place of the page. */
     const tap = async (x: number, y: number) => {
@@ -178,10 +194,40 @@ test.describe("on a phone", () => {
     await expect(drawer).toContainText("你在操作");
     // the words go where the finger was
     await tap(300, 100);
-    const box = drawer.getByRole("textbox", { name: "打字到畫面上" });
-    await box.fill("王小明");
-    await drawer.getByRole("button", { name: "打進去" }).tap();
+    await drawer.getByRole("button", { name: "鍵盤", exact: true }).tap();
+    await phoneKeys(page, 336);
+    const cdp = await context.newCDPSession(page);
+    const word = (text: string) =>
+      cdp.send("Input.imeSetComposition", {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    await word("王小明");
+    await page.screenshot({ path: `${SCREENS}/live-keys-390.png` });
+    await cdp.send("Input.insertText", { text: "王小明" });
     await title("寫了王小明");
+    // Ctrl waits for the next key, also where the keyboard begins a word with it
+    await drawer.getByRole("button", { name: "Ctrl" }).tap();
+    await word("a");
+    await expect(drawer.getByRole("button", { name: "Ctrl" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await page.keyboard.insertText("王小芳");
+    await title("寫了王小芳");
+    // the picture and every key are above the keyboard, a finger wide
+    const end = await drawer.locator(".live-board").boundingBox();
+    expect((end?.y ?? 0) + (end?.height ?? 0)).toBeLessThanOrEqual(844 - 336);
+    const pic = await shot.boundingBox();
+    expect(pic?.y ?? 0).toBeGreaterThan(0);
+    expect((pic?.y ?? 0) + (pic?.height ?? 0)).toBeLessThanOrEqual(
+      (end?.y ?? 0) + 1,
+    );
+    for (const key of await drawer.locator(".live-board button").all())
+      expect((await key.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    await drawer.getByRole("button", { name: "收起" }).tap();
+    await phoneKeys(page, 0);
     await drawer.getByRole("button", { name: "刪除" }).tap();
     await title("寫了王小");
     await drawer.getByRole("button", { name: "放大" }).tap();
