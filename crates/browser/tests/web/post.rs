@@ -127,6 +127,38 @@ async fn the_same_article_is_not_answered_twice_by_one_profile() {
     c.end().await;
 }
 
+// FR-br-17, INV-br-3
+#[tokio::test]
+async fn one_new_post_after_another_goes_out_from_the_same_compose_page() {
+    let gate = Recorder::new("");
+    let Some((c, s)) = start("post_compose", gate.clone()).await else {
+        return;
+    };
+    let open = json!({"action": "open", "url": s.url("compose/post")});
+    let click = json!({"action": "click", "text": "Reply"});
+    for words in ["The first post of the day", "Another post, later on"] {
+        c.run(open.clone()).await;
+        write(&c, words).await;
+        let out = c.run(click.clone()).await;
+        assert!(
+            !out.is_error && out.text.contains("已送出"),
+            "{words}: {}",
+            out.text
+        );
+    }
+    // the very same words right after they went out are a slip, not a new post
+    c.run(open).await;
+    write(&c, "Another post, later on").await;
+    let again = c.run(click).await;
+    assert!(
+        again.is_error && again.text.contains("剛剛已經送出"),
+        "{}",
+        again.text
+    );
+    assert_eq!(asked_submit(&gate), 2, "the repeat never reached the gate");
+    c.end().await;
+}
+
 // FR-br-17
 #[tokio::test]
 async fn an_older_reply_in_the_log_stops_a_new_one() {

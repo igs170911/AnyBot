@@ -1,5 +1,5 @@
 //! Posting with the user's own login on the desktop (#685): the same protection the browser tool has (FR-br-16 to
-//! FR-br-21). A click on a send word, or ctrl/cmd+Enter, while some field holds words (or the Bot just typed some) is
+//! FR-br-21; what is a repeat is `anybot_store::Repeat`). A click on a send word, or ctrl/cmd+Enter, while some field holds words (or the Bot just typed some) is
 //! a send. Before it, the post log is asked whether this Bot (one Bot per account) already replied at this address;
 //! after it, the screen is read again, and only a send the screen shows is written down. An address that cannot be
 //! read means no check (a non-browser app is never blocked), and the result says so.
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, SEND_WORDS, ViewCtx};
+use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, Repeat, SEND_WORDS, ViewCtx};
 use anybot_tools::ToolContext;
 
 use crate::act::Hit;
@@ -210,13 +210,11 @@ pub(crate) async fn before(
     };
     if !key.is_empty() {
         let days = keep_days(ctx).await;
-        let same = by_title.then(|| kept_text(&text));
-        match ctx
-            .db
-            .recent_desktop_post(ctx.bot_id, &key, same.as_deref(), days)
-            .await
-        {
+        let repeat = Repeat::at(&key, &kept_text(&text), days);
+        let slip = repeat.is_slip();
+        match ctx.db.recent_desktop_post(ctx.bot_id, &key, repeat).await {
             Err(e) => return Err(pw::log_unreadable(&e.to_string())),
+            Ok(Some(_)) if slip => return Err(anybot_store::JUST_SENT.to_owned()),
             Ok(Some(old)) => {
                 let at = if by_title {
                     pw::by_title(front.title.trim())
@@ -348,6 +346,9 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
         Verdict::Sent => {
             lock(&s.posting().drafts).remove(&ctx.bot_id);
             match record(ctx, &p).await {
+                Ok(()) if !p.by_title && !anybot_store::names_an_article(&p.key) => {
+                    pw::sent_here(&p.key)
+                }
                 Ok(()) => pw::sent_ok(&p.key, if p.by_title { pw::TITLE_ONLY } else { "" }),
                 Err(e) => pw::log_failed(&e),
             }

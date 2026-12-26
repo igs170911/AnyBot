@@ -33,6 +33,7 @@ mod pages;
 #[cfg(test)]
 mod perf_fixture_tests;
 mod plan_usage;
+mod post_place;
 mod prompt_chain;
 mod providers;
 mod push;
@@ -95,6 +96,7 @@ pub use memory::{
 };
 pub use pages::{PAGE_VERSIONS_KEPT, Page, PageFilter, PageSummary, PageVersion, SavePage};
 pub use plan_usage::{ModelUse, PlanReading};
+pub use post_place::{Repeat, names_an_article};
 pub use prompt_chain::{PromptRow, rebuild as rebuild_prompt};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
@@ -102,7 +104,7 @@ pub use secrets::{
     CommandKeyHint, FileSource, Fill, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret,
     Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, backup_key, check_fields,
 };
-pub use send_words::SEND_WORDS;
+pub use send_words::{JUST_SENT, SEND_WORDS};
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
     KEEP_DELETED_MS, MarketRow, NewPending, NewSkill, Pending, SkillFile, SkillOrigin, SkillRow,

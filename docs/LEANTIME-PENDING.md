@@ -593,3 +593,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>e2e/code-helpers.spec.ts</code>：派兩個分身（一個只查，硬叫指令被擋；一個加檔案，自動放回來）、故意改錯型別被檢查退回再修好、一個沒有規則的指令關著跑，全程沒有跳核准，使用者沒 commit 的檔案沒動（模型是假的，git、tsc、沙盒是真的）。<code>sandbox/tests/boxed.rs</code> 真的跑沙盒。借出再放回的屬性測試找到一個錯：同一瞬間、同樣長度的改動會漏掉（git 的索引複製時時間變了），已修，反例留在 <code>proptest-regressions</code>。重新載入那個錯的屬性測試修之前失敗、修之後通過。</p>
 <p><b>限制</b>：關在專案裡只有 Linux（核心 6.2 以上）；沒管到改權限、讀規則沒擋的檔案、專案自己的 <code>.git/hooks</code>。動手的分身要專案有 git 而且 commit 過，它那份沒有 <code>node_modules</code>、<code>.env</code>。型別檢查支援 TypeScript、Rust、Go、Python（專案要自己有設定）。伺服器在分身動手時重開，它的改動會留在那一份，不會自動放回來。</p>
 <p><b>沒驗證</b>：真的模型會不會在對的時候派分身、和 Claude Code 做同一題比結果（規劃裡的「試」）、Mac、真的手機、<code>make check-all</code>。</p>
+
+## 待搬：修正：Bot 發過一則之後就不能再發（12-26）
+
+<p><b>來源</b>：使用者 12-26：「發文要可以幫我發，現在一直卡住不給發文」。</p>
+<p><b>原因</b>：防止「同一篇回兩次」的檢查（FR-br-17）用網址認文章。發新貼文的網址每次都一樣（首頁、撰寫頁、社團、聊天室），所以第一則發出去之後，60 天內在同一頁發任何內容都被當成重複回覆擋下來。瀏覽器和螢幕兩個工具都這樣。</p>
+<p><b>改了</b>：<code>crates/store/src/post_place.rs</code>（新）、<code>browser_posts.rs</code>、<code>send_words.rs</code>、<code>crates/browser/src/send.rs</code>、<code>crates/screen/src/posting.rs</code>、<code>post_words.rs</code>、INV-br-3。</p>
+<p><b>決定</b>：①看得出是一篇文章的網址，照舊 60 天內只回一次。②其他頁面只擋十分鐘內一模一樣的字。③認不出來的網址當成「不是文章」：寧可少擋，不要擋住使用者交代的事。規格頁 FR-br-17 要跟著改。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：瀏覽器和螢幕各一個「連發兩則」的測試，修之前失敗（「這個帳號今天回過這一篇…/compose/post」），修之後通過；網址分類有屬性測試。</p>
+<p><b>沒驗證</b>：真的 X、Threads、Facebook 帳號（不登入使用者的帳號）、<code>make check-all</code>。</p>
