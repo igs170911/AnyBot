@@ -153,7 +153,7 @@ export const chat: Messages["chat"] = {
       terminal: "Use the terminal",
       browser: "Use the browser",
       computer: "Use the screen",
-      ask_bot: "Ask another Bot",
+      ask_bot: "Get help from a Bot",
       anybot: "Manage AnyBot",
       vault_list: "See which sign-ins are saved",
     },

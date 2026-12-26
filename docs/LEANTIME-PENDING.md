@@ -582,3 +582,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：建置時把圖示直接寫進 <code>index.html</code>，手機不用再下載。圖示改成 128 色（80 KB 變 23 KB），因為每次打開網頁都會帶著它；原本的網址還在。</p>
 <p><b>驗證</b>：新測試 <code>home_screen_icon_needs_no_download</code> 修之前失敗、修之後通過；整個 <code>pwa.spec.ts</code> 通過。</p>
 <p><b>沒驗證</b>：真的 iPhone、<code>make check-all</code>。</p>
+
+## 待搬：寫程式模式第 4 步：少問、少錯、分頭查（12-26）
+
+<p><b>來源</b>：使用者 12-25：「就按照你規劃」「其他你有繼續做」。規劃的第 4 步「追上 Claude Code」。</p>
+<p><b>改了</b>：<code>crates/sandbox</code>（關在專案裡、沒有網路的跑法 <code>no_network.rs</code>、<code>plan.rs</code> 的 <code>boxed</code>）、<code>crates/gate/src/boxed.rs</code>（新）、<code>crates/files</code>（<code>shell.rs</code>、<code>repo/lend.rs</code> 新）、<code>crates/tools</code>（<code>copies.rs</code> 新）、<code>crates/server/src/copies.rs</code>（新）、<code>crates/agent</code>（<code>delegate/helper.rs</code> 新、<code>turn/reply/types.rs</code> 新、<code>looping/context.rs</code>、<code>code_words.rs</code>、<code>projection/steps.rs</code>）、聊天的步驟列、INV-box-1～3、INV-type-1、INV-help-1、INV-help-2、INV-proj-3、INV-risk-3 補例外。</p>
+<p><b>決定</b>：①少問靠沙盒，不靠猜指令安不安全：沒有規則說到的指令，關在專案裡、沒有網路地跑就不用問；連外的程式、<code>git</code>、要用密鑰的、規則說要問的照樣問；關不住的電腦照樣問。②Bot 說做完時才跑專案自己的型別檢查，有錯才花 token；一輪最多退回 3 次。③分身不是新工具：<code>ask_bot</code> 填「自己」；預設只查不改，<code>work</code> 才動手，在專案當時的樣子（含沒 commit 的）另開一份改，做完整份放回來或都不放。④分身不占 Bot 的對話名額（派它的那段正在等它，排隊會互相等死），全部加起來同時最多 4 個；做完就封存，不塞滿清單。⑤寫程式的摘要換成交接的格式，上限 1,500 改 4,000 token；讀得少的模型（不到 32,000）照舊。</p>
+<p><b>順便修的錯</b>：重新載入對話後，Bot 中途說的話會混進最後的回答（逐字的事件結束後不留，切開的位置變成 0）。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/code-helpers.spec.ts</code>：派兩個分身（一個只查，硬叫指令被擋；一個加檔案，自動放回來）、故意改錯型別被檢查退回再修好、一個沒有規則的指令關著跑，全程沒有跳核准，使用者沒 commit 的檔案沒動（模型是假的，git、tsc、沙盒是真的）。<code>sandbox/tests/boxed.rs</code> 真的跑沙盒。借出再放回的屬性測試找到一個錯：同一瞬間、同樣長度的改動會漏掉（git 的索引複製時時間變了），已修，反例留在 <code>proptest-regressions</code>。重新載入那個錯的屬性測試修之前失敗、修之後通過。</p>
+<p><b>限制</b>：關在專案裡只有 Linux（核心 6.2 以上）；沒管到改權限、讀規則沒擋的檔案、專案自己的 <code>.git/hooks</code>。動手的分身要專案有 git 而且 commit 過，它那份沒有 <code>node_modules</code>、<code>.env</code>。型別檢查支援 TypeScript、Rust、Go、Python（專案要自己有設定）。伺服器在分身動手時重開，它的改動會留在那一份，不會自動放回來。</p>
+<p><b>沒驗證</b>：真的模型會不會在對的時候派分身、和 Claude Code 做同一題比結果（規劃裡的「試」）、Mac、真的手機、<code>make check-all</code>。</p>

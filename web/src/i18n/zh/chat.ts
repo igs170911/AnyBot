@@ -180,7 +180,7 @@ export const chat = {
       terminal: "操作終端機",
       browser: "用瀏覽器",
       computer: "操作螢幕",
-      ask_bot: "問另一個 Bot",
+      ask_bot: "找 Bot 幫忙",
       anybot: "管理 AnyBot",
       vault_list: "看存了哪些登入資訊",
     },
