@@ -7,7 +7,7 @@ use anybot_provider::{Part, Request, Role};
 use anybot_store::Event;
 use serde_json::json;
 
-use super::summarize;
+use super::{Style, Writer, summarize};
 use crate::meter::Meter;
 use crate::prompt::{Files, Replay, build_messages_with};
 use crate::test_support::scripted::{Reply, Scripted};
@@ -31,6 +31,35 @@ fn the_summary_format_has_every_heading_in_order() {
     assert!(text.contains("它是權威"));
 }
 
+fn by(style: Style) -> Writer<'static> {
+    Writer {
+        provider_id: 1,
+        model: "m",
+        style,
+    }
+}
+
+#[tokio::test]
+async fn work_on_a_project_is_summed_up_in_its_own_longer_format_unless_the_model_reads_little() {
+    let gw = Scripted::new(|_: &Request| Reply::text(&"摘".repeat(600)));
+    let meter = Meter::new(temp_db("summary-code"), gw.clone(), "summary", None);
+    // long enough to be written in parts and put together
+    let text = "讀了 src/a.rs\n".repeat(5_000);
+    let (got, _) = summarize(&meter, by(Style::of(true, 200_000)), text).await;
+    assert!(got.is_ok());
+    let asked = gw.requests();
+    assert!(asked.len() > 1);
+    for r in &asked {
+        let how = r.messages[0].text_joined();
+        for part in ["規矩", "讀過的程式", "改過的檔案", "跑過的檢查", "下一步"]
+        {
+            assert!(how.contains(part), "{part}");
+        }
+        assert_eq!(r.max_tokens, Some(4_000));
+    }
+    assert_eq!(Style::of(true, 16_000), Style::of(false, 16_000));
+}
+
 /// The summary of `text` by a model that answers `first` characters and, when asked again, `second`.
 async fn written(first: usize, second: usize, text: &str) -> (Option<String>, Arc<Scripted>) {
     let gw = Scripted::new(move |r: &Request| {
@@ -38,7 +67,7 @@ async fn written(first: usize, second: usize, text: &str) -> (Option<String>, Ar
         Reply::text(&"摘".repeat(n))
     });
     let meter = Meter::new(temp_db("summary-short"), gw.clone(), "summary", None);
-    let (got, _) = summarize(&meter, 1, "m", text.to_owned()).await;
+    let (got, _) = summarize(&meter, by(Style::of(false, 200_000)), text.to_owned()).await;
     (got.ok(), gw)
 }
 
