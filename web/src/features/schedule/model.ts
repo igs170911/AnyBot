@@ -1,4 +1,5 @@
 import type { Key } from "../../i18n";
+import type { Bot } from "../../lib/api";
 import type { Calendar, CalendarRun, Schedule } from "../../lib/api/schedule";
 import type { EventKind } from "../../ui/EventChip";
 import { addDays } from "./dates";
@@ -83,6 +84,32 @@ export function entries(cal: Calendar, t: T): Entry[] {
         tags: [t("schedule.tag.count", { n: d.count })],
       });
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+}
+
+/** What the calendar shows with a Bot picked in the filter. */
+export type Shown = {
+  /** The Bots to pick from: those with a schedule. Empty when there is nothing to tell apart. */
+  choices: Bot[];
+  /** The Bot in effect: null (every Bot) once the picked one has no schedule left. */
+  only: number | null;
+  cal: Calendar;
+};
+
+/** The calendar with only the schedules `picked` takes part in, and their runs. */
+export function shownFor(
+  cal: Calendar,
+  bots: Bot[],
+  picked: number | null,
+): Shown {
+  const used = new Set(cal.schedules.flatMap((s) => s.bots));
+  const found = bots.filter((b) => used.has(b.id));
+  const choices = found.length > 1 ? found : [];
+  const only = choices.some((b) => b.id === picked) ? picked : null;
+  if (only === null) return { choices, only, cal };
+  const schedules = cal.schedules.filter((s) => s.bots.includes(only));
+  const ids = new Set(schedules.map((s) => s.id));
+  const runs = cal.runs.filter((r) => ids.has(r.flow_id));
+  return { choices, only, cal: { ...cal, schedules, runs } };
 }
 
 /** The entries of the day starting at `day`. */
