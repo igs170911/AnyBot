@@ -95,12 +95,8 @@ impl Work {
         let mut pages: Vec<(u64, PathBuf)> = self.edits().chain(brought(&self.events)).collect();
         pages.retain(|(_, f)| is_page(f));
         let last = pages.iter().map(|p| p.0).max();
-        let saw = |r: &Run| {
-            let looks = matches!(r.action.as_deref(), Some("open" | "read" | "screenshot"));
-            r.name == "browser" && looks && r.ok && r.seq > last
-        };
         let mut shown = Vec::new();
-        if self.runs.iter().any(saw) {
+        if last_look(&self.runs) > last {
             return shown;
         }
         for (_, file) in &pages {
@@ -112,6 +108,23 @@ impl Work {
         shown.truncate(NAMED);
         shown
     }
+}
+
+/// When a page was last looked at.
+fn last_look(runs: &[Run]) -> Option<u64> {
+    let look = |r: &&Run| {
+        let looks = matches!(r.action.as_deref(), Some("open" | "read" | "screenshot"));
+        r.name == "browser" && looks && r.ok
+    };
+    runs.iter().filter(look).filter_map(|r| r.seq).max()
+}
+
+/// The Bot was told to look at the page it changed and did: those edits have been checked, it is
+/// not sent back over them once more.
+pub(super) fn leave_out_seen_pages(runs: &mut Vec<Run>) {
+    let looked = last_look(runs);
+    let page = |r: &Run| r.path.as_deref().is_some_and(|p| is_page(Path::new(p)));
+    runs.retain(|r| r.name != "edit_file" || !page(r) || r.seq > looked);
 }
 
 /// The files helpers brought back into the project, and when.

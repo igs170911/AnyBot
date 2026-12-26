@@ -22,6 +22,7 @@ import { closeChanges, useChangesOpen } from "./openStore";
 import { patchLines } from "./patch";
 import { RepoBar } from "./RepoBar";
 import { useChanges } from "./useChanges";
+import { useReview } from "./useReview";
 import "./changes.css";
 
 /** The drawer covers the chat below this width (drawer.css): sending closes it, to see the answer. */
@@ -45,7 +46,7 @@ export function ChangesDrawer(props: {
 }
 
 /** Notes whose line no longer reads as it did (or is not in this list). */
-function strays(notes: LineNote[], files: ChangedFile[]): LineNote[] {
+function strays<T extends LineNote>(notes: T[], files: ChangedFile[]): T[] {
   if (notes.length === 0) return notes;
   const lines = new Map(
     files.map((f) => [f.path, patchLines(f.patch ?? "")] as const),
@@ -60,6 +61,10 @@ function Changes(props: { threadId: number; send: (text: string) => void }) {
   const notes = useNotes(threadId);
   const covers = useMedia(COVERS);
   const lost = data ? strays(notes, data.files) : [];
+  const review = useReview(threadId);
+  // a line that was changed since is settled, or is for the next review
+  const moved = data ? strays(review.marks, data.files) : review.marks;
+  const found = review.marks.filter((m) => !moved.includes(m));
   const submit = () => {
     send(askFor(notes));
     setNotes(threadId, []);
@@ -97,6 +102,14 @@ function Changes(props: { threadId: number; send: (text: string) => void }) {
           />
           {data?.files.length ? <Sum {...data} /> : null}
         </div>
+        {found.length > 0 ? (
+          <div className="changes-found">
+            <span>{t("changes.foundSum", { n: found.length })}</span>
+            <Button size="sm" onClick={() => review.accept(found)}>
+              {t("changes.fixAll")}
+            </Button>
+          </div>
+        ) : null}
         {lost.length > 0 ? (
           <div>
             <p className="sub">{t("changes.moved")}</p>
@@ -127,6 +140,7 @@ function Changes(props: { threadId: number; send: (text: string) => void }) {
               key={`${since}:${f.path}`}
               file={f}
               threadId={threadId}
+              review={{ ...review, marks: found }}
               defaultOpen={i < OPEN && f.added + f.removed <= LONG}
             />
           ))

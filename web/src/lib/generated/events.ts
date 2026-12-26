@@ -72,6 +72,12 @@ export type McpAppContextBody = { server_id: number; server: string; tool: strin
 export type ProjectKeptBody = { at: "start" | "end"; tree: string | null; why?: string | null; skipped?: string[] | null };
 /** `project.restored` (v1): the person put files of the project back: how it was before and what it was made */
 export type ProjectRestoredBody = { to_seq?: number | null; undoes?: number | null; before: string; after: string; count: number; files: string[] };
+/** `review.started` (v1): the Bot starts to check what the conversation changed in its project; what an earlier check marked no longer counts */
+export type ReviewStartedBody = Record<string, never>;
+/** `review.mark` (v1): the check found something wrong at a line of the changes */
+export type ReviewMarkBody = { path: string; gone: boolean; no: number; code: string; text: string };
+/** `review.dropped` (v1): the person put away what the check marked */
+export type ReviewDroppedBody = { mark: number };
 /** `follow.set` (v1): the conversation comes back to its work by itself at a time: a look the Bot planned, or another try after the model service failed */
 export type FollowSetBody = { why: "check" | "retry"; due_ms: number };
 /** `follow.ended` (v1): that time is over: it came, or it is not wanted any more */
@@ -243,6 +249,9 @@ export type EventBodies = {
   "mcp.app_context": McpAppContextBody;
   "project.kept": ProjectKeptBody;
   "project.restored": ProjectRestoredBody;
+  "review.started": ReviewStartedBody;
+  "review.mark": ReviewMarkBody;
+  "review.dropped": ReviewDroppedBody;
   "follow.set": FollowSetBody;
   "follow.ended": FollowEndedBody;
   "follow.gave_up": FollowGaveUpBody;
@@ -351,6 +360,9 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "mcp.app_context": 1,
   "project.kept": 1,
   "project.restored": 1,
+  "review.started": 1,
+  "review.mark": 1,
+  "review.dropped": 1,
   "follow.set": 1,
   "follow.ended": 1,
   "follow.gave_up": 1,

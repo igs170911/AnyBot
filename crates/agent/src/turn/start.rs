@@ -33,10 +33,10 @@ pub(crate) async fn run(
         .await
         .for_model(models.first().map(|m| m.model.as_str()));
     let words_only = voice.is_some() || voice_chat;
-    let (tools, bots) = offered(agent, thread, who, words_only).await?;
     let (closed, project) = around(agent, thread, who, words_only).await;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let mode = mode_for(agent, thread, &replies.user, words_only).await?;
+    let (tools, bots) = offered(agent, thread, who, words_only, mode).await?;
     let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
     let mut turn = Turn {
         agent,
@@ -128,14 +128,18 @@ async fn offered(
     thread: &Thread,
     who: i64,
     in_group: bool,
+    mode: Mode,
 ) -> Result<(Vec<std::sync::Arc<dyn anybot_tools::Tool>>, String)> {
     if in_group {
         return Ok((Vec::new(), String::new()));
     }
     let mut tools = agent.toolbox().offered(agent.db(), who).await;
     let mut bots = String::new();
-    if crate::delegate::looks_only(agent, thread.id).await? {
+    if matches!(mode, Mode::Look | Mode::Review) {
         tools.retain(|t| anybot_core::can_look(t.name()));
+        if mode == Mode::Review {
+            tools.extend(agent.toolbox().review().iter().cloned());
+        }
         return Ok((tools, bots));
     }
     if let Some(ask) = agent.ask_bot_offer(who, thread).await? {
@@ -150,7 +154,10 @@ async fn mode_for(agent: &Agent, thread: &Thread, user: &str, words_only: bool) 
     if !words_only && crate::delegate::looks_only(agent, thread.id).await? {
         return Ok(Mode::Look);
     }
-    Ok(mode_of(user, words_only))
+    let mode = mode_of(user, words_only);
+    // without a project there are no changes to check: the skill says so
+    let none = mode == Mode::Review && thread.project_dir.is_none();
+    Ok(if none { Mode::Plain } else { mode })
 }
 
 /// What is switched off for the Bot, for its prompt; a turn of words only has no tools to miss.
@@ -183,9 +190,13 @@ mod tests {
         let look = Probe::new("look", |_| anybot_tools::ToolOutput::ok("ok"));
         let l = lp("start-base", vec![look], None, |_| Reply::text("ok")).await;
         let thread = l.db.get_thread(l.thread).await.unwrap().unwrap();
-        let (tools, _) = offered(&l.agent, &thread, l.bot, false).await.unwrap();
+        let (tools, _) = offered(&l.agent, &thread, l.bot, false, Mode::Plain)
+            .await
+            .unwrap();
         assert!(tools.iter().any(|t| t.name() == "look"));
-        let (tools, bots) = offered(&l.agent, &thread, l.bot, true).await.unwrap();
+        let (tools, bots) = offered(&l.agent, &thread, l.bot, true, Mode::Plain)
+            .await
+            .unwrap();
         assert!(tools.is_empty() && bots.is_empty());
 
         let member = l.db.get_bot(l.bot).await.unwrap().unwrap();

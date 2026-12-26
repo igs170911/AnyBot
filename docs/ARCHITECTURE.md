@@ -162,15 +162,17 @@ flowchart TD
 
 （machine、turn、start、exec、goal_end、plan 2026-12-22 量，call、model_use、verify 2026-12-09，其他 2026-12-03；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次。核心的上限由 `scripts/check-loop-core.mjs` 擋（檔案清單和上限只寫在那裡，`make check-fast` 每次跑），超過就照職責拆成 `turn/<零件>.rs`，不准改算法。）
 
-## /plan、/goal、/check、/btw（引擎做到的，不只是提示詞）
+## /plan、/goal、/check、/review、/btw（引擎做到的，不只是提示詞）
 
-- **哪一種回合**：`crates/agent/src/goal/mode.rs` 看這一輪開始時使用者最新的一則訊息：`/plan …` 或「計畫要改」開頭＝規劃；「照這個計畫做」開頭＝核准；`/check` ＝檢查；「放棄計畫」「放棄目標」（或 `/goal clear`／`取消`／`放棄`）＝放棄；其他是一般回合。不另外存狀態。
+- **哪一種回合**：`crates/agent/src/goal/mode.rs` 看這一輪開始時使用者最新的一則訊息：`/plan …` 或「計畫要改」開頭＝規劃；「照這個計畫做」開頭＝核准；`/check` ＝檢查；`/review` ＝檢查改動（沒有專案就是一般回合）；「放棄計畫」「放棄目標」（或 `/goal clear`／`取消`／`放棄`）＝放棄；其他是一般回合。不另外存狀態。
 - **工作中送來的指令**：`interject/command.rs`。指令一定自己開一輪（INV-turn-5）：「立刻插話」、放棄類、或正在跑的那一輪在等使用者時，停下那一輪馬上開；排隊的等這一輪結束。不會被當成插話或提問卡的答案。
 - **換目標、放棄、核准**：`turn/plan.rs` 在一輪開始時改筆記（純函式在 `goal/notes.rs`）。`/goal <新的>` 換掉舊目標，同一個目標再打一次就接著做；放棄目標清空筆記；`/plan` 的目標另外記，放棄計畫就回到規劃前的筆記，核准後只剩計畫自己的目標和驗收（INV-goal-1）。
 - **旁問 `/btw`**：不是回合。`crates/agent/src/aside.rs` 把這段對話投影成跟一輪一樣的訊息，接上問題，問一次 Bot 的模型（沒有工具），`POST /api/threads/{id}/btw` 用 SSE 串流回去。不拿討論串的鎖、不寫討論串的事件，只寫一筆沒有 `thread_id` 的 `model.call` 算用量（INV-btw-1）。之前的問答由網頁自己帶（`web/src/features/chat/useBtw.ts`），關掉、換對話或重新整理就沒了。群組不能用。
 - **規劃只准看**：`turn/plan.rs` 在 `turn/exec.rs` 的 `admit`（和外接 Agent 的權限詢問 `turn/host.rs`）擋下 `anybot_core::plan_allows` 不允許的呼叫；允許清單在 `crates/core/src/looks.rs`（讀檔、搜尋、讀網頁、截圖等只看的動作，加上 use_skill、ask_user、work_notes、use_machine；沒列的工具一律當作會改東西）。規劃的回答不會被「接著做」叫回去。計畫寫進工作筆記的「計畫目標：」，核准那一輪開始時引擎把它換成「目標：」並提醒照筆記做完。
 - **目標**：工作筆記裡打勾框的「目標：」「驗收：」「不做：」（`goal/notes.rs`）。目標還開著時停下來：交回給使用者的說法（`goal/bail.rs`）→ 要它自己做；還有沒勾的步驟 → 提醒下一步、還沒過的驗收、做了多久；說做完了（沒有沒勾的步驟，或這一輪把目標打勾）→ 驗收（`turn/goal_end.rs`）。
 - **驗收**：`turn/verify.rs` 另外呼叫一次 Bot 的模型（看不到圖時換一個看得到的），只給 `can_look` 的工具、每個呼叫再用 `only_looks` 檢查，經過權限閘和秘密過濾但不寫進對話（`turn/verify_look.rs`）；它讀的是目標、驗收條件、工作筆記、上一輪沒過的地方和這一輪的工具紀錄摘要（`goal/digest.rs`，最新兩張圖），不是整段對話；回 `{passed, gaps, blocking}`（`goal/verdict.rs`）。寫 `goal.verdict` 事件，聊天在回答下面顯示一行（`web/src/features/chat/GoalVerdictLine.tsx`）。沒過：目標改回沒勾、缺的地方交回去；連兩輪沒過而且缺的不一樣 → 先要它想原因換方法；`needs_person` → 卡住卡；一輪最多 5 次驗收，再沒過也是卡住卡。`/check` 的回合結束時跑同一個驗收，對照的是它之前的那個要求。
+- **檢查改動**：`/review` 的回合丟掉先前的討論（`turn/rebuild.rs` 的 `began`），只給看的工具加 `read_changes`、`mark_change`（`crates/files/src/keep/review.rs`）；標的問題是 `review.mark` 事件，`GET /api/threads/{id}/review` 給「改動」面板畫在那一行。
+- **改完自己把關**：寫程式的對話裡 Bot 說做完時，`turn/reply/work.rs` 依序跑型別檢查、使用者替專案設的指令（`project_checks` 表，`PUT /api/projects/check`）、提醒去看改到的畫面；沒過就把結果交回去修。
 
 ## 自己回來跟進、自己修（INV-follow-1、2，INV-turn-8，INV-flow-3）
 

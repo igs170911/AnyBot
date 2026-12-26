@@ -18,7 +18,7 @@ export function slashQuery(text: string, caret: number): SlashQuery | null {
 /** `/btw` is answered beside the chat: it is no skill and never becomes a message. */
 const BTW = "btw";
 /** The commands that change how the Bot works come first in the menu. */
-const FIRST = [BTW, "goal", "plan", "check"];
+const FIRST = [BTW, "goal", "plan", "check", "review"];
 
 /** What the 「/」 menu offers: `/btw`, then the Bot's skills (one of the same name gives way). */
 export function withCommands(skills: SlashSkill[]): SlashSkill[] {

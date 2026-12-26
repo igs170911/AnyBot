@@ -27,6 +27,19 @@ export type Rewound = {
   event: number | null;
 };
 
+/** Something wrong at one line of the changes, found by `/review`. */
+export type ReviewMark = {
+  /** To put it away by. */
+  seq: number;
+  path: string;
+  /** Of the file as it was: the line is gone now. */
+  gone: boolean;
+  no: number;
+  /** What the line said when it was marked. */
+  code: string;
+  text: string;
+};
+
 /** Since the conversation began, or only the last turn. */
 export type Since = "start" | "turn";
 
@@ -36,6 +49,11 @@ export const changesApi = {
       "GET",
       `/threads/${threadId}/changes${since === "turn" ? "?since=turn" : ""}`,
     ),
+  /** What the last `/review` marked and nobody has put away. */
+  review: (threadId: number) =>
+    request<ReviewMark[]>("GET", `/threads/${threadId}/review`),
+  dropMark: (threadId: number, seq: number) =>
+    request<void>("DELETE", `/threads/${threadId}/review/${seq}`),
   rewindPlan: (threadId: number, seq: number) =>
     request<Rewound>("GET", `/threads/${threadId}/rewind/${seq}`),
   rewind: (threadId: number, seq: number, also: string[]) =>

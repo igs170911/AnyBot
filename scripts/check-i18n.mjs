@@ -16,6 +16,7 @@ const CJK = /[㐀-鿿豈-﫿]/;
 const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
+  "crates/files/src/keep/review/words.rs",
   "crates/files/src/words.rs",
   "crates/browser/src/words.rs",
   "crates/memory/src/words.rs",

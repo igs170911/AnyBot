@@ -154,6 +154,8 @@ export const chat: Messages["chat"] = {
       browser: "Use the browser",
       computer: "Use the screen",
       ask_bot: "Get help from a Bot",
+      read_changes: "Read the changes",
+      mark_change: "Mark a problem on the changes",
       anybot: "Manage AnyBot",
       vault_list: "See which sign-ins are saved",
     },

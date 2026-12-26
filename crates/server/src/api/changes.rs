@@ -4,11 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_files::{Changes, KeepError, Rewound, Since};
+use anybot_files::{Changes, KeepError, ReviewMark, Rewound, Since};
 use anybot_store::NewEvent;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,6 +22,8 @@ const THREADS: u32 = 300;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/threads/{id}/changes", get(changes))
+        .route("/threads/{id}/review", get(review))
+        .route("/threads/{id}/review/{seq}", delete(drop_mark))
         .route("/threads/{id}/rewind", post(rewind))
         .route("/threads/{id}/rewind/undo", post(undo))
         .route("/threads/{id}/rewind/{seq}", get(plan))
@@ -54,6 +56,25 @@ async fn changes(
     };
     let got = state.keeper().changes(id, since).await;
     got.map(Json).map_err(|e| refused(&e))
+}
+
+/// What the last `/review` marked on the changes.
+async fn review(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Vec<ReviewMark>>, ApiError> {
+    let got = state.keeper().review(id).await;
+    got.map(Json).map_err(|e| refused(&e))
+}
+
+/// The person is done with a mark.
+async fn drop_mark(
+    State(state): State<AppState>,
+    Path((id, seq)): Path<(i64, u64)>,
+) -> Result<StatusCode, ApiError> {
+    let done = state.keeper().drop_mark(id, seq).await;
+    done.map_err(|e| refused(&e))?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// No Bot may be at work in the project while its files are put back or committed.

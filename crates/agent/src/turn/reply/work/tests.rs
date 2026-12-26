@@ -180,6 +180,41 @@ fn what_a_helper_brought_back_is_checked_once_like_the_bots_own_edits() {
     assert!(after(Some(6)).is_empty());
 }
 
+// INV-after-2
+#[test]
+fn a_page_that_was_looked_at_is_not_asked_about_again() {
+    let run = |seq, name: &str, args: Value| {
+        let of = |kind: &str, body: Value| Event {
+            seq,
+            at_ms: 0,
+            data: anybot_store::NewEvent::new(kind, "bot", body.to_string()),
+        };
+        let id = format!("c{seq}");
+        let mut done = of(
+            "tool.finished",
+            json!({ "id": id, "name": name, "outcome": "done" }),
+        );
+        done.seq += 1;
+        [
+            of("tool.call", json!({ "id": id, "name": name, "args": args })),
+            done,
+        ]
+    };
+    let edit = |seq, path| run(seq, "edit_file", json!({ "path": path }));
+    let look = run(30, "browser", json!({ "action": "open" }));
+    let events = [
+        edit(10, "a.css"),
+        edit(20, "a.py"),
+        look,
+        edit(40, "b.html"),
+    ]
+    .concat();
+    let mut runs = super::super::runs::runs_of(&events);
+    leave_out_seen_pages(&mut runs);
+    let left: Vec<_> = runs.iter().filter_map(|r| r.path.as_deref()).collect();
+    assert_eq!(left, ["a.py", "b.html"]);
+}
+
 #[test]
 fn only_what_shows_on_a_page_counts_as_one() {
     for yes in ["a/B.tsx", "x.CSS", "index.html"] {

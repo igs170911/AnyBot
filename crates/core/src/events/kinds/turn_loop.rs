@@ -5,7 +5,7 @@ use super::super::Ty::{Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
-pub(super) const LOOP: [EventDef; 15] = [
+pub(super) const LOOP: [EventDef; 18] = [
     ev(
         "loop.paused",
         "the turn waits at a card: step limit, stuck, or a question to the person",
@@ -118,6 +118,27 @@ pub(super) const LOOP: [EventDef; 15] = [
             f("count", Int),
             f("files", Strs),
         ],
+    ),
+    ev(
+        "review.started",
+        "the Bot starts to check what the conversation changed in its project; what an earlier check marked no longer counts",
+        &[],
+    ),
+    ev(
+        "review.mark",
+        "the check found something wrong at a line of the changes",
+        &[
+            f("path", Str),
+            f("gone", Bool),
+            f("no", Int),
+            f("code", Str),
+            f("text", Str),
+        ],
+    ),
+    ev(
+        "review.dropped",
+        "the person put away what the check marked",
+        &[f("mark", Int)],
     ),
     ev(
         "follow.set",

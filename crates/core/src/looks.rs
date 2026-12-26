@@ -45,6 +45,9 @@ const LOOK_ACTIONS: &[(&str, &[&str])] = &[
 /// the work notes, choosing the machine to look at.
 const PLAN_TOOLS: &[&str] = &["use_skill", "ask_user", "work_notes", "use_machine"];
 
+/// The tools a check of the changes in a project has besides (`/review`).
+pub const REVIEW_TOOLS: [&str; 2] = ["read_changes", "mark_change"];
+
 /// The tools that can look at all (for the check of a goal: the others are not offered).
 pub fn can_look(name: &str) -> bool {
     LOOK_TOOLS.contains(&name) || name == "anybot" || LOOK_ACTIONS.iter().any(|(t, _)| *t == name)

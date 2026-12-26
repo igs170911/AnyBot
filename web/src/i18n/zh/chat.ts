@@ -181,6 +181,8 @@ export const chat = {
       browser: "用瀏覽器",
       computer: "操作螢幕",
       ask_bot: "找 Bot 幫忙",
+      read_changes: "看改了哪些程式",
+      mark_change: "在改動上標出問題",
       anybot: "管理 AnyBot",
       vault_list: "看存了哪些登入資訊",
     },

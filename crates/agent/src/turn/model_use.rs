@@ -41,7 +41,7 @@ pub(super) fn effective_thinking(
     if explicit != Thinking::Auto {
         return explicit;
     }
-    if mode == Mode::Plan || escalating {
+    if matches!(mode, Mode::Plan | Mode::Review) || escalating {
         Thinking::Deep
     } else if voice {
         Thinking::Auto

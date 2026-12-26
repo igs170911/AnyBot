@@ -86,6 +86,25 @@ pub fn look_at_page(files: &[String]) -> String {
     )
 }
 
+/// Told at the start of `/review`, whose turn has none of the talk before it.
+pub fn review(asked: &[String]) -> String {
+    let asked = if asked.is_empty() {
+        "（沒有更早的要求）".to_owned()
+    } else {
+        asked.join("\n")
+    };
+    format!(
+        "【檢查改動】當成別人寫的程式來看，先前的討論不在這裡。使用者在這段對話要求過（舊的在前）：\n{asked}\n從 read_changes 開始。"
+    )
+}
+
+/// Told during `/review` instead of running a call that acts.
+pub fn review_refused(name: &str) -> String {
+    format!(
+        "沒有執行 {name}：/review 只看不改。用 read_changes、read_file、search 看，找到的錯用 mark_change 標出來；要修的使用者會再說。"
+    )
+}
+
 /// What `ask_bot` is for in a project: a Bot may ask itself there.
 pub const ASK_BOT_OR_HELPER: &str = "把一件事交給分身（bot 填「自己」）或另一個 Bot，等它做完，拿到它最後的回答。\
 它看不到這段對話，要做什麼、已經知道什麼、要回報什麼都寫在 question。\n\
