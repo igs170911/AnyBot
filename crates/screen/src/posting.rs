@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, Repeat, SEND_WORDS, ViewCtx};
+use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, Repeat, ViewCtx, is_send_word};
 use anybot_tools::ToolContext;
 
 use crate::act::Hit;
@@ -93,14 +93,9 @@ fn editable(e: &Element) -> bool {
         && !words::ADDRESS_BAR.iter().any(|w| name.contains(w))
 }
 
-/// Whether the text of a clicked element is exactly one of the send words.
-fn send_word(name: &str) -> bool {
-    SEND_WORDS.contains(&name.trim().to_lowercase().as_str())
-}
-
 /// Whether a click on `hit` is on a send word.
 pub(crate) fn clicks_send(hit: &Hit) -> bool {
-    hit.el.as_ref().is_some_and(|e| send_word(&e.el.name))
+    hit.el.as_ref().is_some_and(|e| is_send_word(&e.el.name))
 }
 
 /// Whether `combo` is Enter with ctrl or cmd (the send key of most comment boxes).

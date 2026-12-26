@@ -288,9 +288,6 @@ pub fn secret_filled(name: &str, field: &str, label: &str) -> String {
     format!("已把「{name}」的 {field} 填進「{label}」（值不顯示）")
 }
 
-/// Button texts that send what is in the box; the whole text must be one of these (FR-br-16).
-pub const SEND_WORDS: &[&str] = anybot_store::SEND_WORDS;
-
 pub fn already_replied(days: i64, url: &str) -> String {
     let when = if days <= 0 {
         "今天".to_owned()

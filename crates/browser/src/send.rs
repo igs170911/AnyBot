@@ -39,11 +39,7 @@ pub enum How {
     Enter,
 }
 
-/// Whether `label` is exactly one of the send words (spaces at the ends and case ignored), FR-br-16.
-pub fn is_send_word(label: &str) -> bool {
-    let l = label.trim().to_lowercase();
-    words::SEND_WORDS.contains(&l.as_str())
-}
+pub use anybot_store::is_send_word;
 
 /// Whether a query name only says where a visitor came from.
 fn tracking(name: &str) -> bool {

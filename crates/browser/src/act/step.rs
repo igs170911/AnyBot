@@ -93,7 +93,6 @@ async fn click(
     ctx: &ToolContext,
 ) -> Result<(String, bool)> {
     let t = locate(page, args).await?;
-    ask_label(page, "click", args, &t.label).await?;
     if t.disabled {
         return Err(Error::Other(words::is_disabled(&t.label)));
     }
@@ -101,6 +100,14 @@ async fn click(
         word: send::is_send_word(&t.label),
     };
     let sending = send::before(browser, page, ctx, how, &t.label).await?;
+    // a post was asked about once as a post; the gate left a click named by a send word to be judged here (INV-br-4)
+    if sending.is_none() {
+        if arg(args, "text").is_some_and(send::is_send_word) {
+            page.ask("click", &t.label).await.map_err(Error::Other)?;
+        } else {
+            ask_label(page, "click", args, &t.label).await?;
+        }
+    }
     let before = Snapshot::of(page).await;
     left_click(page, &t).await?;
     let out = report(page, &before).await;

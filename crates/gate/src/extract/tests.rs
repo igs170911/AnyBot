@@ -150,7 +150,7 @@ fn every_browser_action_counts_as_one_of_the_rule_actions() {
             &json!({"action": action, "url": "https://a.com"}),
             &at(),
         );
-        e.actions[0].action
+        e.actions.iter().find(|a| !a.block_only).unwrap().action
     };
     for (given, rule) in [
         ("open", "open"),

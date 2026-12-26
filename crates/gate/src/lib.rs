@@ -432,6 +432,9 @@ mod screen_tests;
 mod secret_tests;
 
 #[cfg(test)]
+mod post_tests;
+
+#[cfg(test)]
 mod mcp_tests;
 
 #[cfg(test)]

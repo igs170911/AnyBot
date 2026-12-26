@@ -55,6 +55,36 @@ async fn reply_is_a_send_and_asks_the_gate_but_postal_is_not() {
     c.end().await;
 }
 
+// INV-br-4
+#[tokio::test]
+async fn a_send_button_is_asked_about_once_as_a_post_or_else_as_a_click() {
+    let gate = Recorder::new("");
+    let Some((c, _s)) = start("post_one_ask", gate.clone()).await else {
+        return;
+    };
+    let clicks = || {
+        let again = |a: &&String| a.contains("\"action\":\"click\"") && a.contains("\"url\"");
+        gate.asked().iter().filter(again).count()
+    };
+    // nothing written: not a post, so the gate hears about the button with the page's address
+    c.run(json!({"action": "click", "text": "Send"})).await;
+    assert_eq!(
+        (clicks(), asked_submit(&gate)),
+        (1, 0),
+        "{:?}",
+        gate.asked()
+    );
+    write(&c, "Words to send from here").await;
+    c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert_eq!(
+        (clicks(), asked_submit(&gate)),
+        (1, 1),
+        "{:?}",
+        gate.asked()
+    );
+    c.end().await;
+}
+
 // FR-br-16
 #[tokio::test]
 async fn enter_in_a_multi_line_box_is_a_send_but_in_a_one_line_field_it_is_not() {
