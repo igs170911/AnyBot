@@ -1,3 +1,4 @@
+import { ListPlus } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import { useNotify } from "../lib/useNotify";
@@ -97,6 +98,11 @@ export function DesignExtra() {
         value={said}
         onChange={setSaid}
         onSend={() => setSaid("")}
+        later={{
+          icon: ListPlus,
+          label: t("now.later"),
+          onClick: () => setSaid(""),
+        }}
       >
         <Button size="sm">{t("ui.design.optionA")}</Button>
       </PromptBox>

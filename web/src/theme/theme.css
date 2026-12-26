@@ -36,6 +36,7 @@
   --fs-aside: 0.88em;
   /* the one page column (pages and chat), the focus ring, input height (docs/UI.md) */
   --col: 720px;
+  --col-board: 1200px;
   --focus: 2px solid var(--acc);
   --field-h: 36px;
   /* what the phone's keyboard covers (lib/keyboard.ts), and the window height left above it */

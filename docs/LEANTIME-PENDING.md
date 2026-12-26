@@ -647,6 +647,16 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>限制</b>：外接 Agent 上次試連失敗時，選單不列它的指令。</p>
 <p><b>沒驗證</b>：真的 Claude Code（花使用者的額度）、其他外接 Agent 的指令清單、<code>make check-all</code>。</p>
 
+## 待搬：「現在」改成工作看板（12-26）
+
+<p><b>來源</b>：使用者 12-26：「想做那種 sprint，工作可以拉左邊拉右邊」「有重複的功能都要整合，第一性原理，最簡化的流程」，看過規劃後說好。</p>
+<p><b>改了</b>：<code>crates/store/src/threads/todo.rs</code>（新，INV-now-2）、<code>tasks.rs</code>、<code>crates/server/src/api/now.rs</code>（多 <code>todo</code> 和每件工作的 <code>project</code>）、<code>api/threads/manage.rs</code>（建立對話可以帶 <code>draft</code>）、事件 <code>thread.planned</code>、<code>web/src/features/now/</code>（新 <code>Board</code>、<code>Column</code>、<code>moves.ts</code>）、<code>ui/Page</code> 的 <code>board</code>、<code>ui/PromptBox</code> 的 <code>later</code>、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①一件工作就是一段對話，沒有新的資料表；「還沒做」就是草稿。②拉回去等於停下來，輸入框留一句「接著把剛才停下來的做完。」，本來有打字就留原本的。③「完成」用現有的封存。④兩個視窗同時按開始，用同一個 <code>client_id</code>，只會開工一次。⑤同時做幾件照原本的對話名額排隊，不另外設上限。</p>
+<p><b>順便修的錯</b>：排隊中、還沒輪到的對話被停下來，會一直顯示「正在做」。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>work_stopped_before_its_turn_came_is_not_running</code> 修之前失敗、修之後通過；store 439 條、網頁 2,420 條過；<code>e2e/nowHome.spec.ts</code> 四條過（新的一條：放著、拖去開工、拖回來停下、做完、完成和復原、手機按開始、另一個視窗自己跟上）。</p>
+<p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
+
 ## 待搬：日程依 Bot 篩選（12-26）
 
 <p><b>來源</b>：使用者 12-26：「我的日期那邊是不是可以依照不同bot來做篩選，不然全部混再一起可能會非常混亂」。</p>

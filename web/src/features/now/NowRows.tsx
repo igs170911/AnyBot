@@ -1,22 +1,28 @@
-import { Workflow } from "lucide-react";
+import { Check, Play, Trash2, Undo2, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import { durationText } from "../../lib/activityState";
 import { api, type Bot, type Provider } from "../../lib/api";
 import { flowRunsApi } from "../../lib/api/flowRuns";
-import type { NowFlow, NowThread, NowWaiting } from "../../lib/api/now";
+import type {
+  NowFlow,
+  NowThread,
+  NowTodo,
+  NowWaiting,
+} from "../../lib/api/now";
+import { projectName } from "../../lib/api/projects";
 import { describeError } from "../../lib/errorPlan";
 import { type Decision, loopApi } from "../../lib/loopApi";
-import { refreshNow } from "../../lib/nowStore";
 import { plainText } from "../../lib/plainText";
 import { clock } from "../../lib/scheduleRule";
 import { Button } from "../../ui/Button";
 import { DecideRow } from "../../ui/DecideRow";
 import { ListRow } from "../../ui/ListRow";
+import { RowActions } from "../../ui/RowActions";
 import { StatusPill } from "../../ui/StatusPill";
-import { reasonOf, toast } from "../../ui/toastStore";
 import { Working } from "../../ui/Working";
+import { act, begin, discard, finish, nameOf, putBack } from "./moves";
 
 /** What the page tells about a conversation that waits, for whoever draws its row. */
 export type WaitingAbout = {
@@ -34,18 +40,8 @@ export type DrawRow = (
   onDecide: (d: Decision) => void,
 ) => ReactNode;
 
-/** Do it, say why when it did not work, and read the page again either way. */
-export async function act(run: () => Promise<unknown>) {
-  try {
-    await run();
-  } catch (e) {
-    toast.problem(reasonOf(e));
-  }
-  await refreshNow();
-}
-
-const href = (th: NowThread) => `#/chat/${th.bot_id}/${th.thread_id}`;
-const nameOf = (th: NowThread) => plainText(th.title || th.text);
+const href = (th: { bot_id: number; thread_id: number }) =>
+  `#/chat/${th.bot_id}/${th.thread_id}`;
 
 /** Faces of a list: the picture with its margin is 32px wide. */
 export const FACE = 32 / 28;
@@ -94,7 +90,7 @@ export function WaitingItem(props: {
     href: href(item),
   };
   return (
-    <li>
+    <>
       {item.ask ? (
         props.draw(
           item.ask,
@@ -109,7 +105,7 @@ export function WaitingItem(props: {
           href={about.href}
         />
       )}
-    </li>
+    </>
   );
 }
 
@@ -118,35 +114,90 @@ export function FlowItem({ item, now }: { item: NowFlow; now: number }) {
   const since = useSince(now, "now.waited");
   const cut = item.state === "interrupted";
   return (
-    <li>
-      <DecideRow
-        lead={<Workflow size={20} aria-hidden="true" />}
-        title={cut ? t("now.flowCut") : item.prompt || t("now.flowAsk")}
-        meta={[item.name, t("now.flow"), since(item.since_ms)]}
-        href={`#/automation/${item.flow_id}`}
-        answers={
-          <>
-            <Button
-              variant="primary"
-              onClick={() =>
-                void act(() =>
-                  cut
-                    ? flowRunsApi.resumeRun(item.run_id)
-                    : flowRunsApi.continueRun(item.run_id),
-                )
-              }
-            >
-              {t("now.goOn")}
+    <DecideRow
+      lead={<Workflow size={20} aria-hidden="true" />}
+      title={cut ? t("now.flowCut") : item.prompt || t("now.flowAsk")}
+      meta={[item.name, t("now.flow"), since(item.since_ms)]}
+      href={`#/automation/${item.flow_id}`}
+      answers={
+        <>
+          <Button
+            variant="primary"
+            onClick={() =>
+              void act(() =>
+                cut
+                  ? flowRunsApi.resumeRun(item.run_id)
+                  : flowRunsApi.continueRun(item.run_id),
+              )
+            }
+          >
+            {t("now.goOn")}
+          </Button>
+          <Button
+            onClick={() => void act(() => flowRunsApi.stopRun(item.run_id))}
+          >
+            {t("now.stop")}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/** Characters of the words that are shown: what it is about, not all of it. */
+const SHOWN = 60;
+
+/** Work that has not begun; its words open in the chat, ready to change or send. */
+export function TodoRow(props: {
+  item: NowTodo;
+  bots: Bot[];
+  /** On the board it is dragged, so its button is only a picture. */
+  wide: boolean;
+}) {
+  const t = useT();
+  const { item, bots, wide } = props;
+  const name = nameOf(item);
+  const start = () => void begin(item);
+  const begins = t("now.beginWhat", { name: name.slice(0, SHOWN) });
+  const away = item.begun
+    ? {
+        icon: Check,
+        label: t("now.dropIt"),
+        onSelect: () => void finish(item),
+      }
+    : {
+        icon: Trash2,
+        label: t("now.discard"),
+        danger: true,
+        onSelect: () => void discard(item),
+      };
+  return (
+    <ListRow
+      lead={<Face id={item.bot_id} bots={bots} />}
+      title={name.length > SHOWN ? `${name.slice(0, SHOWN)}…` : name}
+      whole
+      meta={[
+        item.title !== "" && plainText(item.text),
+        bots.find((b) => b.id === item.bot_id)?.name,
+        item.project !== null && projectName(item.project),
+      ]}
+      href={href(item)}
+      actions={
+        <span className="now-do">
+          {wide ? null : (
+            <Button aria-label={begins} onClick={start}>
+              {t("now.begin")}
             </Button>
-            <Button
-              onClick={() => void act(() => flowRunsApi.stopRun(item.run_id))}
-            >
-              {t("now.stop")}
-            </Button>
-          </>
-        }
-      />
-    </li>
+          )}
+          <RowActions
+            primary={
+              wide ? { icon: Play, label: begins, onClick: start } : undefined
+            }
+            items={[away]}
+          />
+        </span>
+      }
+    />
   );
 }
 
@@ -174,6 +225,17 @@ export function RunningRow(props: {
         ) : (
           <Working label={t("now.running")} />
         )
+      }
+      actions={
+        <RowActions
+          items={[
+            {
+              icon: Undo2,
+              label: t("now.putBack"),
+              onSelect: () => void putBack(item),
+            },
+          ]}
+        />
       }
     />
   );
@@ -214,19 +276,25 @@ export function RecentRow(props: {
         info ? undefined : endText(item.ended_ms ?? item.last_ms, props.now)
       }
       actions={
-        again ? (
-          <Button
-            onClick={() =>
-              void act(() =>
-                cut
-                  ? loopApi.resume(item.thread_id)
-                  : api.regenerate(item.thread_id),
-              )
-            }
-          >
-            {cut ? t("now.goOn") : t("now.retry")}
+        <span className="now-do">
+          {again ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                void act(() =>
+                  cut
+                    ? loopApi.resume(item.thread_id)
+                    : api.regenerate(item.thread_id),
+                )
+              }
+            >
+              {cut ? t("now.goOn") : t("now.retry")}
+            </Button>
+          ) : null}
+          <Button size="sm" onClick={() => void finish(item)}>
+            {t(info ? "now.dropIt" : "now.finish")}
           </Button>
-        ) : undefined
+        </span>
       }
     />
   );

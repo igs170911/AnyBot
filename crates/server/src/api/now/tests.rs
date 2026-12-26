@@ -74,3 +74,38 @@ async fn a_workflow_waiting_for_the_person_is_on_it_with_its_question() {
     settled(&mut c, id, 10).await;
     assert_eq!(c.get("/api/now").await.json["flows"], json!([]));
 }
+
+#[tokio::test]
+async fn what_is_written_down_is_on_it_until_it_is_sent() {
+    let mut c = login("now-api-todo").await;
+    let b = bot(&mut c, "小幫手").await;
+    let dir = anybot_store::scratch::path("server-now", "shop");
+    std::fs::create_dir_all(&dir).unwrap();
+    let list = format!("/api/bots/{b}/threads");
+    let body = json!({ "draft": "修登入頁", "project": dir.to_string_lossy() });
+    let made = c.post(&list, body).await;
+    assert_eq!(made.status, StatusCode::OK, "{}", made.json);
+    let now = c.get("/api/now").await.json;
+    let one = &now["todo"][0];
+    assert_eq!(one["thread_id"], made.json["id"]);
+    assert_eq!(one["text"], "修登入頁");
+    assert_eq!(one["project"], made.json["project"]);
+    // the chat has the same words in its box
+    let id = &made.json["id"];
+    let draft = c.get(&format!("/api/threads/{id}/draft")).await;
+    assert_eq!(draft.json["text"], "修登入頁");
+    for bad in [String::new(), " ".into(), "字".repeat(20_001)] {
+        let r = c.post(&list, json!({ "draft": bad })).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    }
+    ev(
+        &c,
+        (b, id.as_i64().unwrap()),
+        "chat.user",
+        json!({ "text": "修登入頁" }),
+    )
+    .await;
+    let now = c.get("/api/now").await.json;
+    assert_eq!(now["todo"], json!([]));
+    assert_eq!(now["running"][0]["project"], made.json["project"]);
+}

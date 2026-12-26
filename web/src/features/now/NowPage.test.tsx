@@ -12,7 +12,14 @@ import type { Schedule } from "../../lib/api/schedule";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { fillIn } from "../../lib/fillIn";
 import { bot, thread } from "../../lib/fixtures.testutil";
-import { nowFlow, nowOf, nowThread, nowWaiting } from "../../lib/now.testutil";
+import {
+  nowFlow,
+  nowOf,
+  nowThread,
+  nowTodo,
+  nowWaiting,
+} from "../../lib/now.testutil";
+import { pick } from "../../ui/select.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
 import { NowPage } from "./NowPage";
 import { comingUp } from "./Upcoming";
@@ -39,6 +46,33 @@ const ASK = {
   choices: ["Wang", "Li"],
   deadline_ms: 0,
 };
+
+/** A window with room for the three columns (`fits`), or without. */
+function room(fits: boolean) {
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: q === "(min-width: 1200px)" && fits,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+/** Drag the card with these words onto the column, as a browser does. */
+function drag(words: string, column: string) {
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    setData: (k: string, v: string) => data.set(k, v),
+    getData: (k: string) => data.get(k) ?? "",
+    setDragImage: () => {},
+    get types() {
+      return [...data.keys()];
+    },
+  };
+  fireEvent.dragStart(screen.getByText(words), { dataTransfer });
+  const to = screen.getByRole("region", { name: column });
+  const taken = !fireEvent.dragOver(to, { dataTransfer });
+  if (taken) fireEvent.drop(to, { dataTransfer });
+  return taken;
+}
 
 function page(now = nowOf(), extra: Record<string, unknown> = {}) {
   const api = fakeApi({
@@ -199,6 +233,216 @@ describe("NowPage", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(window.location.hash).toBe("#/chat/2/30"));
     expect(api.called("POST /bots/:id/threads")).toHaveLength(1);
+  });
+
+  it("keeps work for later, and the box is free again", async () => {
+    const api = page(nowOf(), { "POST /bots/:id/threads": thread(30, 2) });
+    const form = await screen.findByRole("form", { name: t("now.ask") });
+    await within(form).findByText("Ben");
+    const box = within(form).getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "plan a trip" } });
+    api.on("GET /now", nowOf({ todo: [nowTodo(30, { text: "plan a trip" })] }));
+    fireEvent.click(screen.getByRole("button", { name: t("now.later") }));
+    expect(
+      await screen.findByText("plan a trip", { selector: "b" }),
+    ).toBeTruthy();
+    expect(box.value).toBe("");
+    expect(api.called("POST /bots/:id/threads")[0].body).toEqual({
+      draft: "plan a trip",
+    });
+    expect(api.called("POST /threads/:id/messages")).toHaveLength(0);
+    expect(window.location.hash).toBe("#/now");
+  });
+
+  it("dragging work to the right starts it, with its words as they are now", async () => {
+    room(true);
+    const api = page(nowOf({ todo: [nowTodo(4)] }), {
+      "GET /threads/:id/draft": { text: "Todo4, changed" },
+      "POST /threads/:id/messages": { seq: 1, queued: false, duplicate: false },
+      "PUT /threads/:id/draft": { ok: true },
+    });
+    await screen.findByText("Todo4");
+    // it cannot go to what waits for the person
+    expect(drag("Todo4", t("now.waiting"))).toBe(false);
+    expect(drag("Todo4", t("now.running"))).toBe(true);
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id/draft")).toHaveLength(1),
+    );
+    const sent = api.called("POST /threads/:id/messages")[0];
+    expect(sent.path).toBe("/threads/4/messages");
+    // the same id from every window: it begins once
+    expect(sent.body).toMatchObject({
+      text: "Todo4, changed",
+      client_id: "todo-4-5",
+    });
+    expect(api.called("PUT /threads/:id/draft")[0].body).toEqual({ text: "" });
+  });
+
+  it.each([
+    ["nothing in the box", "", t("now.carryOn")],
+    ["words of the person", "use blue", "use blue"],
+  ])(
+    "dragging it back stops it and keeps how to go on: %s",
+    async (_, had, kept) => {
+      room(true);
+      const api = page(
+        nowOf({
+          running: [nowThread(5, { title: "List", status: "running" })],
+        }),
+        {
+          "GET /threads/:id/draft": { text: had },
+          "PUT /threads/:id/draft": { ok: true },
+          "POST /threads/:id/stop": {
+            stopped: true,
+            returned: ["and sort it"],
+          },
+        },
+      );
+      await screen.findByText("List");
+      expect(drag("List", t("now.todoList"))).toBe(true);
+      await waitFor(() =>
+        expect(api.called("PUT /threads/:id/draft")).toHaveLength(2),
+      );
+      expect(api.called("POST /threads/:id/stop")[0].path).toBe(
+        "/threads/5/stop",
+      );
+      const saved = api.called("PUT /threads/:id/draft").map((c) => c.body);
+      // what stood in line behind it is not lost
+      expect(saved).toEqual([
+        { text: kept },
+        { text: `${kept}\n\nand sort it` },
+      ]);
+    },
+  );
+
+  it("putting back what ended a moment before leaves its box as it was", async () => {
+    room(false);
+    const api = page(
+      nowOf({ running: [nowThread(5, { status: "running" })] }),
+      {
+        "GET /threads/:id/draft": { text: "" },
+        "PUT /threads/:id/draft": { ok: true },
+        "POST /threads/:id/stop": { stopped: false, returned: [] },
+      },
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("common.more") }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: t("now.putBack") }));
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id/draft").at(-1)?.body).toEqual({
+        text: "",
+      }),
+    );
+  });
+
+  it("in a narrow window what waits comes first, empty blocks are left out, and a button starts work", async () => {
+    room(false);
+    const api = page(
+      nowOf({ todo: [nowTodo(4)], recent: [nowThread(8, { title: "Buy" })] }),
+      {
+        "GET /threads/:id/draft": { text: "Todo4" },
+        "POST /threads/:id/messages": () => reply(500),
+      },
+    );
+    await screen.findByText("Todo4");
+    const heads = screen.getAllByRole("heading", { level: 2 });
+    expect(heads.map((h) => h.textContent)).toEqual([
+      t("now.waiting"),
+      t("now.todoList"),
+    ]);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("now.beginWhat", { name: "Todo4" }),
+      }),
+    );
+    await waitFor(() => expect(currentToasts()).toHaveLength(1));
+    // it did not begin: its words stay
+    expect(api.called("PUT /threads/:id/draft")).toHaveLength(0);
+  });
+
+  it("「完成」 puts a conversation in the archive, and it can come back", async () => {
+    const api = page(nowOf({ recent: [nowThread(8, { title: "Buy" })] }), {
+      "PUT /threads/:id": thread(8, 1),
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("now.finish") }),
+    );
+    await waitFor(() => expect(currentToasts()).toHaveLength(1));
+    currentToasts()[0].undo?.();
+    await waitFor(() => expect(api.called("PUT /threads/:id")).toHaveLength(2));
+    expect(api.called("PUT /threads/:id").map((c) => c.body)).toEqual([
+      { archived: true },
+      { archived: false },
+    ]);
+  });
+
+  it("work that never began is deleted; work put back keeps its history", async () => {
+    const api = page(
+      nowOf({ todo: [nowTodo(4), nowTodo(6, { title: "Old", begun: true })] }),
+      { "DELETE /threads/:id": { ok: true }, "PUT /threads/:id": thread(6, 1) },
+    );
+    await screen.findByText("Old");
+    const [first, second] = screen.getAllByRole("button", {
+      name: t("common.more"),
+    });
+    fireEvent.click(first);
+    fireEvent.click(screen.getByRole("menuitem", { name: t("now.discard") }));
+    await waitFor(() =>
+      expect(api.called("DELETE /threads/:id")[0]?.path).toBe("/threads/4"),
+    );
+    fireEvent.click(second);
+    expect(
+      screen.queryByRole("menuitem", { name: t("now.discard") }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: t("now.dropIt") }));
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id")[0]?.body).toEqual({
+        archived: true,
+      }),
+    );
+  });
+
+  it("shows the work of one project, and new work goes there too", async () => {
+    const api = page(
+      nowOf({
+        todo: [nowTodo(4, { project: "/p/shop" }), nowTodo(5)],
+        flows: [nowFlow(3)],
+      }),
+      { "POST /bots/:id/threads": thread(30, 2) },
+    );
+    await screen.findByText("Send it?");
+    pick(t("now.whichProject"), "shop");
+    expect(screen.queryByText("Todo5")).toBeNull();
+    expect(screen.queryByText("Send it?")).toBeNull();
+    expect(screen.getByText("Todo4")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: t("now.ask") }), {
+      target: { value: "fix it" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: t("now.later") }));
+    await waitFor(() =>
+      expect(api.called("POST /bots/:id/threads")[0]?.body).toEqual({
+        project: "/p/shop",
+        draft: "fix it",
+      }),
+    );
+  });
+
+  it("what runs next is one line, and says when it paused itself", async () => {
+    const s = { name: "Weekly", paused: false, paused_why: "", next_ms: 1 };
+    page(nowOf(), {
+      "GET /schedule": {
+        now_ms: 0,
+        runs: [],
+        schedules: [
+          { ...s, id: 1 },
+          { ...s, id: 2, name: "Daily", paused: true, paused_why: "failed" },
+        ],
+      },
+    });
+    const line = await screen.findByRole("link", { name: /Daily/ });
+    expect(line.textContent).toContain(t("now.nextMore", { n: 1 }));
+    expect(line.textContent).toContain(t("now.paused"));
   });
 
   it("says so when it cannot be read", async () => {

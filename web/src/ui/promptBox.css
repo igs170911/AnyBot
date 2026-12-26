@@ -43,11 +43,23 @@
   border-radius: var(--rpill);
 }
 
+.ui-prompt:has(.ui-prompt-later) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
 /* one line: what goes with it, the words, the button */
 @media (max-width: 720px) {
   .ui-prompt {
     grid-template-columns: auto minmax(0, 1fr) auto;
     padding: var(--s1);
+  }
+
+  .ui-prompt:has(.ui-prompt-later) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .ui-prompt-later > span {
+    display: none;
   }
 
   .ui-prompt textarea {
@@ -62,6 +74,10 @@
   /* more than a line: the words take the whole width, the rest goes under them */
   .ui-prompt.tall {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ui-prompt.tall:has(.ui-prompt-later) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .ui-prompt.tall textarea {

@@ -1,17 +1,18 @@
 //! `/api/now`: what the 「現在」 page shows — what waits for the person, what is being worked on,
-//! and what ended lately.
+//! what ended lately, and what is written down but not begun.
 
 #[cfg(test)]
 mod tests;
 
 use anybot_agent::Item;
 use anybot_flows::{Graph, Kind};
-use anybot_store::{Device, FlowRun, NowThread};
+use anybot_store::{Device, FlowRun, NowThread, TodoThread};
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Extension, Json, Router};
 use serde_json::{Value, json};
 
+use super::projects::project_of;
 use super::tasks::masker;
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -35,6 +36,15 @@ fn view(t: &NowThread, mask: &impl Fn(&str) -> String) -> Value {
         "text": mask(&t.text), "status": t.status, "started_ms": t.started_ms,
         "last_ms": t.last_ms, "ended_ms": t.ended_ms, "steps": t.steps, "stuck": t.stuck,
         "unseen": t.unseen, "line": mask(&t.line), "error": error,
+        "project": t.project_dir.as_deref().map(project_of),
+    })
+}
+
+/// The draft as it is: it is the person's own words, and what gets sent.
+fn todo_view(t: &TodoThread) -> Value {
+    json!({
+        "thread_id": t.thread_id, "bot_id": t.bot_id, "title": t.title, "text": t.text,
+        "begun": t.begun, "changed_ms": t.changed_ms, "project": t.project_dir.as_deref().map(project_of),
     })
 }
 
@@ -106,7 +116,14 @@ async fn now(
             flows.extend(flow(&state, &r).await?);
         }
     }
-    Ok(Json(
-        json!({ "waiting": waiting, "flows": flows, "running": running, "recent": recent }),
-    ))
+    let todo: Vec<Value> = state
+        .db()
+        .todo_threads()
+        .await?
+        .iter()
+        .map(todo_view)
+        .collect();
+    Ok(Json(json!({
+        "todo": todo, "waiting": waiting, "flows": flows, "running": running, "recent": recent,
+    })))
 }

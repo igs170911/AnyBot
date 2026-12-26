@@ -51,7 +51,7 @@ It works in desktop apps too: it looks at the screen, clicks, types, drags, and 
 
 ### Shows what is waiting for you on one page
 
-"Now" puts what needs your decision, what is running, and what just finished on one page. Pick the customer or approve a deletion right there. It works in your phone's browser too.
+"Now" is a board of all your work: write things down for later, drag one to the right and the Bot starts, and it moves to "Waiting for you" when it is done or needs a decision. Pick the customer or approve a deletion right there. It works in your phone's browser too.
 
 <table>
 <tr>

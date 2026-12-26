@@ -2,13 +2,13 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import "./page.css";
 
-/** The kinds of page (docs/UI.md 第二節): a list, a settings page, or a full-window tool. */
-export type PageKind = "list" | "settings" | "full";
+/** The kinds of page (docs/UI.md 第二節): a list, a list in columns side by side, a settings page, or a full-window tool. */
+export type PageKind = "list" | "board" | "settings" | "full";
 
 /**
  * The frame of every routed page: its own scroll, one column (`--col`), one
  * header (the title, then at most one action or one Segmented `tabs`), and an
- * optional 「← 上一層」 line above the title. `full` has no column limit.
+ * optional 「← 上一層」 line above the title. `board` is wider, `full` has no column limit.
  */
 export function Page({
   kind = "list",

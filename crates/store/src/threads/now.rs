@@ -45,6 +45,8 @@ pub struct NowThread {
     pub line: String,
     /// Why it failed: `(kind, message, service)`.
     pub error: Option<(Option<String>, String, Option<i64>)>,
+    /// The project folder it works in.
+    pub project_dir: Option<String>,
 }
 
 fn row(r: &Row<'_>) -> rusqlite::Result<NowThread> {
@@ -64,6 +66,7 @@ fn row(r: &Row<'_>) -> rusqlite::Result<NowThread> {
         status,
         line: String::new(),
         error: None,
+        project_dir: r.get(12)?,
     })
 }
 
@@ -121,7 +124,7 @@ impl Db {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT t.id, t.bot_id, COALESCE(NULLIF(t.title_custom, ''), t.title_auto),
-                        k.text, k.status, k.started_ms, k.last_ms, k.ended_ms, k.steps, {}, {}, k.id
+                        k.text, k.status, k.started_ms, k.last_ms, k.ended_ms, k.steps, {}, {}, k.id, t.project_dir
                  FROM threads t
                  JOIN tasks k ON k.id = (SELECT MAX(id) FROM tasks WHERE thread_id = t.id)
                  WHERE t.deleted_ms IS NULL AND t.archived_ms IS NULL

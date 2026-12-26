@@ -36,6 +36,11 @@ fn name_of(dir: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
+/// The project a conversation's folder belongs to: of a copy of its own, the one it is a copy of.
+pub(super) fn project_of(dir: &str) -> String {
+    copied_from(Path::new(dir)).map_or_else(|| dir.to_owned(), |d| d.to_string_lossy().into_owned())
+}
+
 /// Every project, the one worked in last first, each with its conversations.
 async fn list(
     State(state): State<AppState>,

@@ -33,3 +33,8 @@
     animation: none;
   }
 }
+
+/* a column of a board is as narrow as a phone: the words need the room */
+.pg-board .ui-working {
+  width: 56px;
+}

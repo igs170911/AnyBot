@@ -201,5 +201,6 @@
 - **INV-show-2**：使用者示範時拿著的瀏覽器，不會因為 Bot 那一輪結束而關掉；交還之後使用者自己的分頁一定關掉。在哪裡成立：`crates/browser/src/pool/own.rs`（測試 `crates/browser/tests/web/pool.rs`）。
 - **INV-bot-1**：左欄每個 Bot 最多指一段對話，而且是最需要人的那段：等你 > 沒做完（這台裝置還沒看過）> 有新回覆 > 正在做，一樣時取最近問的；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/state.rs` 的 `Db::bot_states`（屬性測試在同一檔）。
 - **INV-now-1**：「現在」先列出每一段等你決定的對話，再列每一段正在做的，兩種都不會因為太多就少列；做完的最多列固定幾段；刪除和封存的不算。在哪裡成立：`crates/store/src/threads/now.rs` 的 `Db::now_threads`（屬性測試在 `now_tests.rs`）。
+- **INV-now-2**：「還沒做」只列有草稿、而且還沒問過任何事或上次的工作被使用者停下來的對話；同一段對話不會同時在「還沒做」和其他欄；刪除和封存的不算。還在排隊、沒輪到就被停下來的，也算停下來，不會一直顯示「正在做」。在哪裡成立：`crates/store/src/threads/todo.rs` 的 `Db::todo_threads`、`crates/store/src/tasks.rs` 的 `taken_back`（屬性測試在 `todo_tests.rs`）。
 - **INV-pic-1**：回答裡會自己載入的網路圖片，只有 Bot 真的讀過的網頁上的那幾張（用代號 `/api/pictures/{id}`，不用網址），而且由主機去拿、不連內部位址、不收 SVG；回答自己寫的外部網址一律要人點了才載入，所以沒辦法靠圖片網址把資料帶出去。在哪裡成立：`crates/browser/src/fetch/picture.rs`、`crates/server/src/api/pictures.rs`、`web/src/ui/markdown/Image.tsx`。
 - **INV-ability-1**：檔案、瀏覽器、螢幕這三種能力，這台做得到的，每一種不是交給 Bot 用，就是在提示詞裡說「沒打開」；不會兩邊都沒有（Bot 只會說做不到），也不會兩邊都有。在哪裡成立：`crates/tools/src/toolbox.rs` 的 `Toolbox::offered`、`Toolbox::switched_off`（測試在 `toolbox_tests.rs`）。

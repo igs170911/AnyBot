@@ -38,7 +38,8 @@
   border-top: 1px solid var(--line);
 }
 
-.ui-section-panel > .ui-list-row {
+.ui-section-panel > .ui-list-row,
+.ui-section-panel > ul > li > .ui-list-row {
   padding: var(--s2) var(--s3);
 }
 
