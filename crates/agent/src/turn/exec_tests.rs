@@ -339,6 +339,10 @@ async fn pressing_stop_while_a_tool_runs_ends_the_call_as_stopped_and_drops_the_
     let l = lp("exec-stop", vec![slow.clone()], None, rule).await;
     l.say("c1", "做").await;
     l.wait("tool.started", 1).await;
+    // written down a moment before the tool is called: a stop in between means it never ran
+    while slow.count() == 0 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     l.agent.stop(l.thread);
     l.wait("turn.ended", 1).await;
     let done = &l.bodies("tool.finished").await[0];
