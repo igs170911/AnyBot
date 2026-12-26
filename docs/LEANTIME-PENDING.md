@@ -693,3 +693,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>a_conversation_whose_summary_always_fails_stops_growing</code>（太短、空白、出錯三種，各 24 輪）修之前失敗、修之後通過。</p>
 <p><b>沒驗證</b>：使用者「島編」那段對話、真的模型、<code>make check-all</code>。</p>
+
+## 待搬：修正：從 GitHub Releases 安裝，依賴沒有一起裝好（12-26）
+
+<p><b>來源</b>：使用者 12-26：「如果是直接安裝的就是去我GitHub 上面裝release 版本的也要可以都把依賴直接安裝好喔」「不然不能用」。</p>
+<p><b>原因</b>：貼一行的裝法把所有依賴留到之後在畫面上按；<code>.deb</code>／<code>.rpm</code> 沒列建議套件；Mac、Windows 的安裝檔什麼都不補，Windows 連「缺 Node.js」都不會說。</p>
+<p><b>改了</b>：<code>crates/server/src/needs_start.rs</code>、<code>node_here.rs</code>（新）、<code>needs_here.rs</code>、<code>api/needs.rs</code>、<code>core/src/needs.rs</code>（Windows 也要 Node.js）、<code>tools/src/needs.rs</code>、<code>provider/src/acp/startable.rs</code>、<code>app/src/main.rs</code>（<code>__anybot_node</code>）、<code>install.sh</code>、<code>scripts/native/deb.sh</code>、<code>rpm.sh</code>、<code>.github/workflows/release.yml</code>（試裝時也檢查有沒有補好）。</p>
+<p><b>決定</b>：①不用密碼的由主機第一次啟動自己補，每種裝法都一樣；只有安裝好的程式會補，開發和測試的不會。②下載 Node.js 只留主機那一份，<code>install.sh</code> 原本的拿掉；版本釘死 24.24.0，不再跟著最新的。③從 release 裝時，系統套件裝不成不擋 AnyBot 本身。④<code>.deb</code> 順便加 Ubuntu 給 bwrap 的 AppArmor 規則（跟 <code>install.sh</code> 同一條，移除時刪掉），不然 Codex 的指令跑不了。⑤Claude Code、Codex、OpenCode 是別家的程式，不自動裝。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>alone_it_takes_the_published_program_with_everything_it_needs</code>、<code>a_published_program_is_installed_even_when_the_packages_are_not</code>、<code>a_too_old_node_is_left_alone_and_anybot_brings_its_own</code>、<code>one_that_runs_takes_the_place_and_one_that_does_not_leaves_what_was_there</code>；真的下載和三個平台的試裝見 PR 的自動檢查。</p>
+<p><b>沒驗證</b>：真的 Mac、Windows 電腦上接著登入 Claude Code 對話、Fedora 真機、<code>make check-all</code>。</p>

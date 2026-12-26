@@ -106,18 +106,37 @@ if [ "$scope" = system ]; then
 else
   sed -i '/^\[Unit\]/a PartOf=graphical-session.target' "$root/usr/lib/systemd/$scope/anybot-native-hand.service"
 fi
+# Codex's sandbox: on Ubuntu 23.10+ an administrator has to allow bwrap (the same one rule as install.sh)
+rule=$(sed -n "s/^  printf '%s' '\(printf \"abi.*\)'$/\1/p" install.sh)
+[ -n "$rule" ] || { echo "install.sh has no AppArmor rule for bwrap any more" >&2; exit 1; }
+[ -f "$root/DEBIAN/postinst" ] || printf '#!/bin/sh\nset -eu\n[ "$1" = configure ] || exit 0\n' > "$root/DEBIAN/postinst"
+cat >> "$root/DEBIAN/postinst" <<SCRIPT
+if [ "\$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] && [ -d /etc/apparmor.d ]; then
+  { $rule; } || echo "Codex's sandbox is not allowed yet: AnyBot, Manage > System > This computer" >&2
+fi
+SCRIPT
+cat > "$root/DEBIAN/postrm" <<'SCRIPT'
+#!/bin/sh
+[ "$1" != remove ] && [ "$1" != purge ] || rm -f /etc/apparmor.d/anybot-bwrap
+SCRIPT
+chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
+sh -n "$root/DEBIAN/postinst"
 sh -n "$root/usr/bin/anybot"
+recommends="libreoffice-impress, libreoffice-writer, fonts-noto-cjk, at-spi2-core, python3, python3-venv, xvfb, openbox, bubblewrap"
 if [ "${2:-deb}" = rpm ]; then
   sh scripts/native/rpm.sh "$root" "$package" "$version" "$conflicts"
   exit 0
 fi
 arch=$(dpkg --print-architecture)
+# what jobs want besides (crates/core/src/needs.rs): apt and the graphical installers put these in too. Not a
+# browser: AnyBot gets a Chromium itself when there is none, and Node.js and the Python packages
 cat > "$root/DEBIAN/control" <<EOF
 Package: $package
 Version: $version
 Architecture: $arch
 Maintainer: AnyBot
 Depends: $deps
+Recommends: $recommends
 Conflicts: $conflicts
 Description: AnyBot $1 with embedded web interface
 EOF

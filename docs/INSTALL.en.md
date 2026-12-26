@@ -35,7 +35,9 @@ The installers do not have a paid signature yet, so the system blocks the first 
 - Linux needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 - To update, paste the same line again (on a Mac, quit AnyBot first). Your chats and settings stay.
 - To remove: on Windows, Settings → Apps. On a Mac, or Linux installed with the one line, `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`.
-- Tools only a few jobs use (LibreOffice, Python…) are not included. Install them later in Manage → System → This computer.
+- What it needs comes with it: Node.js (connects Claude Code and Codex), a Chromium when there is no browser, and what looking at and working the screen takes. AnyBot downloads them itself in the background at its first start, with no password (the same on Mac, Windows and Linux; it needs the internet and takes a few minutes). On Linux the system packages (LibreOffice, Chinese fonts, Python, `bubblewrap`…) are installed too: the one line asks for your password once, and `.deb` and `.rpm` bring them through the package manager (`dpkg -i` and `rpm -i` do not: use `sudo apt install ./file.deb` or `sudo dnf install ./file.rpm`).
+- On a Mac, LibreOffice (previews of Word and PowerPoint files) and Python come from Homebrew: the one line installs them when Homebrew is there. Without it, install Homebrew first, then press Install in Manage → System → This computer.
+- Whatever is missing or did not install is listed in Manage → System → This computer, where you can install it again. Claude Code, Codex and OpenCode themselves are their makers' programs: install and sign in to those yourself.
 - To make this computer a hand of another AnyBot: `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <pairing-code>`.
 
 ## Every way

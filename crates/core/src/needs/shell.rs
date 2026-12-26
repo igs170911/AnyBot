@@ -4,7 +4,7 @@
 
 use std::fmt::Write;
 
-use super::{Find, NEEDS, NODE_DIR, NeedDef, PYTHON_DIR};
+use super::{Find, NEEDS, NeedDef, PYTHON_DIR};
 
 /// The line the generated part of `install.sh` starts with.
 pub const SHELL_BEGIN: &str =
@@ -93,7 +93,7 @@ pub fn shell_block() -> String {
     let (major, minor) = python_min();
     let mut s = format!("{SHELL_BEGIN}\n");
     let _ = writeln!(s, "NEEDS='{}'", ids.join(" "));
-    let _ = writeln!(s, "NODE_DIR='{NODE_DIR}'\nPY_DIR='{PYTHON_DIR}'");
+    let _ = writeln!(s, "PY_DIR='{PYTHON_DIR}'");
     let _ = writeln!(s, "PY_MODULES='{}'", modules.join(" "));
     let _ = writeln!(s, "PIP_PACKAGES='{}'", pip.join(" "));
     let _ = writeln!(s, "PY_MIN_MAJOR={major}\nPY_MIN_MINOR={minor}");

@@ -74,8 +74,6 @@ impl Fake {
     pub fn run(&self, args: &[&str]) -> Output {
         Command::new("sh")
             .arg(&self.script)
-            // no Node.js from the network unless a test gives one (the last one given counts)
-            .args(["--node-from", "file:///nowhere"])
             .args(args)
             .args(["--root", &self.root.display().to_string()])
             .args(["--data", &self.data.display().to_string()])

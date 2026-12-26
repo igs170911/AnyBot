@@ -13,6 +13,14 @@ pub(super) async fn startable(name: &str) -> String {
     if name.contains(['\\', '/', '.', ':']) {
         return name.to_owned();
     }
+    // the Node.js AnyBot brought is only there when the computer's own was missing or too old
+    let own = std::env::home_dir().map(|h| {
+        h.join(anybot_core::needs::NODE_DIR)
+            .join(anybot_core::needs::NODE_NPX_CMD)
+    });
+    if let Some(own) = own.filter(|p| name == "npx" && p.is_file()) {
+        return own.display().to_string();
+    }
     let out = tokio::process::Command::new("where.exe")
         .arg(name)
         .stdin(std::process::Stdio::null())

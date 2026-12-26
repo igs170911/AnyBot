@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, WINDOWS_BROWSER,
-    need, needs_for,
+    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NODE_DIR, NeedDef, PYTHON_DIR, SAFARI_DRIVER,
+    WINDOWS_BROWSER, need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -220,14 +220,19 @@ fn node_version(exe: &Path) -> Option<String> {
 }
 
 /// The first Node.js new enough that has its `npx`; else what to tell (too old, or none).
-/// The PATH's own is looked at too (nvm and the like), but not for a test's fake computer.
+/// The PATH's own is looked at too (nvm and the like), but not for a test's fake computer. On Windows the only
+/// folder is AnyBot's own, where the program is not in a `bin`.
 fn check_node(id: &str, dirs: &[&str], min: u32, probe: &Probe) -> Found {
-    let on_path = (probe.root == Path::new("/")).then(|| PathBuf::from("node"));
+    let on_path =
+        (std::env::home_dir().as_ref() == Some(&probe.home)).then(|| PathBuf::from("node"));
+    let own = probe.home.join(NODE_DIR);
+    let windows = (probe.os == "windows").then(|| own.join("node.exe"));
     let mut old = None;
     for exe in dirs
         .iter()
         .map(|d| probe.at(&format!("{d}/node")))
         .filter(|p| is_program(p) && is_program(&p.with_file_name("npx")))
+        .chain(windows.filter(|p| is_program(p)))
         .chain(on_path)
     {
         let Some(version) = node_version(&exe) else {

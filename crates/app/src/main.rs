@@ -44,6 +44,9 @@ fn main() -> ExitCode {
     let hidden = std::env::args_os().nth(1);
     let result = if hidden.as_ref().is_some_and(|a| a == "__anybot_pair") {
         pair_service(&rest)
+    } else if hidden.as_ref().is_some_and(|a| a == "__anybot_node") {
+        // the installer: AnyBot's own Node.js for this person
+        anybot_server::install_node().map(|at| println!("{}", at.display()))
     } else if hidden.is_some_and(|a| a == "__anybot_screen_driver") {
         // the installer, before the first start: `anybot __anybot_screen_driver <data folder>`
         screen_driver(&rest)

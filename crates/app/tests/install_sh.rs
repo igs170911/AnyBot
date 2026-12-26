@@ -166,7 +166,7 @@ mod fake {
     // FR-set-31: `curl … | sh`, no source folder and no words after it: the published AnyBot, to use here,
     // without a question, a compiler or a password first
     #[test]
-    fn alone_it_takes_the_published_program_and_leaves_the_big_packages_for_later() {
+    fn alone_it_takes_the_published_program_with_everything_it_needs() {
         let f = Fake::debian("published");
         let o = f.run(&["--dry-run"]);
         let out = text(&o);
@@ -179,11 +179,10 @@ mod fake {
         );
         assert!(out.contains("app menu"), "{out}");
         assert!(
-            !out.contains("system packages") && !out.contains("sudo"),
+            out.contains("system packages to install (apt-get): chromium-browser libreoffice"),
             "{out}"
         );
         assert!(!out.contains("Rust"), "{out}");
-        // a hand has no page to get them from later
         let o = f.run(&["hands", "10.0.0.5", "482913", "--dry-run"]);
         let out = text(&o);
         assert!(
@@ -335,51 +334,61 @@ mod fake {
         assert!(unit.contains("anybot2/anybot-host\"\n"), "{unit}");
     }
 
-    // FR-set-33: a system's own Node.js that is too old is left alone; AnyBot's own is checked and needs no password
+    // from a release, what the package manager cannot install does not keep AnyBot itself away
     #[test]
-    fn a_too_old_node_gets_one_of_its_own_that_is_checked_first() {
-        let f = Fake::debian("node");
-        f.plant_node("v18.19.1");
-        let dir = f.root.parent().unwrap().join("node-dist");
-        let arch = if cfg!(target_arch = "aarch64") {
-            "arm64"
-        } else {
-            "x64"
-        };
-        let name = format!("node-v24.9.0-linux-{arch}");
-        write_program(&dir.join(&name).join("bin/node"), "echo v24.9.0");
-        write_program(&dir.join(&name).join("bin/npx"), "");
-        let made = Command::new("sh")
-            .current_dir(&dir)
-            .args([
-                "-c",
-                "tar -czf $0.tar.gz $0 && sha256sum $0.tar.gz > SHASUMS256.txt",
-                &name,
-            ])
-            .status();
-        assert!(made.unwrap().success());
+    fn a_published_program_is_installed_even_when_the_packages_are_not() {
+        let f = Fake::debian("published-soft");
+        write_program(&f.root.join("usr/bin/apt-get"), "exit 100");
+        let (dir, _) = release(&f, None);
         let from = format!("file://{}", dir.display());
-        let node = f.home.join("AnyBot/.tools/node/bin/node");
-        let args = [
-            "needs",
-            "--yes",
-            "--skip-packages",
-            "--node-from",
-            from.as_str(),
-        ];
-        let list = std::fs::read_to_string(dir.join("SHASUMS256.txt")).unwrap();
-        let bad = format!("{}{}", "0".repeat(64), &list[64..]);
-        std::fs::write(dir.join("SHASUMS256.txt"), bad).unwrap();
-        let out = text(&f.run(&args));
+        let text_of = std::fs::read_to_string(&f.script).unwrap();
+        let ours = text_of.replace(
+            "PUBLISHED=https://github.com/igs170911/AnyBot/releases/latest/download",
+            &format!("PUBLISHED={from}"),
+        );
+        assert_ne!(ours, text_of);
+        std::fs::write(&f.script, ours).unwrap();
+        let o = f.run(&["hands", "10.0.0.5", "482913", "--yes"]);
+        let out = text(&o);
+        assert!(o.status.success(), "{out}");
         assert!(
-            out.contains("could not install Node.js") && !node.exists(),
+            out.contains("installing system packages failed") && out.contains("get the rest later"),
             "{out}"
         );
-        std::fs::write(dir.join("SHASUMS256.txt"), list).unwrap();
-        let out = text(&f.run(&args));
-        assert!(node.is_file() && !f.calls().contains("nodejs"), "{out}");
-        let left = text(&f.run(&["--print"]));
-        assert!(!left.contains("\"node\""), "{left}");
+        assert!(
+            f.home.join(".local/lib/anybot2/anybot-host").is_file(),
+            "{out}"
+        );
+        // asked for the needs alone, it is a failure
+        assert!(!f.run(&["needs", "--yes"]).status.success());
+    }
+
+    // FR-set-33: a system's own Node.js that is too old is left alone, and AnyBot itself brings one; a hand needs none
+    #[test]
+    fn a_too_old_node_is_left_alone_and_anybot_brings_its_own() {
+        let f = Fake::debian("node");
+        f.plant_node("v18.19.1");
+        let bin = f.root.join("anybot");
+        write_program(
+            &bin,
+            &format!("echo \"anybot $*\" >> {}", f.calls.display()),
+        );
+        let bin = bin.display().to_string();
+        let rest = ["--yes", "--bin", bin.as_str()];
+        let o = f.run(&[&["hands"], &rest[..]].concat());
+        assert!(o.status.success() && !f.calls().contains("__anybot_node"));
+        let o = f.run(&[&["app"], &rest[..]].concat());
+        let calls = f.calls();
+        assert!(
+            calls.contains("anybot __anybot_node\n") && !calls.contains("nodejs"),
+            "{calls}"
+        );
+        assert!(text(&o).contains("Node.js: ready to use"), "{}", text(&o));
+        // one new enough: nothing to bring
+        f.plant_node("v22.4.0");
+        std::fs::remove_file(&f.calls).unwrap();
+        f.run(&[&["app"], &rest[..]].concat());
+        assert!(!f.calls().contains("__anybot_node"), "{}", f.calls());
     }
 
     /// A release list in the format AnyBot updates itself from (#138), with

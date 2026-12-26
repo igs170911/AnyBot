@@ -4,8 +4,7 @@
 # Without the source code (nothing to build, a minute or two):
 #   curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh
 #   curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <code>
-# gets the published AnyBot (checked against its SHA-256) and opens it. What some jobs want besides
-# (LibreOffice, Python…) is left for later: Manage > System > This computer.
+# gets the published AnyBot (checked against its SHA-256) with what it needs, and opens it.
 #
 # From the source folder:
 #   sh install.sh                 asks (with a terminal) or picks: app with a desktop, hands without
@@ -53,11 +52,11 @@ SUDO_MODE=auto
 LOG=
 DESKTOP_SET=
 SKIP=0
+QUICK=0
 R=
-NODE_FROM=https://nodejs.org/dist/latest-v24.x
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 
-usage() { sed -n '2,37p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,36p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 die() { printf 'anybot install: %s\n' "$1" >&2; log "failed: $1"; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -73,9 +72,8 @@ while [ $# -gt 0 ]; do
     --sudo) SUDO_MODE=${2:?--sudo needs sudo, pkexec or none}; shift ;;
     --skip-packages) SKIP=1 ;;
     --desktop) DESKTOP_SET=${2:?--desktop needs yes or no}; shift ;;
-    # for the tests: system paths are looked for under this folder; where Node.js comes from
+    # for the tests: system paths are looked for under this folder
     --root) R=${2:?--root needs a folder}; shift ;;
-    --node-from) NODE_FROM=${2:?--node-from needs an address}; shift ;;
     -h|--help|help) usage; exit 0 ;;
     -*) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
     *)
@@ -201,7 +199,6 @@ sandbox_root() {
 
 # >>> needs: made by `make gen-types` from crates/core/src/needs.rs; do not edit
 NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop agent_sandbox node screen_driver'
-NODE_DIR='AnyBot/.tools/node'
 PY_DIR='AnyBot/.tools/python'
 PY_MODULES='pypdf pdfplumber openpyxl docx pptx'
 PIP_PACKAGES='pypdf pdfplumber openpyxl python-docx python-pptx'
@@ -218,7 +215,7 @@ need_applies() {
     python_libs) case $2 in linux|macos) return 0 ;; esac ;;
     own_desktop) case $2 in linux) [ "$3" = 1 ] && return 0 ;; esac ;;
     agent_sandbox) case $2 in linux) return 0 ;; esac ;;
-    node) case $2 in linux|macos) return 0 ;; esac ;;
+    node) case $2 in linux|macos|windows) return 0 ;; esac ;;
     screen_driver) case $2 in linux|macos) [ "$3" = 1 ] && return 0 ;; esac ;;
   esac
   return 1
@@ -345,6 +342,12 @@ install_line() {
   esac
 }
 
+# the published AnyBot works without them and can get them later: only an install from source, or of the needs alone, ends
+needs_failed() {
+  [ "$QUICK" = 1 ] || die "$1"
+  say "$1"
+  say "AnyBot itself goes on: get the rest later in Manage > System > This computer"
+}
 system_packages() {
   pkgs=
   for id in $1; do
@@ -368,7 +371,7 @@ system_packages() {
     line=$(install_line $pkgs)
   fi
   [ -n "$root" ] && { say "allowing the external agents' sandbox (an AppArmor rule for bwrap)"; line="${line:+$line && }$root"; }
-  if [ "$PM" = brew ] || [ "$(id -u)" = 0 ]; then run sh -c "$line" || die "installing system packages failed: $line"; return 0; fi
+  if [ "$PM" = brew ] || [ "$(id -u)" = 0 ]; then run sh -c "$line" || needs_failed "installing system packages failed: $line"; return 0; fi
   how=$SUDO_MODE
   [ "$how" = auto ] && how=sudo
   [ "$how" = sudo ] && [ "$INTERACTIVE" = 0 ] && [ "$DRY" = 0 ] && ! "$(tool sudo || echo false)" -n true >/dev/null 2>&1 && how=none
@@ -378,39 +381,16 @@ system_packages() {
     say "need: sudo sh -c '$line'"
     return 0
   fi
-  run "$prog" /bin/sh -c "$line" || die "installing system packages failed: sudo sh -c '$line'"
+  run "$prog" /bin/sh -c "$line" || needs_failed "installing system packages failed: sudo sh -c '$line'"
 }
 
 python_libs() {
   need_have python || { say "skipping the Python packages: no Python 3.$PY_MIN_MINOR or newer"; return 0; }
   dir="$HOME/$PY_DIR"
   say "Python packages for skills into $dir: $PIP_PACKAGES"
-  [ -x "$dir/venv/bin/pip" ] || run "$PYTHON" -m venv "$dir/venv" || die "making the Python environment failed"
+  [ -x "$dir/venv/bin/pip" ] || run "$PYTHON" -m venv "$dir/venv" || { needs_failed "making the Python environment failed"; return 0; }
   # shellcheck disable=SC2086
-  run "$dir/venv/bin/pip" install --quiet --upgrade --target "$dir/lib" $PIP_PACKAGES || die "installing the Python packages failed"
-}
-
-# Node.js for this user alone (no password), checked against its publisher's list: Claude Code and Codex are
-# connected through it, and most systems' own package is too old
-node_here() {
-  case $ARCH in arm64|aarch64) narch=arm64 ;; amd64|x86_64) narch=x64 ;; *) say "skipping Node.js: none published for $ARCH"; return 0 ;; esac
-  case $OS in macos) nos=darwin ;; *) nos=linux ;; esac
-  dir="$HOME/$NODE_DIR"
-  say "Node.js for connecting Claude Code and Codex, into $dir"
-  if [ "$DRY" = 1 ]; then printf 'would download Node.js from %s\n' "$NODE_FROM"; return 0; fi
-  ntmp=$(mktemp -d "${TMPDIR:-/tmp}/anybot-node.XXXXXX") || die "cannot make a temporary folder"
-  # not having it stops only those two: the rest of the install goes on
-  if get "$NODE_FROM/SHASUMS256.txt" "$ntmp/list" &&
-    line=$(grep -E "^[0-9a-f]{64}  node-v[0-9.]+-$nos-$narch\.tar\.gz\$" "$ntmp/list") &&
-    get "$NODE_FROM/${line#*  }" "$ntmp/node.tar.gz" bar &&
-    [ "$(sha256_of "$ntmp/node.tar.gz")" = "${line%% *}" ] &&
-    rm -rf "$dir.new" && mkdir -p "$dir.new" &&
-    tar -xzf "$ntmp/node.tar.gz" -C "$dir.new" --strip-components=1 &&
-    "$dir.new/bin/node" --version >/dev/null 2>&1 &&
-    rm -rf "$dir" && mv "$dir.new" "$dir"
-  then log "Node.js ok: ${line#*  }"
-  else rm -rf "$dir.new"; say "could not install Node.js from $NODE_FROM: Claude Code and Codex cannot be used until it is here"; fi
-  rm -rf "$ntmp"
+  run "$dir/venv/bin/pip" install --quiet --upgrade --target "$dir/lib" $PIP_PACKAGES || needs_failed "installing the Python packages failed"
 }
 
 # ---------- the coding agents a subscription is used through (Claude Code, Codex, OpenCode) ----------
@@ -448,18 +428,23 @@ coding_agents() {
   done
 }
 
+# what is missing and not brought by AnyBot itself: it gets its own Node.js (own_node, or when it starts), except on Alpine
+wanted() {
+  out=
+  for id in $(missing); do [ "$id$PM" != nodeapk ] && [ "$id" = node ] || out="$out $id"; done
+  printf '%s\n' "${out# }"
+}
 # install what is missing (FR-set-33)
 install_needs() {
-  lack=$(missing)
+  lack=$(wanted)
   extra=$(build_packages)
   if [ -z "$lack$extra" ]; then say "everything AnyBot needs is here"; return 0; fi
   [ -n "$lack" ] && say "missing: $lack"
   [ -n "$extra" ] && say "to build AnyBot here: $extra"
   system_packages "$lack" "$extra"
   case " $lack " in *" python_libs "*) python_libs ;; esac
-  case " $lack " in *" node "*) [ "$PM" = apk ] || node_here ;; esac
   [ "$DRY" = 1 ] && return 0
-  left=$(missing)
+  left=$(wanted)
   if [ -n "$left" ]; then say "still missing: $left"; else say "everything AnyBot needs is here"; fi
 }
 
@@ -569,6 +554,13 @@ screen_driver() {
   say "getting what working the screen needs"
   if why=$("$LIB/anybot-host" __anybot_screen_driver "$DATA" 2>&1 >/dev/null </dev/null); then say "screen: ready to use"
   else say "screen: not yet ($why); AnyBot tries again when it starts, or press Retry in Manage > Machines"; fi
+}
+# the Node.js that connects Claude Code and Codex, when there is none new enough (only the host runs them)
+own_node() {
+  { [ "$MODE" = app ] && [ "$DRY" = 0 ] && ! need_have node && [ -n "$(run_arg)" ]; } || return 0
+  say "getting Node.js for connecting Claude Code and Codex"
+  if why=$("$LIB/anybot-host" __anybot_node 2>&1 >/dev/null </dev/null); then say "Node.js: ready to use"
+  else say "Node.js: not yet ($why); AnyBot tries again when it starts, or press Install in Manage > System > This computer"; fi
 }
 put() { run install -m 755 "$1" "$LIB/$2.new" && run mv -f "$LIB/$2.new" "$LIB/$2"; }
 # the `anybot` command (join, reset-password): a link to the host, never over another program
@@ -803,7 +795,6 @@ if [ "$MODE" = uninstall ]; then
 fi
 
 # no source folder and no program given: the published AnyBot, to use on this computer unless told otherwise
-QUICK=0
 if [ "$MODE" != needs ] && [ -z "$BIN$FROM" ] && ! from_source; then
   QUICK=1
   FROM=$PUBLISHED
@@ -820,16 +811,15 @@ if [ -z "$MODE" ]; then
 fi
 
 log "install $MODE on $OS $ARCH (manager: ${PM:-none}, desktop: $DESKTOP)"
-# the quick way leaves the big packages for later; a hand has no page to get them from
-if [ "$QUICK" = 1 ] && [ "$MODE" = app ]; then log "needs left for Manage > System: $(missing)"
-else install_needs; fi
+install_needs
 [ "$MODE" = needs ] && exit 0
 if [ "$QUICK$MODE$OS" = 1appmacos ]; then install_mac_package; exit 0; fi
 install_binary
+own_node
 screen_driver
 
 if [ "$MODE" = app ]; then
-  [ "$QUICK" = 1 ] || coding_agents
+  coding_agents
   if [ "$OS" = linux ]; then finish_linux; [ "$QUICK" = 0 ] || first_open
   elif [ -n "$SHELL_BIN" ]; then finish_macos
   else say "done. Start it with: anybot   then open http://localhost:7700"; fi
