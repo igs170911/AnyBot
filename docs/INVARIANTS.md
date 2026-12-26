@@ -176,6 +176,8 @@
 - **INV-undo-1**：不先問就刪的東西一定拿得回來：`undoDelete` 刪成功才離開頁面並給「復原」，刪失敗或復原失敗都說原因、可以再試；接著出現的其他訊息不會把還沒過時的「復原」擠掉（最多同時三個）。在哪裡成立：`web/src/ui/undoDelete.ts`、`web/src/ui/toastStore.ts` 的 `show`（測試 `undoDelete.test.ts`、`toastStore.test.ts`）。
 - **INV-br-1**：跟瀏覽器的連線斷了之後，每個指令馬上回「關了」，不會等到逾時（30 秒）。在哪裡成立：`crates/browser/src/cdp.rs` 的 `call`、`fail_all`（測試 `cdp/tests.rs`、`sys/odd_tests.rs`）。
 - **INV-br-2**：網頁上的密碼、卡號、驗證碼（一次性密碼）欄位，內容不會出現在讀到的文字、動作的結果和截圖裡，不管網頁用哪一種寫法標示它；一般欄位照常看得到。在哪裡成立：`crates/browser/src/js/common.js` 的 `secret`（讀網頁、截圖、填欄位、示範都用這一條）。
+- **INV-br-3**：在首頁、撰寫頁、社團、聊天室這類「很多則都從這裡發」的頁面，發過一則不會擋住下一則不一樣的內容；只擋十分鐘內一模一樣的字（按了兩次）。同一篇文章仍然只回一次。瀏覽器和螢幕兩個工具同一套。在哪裡成立：`crates/store/src/post_place.rs` 的 `Repeat`（測試在同一個檔案、`browser_posts_tests.rs`、`crates/browser/tests/web/post.rs`、`crates/screen/tests/screen/post.rs`）。
+- **INV-br-4**：瀏覽器發一則文只問一次，不管按鈕寫「送出」還是「發佈」；對一個網站按過「一律允許」，那個網站之後就不再問，別的網站照問。送出鍵按下去不是發文（沒有寫好的字）時，照一般按鈕的規則問；擋住那顆按鈕的規則在發文時一樣擋。在哪裡成立：`crates/gate/src/extract.rs`、`crates/browser/src/act/step.rs` 的 `click`（測試 `crates/gate/src/post_tests.rs`、`crates/browser/tests/web/post.rs`）。
 - **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
 - **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。
 - **INV-live-3**：走 WebSocket 的影片，網路慢就少送幾張，不會越排越多；少送之後一定從 key 重新開始，不會送一張接不上的。在哪裡成立：`crates/stream/src/pace.rs`、`crates/server/src/api/screen/video.rs`（屬性測試在 `pace.rs`）。

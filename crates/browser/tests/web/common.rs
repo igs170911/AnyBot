@@ -121,10 +121,11 @@ fn answer(path: &str) -> Vec<u8> {
             .concat(),
         ),
         _ => {
-            let name = if path == "/" {
-                "index.html"
-            } else {
-                &path[1..]
+            let name = match path {
+                "/" => "index.html",
+                // where a new post is written: every post of an account goes out from this one address
+                "/compose/post" => "reply.html",
+                _ => &path[1..],
             };
             let file = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/fixtures")

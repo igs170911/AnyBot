@@ -41,6 +41,11 @@ pub fn sent_ok(url: &str, note: &str) -> String {
     format!("已確認送出，並記下{note}：這個帳號在 {url} 回過了，同一篇不要再回。")
 }
 
+/// A confirmed send from a page many posts go out from (a home page, a compose page, a chat).
+pub fn sent_here(url: &str) -> String {
+    format!("已確認送出，並記下：這個帳號在 {url} 發了這一則。")
+}
+
 /// A confirmed send could not be written down.
 pub fn log_failed(why: &str) -> String {
     format!("已確認送出，但發文紀錄寫不進去（{why}）：同一篇不要再回，並告訴使用者。")
@@ -72,6 +77,7 @@ mod tests {
         assert!(by_title("Inbox").contains("Inbox"));
         assert!(log_unreadable("disk full").contains("disk full"));
         assert!(sent_ok("https://a.test", TITLE_ONLY).contains(TITLE_ONLY));
+        assert!(sent_here("x.test/home").contains("x.test/home"));
         assert!(log_failed("readonly").contains("readonly"));
         assert!(stale_number(2, "送出", None).contains("已經不見了"));
         assert!(stale_number(2, "送出", Some("取消")).contains("取消"));

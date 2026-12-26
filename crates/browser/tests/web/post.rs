@@ -55,6 +55,36 @@ async fn reply_is_a_send_and_asks_the_gate_but_postal_is_not() {
     c.end().await;
 }
 
+// INV-br-4
+#[tokio::test]
+async fn a_send_button_is_asked_about_once_as_a_post_or_else_as_a_click() {
+    let gate = Recorder::new("");
+    let Some((c, _s)) = start("post_one_ask", gate.clone()).await else {
+        return;
+    };
+    let clicks = || {
+        let again = |a: &&String| a.contains("\"action\":\"click\"") && a.contains("\"url\"");
+        gate.asked().iter().filter(again).count()
+    };
+    // nothing written: not a post, so the gate hears about the button with the page's address
+    c.run(json!({"action": "click", "text": "Send"})).await;
+    assert_eq!(
+        (clicks(), asked_submit(&gate)),
+        (1, 0),
+        "{:?}",
+        gate.asked()
+    );
+    write(&c, "Words to send from here").await;
+    c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert_eq!(
+        (clicks(), asked_submit(&gate)),
+        (1, 1),
+        "{:?}",
+        gate.asked()
+    );
+    c.end().await;
+}
+
 // FR-br-16
 #[tokio::test]
 async fn enter_in_a_multi_line_box_is_a_send_but_in_a_one_line_field_it_is_not() {
@@ -124,6 +154,38 @@ async fn the_same_article_is_not_answered_twice_by_one_profile() {
         .run(json!({"action": "open", "url": s.url("reply.html?other=1")}))
         .await;
     assert!(!other.is_error, "{}", other.text);
+    c.end().await;
+}
+
+// FR-br-17, INV-br-3
+#[tokio::test]
+async fn one_new_post_after_another_goes_out_from_the_same_compose_page() {
+    let gate = Recorder::new("");
+    let Some((c, s)) = start("post_compose", gate.clone()).await else {
+        return;
+    };
+    let open = json!({"action": "open", "url": s.url("compose/post")});
+    let click = json!({"action": "click", "text": "Reply"});
+    for words in ["The first post of the day", "Another post, later on"] {
+        c.run(open.clone()).await;
+        write(&c, words).await;
+        let out = c.run(click.clone()).await;
+        assert!(
+            !out.is_error && out.text.contains("已送出"),
+            "{words}: {}",
+            out.text
+        );
+    }
+    // the very same words right after they went out are a slip, not a new post
+    c.run(open).await;
+    write(&c, "Another post, later on").await;
+    let again = c.run(click).await;
+    assert!(
+        again.is_error && again.text.contains("剛剛已經送出"),
+        "{}",
+        again.text
+    );
+    assert_eq!(asked_submit(&gate), 2, "the repeat never reached the gate");
     c.end().await;
 }
 

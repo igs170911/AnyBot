@@ -4,6 +4,7 @@ use rusqlite::{Row, params};
 
 use crate::Db;
 use crate::error::Result;
+use crate::post_place::Repeat;
 use crate::settings::now_ms;
 
 /// The `profile_id` of a post sent on the desktop through the `computer` tool: no browser profile has this id, so the
@@ -115,40 +116,39 @@ impl Db {
         .await
     }
 
-    /// The newest post `profile_id` sent to `post_url` within `keep_days`.
+    /// The newest post `profile_id` sent to `post_url` that makes another one a repeat.
     pub async fn recent_browser_post(
         &self,
         profile_id: i64,
         post_url: &str,
-        keep_days: i64,
+        repeat: Repeat,
     ) -> Result<Option<BrowserPost>> {
-        let since = now_ms() - keep_days.max(1) * DAY_MS;
+        let since = now_ms() - repeat.within_ms;
         let url = post_url.to_owned();
         self.read(move |c| {
             let sql = format!(
                 "SELECT {COLUMNS} FROM browser_posts
                  WHERE profile_id = ?1 AND post_url = ?2 AND created_ms >= ?3
+                   AND (?4 IS NULL OR text = ?4)
                  ORDER BY created_ms DESC LIMIT 1"
             );
             let mut st = c.prepare(&sql)?;
-            let mut rows = st.query_map(params![profile_id, url, since], post_of)?;
+            let mut rows =
+                st.query_map(params![profile_id, url, since, repeat.same_text], post_of)?;
             Ok(rows.next().transpose()?)
         })
         .await
     }
 
-    /// The newest post `bot_id` sent from the desktop to `post_url` within `keep_days`; with `same_text`, only one
-    /// that sent those words (for a page known by its title, which many pages share).
+    /// The newest post `bot_id` sent from the desktop to `post_url` that makes another one a repeat.
     pub async fn recent_desktop_post(
         &self,
         bot_id: i64,
         post_url: &str,
-        same_text: Option<&str>,
-        keep_days: i64,
+        repeat: Repeat,
     ) -> Result<Option<BrowserPost>> {
-        let since = now_ms() - keep_days.max(1) * DAY_MS;
+        let since = now_ms() - repeat.within_ms;
         let url = post_url.to_owned();
-        let text = same_text.map(str::to_owned);
         self.read(move |c| {
             let sql = format!(
                 "SELECT {COLUMNS} FROM browser_posts
@@ -157,8 +157,10 @@ impl Db {
                  ORDER BY created_ms DESC LIMIT 1"
             );
             let mut st = c.prepare(&sql)?;
-            let mut rows =
-                st.query_map(params![DESKTOP_PROFILE, bot_id, url, since, text], post_of)?;
+            let mut rows = st.query_map(
+                params![DESKTOP_PROFILE, bot_id, url, since, repeat.same_text],
+                post_of,
+            )?;
             Ok(rows.next().transpose()?)
         })
         .await
