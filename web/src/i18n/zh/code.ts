@@ -8,6 +8,13 @@ export const code = {
   newCopy: "在 {name} 另開一份：有自己的分支，和別的對話互不干擾",
   copied: "已另開一份，從最後一次 commit 開始。還沒 commit 的修改不在裡面。",
   own: "自己的一份",
+  after: "{name} 改完自動跑的指令",
+  afterShown: "{dir} · 改完自動跑：{command}",
+  afterTitle: "改完自動跑的指令",
+  afterLabel: "指令",
+  afterExample: "例如 npm test 或 make check",
+  afterHint:
+    "Bot 改完這個專案的檔案、準備回答時會跑一次。沒過就修好再回答，最多試 3 次。留空就不跑。",
   get: "抓下來並開始",
   getHint:
     "會抓到這台電腦的 AnyBot/projects 資料夾。私人專案要先在這台電腦登入過 GitHub。",

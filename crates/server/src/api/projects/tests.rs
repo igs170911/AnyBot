@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use serde_json::json;
 
 use crate::test_support::Client;
@@ -97,4 +97,39 @@ async fn the_folders_inside_one_are_listed_without_hidden_ones() {
     assert_eq!(home["ready"], false, "the home folder is not a project");
     let none = c.get("/api/projects/folders?path=/no/such").await;
     assert_eq!(none.json["code"], "project_missing");
+}
+
+#[tokio::test]
+async fn a_project_can_have_a_command_that_runs_after_changes() {
+    let (mut c, b) = login("projects_check").await;
+    let dir = folder("check/app");
+    let threads = format!("/api/bots/{b}/threads");
+    c.post(&threads, json!({ "project": dir })).await;
+    let set = |command: &str| json!({ "dir": dir, "command": command });
+    let r = c
+        .send(
+            Method::PUT,
+            "/api/projects/check",
+            Some(set(" npm test ")),
+            &[],
+        )
+        .await;
+    assert_eq!(r.json["command"], "npm test", "{}", r.json);
+    let list = c.get("/api/projects").await.json;
+    assert_eq!(list["projects"][0]["check"], "npm test");
+    for bad in ["a\nb".to_owned(), "x".repeat(501)] {
+        let r = c
+            .send(Method::PUT, "/api/projects/check", Some(set(&bad)), &[])
+            .await;
+        assert_eq!(r.json["code"], "project_check_line");
+    }
+    c.send(Method::PUT, "/api/projects/check", Some(set("")), &[])
+        .await;
+    let list = c.get("/api/projects").await.json;
+    assert_eq!(list["projects"][0]["check"], json!(null));
+    let home = json!({ "dir": "~", "command": "ls" });
+    let r = c
+        .send(Method::PUT, "/api/projects/check", Some(home), &[])
+        .await;
+    assert_eq!(r.json["code"], "project_wide");
 }

@@ -7,6 +7,7 @@ export const folders: typeof zh = {
   project_missing: "There is no such folder on this computer: {path}",
   project_own: "AnyBot keeps its own data here, so it cannot be a project",
   project_wide: "That covers too much. Pick the folder of the project itself",
+  project_check_line: "Write the command on one line, at most {n} characters",
   project_none: "The project folder of this chat is gone",
   project_no_git: "There is no git on this computer, so changes cannot be kept",
   project_too_big:

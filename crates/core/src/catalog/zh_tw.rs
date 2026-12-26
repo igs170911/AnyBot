@@ -69,6 +69,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "這是 AnyBot 自己存資料的地方，不能當專案",
     ),
     ("err.project_wide", "範圍太大了，選專案自己的資料夾"),
+    ("err.project_check_line", "指令要寫成一行，最多 {n} 個字"),
     ("err.workdir_root", "工作資料夾本身不能刪"),
     ("err.workdir_paths", "一次要選 1 到 500 個項目"),
     ("err.workdir_delete_failed", "刪不掉"),

@@ -4,6 +4,7 @@ export const folders = {
   project_missing: "這台電腦上沒有這個資料夾：{path}",
   project_own: "這是 AnyBot 自己存資料的地方，不能當專案",
   project_wide: "範圍太大了，選專案自己的資料夾",
+  project_check_line: "指令要寫成一行，最多 {n} 個字",
   project_none: "這段對話的專案資料夾不在了",
   project_no_git: "這台電腦沒有 git，沒辦法記下改動",
   project_too_big: "資料夾裡的檔案太多或太大，沒辦法記下改動",

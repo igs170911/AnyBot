@@ -39,6 +39,12 @@ pub(crate) async fn looks_only(agent: &Agent, thread: i64) -> Result<bool> {
     Ok(body.is_some_and(|b| b["asked_by"]["helper"] == "look"))
 }
 
+/// Whether the message that began the turn in `thread` was the Bot's own, to a helper.
+pub(crate) async fn is_helper(agent: &Agent, thread: i64) -> Result<bool> {
+    let body = agent.db().last_user_body(thread).await?;
+    Ok(body.is_some_and(|b| b["asked_by"]["helper"].is_string()))
+}
+
 impl Agent {
     /// Whether the Bot `who` may send helpers out in `thread`: it works in a project, and the person
     /// (not a Bot, nor itself) talks to it.

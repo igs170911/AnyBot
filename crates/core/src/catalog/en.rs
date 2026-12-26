@@ -112,6 +112,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "That covers too much. Pick the folder of the project itself",
     ),
     (
+        "err.project_check_line",
+        "Write the command on one line, at most {n} characters",
+    ),
+    (
         "err.workdir_root",
         "The work folder itself cannot be deleted",
     ),
