@@ -35,6 +35,8 @@ export type Schedule = {
   name: string;
   /** The first Bot card's Bot: whose avatar the calendar shows. */
   bot: number | null;
+  /** Every Bot that has a card in it, the first one first: what the calendar filters by. */
+  bots: number[];
   task: string;
   rule: Rule;
   next_ms: number | null;

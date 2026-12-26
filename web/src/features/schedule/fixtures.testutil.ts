@@ -10,6 +10,7 @@ export function sched(over: Partial<Schedule> = {}): Schedule {
     id: 1,
     name: "brief",
     bot: 2,
+    bots: [2],
     task: "news",
     rule: { freq: "days", time: "07:30" },
     next_ms: NOW + 21 * H,

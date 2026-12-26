@@ -6,6 +6,8 @@ export const schedule: Messages["schedule"] = {
   tabs: { schedule: "Schedule", flows: "Workflows" },
   viewLabel: "View",
   views: { day: "Day", week: "Week", month: "Month" },
+  filterBot: "Which Bot",
+  allBots: "All Bots",
   prev: "Earlier",
   next: "Later",
   today: "Today",

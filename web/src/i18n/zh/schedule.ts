@@ -4,6 +4,8 @@ export const schedule = {
   tabs: { schedule: "日程", flows: "工作流" },
   viewLabel: "看法",
   views: { day: "日", week: "週", month: "月" },
+  filterBot: "看哪個 Bot",
+  allBots: "所有 Bot",
   prev: "往前",
   next: "往後",
   today: "今天",
