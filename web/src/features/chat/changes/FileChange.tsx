@@ -4,9 +4,10 @@ import { t } from "../../../i18n";
 import type { ChangedFile } from "../../../lib/api/changes";
 import { RowButton } from "../../../ui/RowButton";
 import { Counts } from "./Counts";
-import { NoteEditor, NoteShown } from "./NoteBox";
+import { MarkShown, NoteEditor, NoteShown } from "./NoteBox";
 import { isOn, type LineNote, placeOf, putNote, useNotes } from "./notes";
 import { type PatchLine, patchLines } from "./patch";
+import type { Review } from "./useReview";
 
 const SIGN = { add: "+", del: "−", same: " ", gap: "" };
 
@@ -21,9 +22,12 @@ export function FileChange(props: {
   file: ChangedFile;
   threadId: number;
   defaultOpen: boolean;
+  review: Review;
 }) {
-  const { file, threadId } = props;
-  const [open, setOpen] = useState(props.defaultOpen);
+  const { file, threadId, review } = props;
+  const [chosen, setOpen] = useState<boolean>();
+  const marked = review.marks.some((m) => m.path === file.path);
+  const open = chosen ?? (props.defaultOpen || marked);
   const Chevron = open ? ChevronDown : ChevronRight;
   const more = what(file);
   return (
@@ -38,17 +42,19 @@ export function FileChange(props: {
         {more ? <span className="change-how">{more}</span> : null}
         <Counts added={file.added} removed={file.removed} />
       </RowButton>
-      {open ? <Lines file={file} threadId={threadId} /> : null}
+      {open ? <Lines file={file} threadId={threadId} review={review} /> : null}
     </section>
   );
 }
 
-function Lines({ file, threadId }: { file: ChangedFile; threadId: number }) {
+function Lines(props: { file: ChangedFile; threadId: number; review: Review }) {
+  const { file, threadId, review } = props;
   const lines = useMemo(
     () => (file.patch === null ? null : patchLines(file.patch)),
     [file.patch],
   );
   const notes = useNotes(threadId).filter((n) => n.path === file.path);
+  const marks = review.marks.filter((m) => m.path === file.path);
   const [writing, setWriting] = useState<string | null>(null);
   if (!lines) return <p className="change-none">{t("changes.noText")}</p>;
   return (
@@ -62,9 +68,17 @@ function Lines({ file, threadId }: { file: ChangedFile; threadId: number }) {
             </div>
           );
         const note = notes.find((n) => isOn(n, line));
+        const mark = marks.find((m) => isOn(m, line));
         return (
           <Fragment key={key}>
             <Line line={line} path={file.path} write={() => setWriting(key)} />
+            {mark ? (
+              <MarkShown
+                mark={mark}
+                accept={() => review.accept([mark])}
+                drop={() => review.drop([mark])}
+              />
+            ) : null}
             {writing === key ? (
               <NoteEditor
                 note={note ?? blank(file.path, line)}

@@ -80,6 +80,14 @@
   gap: var(--s1) var(--s2);
 }
 
+.changes-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s2);
+}
+
 .changes-sum {
   display: inline-flex;
   align-items: center;
@@ -205,6 +213,10 @@
   flex-direction: row;
   align-items: flex-start;
   background: var(--amberbg);
+}
+
+.line-note.found {
+  background: var(--st-error-bg);
 }
 
 .line-note-text {

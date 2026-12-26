@@ -5,6 +5,7 @@ mod changes;
 mod error;
 mod git;
 mod marks;
+mod review;
 mod rewind;
 
 #[cfg(test)]
@@ -24,6 +25,7 @@ pub use changes::{Changed, Changes};
 pub use error::KeepError;
 use git::Store;
 use marks::{Mark, body, marks, text};
+pub use review::ReviewMark;
 
 /// Events a project's history is read from.
 const KEPT: &str = "project.kept";

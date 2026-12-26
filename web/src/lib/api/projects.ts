@@ -9,6 +9,8 @@ export type Project = {
   there: boolean;
   /** Whether it uses git: then a conversation can have a copy of its own. */
   git: boolean;
+  /** The command that runs when a Bot is done changing it. */
+  check: string | null;
   threads: ChatThread[];
 };
 
@@ -31,6 +33,9 @@ export const projectsApi = {
       "GET",
       `/projects/folders?path=${encodeURIComponent(path)}`,
     ),
+  /** Set the command that runs after changes; an empty one takes it away. */
+  setCheck: (dir: string, command: string) =>
+    request<{ command: string }>("PUT", "/projects/check", { dir, command }),
   /** Get a project from GitHub (or find the one that was got before): its folder. */
   clone: (url: string) =>
     request<{ path: string }>("POST", "/projects/clone", { url }).then(

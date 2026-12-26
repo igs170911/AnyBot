@@ -17,6 +17,8 @@ pub(crate) struct Estimator {
     factor: f64,
     /// The longest prompt the model is known to have read.
     most: u64,
+    /// How long an external agent said its own conversation is in the current call: tokens, and what it reads at most.
+    pub said: Option<(u64, u64)>,
 }
 
 impl Default for Estimator {
@@ -24,6 +26,7 @@ impl Default for Estimator {
         Self {
             factor: 1.0,
             most: 0,
+            said: None,
         }
     }
 }

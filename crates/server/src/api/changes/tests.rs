@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::test_support::Client;
@@ -92,4 +92,29 @@ async fn what_cannot_be_shown_or_put_back_says_why() {
     std::fs::remove_dir_all(&dir).unwrap();
     let r = c.get(&format!("/api/threads/{t}/changes")).await;
     assert_eq!(r.json["code"], "project_none");
+}
+
+// INV-review-2
+#[tokio::test]
+async fn what_a_review_marked_is_listed_until_it_is_put_away() {
+    let (mut c, t, _, _) = talked("changes_review").await;
+    let url = format!("/api/threads/{t}/review");
+    assert_eq!(c.get(&url).await.json, json!([]));
+    let mark = json!({ "path": "a.txt", "gone": false, "no": 1, "code": "new", "text": "少一行" });
+    for (kind, body) in [("review.started", json!({})), ("review.mark", mark)] {
+        let mut e = anybot_store::NewEvent::new(kind, "bot", body.to_string());
+        e.thread_id = Some(t);
+        c.db.append(e).await.unwrap();
+    }
+    let got = c.get(&url).await.json;
+    assert_eq!(
+        (&got[0]["path"], &got[0]["text"]),
+        (&json!("a.txt"), &json!("少一行"))
+    );
+    let seq = got[0]["seq"].as_u64().unwrap();
+    let r = c
+        .send(Method::DELETE, &format!("{url}/{seq}"), None, &[])
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    assert_eq!(c.get(&url).await.json, json!([]));
 }

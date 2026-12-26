@@ -17,6 +17,14 @@ use crate::code_words as words;
 /// How the id of a call begins that checks a project's types after the Bot changed it (`turn/reply/types.rs`):
 /// the model never asked for it, so the model's own history has none of it (`prompt/steps.rs`).
 pub(crate) const TYPECHECK: &str = "typecheck-";
+/// The same of a run of the command the person set for the project (`turn/reply/work.rs`).
+pub(crate) const AFTERCHECK: &str = "aftercheck-";
+
+/// Whether the call `id` was made by the engine at the end of the Bot's work, not by the model.
+pub(crate) fn made_by_engine(id: &str) -> bool {
+    [TYPECHECK, AFTERCHECK].iter().any(|p| id.starts_with(p))
+}
+
 /// The files a project tells coding agents about itself in, at its root.
 const DOCS: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 /// How much of them goes into the prompt, in characters.

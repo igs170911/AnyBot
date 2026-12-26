@@ -20,6 +20,9 @@ pub(crate) enum Mode {
     Dropped,
     /// A helper the Bot sent to find something out: only calls that look run (INV-help-1).
     Look,
+    /// `/review …` in a project: what the conversation changed is read as if somebody else had written
+    /// it, and what is wrong is marked; only calls that look or mark run (INV-review-1).
+    Review,
     /// `/check …`: the check of the work runs at the end.
     Check,
 }
@@ -74,6 +77,8 @@ pub(crate) fn mode_of(user: &str, in_group: bool) -> Mode {
         Mode::Dropped
     } else if is_slash(t, "goal") {
         Mode::Goal
+    } else if is_slash(t, "review") {
+        Mode::Review
     } else if is_slash(t, "check") {
         Mode::Check
     } else {
@@ -108,7 +113,6 @@ mod tests {
         }
         assert_eq!(mode_of_alone("放棄目標市場好嗎"), Mode::Plain);
         assert_eq!(mode_of_alone("/goal clear the inbox"), Mode::Goal);
-        assert_eq!(mode_of_alone("/check 首頁"), Mode::Check);
         assert_eq!(slash_arg("/goal 把功能做完", "goal"), Some("把功能做完"));
         assert_eq!(slash_arg("/plan   ", "plan"), Some(""));
         assert_eq!(slash_arg("/planet x", "plan"), None);
@@ -120,5 +124,12 @@ mod tests {
             Mode::Plain,
             "a group member only talks"
         );
+    }
+
+    #[test]
+    fn a_check_and_a_review_are_turns_of_their_own() {
+        assert_eq!(mode_of_alone("/check 首頁"), Mode::Check);
+        assert_eq!(mode_of_alone("/review 金額"), Mode::Review);
+        assert_eq!(mode_of_alone("/reviewer"), Mode::Plain);
     }
 }

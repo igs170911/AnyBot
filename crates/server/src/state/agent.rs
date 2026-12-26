@@ -21,6 +21,25 @@ use crate::gateway::SavedServices;
 use crate::manage::ManageTool;
 use crate::screen_hold::{HeldComputer, HeldMachines, ScreenHold};
 
+/// The file and command tools, and the jail they keep to (what the gate closes to a Bot is hidden from it).
+fn files_and_jail(engine: &Engine, gate: &PermissionGate, vault: &Vault) -> (Files, Arc<Jail>) {
+    let jail = Arc::new(Jail::new(
+        engine.clone(),
+        Arc::new(gate.clone()),
+        gate.home().to_path_buf(),
+    ));
+    let files = Files::new(vault.clone())
+        .with_sandbox(jail.clone())
+        .with_hide(jail.clone())
+        .with_permit_check(gate.permit_check());
+    // in this crate's tests the running program is the test runner, not AnyBot
+    let files = match std::env::current_exe() {
+        Ok(me) if !cfg!(test) => files.with_watchdog(me),
+        _ => files,
+    };
+    (files, jail)
+}
+
 /// The model the memory searches by meaning with (FR-mem-10): the built-in
 /// one, fetched on first use. This crate's tests have none (no download).
 pub(super) fn embedder(data_dir: &std::path::Path) -> Arc<dyn anybot_tools::Embedder> {
@@ -81,26 +100,14 @@ pub(super) fn make_agent(
         backoff,
         acp.clone(),
     ));
-    let jail = Arc::new(Jail::new(
-        engine.clone(),
-        Arc::new(gate.clone()),
-        gate.home().to_path_buf(),
-    ));
-    let files = Files::new(vault.clone())
-        .with_sandbox(jail.clone())
-        .with_hide(jail)
-        .with_permit_check(gate.permit_check());
-    // in this crate's tests the running program is the test runner, not AnyBot
-    let files = match std::env::current_exe() {
-        Ok(me) if !cfg!(test) => files.with_watchdog(me),
-        _ => files,
-    };
+    let (files, jail) = files_and_jail(engine, gate, vault);
     let memory = Memory::new(vault.clone())
         .with_permit_check(gate.permit_check())
         .with_meaning(meaning.clone());
     let questions = anybot_tools::Questions::default();
     // the engine is made after the agent (its cards are the agent's turns): handed over below
     let workflow = anybot_flows::WorkflowTool::default();
+    let keeper = Keeper::new(db.clone());
     let tools = Toolbox::default()
         .with_questions(questions.clone())
         .with_gate(Arc::new(gate.clone()))
@@ -112,6 +119,7 @@ pub(super) fn make_agent(
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_source(Arc::new(mcp.clone()))
         .with_copies(Arc::new(crate::copies::ProjectCopies::default()))
+        .with_review(keeper.review_tools(jail))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
@@ -134,7 +142,6 @@ pub(super) fn make_agent(
     // a finished job is looked back at and offered as a skill, with the same model (M4-29)
     let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
     let curation = Curation::new(db.clone(), memory, ask.clone());
-    let keeper = Keeper::new(db.clone());
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(
             anybot_memory::context::MemoryContext::new(

@@ -12,6 +12,7 @@ mod phases;
 mod phases_tests;
 pub(crate) mod runs;
 mod types;
+mod work;
 
 use anybot_core::{Applied, Ctx, Run, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};
@@ -39,6 +40,8 @@ pub(super) struct Replies {
     pub(super) asked: u32,
     /// The user's message was already read by the rules of that moment.
     pub(super) message_done: bool,
+    /// The Bot was already told in this turn to look at the page it changed.
+    pub(super) told_to_look: bool,
     /// Fixes the words as they stream (when the answer is not held).
     stream: Option<Stream>,
     /// How many tool calls of this turn have ended.

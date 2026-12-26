@@ -280,6 +280,13 @@ pub enum Event {
         /// Input tokens stored into cache.
         cache_write: u64,
     },
+    /// How long an external agent says its own conversation is.
+    ContextUsage {
+        /// Tokens in it now.
+        used: u64,
+        /// What its model reads at most.
+        size: u64,
+    },
     /// How much of a subscription plan's allowance is used (Claude Code).
     /// One kind per event.
     PlanUsage {

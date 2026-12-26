@@ -378,6 +378,11 @@ button.ui-list-text {
   width: auto;
 }
 
+/* the 200px it is wide beside a control would be its height here */
+.ui-field-row.stacked .ui-field-name {
+  flex: none;
+}
+
 .ui-field-row.stacked .ui-field-control {
   justify-content: flex-start;
 }

@@ -71,6 +71,40 @@ pub fn type_errors(found: &str) -> String {
     )
 }
 
+/// Said when the command the person set for the project fails after the Bot says it is done.
+pub fn check_failed(command: &str, said: &str) -> String {
+    format!(
+        "（系統提醒：使用者要求這個專案每次改完都要通過 `{command}`，剛剛自動跑了，沒過：\n{said}\n找出原因修好再回答。跟你這次改動無關、本來就沒過的不要動；修不好就在回答裡照實說哪裡沒過。）"
+    )
+}
+
+/// Said once when the Bot changed what a page looks like and never looked at the page.
+pub fn look_at_page(files: &[String]) -> String {
+    format!(
+        "（系統提醒：你改了畫面的檔案（{}），還沒看過實際的樣子。用專案自己的開發指令把它開起來，用 browser 打開那一頁：看改的地方對不對、有沒有跑版或錯誤訊息，順手操作一次改到的功能。不對就修好再看一次，看完把你開的服務停掉。這次改動在畫面上看不出來，或開不起來，就直接回答，說明沒看過。）",
+        files.join("、")
+    )
+}
+
+/// Told at the start of `/review`, whose turn has none of the talk before it.
+pub fn review(asked: &[String]) -> String {
+    let asked = if asked.is_empty() {
+        "（沒有更早的要求）".to_owned()
+    } else {
+        asked.join("\n")
+    };
+    format!(
+        "【檢查改動】當成別人寫的程式來看，先前的討論不在這裡。使用者在這段對話要求過（舊的在前）：\n{asked}\n從 read_changes 開始。"
+    )
+}
+
+/// Told during `/review` instead of running a call that acts.
+pub fn review_refused(name: &str) -> String {
+    format!(
+        "沒有執行 {name}：/review 只看不改。用 read_changes、read_file、search 看，找到的錯用 mark_change 標出來；要修的使用者會再說。"
+    )
+}
+
 /// What `ask_bot` is for in a project: a Bot may ask itself there.
 pub const ASK_BOT_OR_HELPER: &str = "把一件事交給分身（bot 填「自己」）或另一個 Bot，等它做完，拿到它最後的回答。\
 它看不到這段對話，要做什麼、已經知道什麼、要回報什麼都寫在 question。\n\

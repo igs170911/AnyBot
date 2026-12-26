@@ -24,7 +24,9 @@ pub mod steps;
 pub mod tool_error;
 mod zone;
 
-pub use agents::{AGENTS, AgentKind, CONTEXT_WINDOW, agent_kind, model_context_window};
+pub use agents::{
+    AGENTS, AgentKind, CONTEXT_WINDOW, agent_kind, model_context_window, model_tidy_window,
+};
 pub use bots::{
     BotTemplate, DESCRIPTION_MAX, INSTRUCTIONS_MAX, NAME_MAX, TEMPLATES, THINKING_LEVELS,
     check_bot_text, check_model_entry, template,
@@ -41,7 +43,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
-pub use looks::{can_look, only_looks, plan_allows};
+pub use looks::{REVIEW_TOOLS, can_look, only_looks, plan_allows};
 pub use rules::{
     Applied, CONDITIONS, CheckRecord, CheckStatus, Ctx, EffectKind, EffectRecord, EvidenceRef,
     FIXABLE, HOWS, Hit, Ledger, MAX_MODEL_ASKS, MAX_RETRIES, ObservationStatus, OpenChange, PHASES,

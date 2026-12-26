@@ -94,7 +94,14 @@ mod tests {
         let now = call(s.bot, s.thread, "now", json!({}));
         assert!(g.would_allow(&now).await, "the template allows `now`");
         // the Bot's own tools (#283): they only talk to the user or keep notes
-        for own in ["work_notes", "ask_user", "activity_search", "react"] {
+        for own in [
+            "work_notes",
+            "ask_user",
+            "activity_search",
+            "react",
+            "read_changes",
+            "mark_change",
+        ] {
             let c = call(s.bot, s.thread, own, json!({}));
             assert!(g.would_allow(&c).await, "the template allows {own}");
         }

@@ -154,6 +154,8 @@ export const chat: Messages["chat"] = {
       browser: "Use the browser",
       computer: "Use the screen",
       ask_bot: "Get help from a Bot",
+      read_changes: "Read the changes",
+      mark_change: "Mark a problem on the changes",
       anybot: "Manage AnyBot",
       vault_list: "See which sign-ins are saved",
     },
@@ -268,6 +270,7 @@ export const chat: Messages["chat"] = {
     detail: "About {tokens} of {window} tokens",
     explain:
       "Past {start}% older parts are summarised in the background; at {stop}% the Bot pauses to summarise first.",
+    own: "The external agent reports this length itself, and shortens the conversation when it gets too long.",
     summarize: "Summarise now",
     working: "Summarising…",
     done: "Summarised once already",

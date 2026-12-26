@@ -5,13 +5,15 @@ use std::path::Path;
 
 use proptest::prelude::*;
 
-use super::tests::rig;
+use super::tests::{rig, saved_at_another_time};
 
 /// One thing done to the project's files.
 #[derive(Debug, Clone)]
 enum Do {
     Write(usize, u8),
     Delete(usize),
+    /// Saved once more as it is: the same bytes in a file with another time.
+    Again(usize),
 }
 
 const PATHS: [&str; 5] = ["a.txt", "b c.txt", "d/字.txt", "d/e/f", "-x"];
@@ -20,6 +22,7 @@ fn deeds() -> impl Strategy<Value = Vec<Do>> {
     let one = prop_oneof![
         (0..PATHS.len(), 0..4u8).prop_map(|(p, t)| Do::Write(p, t)),
         (0..PATHS.len()).prop_map(Do::Delete),
+        (0..PATHS.len()).prop_map(Do::Again),
     ];
     proptest::collection::vec(one, 0..4)
 }
@@ -34,6 +37,12 @@ fn act(dir: &Path, deeds: &[Do]) {
             }
             Do::Delete(p) => {
                 let _ = std::fs::remove_file(dir.join(PATHS[*p]));
+            }
+            Do::Again(p) => {
+                let path = dir.join(PATHS[*p]);
+                if path.is_file() {
+                    saved_at_another_time(&path);
+                }
             }
         }
     }

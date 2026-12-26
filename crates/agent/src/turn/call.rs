@@ -72,6 +72,7 @@ impl Turn<'_> {
                 }));
             };
             self.usage = Usage::default();
+            self.est.said = None;
             let began = Instant::now();
             let ended = self.attempt(&m).await?;
             let error_kind = match &ended {
@@ -105,8 +106,8 @@ impl Turn<'_> {
                     self.emit("model.switched", body).await?;
                     self.cur += 1;
                     self.est = crate::looping::Estimator::default();
-                    self.set.window = self.agent.tuning().window;
-                    self.set = self.set.clone().for_model(Some(&next.model));
+                    let tuning = self.agent.tuning();
+                    self.set = self.set.clone().for_next_model(tuning, &next.model);
                     // the next model has read none of this (no cache to keep), so old
                     // results are collapsed as in a new turn (FR-loop-15); it may
                     // not take the last one's thinking back either
@@ -343,6 +344,7 @@ impl Turn<'_> {
                         cache_write,
                     };
                 }
+                Event::ContextUsage { used, size } => self.est.said = Some((used, size)),
                 Event::PlanUsage {
                     kind,
                     percent,
@@ -440,7 +442,7 @@ impl Turn<'_> {
                 m.model
             );
         }
-        let body = json!({
+        let mut body = json!({
             "provider_id": m.provider_id,
             "model": m.model,
             "input": u.input,
@@ -452,6 +454,10 @@ impl Turn<'_> {
             "error_kind": error_kind,
             "error_message": said,
         });
+        if let Some((used, size)) = self.est.said {
+            body["context_used"] = json!(used);
+            body["context_window"] = json!(size);
+        }
         self.emit_step("model.call", body).await?;
         Ok(())
     }

@@ -56,6 +56,8 @@ const routes = (page = mkPage()) => ({
     percent: 10,
     start_pct: 70,
     stop_pct: 90,
+    full_pct: 90,
+    own: false,
     summarized: false,
   },
 });

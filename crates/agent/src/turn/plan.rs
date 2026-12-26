@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 #[cfg(test)]
 mod commands_tests;
+#[cfg(test)]
+mod review_tests;
 
 use super::Turn;
 use crate::error::Result;
@@ -19,6 +21,12 @@ pub(super) fn refused_in(mode: Mode, name: &str, args: &Value) -> Option<String>
         Mode::Plan if !anybot_core::plan_allows(name, args) => Some(goal_words::plan_refused(name)),
         Mode::Look if !anybot_core::only_looks(name, args) => {
             Some(crate::code_words::look_refused(name))
+        }
+        Mode::Review
+            if !anybot_core::only_looks(name, args)
+                && !anybot_core::REVIEW_TOOLS.contains(&name) =>
+        {
+            Some(crate::code_words::review_refused(name))
         }
         _ => None,
     }
@@ -91,8 +99,21 @@ impl Turn<'_> {
                 }
                 Ok(())
             }
+            Mode::Review => {
+                self.emit("review.started", json!({})).await?;
+                let asked = self.asked_before().await?;
+                self.add_hint(crate::code_words::review(&asked)).await
+            }
             Mode::Plain | Mode::Plan | Mode::Look | Mode::Check => Ok(()),
         }
+    }
+
+    /// What the person asked for in this conversation before this turn: what the changes are to do.
+    async fn asked_before(&self) -> Result<Vec<String>> {
+        let events = self.agent.prompt_recent(self.thread).await?;
+        let from = super::rebuild::began(&events);
+        let most = crate::looping::RECENT_SAYINGS;
+        Ok(crate::looping::recent_user(&events, from, most, &self.zone))
     }
 
     /// Write the notes for the person's command. The turn starts from them: a goal that passed earlier and is

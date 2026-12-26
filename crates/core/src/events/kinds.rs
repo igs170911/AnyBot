@@ -200,6 +200,8 @@ const TURN: [EventDef; 10] = [
             null("error_kind", Str),
             null("error_message", Str),
             opt("est_input", Int),
+            opt("context_used", Int),
+            opt("context_window", Int),
             opt("purpose", Str),
         ],
     ),

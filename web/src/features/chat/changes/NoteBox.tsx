@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
+import type { ReviewMark } from "../../../lib/api/changes";
 import { isEnter, isEscape } from "../../../lib/ime";
 import { Button } from "../../../ui/Button";
 import { IconButton } from "../../../ui/IconButton";
@@ -72,5 +73,29 @@ export function NoteShown(props: {
       ) : null}
       <IconButton icon={Trash2} label={t("changes.remove")} onClick={remove} />
     </div>
+  );
+}
+
+/** What `/review` says is wrong at a line: have it mended, or put it away. */
+export function MarkShown(props: {
+  mark: ReviewMark;
+  accept: () => void;
+  drop: () => void;
+}) {
+  return (
+    <section
+      className="line-note found"
+      aria-label={t("changes.found", { line: placeOf(props.mark) })}
+    >
+      <span className="line-note-text">{props.mark.text}</span>
+      <span className="line-note-do">
+        <Button size="sm" onClick={props.drop}>
+          {t("changes.markDrop")}
+        </Button>
+        <Button size="sm" onClick={props.accept}>
+          {t("changes.markFix")}
+        </Button>
+      </span>
+    </section>
   );
 }

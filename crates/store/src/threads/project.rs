@@ -53,6 +53,32 @@ impl Db {
         .await
     }
 
+    /// The command that runs in the project `dir` whenever a Bot says it is done changing it.
+    pub async fn project_check(&self, dir: String) -> Result<Option<String>> {
+        self.read(move |conn| {
+            Ok(conn
+                .prepare_cached("SELECT command FROM project_checks WHERE dir = ?1")?
+                .query_row([dir], |r| r.get(0))
+                .optional()?)
+        })
+        .await
+    }
+
+    /// Set the command of [`Self::project_check`]; an empty one takes it away.
+    pub async fn set_project_check(&self, dir: String, command: String) -> Result<()> {
+        self.write(move |conn| {
+            if command.is_empty() {
+                conn.execute("DELETE FROM project_checks WHERE dir = ?1", [dir])?;
+            } else {
+                let put = "INSERT INTO project_checks (dir, command) VALUES (?1, ?2)
+                           ON CONFLICT (dir) DO UPDATE SET command = excluded.command";
+                conn.execute(put, [dir, command])?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
     /// Every project folder the Bot has a conversation in that is not deleted.
     pub async fn bot_projects(&self, bot_id: i64) -> Result<Vec<String>> {
         self.read(move |conn| {

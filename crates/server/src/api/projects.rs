@@ -10,7 +10,7 @@ use anybot_files::data_dir;
 use anybot_store::{Db, Device, ThreadRow};
 use anybot_tools::paths::{copied_from, inside, real_path};
 use axum::extract::{Query, State};
-use axum::routing::get;
+use axum::routing::{get, put};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/projects", get(list))
         .route("/projects/folders", get(folders))
+        .route("/projects/check", put(set_check))
 }
 
 fn name_of(dir: &Path) -> String {
@@ -66,8 +67,10 @@ async fn list(
         let there = tokio::fs::metadata(&dir).await.is_ok_and(|m| m.is_dir());
         let at = Path::new(&dir);
         let git = at.ancestors().any(|d| d.join(".git").exists());
+        let check = state.db().project_check(dir.clone()).await?;
         out.push(json!({
-            "dir": dir, "name": name_of(at), "there": there, "git": git, "threads": threads,
+            "dir": dir, "name": name_of(at), "there": there, "git": git, "check": check,
+            "threads": threads,
         }));
     }
     Ok(Json(json!({ "projects": out })))
@@ -97,6 +100,34 @@ pub(super) fn project_folder(db: &Db, raw: &str) -> Result<String, ApiError> {
         return Err(ApiError::bad("project_wide"));
     }
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// Longest command that runs after changes, in characters.
+const MAX_CHECK: usize = 500;
+
+#[derive(Deserialize)]
+struct SetCheck {
+    dir: String,
+    /// Empty: none any more.
+    command: String,
+}
+
+/// Which command runs when a Bot says it is done changing the project. It goes through the
+/// permission gate each time, like a command of the Bot's own.
+async fn set_check(
+    State(state): State<AppState>,
+    Json(b): Json<SetCheck>,
+) -> Result<Json<Value>, ApiError> {
+    let dir = project_folder(state.db(), &b.dir)?;
+    let command = b.command.trim();
+    if command.chars().count() > MAX_CHECK || command.contains(['\n', '\r']) {
+        return Err(ApiError::bad("project_check_line").with(&[("n", &MAX_CHECK.to_string())]));
+    }
+    state
+        .db()
+        .set_project_check(dir, command.to_owned())
+        .await?;
+    Ok(Json(json!({ "command": command })))
 }
 
 #[derive(Deserialize)]

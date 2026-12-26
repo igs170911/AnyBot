@@ -36,6 +36,11 @@ pub struct ContextInfo {
     pub start_pct: u32,
     /// Where the loop waits for a summary, in percent.
     pub stop_pct: u32,
+    /// Where the conversation really is too long for the model, in percent.
+    pub full_pct: u32,
+    /// An external agent said the numbers: it keeps the conversation and
+    /// tidies it itself, so summarising here does not make it shorter.
+    pub own: bool,
     /// Whether part of the conversation is already a summary.
     pub summarized: bool,
 }
@@ -88,6 +93,19 @@ impl Agent {
         let set = LoopSettings::load(self.db(), self.tuning(), who)
             .await
             .for_model(name);
+        let summarized = events.iter().any(|e| e.data.kind == "context.summary");
+        if let Some((tokens, window)) = model.as_ref().and_then(|m| said_by_agent(events, m)) {
+            return Ok(ContextInfo {
+                tokens,
+                window,
+                percent: percent(tokens, window),
+                start_pct: set.full_pct,
+                stop_pct: set.full_pct,
+                full_pct: set.full_pct,
+                own: true,
+                summarized,
+            });
+        }
         let messages = self.plain_messages(thread, events, name).await?;
         let defs = self.tool_defs_of(who).await;
         let mut est = Estimator::default();
@@ -99,7 +117,9 @@ impl Agent {
             percent: percent(tokens, set.window),
             start_pct: set.start_pct,
             stop_pct: set.stop_pct,
-            summarized: events.iter().any(|e| e.data.kind == "context.summary"),
+            full_pct: set.full_pct,
+            own: false,
+            summarized,
         })
     }
 
@@ -119,13 +139,16 @@ impl Agent {
         // one the last turn left in the writing covers less than this one will
         lock(&self.inner.summaries).remove(&thread_id);
         let who = self.speaker_of(&thread).await?;
-        let set = LoopSettings::load(self.db(), self.tuning(), who).await;
+        let first = self.first_model(who).await?;
+        let set = LoopSettings::load(self.db(), self.tuning(), who)
+            .await
+            .for_model(first.as_ref().map(|m| m.model.as_str()));
         let events = self.prompt_history(&thread).await?;
         let full = self.length_of(&thread, who, &events).await?.percent >= set.start_pct;
         let Some(boundary) = boundary_when(&events, set.keep, full) else {
             return Err(Error::invalid("nothing_to_summarize"));
         };
-        let Some(m) = self.first_model(who).await? else {
+        let Some(m) = first else {
             return Err(Error::invalid("no_model"));
         };
         let before: Vec<_> = events
@@ -267,4 +290,14 @@ impl Agent {
             })
             .collect()
     }
+}
+
+/// How long the conversation of `model`'s agent is, and what it reads at most,
+/// as the agent said in its latest call that told.
+fn said_by_agent(events: &[anybot_store::Event], model: &BotModel) -> Option<(u64, u64)> {
+    let calls = events.iter().rev().filter(|e| e.data.kind == "model.call");
+    calls
+        .filter_map(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+        .filter(|b| b["provider_id"] == model.provider_id && b["model"] == model.model)
+        .find_map(|b| Some((b["context_used"].as_u64()?, b["context_window"].as_u64()?)))
 }

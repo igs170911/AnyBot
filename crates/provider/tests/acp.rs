@@ -475,4 +475,7 @@ async fn plan_allowance_arrives_as_two_events() {
         ]
     );
     assert_eq!(text_of(&events), "ok");
+    // the same updates say how long the agent's own conversation is
+    let length = Event::ContextUsage { used: 1, size: 2 };
+    assert_eq!(events.iter().filter(|e| **e == length).count(), 2);
 }

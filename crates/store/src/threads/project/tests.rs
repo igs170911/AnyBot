@@ -96,3 +96,18 @@ async fn a_project_is_left_once_its_last_conversation_is_long_deleted() {
     assert_eq!(db.left_projects(1_000).await.unwrap(), none, "just deleted");
     assert_eq!(db.left_projects(later).await.unwrap(), ["/p/two"]);
 }
+
+#[tokio::test]
+async fn each_project_has_one_command_that_can_be_changed_and_taken_away() {
+    let db = Db::open(&temp_dir("project-check")).unwrap();
+    let set = |dir: &str, c: &str| db.set_project_check(dir.to_owned(), c.to_owned());
+    let of = |dir: &str| db.project_check(dir.to_owned());
+    assert_eq!(of("/p/one").await.unwrap(), None);
+    set("/p/one", "npm test").await.unwrap();
+    set("/p/two", "make").await.unwrap();
+    set("/p/one", "npm run check").await.unwrap();
+    assert_eq!(of("/p/one").await.unwrap().unwrap(), "npm run check");
+    set("/p/one", "").await.unwrap();
+    assert_eq!(of("/p/one").await.unwrap(), None);
+    assert_eq!(of("/p/two").await.unwrap().unwrap(), "make");
+}

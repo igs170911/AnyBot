@@ -332,6 +332,24 @@ async fn plan_usage_is_stored_and_not_written_into_the_chat() {
     );
 }
 
+// INV-ctx-11
+#[tokio::test]
+async fn what_an_agent_says_of_its_length_is_what_the_bar_shows() {
+    let s = setup("turn-context", 1).await;
+    let said = vec![
+        Step::Context(50_000, 200_000),
+        Step::Text("好"),
+        // the latest word of the turn counts
+        Step::Context(62_000, 200_000),
+        Step::Done,
+    ];
+    s.fake.script(1, said);
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let info = s.agent.context_info(s.thread).await.unwrap();
+    assert_eq!((info.tokens, info.percent, info.own), (62_000, 31, true));
+}
+
 // FR-prov-9
 #[tokio::test]
 async fn a_changed_model_leaves_a_note_beside_the_next_answer() {

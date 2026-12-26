@@ -17,6 +17,7 @@ pub struct Toolbox {
     machines: Arc<dyn Machines>,
     source: Option<Arc<dyn ToolSource>>,
     copies: Arc<dyn Copies>,
+    review: Vec<Arc<dyn Tool>>,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -52,6 +53,7 @@ impl Toolbox {
             machines: Arc::new(NoMachines),
             source: None,
             copies: Arc::new(NoCopies),
+            review: Vec::new(),
         }
     }
 
@@ -111,6 +113,19 @@ impl Toolbox {
     pub fn with_copies(mut self, copies: Arc<dyn Copies>) -> Self {
         self.copies = copies;
         self
+    }
+
+    /// The tools a turn that checks the changes of a project has besides (`/review`); no other turn
+    /// is offered them.
+    #[must_use]
+    pub fn with_review(mut self, tools: Vec<Arc<dyn Tool>>) -> Self {
+        self.review = tools;
+        self
+    }
+
+    /// The tools of [`Self::with_review`].
+    pub fn review(&self) -> &[Arc<dyn Tool>] {
+        &self.review
     }
 
     /// Who lends copies of a project.

@@ -594,6 +594,17 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>限制</b>：關在專案裡只有 Linux（核心 6.2 以上）；沒管到改權限、讀規則沒擋的檔案、專案自己的 <code>.git/hooks</code>。動手的分身要專案有 git 而且 commit 過，它那份沒有 <code>node_modules</code>、<code>.env</code>。型別檢查支援 TypeScript、Rust、Go、Python（專案要自己有設定）。伺服器在分身動手時重開，它的改動會留在那一份，不會自動放回來。</p>
 <p><b>沒驗證</b>：真的模型會不會在對的時候派分身、和 Claude Code 做同一題比結果（規劃裡的「試」）、Mac、真的手機、<code>make check-all</code>。</p>
 
+## 待搬：寫程式模式第 5 步：自己檢查自己的成果（12-26）
+
+<p><b>來源</b>：使用者 12-25：「就按照你規劃」「其他你有繼續做」。規劃的第 5 步「自動把關」。</p>
+<p><b>改了</b>：<code>crates/store</code>（遷移 0091、0092、<code>threads/project.rs</code>）、<code>crates/server/src/api/projects.rs</code>、<code>api/changes.rs</code>、<code>crates/agent</code>（<code>turn/reply/work.rs</code> 新、<code>goal/mode.rs</code>、<code>turn/plan.rs</code>、<code>turn/rebuild.rs</code>）、<code>crates/files/src/keep/review.rs</code>（新）、內建技能 <code>review</code>（新）、<code>features/code/AfterDialog.tsx</code>（新）、<code>features/chat/changes/</code>、<code>ui/parts.css</code>、INV-after-1、INV-after-2、INV-review-1、INV-review-2。</p>
+<p><b>決定</b>：①「改完自動跑」一個專案一行指令，不做成一串 hooks 設定；另開的一份用原專案的那一行。②跟 Bot 自己下的指令過同一道權限閘；使用者拒絕不算失敗。③沒過就退回去修，一輪最多 3 次。④改了畫面檔只提醒一次去看，看不看得到由 Bot 判斷。⑤<code>/review</code> 不帶先前的討論，免得替自己辯護；標在「改動」那一行，按「請它修」就變成留言，走原本的留言流程。⑥Bot 不能讀的檔案（<code>.env</code> 等）不出現在它讀到的改動裡。</p>
+<p><b>順便修的錯</b>：直排的設定列有說明文字時，說明和輸入框中間多一大塊空白。「退回」遇到重新存過、內容沒變的檔案會整個失敗（git 只看存檔時間），退回前先重讀一次。這個錯是 GitHub 上偶發失敗的屬性測試找到的，測試修之前失敗、修之後通過，反例留在 <code>proptest-regressions</code>。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>e2e/code-review.spec.ts</code>：設 <code>npm test</code>、Bot 第一次改錯被退回、自己修好；改標題後自己開網頁看；<code>/review</code> 標出一行、按「請它修」後真的改好；全程沒有跳核准，1440×900 和 390×844 沒有橫向捲動（模型是假的，指令、瀏覽器、git 是真的）。</p>
+<p><b>限制</b>：<code>/review</code> 只看得到這段對話開始以後的改動；用指令（不是改檔工具）改的檔案不會觸發自動跑；指令超過 10 分鐘就轉到背景，不等它；沒有開發伺服器的靜態網頁它看不到。</p>
+<p><b>沒驗證</b>：真的模型找錯找得準不準（這台連不到 husky）、Mac、真的手機、<code>make check-all</code>。</p>
+
 ## 待搬：修正：Bot 發過一則之後就不能再發（12-26）
 
 <p><b>來源</b>：使用者 12-26：「發文要可以幫我發，現在一直卡住不給發文」。</p>
@@ -613,3 +624,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>LivePad.test.tsx</code>、<code>stickyMods.test.ts</code>（屬性測試）；<code>e2e/live-controls.spec.ts</code> 在 390×844 用輸入法打中文、Ctrl+A 全選再改字，畫面和鍵都在鍵盤上面、每個鍵寬 ≥44px。直的、橫的、全螢幕都截圖看過。</p>
 <p><b>沒驗證</b>：真的 iPhone 和 Android（鍵盤高度是模擬的）、整個螢幕的畫面（這台下載不到編碼器，用 Bot 的瀏覽器畫面試，兩邊是同一個元件）、<code>make check-all</code>。</p>
+
+## 待搬：修正：對話用量照模型真正的上限算（12-26）
+
+<p><b>來源</b>：使用者 12-26 附截圖「島編 142%」：「還是沒有及時壓縮 或是可以調整大一點context 之類的？」，說明後選「跟真實的吧」。</p>
+<p><b>原因</b>：模型上限是寫死的表，已經過時：Sonnet 4.6 以後官方是 100 萬，表上是 20 萬，所以 28% 顯示成 142%。外接 Agent（Claude Code）會自己回報長度和上限，但 AnyBot 沒讀，顯示的是自己紀錄的估計。</p>
+<p><b>改了</b>：<code>crates/core/src/agents.rs</code>、<code>crates/agent</code>（<code>looping/settings.rs</code>、<code>control.rs</code>、<code>turn/call.rs</code>、<code>turn/context.rs</code>）、<code>crates/provider/src/acp/turn.rs</code>、<code>web/src/features/chat/ContextChip.tsx</code>、INV-ctx-11、INV-ctx-12。</p>
+<p><b>決定</b>：①上限照官方文件（12-26 查的）：Claude 4.6 以後 100 萬，Grok 4.3、4.20 100 萬，Grok 4.5～4.7 50 萬，GPT-5.4 以後（mini、nano、codex 除外）105 萬；查不到的維持原樣。②開始整理和停下來整理的長度不變（Sonnet 仍是約 10 萬、17 萬），不然每則訊息會更貴更慢。③只有真的到上限的 85% 才標紅、才因為太長停下來。④外接 Agent 回報過就用它的數字，並拿掉「整理對話」按鈕，因為整理 AnyBot 的紀錄不會讓它變短。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_known_models_window_is_the_one_its_maker_gives</code>、<code>the_length_an_external_agent_says_is_the_one_shown</code> 等新測試。</p>
+<p><b>還沒做</b>：摘要一直寫失敗時長度會一直漲（用假模型重現過，一路到 304%），等使用者決定要不要修。</p>
+<p><b>沒驗證</b>：使用者「島編」那段對話本身、真的 Sonnet 和 Claude Code、<code>make check-all</code>。</p>
