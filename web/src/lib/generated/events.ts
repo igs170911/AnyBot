@@ -126,6 +126,8 @@ export type ProviderRemovedBody = { provider_id: number; name: string };
 export type ProviderPlanBody = { provider_id: number; kind?: string | null };
 /** `thread.forked` (v1): a thread was copied from another */
 export type ThreadForkedBody = { from_thread: number; from_seq: number };
+/** `thread.planned` (v1): a thread was made with its words kept as a draft, to begin later */
+export type ThreadPlannedBody = Record<string, never>;
 /** `thread.renamed` (v1): the person named a thread (null: back to automatic) */
 export type ThreadRenamedBody = { title: string | null };
 /** `thread.titled` (v1): a thread got its automatic title */
@@ -276,6 +278,7 @@ export type EventBodies = {
   "provider.removed": ProviderRemovedBody;
   "provider.plan": ProviderPlanBody;
   "thread.forked": ThreadForkedBody;
+  "thread.planned": ThreadPlannedBody;
   "thread.renamed": ThreadRenamedBody;
   "thread.titled": ThreadTitledBody;
   "thread.archived": ThreadArchivedBody;
@@ -387,6 +390,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "provider.removed": 1,
   "provider.plan": 1,
   "thread.forked": 1,
+  "thread.planned": 1,
   "thread.renamed": 1,
   "thread.titled": 1,
   "thread.archived": 1,

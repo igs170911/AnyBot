@@ -82,3 +82,25 @@
     display: none;
   }
 }
+
+/* a column of a board is as narrow as a phone */
+.pg-board .ui-decide-body {
+  padding-left: 0;
+}
+
+.pg-board .ui-decide > .ui-list-row {
+  grid-column: 1 / -1;
+}
+
+.pg-board .ui-decide-do {
+  grid-row: 3;
+  grid-column: 1 / -1;
+}
+
+.pg-board .ui-decide-do > .btn {
+  flex: 1;
+}
+
+.pg-board .ui-decide-open {
+  display: none;
+}

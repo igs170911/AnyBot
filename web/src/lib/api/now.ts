@@ -26,6 +26,22 @@ export type NowThread = {
     message: string;
     provider_id: number | null;
   } | null;
+  /** The project folder it works in (「寫程式」). */
+  project: string | null;
+};
+
+/** Work that is written down but not begun: a conversation whose words are still its draft. */
+export type NowTodo = {
+  thread_id: number;
+  bot_id: number;
+  /** Empty until something was asked in it. */
+  title: string;
+  /** The draft: sending it begins the work. */
+  text: string;
+  changed_ms: number;
+  /** The person stopped it and put it back: it has a history. */
+  begun: boolean;
+  project: string | null;
 };
 
 /** One that waits, with the card to answer (null when the chat has none to show). */
@@ -44,6 +60,7 @@ export type NowFlow = {
 };
 
 export type Now = {
+  todo: NowTodo[];
   waiting: NowWaiting[];
   flows: NowFlow[];
   running: NowThread[];

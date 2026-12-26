@@ -20,6 +20,7 @@ mod starts_tests;
 mod state;
 #[cfg(test)]
 mod tests;
+mod todo;
 
 pub use calls::LastCall;
 pub use follow::Follow;
@@ -30,6 +31,7 @@ pub use now::NowThread;
 pub(crate) use search::like_pattern;
 pub use search::{SearchHit, TitleHit};
 pub use state::{BotState, ThreadNeed};
+pub use todo::TodoThread;
 
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -121,7 +123,9 @@ impl Db {
             let sql = format!(
                 "SELECT {THREAD_COLUMNS} FROM threads
                  WHERE bot_id = ?1 AND archived_ms IS NULL AND deleted_ms IS NULL
-                 ORDER BY updated_ms DESC, id DESC LIMIT 1"
+                 ORDER BY EXISTS(SELECT 1 FROM drafts d WHERE d.thread_id = threads.id)
+                     AND NOT EXISTS(SELECT 1 FROM tasks k WHERE k.thread_id = threads.id),
+                   updated_ms DESC, id DESC LIMIT 1"
             );
             if let Some(t) = conn.query_row(&sql, [bot_id], thread_row).optional()? {
                 return Ok(Some(t));

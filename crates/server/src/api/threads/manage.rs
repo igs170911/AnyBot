@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::super::projects::project_folder;
-use super::{map, not_found, thread_view};
+use super::{MAX_TEXT, map, not_found, thread_view};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -101,6 +101,8 @@ struct CreateBody {
     /// In a copy of that project for this conversation alone (a git worktree).
     #[serde(default)]
     own: bool,
+    /// Words to begin with later: it is 「還沒做」 until they are sent.
+    draft: Option<String>,
 }
 
 async fn create(
@@ -110,17 +112,30 @@ async fn create(
 ) -> Result<Json<Value>, ApiError> {
     live_bot(&state, bot_id).await?;
     let body = body.map(|Json(b)| b).unwrap_or_default();
-    let t = match body.project {
+    if body
+        .draft
+        .as_ref()
+        .is_some_and(|d| d.trim().is_empty() || d.chars().count() > MAX_TEXT)
+    {
+        return Err(ApiError::bad("message_bad"));
+    }
+    let dir = match body.project {
         Some(raw) => {
             let mut dir = project_folder(state.db(), &raw)?;
             if body.own {
                 dir = super::super::repo::own_copy(&dir).await?;
             }
-            let made = state.db().create_project_thread(bot_id, dir).await?;
-            made.ok_or_else(|| ApiError::missing("not_found_bot"))?
+            Some(dir)
         }
-        None => state.agent().create_thread(bot_id).await.map_err(map)?,
+        None => None,
     };
+    let db = state.db();
+    let made = match (body.draft, dir) {
+        (Some(text), dir) => db.create_todo(bot_id, dir, text).await?,
+        (None, Some(dir)) => db.create_project_thread(bot_id, dir).await?,
+        (None, None) => db.create_thread(bot_id).await?,
+    };
+    let t = made.ok_or_else(|| ApiError::missing("not_found_bot"))?;
     Ok(Json(thread_view(&t, state.agent().state_of(t.id))))
 }
 

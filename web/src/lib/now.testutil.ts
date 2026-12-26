@@ -1,4 +1,4 @@
-import type { Now, NowFlow, NowThread, NowWaiting } from "./api/now";
+import type { Now, NowFlow, NowThread, NowTodo, NowWaiting } from "./api/now";
 
 /** One conversation as `/now` lists it; override what a test cares about. */
 export function nowThread(
@@ -20,6 +20,7 @@ export function nowThread(
     unseen: false,
     line: "",
     error: null,
+    project: null,
     ...over,
   };
 }
@@ -29,6 +30,19 @@ export function nowWaiting(
   over: Partial<NowWaiting> = {},
 ): NowWaiting {
   return { ...nowThread(id, { status: "waiting" }), ask: null, ...over };
+}
+
+export function nowTodo(id: number, over: Partial<NowTodo> = {}): NowTodo {
+  return {
+    thread_id: id,
+    bot_id: 1,
+    title: "",
+    text: `Todo${id}`,
+    changed_ms: 5,
+    begun: false,
+    project: null,
+    ...over,
+  };
 }
 
 export function nowFlow(id: number, over: Partial<NowFlow> = {}): NowFlow {
@@ -44,5 +58,5 @@ export function nowFlow(id: number, over: Partial<NowFlow> = {}): NowFlow {
 }
 
 export function nowOf(over: Partial<Now> = {}): Now {
-  return { waiting: [], flows: [], running: [], recent: [], ...over };
+  return { todo: [], waiting: [], flows: [], running: [], recent: [], ...over };
 }

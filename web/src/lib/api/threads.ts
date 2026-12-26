@@ -101,13 +101,17 @@ export const threadsApi = {
       "GET",
       `/bots/${botId}/threads?archived=${archived}&limit=${limit}${before ? `&before=${before}` : ""}${scheduled === undefined ? "" : `&scheduled=${scheduled}`}`,
     ),
-  /** `project`: the folder it works in; without one, the Bot's own work folder. `own`: in a copy of it for this conversation alone. */
-  createThread: (botId: number, project?: string | null, own = false) =>
-    request<ChatThread>(
-      "POST",
-      `/bots/${botId}/threads`,
-      project ? { project, ...(own ? { own } : {}) } : {},
-    ),
+  /** `project`: the folder it works in; without one, the Bot's own work folder. `own`: in a copy of it for this conversation alone. `draft`: words to begin with later. */
+  createThread: (
+    botId: number,
+    project?: string | null,
+    own = false,
+    draft?: string,
+  ) =>
+    request<ChatThread>("POST", `/bots/${botId}/threads`, {
+      ...(project ? { project, ...(own ? { own } : {}) } : {}),
+      ...(draft ? { draft } : {}),
+    }),
   updateThread: (id: number, patch: { title?: string; archived?: boolean }) =>
     request<ChatThread>("PUT", `/threads/${id}`, patch),
   deleteThread: (id: number) =>

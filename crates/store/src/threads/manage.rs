@@ -14,6 +14,11 @@ pub const MAX_TITLE_CHARS: usize = 40;
 
 /// Insert a thread for a Bot that exists and is not deleted.
 pub(super) fn insert_thread(conn: &mut Connection, bot_id: i64) -> Result<Option<Thread>> {
+    insert_thread_in(conn, bot_id)
+}
+
+/// [`insert_thread`], inside a transaction.
+pub(super) fn insert_thread_in(conn: &Connection, bot_id: i64) -> Result<Option<Thread>> {
     let known = conn
         .query_row(
             "SELECT 1 FROM bots WHERE id = ?1 AND deleted_ms IS NULL",

@@ -1,18 +1,11 @@
 import { CalendarClock } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
-import type { Bot } from "../../lib/api";
 import { type Schedule, scheduleApi } from "../../lib/api/schedule";
 import { codedText } from "../../lib/codedText";
 import { onServerEvent } from "../../lib/eventStream";
-import { repeatText, whenText } from "../../lib/scheduleRule";
-import { ListRow } from "../../ui/ListRow";
-import { Section } from "../../ui/Section";
+import { whenText } from "../../lib/scheduleRule";
 import { StatusPill } from "../../ui/StatusPill";
-import { FACE } from "./NowRows";
-
-const SHOWN = 4;
 
 /** The ones that paused themselves first (they will not run until the person looks), then the nearest. */
 export function comingUp(all: Schedule[]): Schedule[] {
@@ -20,11 +13,11 @@ export function comingUp(all: Schedule[]): Schedule[] {
   const next = all
     .filter((s) => !s.paused && s.next_ms !== null)
     .sort((a, b) => (a.next_ms ?? 0) - (b.next_ms ?? 0));
-  return [...paused, ...next].slice(0, SHOWN);
+  return [...paused, ...next];
 }
 
-/** 「接下來」: what runs by itself soon. Nothing when no workflow has a timer. */
-export function Upcoming({ bots, now }: { bots: Bot[]; now: number }) {
+/** 「接下來」 in one line: what runs by itself next, or stopped doing so. Nothing when no workflow has a timer. */
+export function Upcoming({ now }: { now: number }) {
   const t = useT();
   const [all, setAll] = useState<Schedule[]>([]);
   useEffect(() => {
@@ -40,43 +33,25 @@ export function Upcoming({ bots, now }: { bots: Bot[]; now: number }) {
       if (ev.kind === "flow.schedule" || ev.kind === "flow.changed") load();
     });
   }, []);
-  const shown = comingUp(all);
-  if (shown.length === 0) return null;
+  const next = comingUp(all);
+  const first = next[0];
+  if (!first) return null;
+  const when = first.next_ms === null ? "" : whenText(first.next_ms, now, t);
   return (
-    <Section
-      look="list"
-      title={t("now.next")}
-      action={<a href="#/schedule">{t("now.allNext")}</a>}
-    >
-      {shown.map((s) => {
-        const bot = bots.find((b) => b.id === s.bot);
-        return (
-          <ListRow
-            key={s.id}
-            icon={bot ? undefined : CalendarClock}
-            lead={
-              bot ? <ChatFace bot={bot} bots={bots} scale={FACE} /> : undefined
-            }
-            title={s.name}
-            meta={[
-              bot?.name,
-              repeatText(s.rule, t),
-              s.paused && codedText(s.paused_why),
-            ]}
-            href={`#/automation/${s.id}`}
-            status={
-              s.paused ? (
-                <StatusPill status="wait">{t("now.paused")}</StatusPill>
-              ) : undefined
-            }
-            time={
-              s.paused || s.next_ms === null
-                ? undefined
-                : whenText(s.next_ms, now, t)
-            }
-          />
-        );
-      })}
-    </Section>
+    <a className="now-next" href="#/schedule">
+      <CalendarClock size={16} aria-hidden="true" />
+      <span>
+        {[
+          t("now.next", { name: first.name }),
+          first.paused ? codedText(first.paused_why) : when,
+          next.length > 1 && t("now.nextMore", { n: next.length - 1 }),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+      {first.paused ? (
+        <StatusPill status="wait">{t("now.paused")}</StatusPill>
+      ) : null}
+    </a>
   );
 }

@@ -230,3 +230,76 @@ test("a phone has the same page one tap away, with everything on it big enough",
   await context.close();
   await stop();
 });
+
+type Listed = Record<
+  "todo" | "running" | "recent",
+  { thread_id: number; text: string }[]
+>;
+
+test("work is written down, dragged to the right to start, back to stop, and put away when done", async ({
+  browser,
+}) => {
+  const context = await open(browser, DESK);
+  // the first piece of work takes until it is stopped
+  const service = await fakeService({ hold: true });
+  await makeBot(context, "小幫手", [service]);
+  const now = async () =>
+    (await (await context.request.get("/api/now")).json()) as Listed;
+  const page = await context.newPage();
+  await page.goto("/#/now");
+  await page.getByRole("button", { name: "交給誰" }).click();
+  await page.getByRole("option", { name: "小幫手" }).click();
+  const box = page.getByRole("textbox", { name: "要做什麼？" });
+  for (const text of ["慢慢整理名單", "訂下週的會議室，十個人，要有投影機"]) {
+    await box.fill(text);
+    await page.getByRole("button", { name: "先放著" }).click();
+    await expect(box).toHaveValue("");
+  }
+  const column = (name: string) =>
+    page.getByRole("region", { name, exact: true });
+  const todo = column("還沒做");
+  const running = column("正在做");
+  const card = page.locator(".now-card", { hasText: "慢慢整理名單" });
+  await expect(todo.locator(".now-card")).toHaveCount(2);
+  await page.screenshot({ path: `${SCREENS}/board-todo.png` });
+
+  await card.dragTo(running);
+  await expect(running.locator(".now-card")).toHaveCount(1);
+  await expect(todo.locator(".now-card")).toHaveCount(1);
+  await expect.poll(async () => (await now()).running.length).toBe(1);
+
+  await running.locator(".now-card").dragTo(todo);
+  await expect(todo.locator(".now-card")).toHaveCount(2);
+  await expect.poll(async () => (await now()).running.length).toBe(0);
+  const back = (await now()).todo.find((w) => w.text.includes("接著"));
+  expect(back).toBeTruthy();
+  await expect(page).toHaveURL(/#\/now$/);
+
+  await todo.locator(".now-card", { hasText: "接著" }).dragTo(running);
+  const yours = column("等你");
+  await expect(yours.getByText("你好，這是回答")).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/board.png` });
+  await yours.getByRole("button", { name: "完成" }).click();
+  await expect(yours.getByText("你好，這是回答")).toHaveCount(0);
+  await page.getByRole("button", { name: "復原" }).click();
+  await expect(yours.getByText("你好，這是回答")).toBeVisible();
+
+  // on a phone the same work is one under the other, with a button to start
+  const phone = await open(browser, PHONE);
+  const small = await phone.newPage();
+  await small.goto("/#/now");
+  await expect(small.getByRole("heading", { level: 2 })).toHaveText([
+    "等你",
+    "還沒做",
+  ]);
+  await small.screenshot({ path: `${SCREENS}/board-phone.png` });
+  await small.getByRole("button", { name: /^開始：訂下週/ }).tap();
+  await expect(small.getByRole("heading", { name: "還沒做" })).toHaveCount(0);
+  await expect.poll(async () => (await now()).recent.length).toBe(2);
+  // the other window follows by itself
+  await expect(todo.locator(".now-card")).toHaveCount(0);
+  await expect(yours.getByRole("button", { name: "完成" })).toHaveCount(2);
+  await phone.close();
+  await context.close();
+  await service.stop();
+});

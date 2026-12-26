@@ -28,6 +28,10 @@
   }
 }
 
+.pg-board .pg-col {
+  max-width: var(--col-board);
+}
+
 .pg-full .pg-col {
   min-height: 100%;
   max-width: none;

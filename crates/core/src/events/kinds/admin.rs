@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 58] = [
+pub(super) const ADMIN: [EventDef; 59] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -110,6 +110,11 @@ pub(super) const ADMIN: [EventDef; 58] = [
         "thread.forked",
         "a thread was copied from another",
         &[f("from_thread", Int), f("from_seq", Int)],
+    ),
+    ev(
+        "thread.planned",
+        "a thread was made with its words kept as a draft, to begin later",
+        &[],
     ),
     ev(
         "thread.renamed",
