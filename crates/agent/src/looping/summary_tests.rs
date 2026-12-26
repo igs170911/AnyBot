@@ -4,10 +4,10 @@
 use std::sync::Arc;
 
 use anybot_provider::{Part, Request, Role};
-use anybot_store::Event;
+use anybot_store::{BotModel, Event};
 use serde_json::json;
 
-use super::{Style, Writer, summarize};
+use super::{Style, summarize};
 use crate::meter::Meter;
 use crate::prompt::{Files, Replay, build_messages_with};
 use crate::test_support::scripted::{Reply, Scripted};
@@ -25,17 +25,18 @@ fn the_summary_format_has_every_heading_in_order() {
         "下一步（附上使用者說過的原話）：",
         "還沒做完的：",
     ];
-    let text = crate::words::SUMMARY_SYSTEM;
+    let text = crate::summary_words::SUMMARY_SYSTEM;
     let at: Vec<usize> = headings.iter().map(|h| text.find(h).unwrap()).collect();
     assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
     assert!(text.contains("它是權威"));
 }
 
-fn by(style: Style) -> Writer<'static> {
-    Writer {
+fn model(name: &str) -> BotModel {
+    BotModel {
+        rank: 0,
         provider_id: 1,
-        model: "m",
-        style,
+        model: name.into(),
+        thinking: "auto".into(),
     }
 }
 
@@ -45,7 +46,7 @@ async fn work_on_a_project_is_summed_up_in_its_own_longer_format_unless_the_mode
     let meter = Meter::new(temp_db("summary-code"), gw.clone(), "summary", None);
     // long enough to be written in parts and put together
     let text = "讀了 src/a.rs\n".repeat(5_000);
-    let (got, _) = summarize(&meter, by(Style::of(true, 200_000)), text).await;
+    let (got, _) = summarize(&meter, &[model("m")], Style::of(true, 200_000), &text).await;
     assert!(got.is_ok());
     let asked = gw.requests();
     assert!(asked.len() > 1);
@@ -67,7 +68,7 @@ async fn written(first: usize, second: usize, text: &str) -> (Option<String>, Ar
         Reply::text(&"摘".repeat(n))
     });
     let meter = Meter::new(temp_db("summary-short"), gw.clone(), "summary", None);
-    let (got, _) = summarize(&meter, by(Style::of(false, 200_000)), text.to_owned()).await;
+    let (got, _) = summarize(&meter, &[model("m")], Style::of(false, 200_000), text).await;
     (got.ok(), gw)
 }
 
@@ -90,6 +91,27 @@ async fn a_summary_too_short_is_asked_for_again_then_fails() {
     // a short conversation may have a short summary
     let (got, _) = written(100, 100, "短短的對話").await;
     assert_eq!(got.unwrap().chars().count(), 100);
+}
+
+// INV-ctx-13
+#[tokio::test]
+async fn another_model_of_the_bot_writes_the_summary_when_the_first_cannot() {
+    let gw = Scripted::new(|r: &Request| match r.model.as_str() {
+        "short" => Reply::text(&"短".repeat(if r.messages.len() > 2 { 90 } else { 40 })),
+        "good" => Reply::text(&"摘".repeat(600)),
+        _ => Reply::fail(anybot_provider::ErrorKind::Other),
+    });
+    let meter = Meter::new(temp_db("summary-next"), gw.clone(), "summary", None);
+    let long = "對話".repeat(1_500);
+    let style = Style::of(false, 200_000);
+    let models = ["short", "bad", "good"].map(model);
+    let (got, _) = summarize(&meter, &models, style, &long).await;
+    assert_eq!(got.unwrap(), "摘".repeat(600));
+    // none can: the first one's reason, and the longest of what was written
+    let (got, _) = summarize(&meter, &models[..2], style, &long).await;
+    let failed = got.unwrap_err();
+    assert!(failed.error.message.contains("too short"), "{failed:?}");
+    assert_eq!(failed.short.unwrap(), "短".repeat(90));
 }
 
 #[test]

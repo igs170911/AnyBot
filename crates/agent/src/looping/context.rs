@@ -2,7 +2,7 @@
 //! summary itself (FR-loop-11～15).
 
 use anybot_provider::{Message, Part, ProviderError, Request, Role, Thinking, Usage};
-use anybot_store::Event;
+use anybot_store::{BotModel, Event};
 use serde_json::Value;
 use tokio::task::JoinSet;
 
@@ -110,7 +110,7 @@ pub(crate) fn render(messages: &[Message]) -> String {
     for m in messages.iter().filter(|m| m.role != Role::System) {
         let who = match m.role {
             Role::Assistant => "Bot",
-            _ => crate::words::SUMMARY_USER,
+            _ => crate::summary_words::SUMMARY_USER,
         };
         out.push_str(&format!("【{who}】{}\n\n", m.text_joined()));
     }
@@ -126,7 +126,7 @@ pub(crate) struct Style {
 
 impl Style {
     const TALK: Self = Self {
-        system: crate::words::SUMMARY_SYSTEM,
+        system: crate::summary_words::SUMMARY_SYSTEM,
         tokens: 1_500,
     };
     /// Work on a project goes on from more: what was read and learnt, each file changed, what was run.
@@ -148,16 +148,18 @@ impl Style {
 
 /// Who writes a summary, and how.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Writer<'a> {
-    pub provider_id: i64,
-    pub model: &'a str,
-    pub style: Style,
+struct Writer<'a> {
+    provider_id: i64,
+    model: &'a str,
+    style: Style,
 }
 
 /// A summary shorter than this has left things out, when what it covers is
 /// longer than [`LONG_SOURCE_CHARS`] (#293).
 const MIN_SUMMARY_CHARS: usize = 500;
 const LONG_SOURCE_CHARS: usize = 2_000;
+/// Said of a summary without a word in it.
+const EMPTY: &str = "the summary came back empty twice";
 
 /// The request for a summary of `body`; `short` is an earlier answer that
 /// was too short, to be written again.
@@ -168,7 +170,7 @@ fn summary_request(by: Writer<'_>, body: &str, short: Option<&str>) -> Request {
     ];
     if let Some(s) = short {
         messages.push(Message::text(Role::Assistant, s));
-        let again = crate::words::summary_too_short(s.chars().count());
+        let again = crate::summary_words::summary_too_short(s.chars().count());
         messages.push(Message::text(Role::User, again));
     }
     Request {
@@ -225,28 +227,76 @@ fn chunks(text: &str) -> Vec<String> {
     out
 }
 
-/// Write the summary of `text`; the second is what all its calls that ended used, also when there is no
-/// summary (T-3, T-6).
+/// Why there is no summary, and the longest one that was too short to stand for the conversation.
+#[derive(Debug)]
+pub(crate) struct Unwritten {
+    pub error: ProviderError,
+    pub short: Option<String>,
+}
+
+impl Unwritten {
+    /// The model answered, both times with nothing.
+    pub fn empty(&self) -> bool {
+        self.short.is_none() && self.error.message == EMPTY
+    }
+}
+
+impl From<ProviderError> for Unwritten {
+    fn from(error: ProviderError) -> Self {
+        Self { error, short: None }
+    }
+}
+
+/// Write the summary of `text` with the first of `models` that can (the one in use, then the Bot's
+/// others); the second is what all the calls that ended used, also when there is no summary (T-3, T-6).
 pub(crate) async fn summarize(
     meter: &Meter,
-    by: Writer<'_>,
-    text: String,
-) -> (Result<String, ProviderError>, Usage) {
+    models: &[BotModel],
+    style: Style,
+    text: &str,
+) -> (Result<String, Unwritten>, Usage) {
     let mut total = Usage::default();
-    let got = summary_of(meter, by, text, &mut total).await;
-    (got, total)
+    let mut failed: Option<Unwritten> = None;
+    for m in models {
+        let by = Writer {
+            provider_id: m.provider_id,
+            model: &m.model,
+            style,
+        };
+        let e = match summary_of(meter, by, text, &mut total).await {
+            Ok(t) => return (Ok(t), total),
+            Err(e) => e,
+        };
+        // the reason told is the one of the model in use
+        failed = Some(match failed {
+            None => e,
+            Some(first) => Unwritten {
+                short: longer(first.short, e.short),
+                ..first
+            },
+        });
+    }
+    let failed = failed.unwrap_or_else(|| other("no model to write the summary".into()).into());
+    (Err(failed), total)
+}
+
+fn longer(a: Option<String>, b: Option<String>) -> Option<String> {
+    [a, b]
+        .into_iter()
+        .flatten()
+        .max_by_key(|t| t.chars().count())
 }
 
 async fn summary_of(
     meter: &Meter,
     by: Writer<'_>,
-    text: String,
+    text: &str,
     total: &mut Usage,
-) -> Result<String, ProviderError> {
-    let pieces = chunks(&text);
+) -> Result<String, Unwritten> {
+    let pieces = chunks(text);
     let long = text.chars().count() > LONG_SOURCE_CHARS;
     if pieces.len() <= 1 {
-        return ask_summary(meter, by, &text, long, total).await;
+        return ask_summary(meter, by, text, long, total).await;
     }
     let mut set = JoinSet::new();
     for (i, piece) in pieces.into_iter().enumerate() {
@@ -268,7 +318,7 @@ async fn summary_of(
         }
     }
     if let Some(e) = failed {
-        return Err(e);
+        return Err(e.into());
     }
     parts.sort_by_key(|(i, _)| *i);
     let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
@@ -290,23 +340,28 @@ async fn ask_summary(
     body: &str,
     long: bool,
     total: &mut Usage,
-) -> Result<String, ProviderError> {
+) -> Result<String, Unwritten> {
+    let enough =
+        |t: &str| !t.trim().is_empty() && (!long || t.chars().count() >= MIN_SUMMARY_CHARS);
     let got = meter
         .ask(by.provider_id, summary_request(by, body, None), None)
         .await;
     add(total, got.used);
     let first = got.words()?;
-    if !long || first.chars().count() >= MIN_SUMMARY_CHARS {
+    if enough(&first) {
         return Ok(first);
     }
     let req = summary_request(by, body, Some(&first));
     let got = meter.ask(by.provider_id, req, None).await;
     add(total, got.used);
-    let again = got.words()?;
-    if again.chars().count() >= MIN_SUMMARY_CHARS {
-        return Ok(again);
-    }
-    Err(other("the summary came back too short twice".into()))
+    let (again, error) = match got.words() {
+        Ok(t) if enough(&t) => return Ok(t),
+        Ok(t) if t.trim().is_empty() && first.trim().is_empty() => (t, other(EMPTY.into())),
+        Ok(t) => (t, other("the summary came back too short twice".into())),
+        Err(e) => (String::new(), e),
+    };
+    let short = longer(Some(first), Some(again)).filter(|t| !t.trim().is_empty());
+    Err(Unwritten { error, short })
 }
 
 /// The messages as JSON for the activity log: pictures are named, not copied.

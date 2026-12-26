@@ -3,16 +3,18 @@
 //! only when there is no other way.
 
 use anybot_provider::{ErrorKind, Message, ProviderError, Usage};
-use anybot_store::Event;
+use anybot_store::{BotModel, Event};
 use serde_json::{Value, json};
 use tokio::sync::oneshot::{self, error::TryRecvError};
+
+mod put_away;
 
 use super::Turn;
 use super::machine::{End, TOO_LONG};
 use crate::agent::lock;
 use crate::error::Result;
 use crate::looping::{
-    Style, Writer, boundary_seq, boundary_when, percent, recent_user, render, summarize,
+    Style, Unwritten, boundary_seq, boundary_when, percent, recent_user, render, summarize,
 };
 use crate::meter::Meter;
 use crate::prompt::Files;
@@ -20,7 +22,7 @@ use crate::prompt::Files;
 /// A summary the background task wrote.
 pub(crate) struct Written {
     /// The text, or why it could not be written.
-    pub result: std::result::Result<String, ProviderError>,
+    pub result: std::result::Result<String, Unwritten>,
     /// What writing it used, either way.
     pub usage: Usage,
     /// Everything before this seq is covered by it.
@@ -86,7 +88,8 @@ impl Turn<'_> {
             }
             // the window is what the model is thought to read: what it has read before still goes
             // to it, and it says itself when that is too long (`too_long`)
-            if self.fullness() >= self.set.full_pct && !self.est.was_read(self.tokens()) {
+            let full = |t: &Self| t.fullness() >= t.set.full_pct && !t.est.was_read(t.tokens());
+            if full(self) && !(self.put_away_older(None).await? && !full(self)) {
                 let kind = ErrorKind::ContextTooLong.name().to_owned();
                 return Ok(Some(End::Failed(kind, anybot_core::coded(TOO_LONG, &[]))));
             }
@@ -160,10 +163,12 @@ impl Turn<'_> {
             .cloned()
             .collect();
         let text = render(&self.build_from(&before, &Files::new()));
-        let Some(m) = self.model().cloned() else {
+        // the model in use first, then the Bot's others
+        let (used, rest) = self.models.split_at(self.cur.min(self.models.len()));
+        let models: Vec<BotModel> = rest.iter().chain(used).cloned().collect();
+        if models.is_empty() {
             return Ok(());
-        };
-        let model = m.model;
+        }
         let recent = recent_user(
             &events,
             boundary,
@@ -178,12 +183,7 @@ impl Turn<'_> {
         tokio::spawn(async move {
             // what was said is taken into memory before the summary can swallow it (FR-mem-26)
             curator.before_summary(thread).await;
-            let by = Writer {
-                provider_id: m.provider_id,
-                model: &model,
-                style,
-            };
-            let (result, usage) = summarize(&meter, by, text).await;
+            let (result, usage) = summarize(&meter, &models, style, &text).await;
             let _ = tx.send(Written {
                 result,
                 usage,
@@ -242,9 +242,6 @@ impl Turn<'_> {
         self.add_aux_usage(w.usage);
         match w.result {
             Ok(text) => {
-                if text.trim().is_empty() {
-                    return Ok(false);
-                }
                 let mut body = json!({
                     "text": text,
                     "keep_from_seq": w.boundary,
@@ -258,7 +255,13 @@ impl Turn<'_> {
                 self.reload().await?;
                 Ok(true)
             }
-            Err(_) => {
+            Err(e) => {
+                if self.fullness() >= self.set.stop_pct
+                    && self.failed_often().await?
+                    && self.put_away_older(e.short.as_deref()).await?
+                {
+                    return Ok(true);
+                }
                 let note = anybot_core::coded("note_summary_failed", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;
                 Ok(false)
@@ -341,6 +344,10 @@ impl Turn<'_> {
             self.rescue.summary = true;
             if self.wait_summary().await? == Waited::Applied {
                 return self.say("note_too_long_summary").await;
+            }
+            // a service that is only slow or away says nothing about the summary
+            if e.kind == ErrorKind::ContextTooLong && self.put_away_older(None).await? {
+                return Ok(true);
             }
         }
         if !self.rescue.all {

@@ -665,3 +665,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>BotFilter.test.tsx</code>、<code>model.test.ts</code> 的屬性測試、<code>a_schedule_names_every_bot_that_takes_part_once</code>、<code>e2e/scheduleBots.spec.ts</code>（1440×900 和 390×844）。</p>
 <p><b>沒驗證</b>：使用者的真資料、<code>make check-all</code>。</p>
+
+## 待搬：修正：摘要一直寫不成時，對話長度一直往上漲（12-26）
+
+<p><b>來源</b>：使用者 12-26：「對話的部分要修理」（接 12-26 的 142%）。</p>
+<p><b>原因</b>：摘要只問正在用的那個模型，寫得太短、空白或出錯就記一句「稍後再試」，對話照樣送；每一輪都這樣，長度就一直漲（假模型 20 輪到 304%）。</p>
+<p><b>改了</b>：<code>crates/agent</code>（<code>looping/context.rs</code>、<code>turn/context.rs</code>、新的 <code>turn/context/put_away.rs</code>、<code>control.rs</code>、<code>words.rs</code>）、網頁的一句提示、INV-ctx-13。</p>
+<p><b>決定</b>：①先換 Bot 的其他模型寫，背景整理和「整理對話」按鈕都一樣。②連續 3 次寫不成、而且到了要停下來整理的長度，才不寫摘要直接收起較早的對話；留下之前的摘要、太短的那份、使用者最近 12 句話（每句最多 300 字），並告訴模型內容不完整、不要猜。③服務斷線造成的失敗不算次數。④原文都還在紀錄裡，畫面往上捲看得到。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_conversation_whose_summary_always_fails_stops_growing</code>（太短、空白、出錯三種，各 24 輪）修之前失敗、修之後通過。</p>
+<p><b>沒驗證</b>：使用者「島編」那段對話、真的模型、<code>make check-all</code>。</p>

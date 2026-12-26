@@ -31,6 +31,7 @@ mod prompt_blobs;
 mod regenerate;
 mod runner;
 mod slots;
+mod summary_words;
 mod title;
 mod turn;
 mod types_ts;
