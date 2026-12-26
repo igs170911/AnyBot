@@ -1,10 +1,12 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import type { Calendar } from "../../lib/api/schedule";
+import { bot } from "../../lib/fixtures.testutil";
 import { repeatText, whenText } from "../../lib/scheduleRule";
 import { addDays, dayStart, span, step, weekStart } from "./dates";
 import { NOW, sched } from "./fixtures.testutil";
-import { bandOf, bands, entries, upcoming } from "./model";
+import { bandOf, bands, entries, shownFor, upcoming } from "./model";
 import { rangeText } from "./rangeText";
 
 const H = 3_600_000;
@@ -173,6 +175,56 @@ describe("repeatText", () => {
     expect(repeatText({ freq: "hours" }, t)).toBe("每小時");
     expect(repeatText({ freq: "years", month: 2, day: 29 }, t)).toBe(
       "每年 2 月 29 日",
+    );
+  });
+});
+
+describe("shownFor", () => {
+  const bots = [1, 2, 3, 4].map((id) => bot(id));
+  // Bot 9 is gone; a workflow may have several Bots, or none
+  const taking = fc.uniqueArray(fc.constantFrom(1, 2, 3, 4, 9), {
+    maxLength: 3,
+  });
+
+  it("keeps exactly the schedules the Bot takes part in and their runs", () => {
+    fc.assert(
+      fc.property(
+        fc.array(taking, { maxLength: 6 }),
+        fc.constantFrom(null, 1, 2, 3, 4, 9),
+        (all, picked) => {
+          const schedules = all.map((b, id) =>
+            sched({ id, bot: b[0] ?? null, bots: b }),
+          );
+          const runs = schedules.map((s) => ({
+            id: s.id,
+            flow_id: s.id,
+            by: "schedule",
+            state: "done" as const,
+            why: null,
+            unchanged: false,
+            at_ms: NOW,
+            ended_ms: null,
+            thread_id: null,
+          }));
+          const cal: Calendar = { now_ms: NOW, schedules, runs };
+          const got = shownFor(cal, bots, picked);
+          const { only } = got;
+          const offered = got.choices.some((b) => b.id === picked);
+          expect(only).toBe(offered ? picked : null);
+          const want = schedules.filter(
+            (s) => only === null || s.bots.includes(only),
+          );
+          expect(got.cal.schedules).toEqual(want);
+          expect(got.cal.runs.map((r) => r.flow_id)).toEqual(
+            want.map((s) => s.id),
+          );
+          // whatever is offered has something to show
+          for (const c of got.choices)
+            expect(
+              shownFor(cal, bots, c.id).cal.schedules.length,
+            ).toBeGreaterThan(0);
+        },
+      ),
     );
   });
 });

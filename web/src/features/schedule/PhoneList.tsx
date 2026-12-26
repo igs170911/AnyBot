@@ -13,9 +13,17 @@ import { ErrorNote } from "../../ui/ErrorNote";
 import { EventChip } from "../../ui/EventChip";
 import { Skeleton } from "../../ui/Skeleton";
 import { Avatar } from "./Avatar";
+import { BotFilter } from "./BotFilter";
 import { addDays, clock, dayOf, dayStart } from "./dates";
 import type { Form } from "./formRule";
-import { type Entry, entries, nothingYet, ofDay, upcoming } from "./model";
+import {
+  type Entry,
+  entries,
+  nothingYet,
+  ofDay,
+  shownFor,
+  upcoming,
+} from "./model";
 import { NoSchedules } from "./NoSchedules";
 import { Upcoming } from "./Upcoming";
 
@@ -36,12 +44,16 @@ type Chunk = { from: number; days: number; cal: Calendar };
 export function PhoneList({
   now,
   bots,
+  picked,
+  setPicked,
   pick,
   open,
   add,
 }: {
   now: number;
   bots: Bot[];
+  picked: number | null;
+  setPicked: (bot: number | null) => void;
   pick: (e: Entry) => void;
   open: (s: Schedule) => void;
   add: (start?: Partial<Form>) => void;
@@ -62,20 +74,28 @@ export function PhoneList({
   );
   const first = pages.items[0];
   if (first && nothingYet(first.cal)) return <NoSchedules add={add} />;
+  const shown = first ? shownFor(first.cal, bots, picked) : null;
+  const chunks = pages.items.map((c) => ({
+    ...c,
+    cal: shownFor(c.cal, bots, picked).cal,
+  }));
   const quiet =
-    pages.items.length > QUIET &&
-    pages.items.slice(-QUIET).every((c) => entries(c.cal, t).length === 0);
+    chunks.length > QUIET &&
+    chunks.slice(-QUIET).every((c) => entries(c.cal, t).length === 0);
   return (
     <div className="sch-phone">
-      {first ? (
-        <Upcoming
-          list={upcoming(first.cal, now)}
-          now={now}
-          bots={bots}
-          open={open}
-        />
+      {shown ? (
+        <>
+          <BotFilter shown={shown} onPick={setPicked} />
+          <Upcoming
+            list={upcoming(shown.cal, now)}
+            now={now}
+            bots={bots}
+            open={open}
+          />
+        </>
       ) : null}
-      {pages.items.map((c) => (
+      {chunks.map((c) => (
         <Days key={c.from} chunk={c} now={now} bots={bots} pick={pick} />
       ))}
       {pages.failed ? (

@@ -16,11 +16,12 @@ import { Skeleton } from "../../ui/Skeleton";
 import { reasonOf, saving, toast } from "../../ui/toastStore";
 import { deleteFlow } from "../../ui/undoDelete";
 import { PHONE, useMedia } from "../../ui/useMedia";
+import { BotFilter } from "./BotFilter";
 import { addDays, span, step, type View } from "./dates";
 import { type Form, formAtSlot, formFromSchedule, newForm } from "./formRule";
 import { Grid } from "./Grid";
 import { MonthGrid } from "./MonthGrid";
-import { type Entry, entries, nothingYet, upcoming } from "./model";
+import { type Entry, entries, nothingYet, shownFor, upcoming } from "./model";
 import { NoSchedules } from "./NoSchedules";
 import { PhoneList } from "./PhoneList";
 import { rangeText } from "./rangeText";
@@ -31,9 +32,10 @@ import { Upcoming } from "./Upcoming";
 import { useCalendar } from "./useCalendar";
 import "./schedule.css";
 
-/** With one Bot there is nothing to choose. */
-function onlyBot(bots: Bot[]): string {
+/** Who a new schedule starts with: the Bot being looked at; with one Bot there is nothing to choose. */
+function startBot(bots: Bot[], picked: number | null): string {
   const real = bots.filter((b) => b.kind === "bot");
+  if (real.some((b) => b.id === picked)) return String(picked);
   return real.length === 1 && real[0] ? String(real[0].id) : "";
 }
 
@@ -52,6 +54,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   const phone = useMedia(PHONE);
   const [view, setView] = useState<View>("week");
   const [at, setAt] = useState(() => Date.now());
+  const [picked, setPicked] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
   const now = Date.now();
   const [open, setOpen] = useState<Open>(() => {
@@ -61,7 +64,9 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   const [ctx, setCtx] = useState<ContextTarget | null>(null);
 
   const add = (start?: Partial<Form>) =>
-    setOpen({ form: { ...newForm(Date.now(), onlyBot(bots)), ...start } });
+    setOpen({
+      form: { ...newForm(Date.now(), startBot(bots, picked)), ...start },
+    });
   const bump = () => setRevision((r) => r + 1);
   const pick = (e: Entry) => {
     if (e.run?.thread_id && e.bot !== null)
@@ -129,6 +134,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
         <PhoneList
           now={now}
           bots={bots}
+          picked={picked}
+          setPicked={setPicked}
           pick={pick}
           open={(s) => setOpen({ schedule: s })}
           add={add}
@@ -139,6 +146,8 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           at={at}
           now={now}
           bots={bots}
+          picked={picked}
+          setPicked={setPicked}
           revision={revision}
           setView={setView}
           setAt={setAt}
@@ -162,7 +171,11 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           onOpenChat={(botId, threadId) => go(`#/chat/${botId}/${threadId}`)}
           onOpenCanvas={(flowId) => go(`#/automation/${flowId}`)}
           onDelete={remove}
-          onAddAt={(slotAt) => setOpen({ form: formAtSlot(slotAt) })}
+          onAddAt={(slotAt) =>
+            setOpen({
+              form: { ...formAtSlot(slotAt), bot: startBot(bots, picked) },
+            })
+          }
         />
       ) : null}
       {open && "form" in open ? (
@@ -194,6 +207,8 @@ function Desk({
   at,
   now,
   bots,
+  picked,
+  setPicked,
   revision,
   setView,
   setAt,
@@ -209,6 +224,8 @@ function Desk({
   at: number;
   now: number;
   bots: Bot[];
+  picked: number | null;
+  setPicked: (bot: number | null) => void;
   revision: number;
   setView: (v: View) => void;
   setAt: (ms: number) => void;
@@ -222,13 +239,15 @@ function Desk({
 }) {
   const t = useT();
   const { from, days } = span(view, at);
-  const { cal, error, reload } = useCalendar(
-    from,
-    addDays(from, days),
-    revision,
-  );
+  const {
+    cal: all,
+    error,
+    reload,
+  } = useCalendar(from, addDays(from, days), revision);
+  const shown = all ? shownFor(all, bots, picked) : null;
+  const cal = shown?.cal ?? null;
   const list = cal ? entries(cal, t) : [];
-  if (cal && !error && nothingYet(cal)) return <NoSchedules add={add} />;
+  if (all && !error && nothingYet(all)) return <NoSchedules add={add} />;
   return (
     <>
       <div className="sch-bar">
@@ -247,6 +266,7 @@ function Desk({
         />
         <span className="sch-range">{rangeText(view, at, t)}</span>
         <span className="pg-fill" />
+        {shown ? <BotFilter shown={shown} onPick={setPicked} /> : null}
         <Segmented<View>
           label={t("schedule.viewLabel")}
           value={view}

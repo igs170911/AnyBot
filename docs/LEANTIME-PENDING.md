@@ -656,3 +656,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>work_stopped_before_its_turn_came_is_not_running</code> 修之前失敗、修之後通過；store 439 條、網頁 2,420 條過；<code>e2e/nowHome.spec.ts</code> 四條過（新的一條：放著、拖去開工、拖回來停下、做完、完成和復原、手機按開始、另一個視窗自己跟上）。</p>
 <p><b>沒驗證</b>：要 husky 的 e2e（這台連不到）、真的手機、<code>make check-all</code>。</p>
+
+## 待搬：日程依 Bot 篩選（12-26）
+
+<p><b>來源</b>：使用者 12-26：「我的日期那邊是不是可以依照不同bot來做篩選，不然全部混再一起可能會非常混亂」。</p>
+<p><b>改了</b>：<code>crates/server/src/api/schedule.rs</code>（每個排程多回 <code>bots</code>）、<code>web/src/features/schedule/</code>（<code>BotFilter.tsx</code> 新、<code>model.ts</code> 的 <code>shownFor</code>、<code>SchedulePage.tsx</code>、<code>PhoneList.tsx</code>）。</p>
+<p><b>決定</b>：①一個下拉選單，日、週、月、即將執行、手機清單都跟著它。②工作流裡有好幾個 Bot 時，選其中任何一個都看得到，不只第一個。③只列有排程的 Bot；只有一個 Bot 有排程時不出現。④選了 Bot 再按「＋ 排程」，「誰」先填好那個 Bot。⑤只有一個篩選，手機直接放出來，不收進「篩選」按鈕。⑥跟任務、頁面的篩選一樣，離開這頁就回到所有 Bot。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>BotFilter.test.tsx</code>、<code>model.test.ts</code> 的屬性測試、<code>a_schedule_names_every_bot_that_takes_part_once</code>、<code>e2e/scheduleBots.spec.ts</code>（1440×900 和 390×844）。</p>
+<p><b>沒驗證</b>：使用者的真資料、<code>make check-all</code>。</p>

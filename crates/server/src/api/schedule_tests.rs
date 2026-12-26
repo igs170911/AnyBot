@@ -78,6 +78,26 @@ async fn the_calendar_lists_what_ran_and_what_comes() {
     assert_eq!(r.json["code"], "schedule_bad_span");
 }
 
+#[tokio::test]
+async fn a_schedule_names_every_bot_that_takes_part_once() {
+    let (mut c, _) = with_state("schedule_bots").await;
+    let a = bot(&mut c, "研究助理").await;
+    let b = bot(&mut c, "寫手").await;
+    let mut g = scheduled(a, "查競品價格");
+    let nodes = g["nodes"].as_array_mut().unwrap();
+    for (id, who) in [(3, b), (4, a)] {
+        nodes.push(json!({ "id": id, "type": "bot", "bot": who, "task": "接著做" }));
+    }
+    let edges = g["edges"].as_array_mut().unwrap();
+    edges.push(json!({ "from": 2, "to": 3 }));
+    edges.push(json!({ "from": 3, "to": 4 }));
+    flow(&mut c, g).await;
+    let w = week(&mut c, now()).await;
+    assert_eq!(w["schedules"][0]["bot"], a, "{w}");
+    assert_eq!(w["schedules"][0]["bots"], json!([a, b]));
+    assert_eq!(w["schedules"][0]["task"], "查競品價格");
+}
+
 // FR-sch-18
 #[tokio::test]
 async fn the_form_learns_the_next_time_or_what_is_wrong() {

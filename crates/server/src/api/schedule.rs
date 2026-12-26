@@ -37,17 +37,17 @@ struct Span {
     to: i64,
 }
 
-/// The first Bot card in the order a run takes: whose avatar the calendar
-/// shows and what it is asked to do.
-fn first_bot(g: &Graph) -> (Option<i64>, String) {
+/// The Bot cards in the order a run takes, each with what it is asked to do.
+/// The first one's avatar and task are what the calendar shows.
+fn bot_cards(g: &Graph) -> Vec<(i64, String)> {
     g.order()
         .into_iter()
         .filter_map(|id| g.node(id))
-        .find_map(|n| match &n.kind {
-            Kind::Bot { bot, task, .. } => Some((Some(*bot), task.clone())),
+        .filter_map(|n| match &n.kind {
+            Kind::Bot { bot, task, .. } => Some((*bot, task.clone())),
             _ => None,
         })
-        .unwrap_or((None, String::new()))
+        .collect()
 }
 
 /// When a workflow is listed: the stretch, now, and the time zone in use (FR-set-14).
@@ -60,12 +60,20 @@ struct Seen<'a> {
 /// One scheduled workflow and the times it comes round in the stretch.
 fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, seen: &Seen) -> Value {
     let Seen { span, now, zone } = *seen;
-    let (bot, task) = first_bot(g);
+    let cards = bot_cards(g);
+    let mut bots: Vec<i64> = Vec::new();
+    for (b, _) in &cards {
+        if !bots.contains(b) {
+            bots.push(*b);
+        }
+    }
+    let task = cards.into_iter().next().map(|(_, t)| t).unwrap_or_default();
     let anchor = job.map_or(now, |j| j.anchor_ms);
     let next = job.map_or_else(|| rule.next(zone, anchor, now), |j| j.next_ms);
     let start = span.from.max(now);
     let (planned, days) = planned(rule, zone, anchor, (start, span.to));
-    json!({ "id": f.id, "name": f.name, "bot": bot, "task": task, "rule": rule,
+    json!({ "id": f.id, "name": f.name, "bot": bots.first(), "bots": bots,
+            "task": task, "rule": rule,
             "next_ms": next,
             "paused": job.is_some_and(|j| j.paused_ms.is_some()),
             "paused_why": job.map(|j| j.paused_why.clone()).unwrap_or_default(),
