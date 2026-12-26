@@ -45,6 +45,8 @@ pub enum Step {
     Usage(u64, u64),
     /// A plan allowance reading: kind and percent.
     Plan(&'static str, f64),
+    /// An external agent says how long its own conversation is, and what it reads at most.
+    Context(u64, u64),
     Done,
     Fail(ErrorKind),
     /// A line for the chat (an external agent was stopped).
@@ -82,6 +84,7 @@ impl Step {
                 cache_read: 0,
                 cache_write: 0,
             },
+            Self::Context(used, size) => Event::ContextUsage { used, size },
             Self::Plan(k, p) => Event::PlanUsage {
                 kind: k.into(),
                 percent: Some(p),

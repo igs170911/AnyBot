@@ -16,6 +16,10 @@ export type ContextInfo = {
   percent: number;
   start_pct: number;
   stop_pct: number;
+  /** Where it really is too long for the model. */
+  full_pct: number;
+  /** An external agent said the numbers, and tidies its conversation itself. */
+  own: boolean;
   summarized: boolean;
 };
 

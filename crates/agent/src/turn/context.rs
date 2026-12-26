@@ -81,12 +81,12 @@ impl Turn<'_> {
                 return Ok(Some(End::Stopped));
             }
             // the newest results may be what made it too long (#293)
-            if self.fullness() >= self.set.stop_pct && self.collapse_all().await? {
+            if self.fullness() >= self.set.full_pct && self.collapse_all().await? {
                 self.say("note_too_long_collapse").await?;
             }
             // the window is what the model is thought to read: what it has read before still goes
             // to it, and it says itself when that is too long (`too_long`)
-            if self.fullness() >= self.set.stop_pct && !self.est.was_read(self.tokens()) {
+            if self.fullness() >= self.set.full_pct && !self.est.was_read(self.tokens()) {
                 let kind = ErrorKind::ContextTooLong.name().to_owned();
                 return Ok(Some(End::Failed(kind, anybot_core::coded(TOO_LONG, &[]))));
             }

@@ -208,6 +208,30 @@ async fn the_length_bar_follows_the_internal_values() {
     assert!(!i.summarized);
 }
 
+// INV-ctx-11
+#[tokio::test]
+async fn the_length_an_external_agent_says_is_the_one_shown() {
+    let l = talked("ctl-own", 1, plain).await;
+    let info = || async { l.agent.context_info(l.thread).await.unwrap() };
+    let own = l.db.get_bot_models(l.bot).await.unwrap().remove(0);
+    let call = |model: &str, used: Option<u64>| {
+        let mut body = json!({ "provider_id": own.provider_id, "model": model, "input": 0 });
+        if let Some(used) = used {
+            body["context_used"] = json!(used);
+            body["context_window"] = json!(1_000_000);
+        }
+        ev(l.thread, Some(1), "model.call", &body)
+    };
+    assert!(!info().await.own);
+    l.db.append(call(&own.model, Some(284_000))).await.unwrap();
+    // one that failed before it said anything, and another model, change nothing
+    l.db.append(call(&own.model, None)).await.unwrap();
+    l.db.append(call("another", Some(9))).await.unwrap();
+    let i = info().await;
+    assert_eq!((i.tokens, i.window, i.percent), (284_000, 1_000_000, 28));
+    assert!(i.own);
+}
+
 #[tokio::test]
 async fn the_latest_real_count_corrects_the_guess() {
     let l = talked("ctl-learn", 1, plain).await;

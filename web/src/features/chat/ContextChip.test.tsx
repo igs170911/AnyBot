@@ -35,6 +35,8 @@ const info = (percent: number, over = {}) => ({
   percent,
   start_pct: 70,
   stop_pct: 90,
+  full_pct: 90,
+  own: false,
   summarized: false,
   ...over,
 });
@@ -44,6 +46,10 @@ describe("levelOf", () => {
     expect(levelOf(info(10))).toBe("ok");
     expect(levelOf(info(70))).toBe("long");
     expect(levelOf(info(95))).toBe("full");
+    // a model that reads far more than where tidying starts is not full there
+    const large = { start_pct: 10, stop_pct: 17, full_pct: 85 };
+    expect(levelOf(info(28, large))).toBe("long");
+    expect(levelOf(info(85, large))).toBe("full");
   });
 });
 
@@ -51,6 +57,16 @@ describe("ContextChip", () => {
   const chip = (busy = false, refresh = "a") => (
     <ContextChip threadId={4} refresh={refresh} busy={busy} />
   );
+
+  it("leaves_the_tidying_to_an_agent_that_reports_its_own_length", async () => {
+    fakeApi({ "GET /threads/:id/context": info(6, { own: true }) });
+    render(chip());
+    fireEvent.click(
+      await screen.findByLabelText(`${t("chat.context.label")} 6%`),
+    );
+    expect(screen.getByText(t("chat.context.own"))).toBeTruthy();
+    expect(screen.queryByText(t("chat.context.summarize"))).toBeNull();
+  });
 
   it("shows_the_percentage_in_the_header_slot_and_opens_the_panel", async () => {
     fakeApi({ "GET /threads/:id/context": info(42) });

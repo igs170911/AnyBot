@@ -268,6 +268,7 @@ export const chat: Messages["chat"] = {
     detail: "About {tokens} of {window} tokens",
     explain:
       "Past {start}% older parts are summarised in the background; at {stop}% the Bot pauses to summarise first.",
+    own: "The external agent reports this length itself, and shortens the conversation when it gets too long.",
     summarize: "Summarise now",
     working: "Summarising…",
     done: "Summarised once already",

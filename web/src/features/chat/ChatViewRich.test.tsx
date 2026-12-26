@@ -65,6 +65,8 @@ const open = async (items: ChatItem[], extra: Record<string, unknown> = {}) => {
       percent: 50,
       start_pct: 70,
       stop_pct: 90,
+      full_pct: 90,
+      own: false,
       summarized: false,
     },
     ...extra,
@@ -309,6 +311,8 @@ describe("ChatView rich answers", () => {
         percent: 5,
         start_pct: 70,
         stop_pct: 90,
+        full_pct: 90,
+        own: false,
         summarized: false,
       },
     });
@@ -339,6 +343,8 @@ describe("ChatView rich answers", () => {
         percent: 5,
         start_pct: 70,
         stop_pct: 90,
+        full_pct: 90,
+        own: false,
         summarized: false,
       },
     });
