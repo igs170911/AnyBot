@@ -4,6 +4,8 @@ mod cli;
 mod data_dir;
 mod reset;
 mod restart;
+#[cfg(unix)]
+mod run_here;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -28,6 +30,11 @@ fn main() -> ExitCode {
         .is_some_and(|a| a == anybot_server::WATCH_ARG)
     {
         anybot_server::command_watch(&rest);
+    }
+    #[cfg(unix)]
+    if first.as_ref().is_some_and(|a| a == run_here::ARG) {
+        eprintln!("{}", run_here::start(&rest));
+        return ExitCode::FAILURE;
     }
     // `anybot __anybot_version`: how a downloaded update is tried before it takes over (FR-set-26)
     if first.is_some_and(|a| a == anybot_server::UPDATE_VERSION_ARG) {

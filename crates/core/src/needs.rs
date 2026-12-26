@@ -26,6 +26,12 @@ pub enum Find {
         dirs: &'static [&'static str],
         min: (u32, u32),
     },
+    /// A Node.js of at least the major version `min` with its `npx`, in one of
+    /// `dirs` (best first) or on the PATH; else AnyBot puts one in [`NODE_DIR`].
+    Node {
+        dirs: &'static [&'static str],
+        min: u32,
+    },
     /// Python packages for skill scripts, in [`PYTHON_DIR`] under the home
     /// folder: `modules` are the folders `pip` packages put there.
     PythonLibs {
@@ -62,6 +68,9 @@ pub struct NeedDef {
 /// AnyBot gives its Bots, which commands can read (AnyBot's data folder is
 /// closed to every command, NFR-bot-3).
 pub const PYTHON_DIR: &str = "AnyBot/.tools/python";
+
+/// Where AnyBot puts a Node.js of its own, under the home folder; `scripts/native/anybot-run` looks there first.
+pub const NODE_DIR: &str = "AnyBot/.tools/node";
 
 /// The package managers known, in the order they are looked for.
 pub const MANAGERS: &[&str] = &["apt-get", "dnf", "yum", "pacman", "zypper", "apk", "brew"];
@@ -360,6 +369,23 @@ pub const NEEDS: &[NeedDef] = &[
         ],
     },
     NeedDef {
+        // what connects Claude Code and Codex runs on it; most systems' own package is too old
+        id: "node",
+        on: BOTH,
+        desktop_only: false,
+        find: Find::Node {
+            dirs: &[
+                "~/AnyBot/.tools/node/bin",
+                "/usr/bin",
+                "/usr/local/bin",
+                "/opt/homebrew/bin",
+            ],
+            min: 22,
+        },
+        // the published Node.js does not run on Alpine (musl)
+        packages: &[("apk", "nodejs npm")],
+    },
+    NeedDef {
         id: "screen_driver",
         on: BOTH,
         desktop_only: true,
@@ -409,6 +435,7 @@ mod tests {
             "python_libs",
             "own_desktop",
             "agent_sandbox",
+            "node",
             "screen_driver",
         ] {
             assert_eq!(NEEDS.iter().filter(|n| n.id == id).count(), 1, "{id}");

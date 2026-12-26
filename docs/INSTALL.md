@@ -64,6 +64,9 @@ flowchart TD
 | `--yes` | 不再一一確認 |
 | `--bin <執行檔>`／`--from <發行網址>` | 用現成的執行檔，或從發行來源下載（讀和自動更新同一份 `latest.json`，核對 SHA-256） |
 
+`app`（`make install`）裝完會列出這台找得到哪些 Claude Code、Codex、OpenCode；沒有的一個一個問要不要裝（用各家官方的一行安裝，預設不裝；`--yes` 或沒有終端機時只印出指令）。Claude Code 和 Codex 要靠 Node.js 22 以上才接得上，沒有或太舊時會從 nodejs.org 下載一份核對過的到 `~/AnyBot/.tools/node`，不用密碼、不動系統原本的。
+主機在背景跑時也找得到你終端機用得到的程式（登入 shell 的 PATH、`~/.local/bin`、`~/.opencode/bin`、nvm、Homebrew 等），做法在 `scripts/native/anybot-run`。
+
 Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 用 `install.ps1`。
 `make desktop` 只建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），在 `target/desktop/release/`，旁邊放主機程式 `anybot-host`：這台沒有 AnyBot 在跑時，桌面程式會自己啟動它。
 需要的工具清單在 `crates/core/src/needs.rs`，改了要跑 `make gen-types` 更新 `install.sh` 裡那一段。

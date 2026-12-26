@@ -24,6 +24,7 @@ type Pill = { tone: "ok" | "bad" | "amber" | ""; text: string };
 
 /** The state pill of a card: what was just tested, or what the host has. */
 function pillOf(a: AgentTemplate, r: AgentTest | undefined): Pill {
+  if (noNode(a, r)) return { tone: "bad", text: t("ui.agent.noNode") };
   if (!r) {
     return a.installed
       ? { tone: "amber", text: t("ui.agent.installed") }
@@ -35,6 +36,11 @@ function pillOf(a: AgentTemplate, r: AgentTest | undefined): Pill {
     missing: { tone: "", text: t("ui.agent.missing") },
     error: { tone: "bad", text: t("ui.agent.error") },
   }[r.state] as Pill;
+}
+
+/** Its own program is here, so what is missing is the Node.js its adapter runs on. */
+function noNode(a: AgentTemplate, r: AgentTest | undefined): boolean {
+  return r?.state === "missing" && a.installed && a.downloads;
 }
 
 function Hint({ a, r }: { a: AgentTemplate; r: AgentTest | undefined }) {
@@ -51,6 +57,11 @@ function Hint({ a, r }: { a: AgentTemplate; r: AgentTest | undefined }) {
           <small className="hint">{t("ui.agent.downloads")}</small>
         )}
       </>
+    );
+  }
+  if (noNode(a, r)) {
+    return (
+      <span className="hint">{t("ui.agent.noNodeHint", { name: a.name })}</span>
     );
   }
   if (r.state === "ok") {

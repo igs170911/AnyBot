@@ -4,7 +4,7 @@
 
 use std::fmt::Write;
 
-use super::{Find, NEEDS, NeedDef, PYTHON_DIR};
+use super::{Find, NEEDS, NODE_DIR, NeedDef, PYTHON_DIR};
 
 /// The line the generated part of `install.sh` starts with.
 pub const SHELL_BEGIN: &str =
@@ -41,6 +41,9 @@ fn have_line(n: &NeedDef) -> String {
         }
         Find::Python { names, dirs, .. } => {
             format!("have_python {}", program_paths(names, dirs, &[]))
+        }
+        Find::Node { dirs, min } => {
+            format!("have_node {min} {}", program_paths(&["node"], dirs, &[]))
         }
         Find::PythonLibs { .. } => "have_python_libs".to_owned(),
         // AnyBot fetches it itself the first time the screen tool is used (FR-scr-21)
@@ -90,7 +93,7 @@ pub fn shell_block() -> String {
     let (major, minor) = python_min();
     let mut s = format!("{SHELL_BEGIN}\n");
     let _ = writeln!(s, "NEEDS='{}'", ids.join(" "));
-    let _ = writeln!(s, "PY_DIR='{PYTHON_DIR}'");
+    let _ = writeln!(s, "NODE_DIR='{NODE_DIR}'\nPY_DIR='{PYTHON_DIR}'");
     let _ = writeln!(s, "PY_MODULES='{}'", modules.join(" "));
     let _ = writeln!(s, "PIP_PACKAGES='{}'", pip.join(" "));
     let _ = writeln!(s, "PY_MIN_MAJOR={major}\nPY_MIN_MINOR={minor}");
@@ -161,6 +164,7 @@ mod tests {
                 }
                 Find::Font { words: w, dirs } => words.extend(w.iter().chain(dirs)),
                 Find::Python { names, dirs, .. } => words.extend(names.iter().chain(dirs)),
+                Find::Node { dirs, .. } => words.extend(dirs),
                 Find::PythonLibs { modules, pip } => words.extend(modules.iter().chain(pip)),
                 Find::Bundled | Find::Sandbox => {}
             }

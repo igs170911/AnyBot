@@ -54,6 +54,7 @@ LOG=
 DESKTOP_SET=
 SKIP=0
 R=
+NODE_FROM=https://nodejs.org/dist/latest-v24.x
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 
 usage() { sed -n '2,37p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
@@ -72,8 +73,9 @@ while [ $# -gt 0 ]; do
     --sudo) SUDO_MODE=${2:?--sudo needs sudo, pkexec or none}; shift ;;
     --skip-packages) SKIP=1 ;;
     --desktop) DESKTOP_SET=${2:?--desktop needs yes or no}; shift ;;
-    # for the tests: system paths are looked for under this folder
+    # for the tests: system paths are looked for under this folder; where Node.js comes from
     --root) R=${2:?--root needs a folder}; shift ;;
+    --node-from) NODE_FROM=${2:?--node-from needs an address}; shift ;;
     -h|--help|help) usage; exit 0 ;;
     -*) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
     *)
@@ -164,6 +166,19 @@ have_python() {
   done
   return 1
 }
+# have_node <oldest major version> <path…>: a Node.js that new, with its npx (on a real computer also the PATH's, such as nvm's)
+have_node() {
+  min=$1; shift
+  [ -n "$R" ] || set -- "$@" "$(command -v node 2>/dev/null || true)"
+  for p in "$@"; do
+    [ -n "$p" ] && [ -x "$p" ] && [ -x "$(dirname "$p")/npx" ] || continue
+    v=$("$p" --version 2>/dev/null) || continue
+    v=${v#v}; v=${v%%.*}
+    case $v in ''|*[!0-9]*) continue ;; esac
+    [ "$v" -ge "$min" ] && return 0
+  done
+  return 1
+}
 have_python_libs() {
   for m in $PY_MODULES; do [ -d "$HOME/$PY_DIR/lib/$m" ] || return 1; done
   return 0
@@ -185,7 +200,8 @@ sandbox_root() {
 }
 
 # >>> needs: made by `make gen-types` from crates/core/src/needs.rs; do not edit
-NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop agent_sandbox screen_driver'
+NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop agent_sandbox node screen_driver'
+NODE_DIR='AnyBot/.tools/node'
 PY_DIR='AnyBot/.tools/python'
 PY_MODULES='pypdf pdfplumber openpyxl docx pptx'
 PIP_PACKAGES='pypdf pdfplumber openpyxl python-docx python-pptx'
@@ -202,6 +218,7 @@ need_applies() {
     python_libs) case $2 in linux|macos) return 0 ;; esac ;;
     own_desktop) case $2 in linux) [ "$3" = 1 ] && return 0 ;; esac ;;
     agent_sandbox) case $2 in linux) return 0 ;; esac ;;
+    node) case $2 in linux|macos) return 0 ;; esac ;;
     screen_driver) case $2 in linux|macos) [ "$3" = 1 ] && return 0 ;; esac ;;
   esac
   return 1
@@ -217,6 +234,7 @@ need_have() {
     python_libs) have_python_libs ;;
     own_desktop) have_program "$R/usr/bin/Xvfb" "$R/usr/local/bin/Xvfb" "$R/bin/Xvfb" "$R/snap/bin/Xvfb" "$R/opt/homebrew/bin/Xvfb" "$HOME/.local/bin/Xvfb" ;;
     agent_sandbox) have_sandbox ;;
+    node) have_node 22 "$HOME/AnyBot/.tools/node/bin/node" "$R/usr/bin/node" "$R/usr/local/bin/node" "$R/opt/homebrew/bin/node" ;;
     screen_driver) return 0 ;;
     *) return 1 ;;
   esac
@@ -269,6 +287,7 @@ need_packages() {
     agent_sandbox:pacman) echo 'bubblewrap' ;;
     agent_sandbox:zypper) echo 'bubblewrap' ;;
     agent_sandbox:apk) echo 'bubblewrap' ;;
+    node:apk) echo 'nodejs npm' ;;
   esac
 }
 # <<< needs
@@ -284,6 +303,8 @@ missing() {
   out=
   for id in $NEEDS; do
     need_applies "$id" "$OS" "$DESKTOP" || continue
+    # the external agents run on the host, never on a hand
+    [ "$MODE$id" != handsnode ] || continue
     need_have "$id" || out="$out $id"
   done
   printf '%s\n' "${out# }"
@@ -369,6 +390,64 @@ python_libs() {
   run "$dir/venv/bin/pip" install --quiet --upgrade --target "$dir/lib" $PIP_PACKAGES || die "installing the Python packages failed"
 }
 
+# Node.js for this user alone (no password), checked against its publisher's list: Claude Code and Codex are
+# connected through it, and most systems' own package is too old
+node_here() {
+  case $ARCH in arm64|aarch64) narch=arm64 ;; amd64|x86_64) narch=x64 ;; *) say "skipping Node.js: none published for $ARCH"; return 0 ;; esac
+  case $OS in macos) nos=darwin ;; *) nos=linux ;; esac
+  dir="$HOME/$NODE_DIR"
+  say "Node.js for connecting Claude Code and Codex, into $dir"
+  if [ "$DRY" = 1 ]; then printf 'would download Node.js from %s\n' "$NODE_FROM"; return 0; fi
+  ntmp=$(mktemp -d "${TMPDIR:-/tmp}/anybot-node.XXXXXX") || die "cannot make a temporary folder"
+  # not having it stops only those two: the rest of the install goes on
+  if get "$NODE_FROM/SHASUMS256.txt" "$ntmp/list" &&
+    line=$(grep -E "^[0-9a-f]{64}  node-v[0-9.]+-$nos-$narch\.tar\.gz\$" "$ntmp/list") &&
+    get "$NODE_FROM/${line#*  }" "$ntmp/node.tar.gz" bar &&
+    [ "$(sha256_of "$ntmp/node.tar.gz")" = "${line%% *}" ] &&
+    rm -rf "$dir.new" && mkdir -p "$dir.new" &&
+    tar -xzf "$ntmp/node.tar.gz" -C "$dir.new" --strip-components=1 &&
+    "$dir.new/bin/node" --version >/dev/null 2>&1 &&
+    rm -rf "$dir" && mv "$dir.new" "$dir"
+  then log "Node.js ok: ${line#*  }"
+  else rm -rf "$dir.new"; say "could not install Node.js from $NODE_FROM: Claude Code and Codex cannot be used until it is here"; fi
+  rm -rf "$ntmp"
+}
+
+# ---------- the coding agents a subscription is used through (Claude Code, Codex, OpenCode) ----------
+# agent_line <program>: its maker's own one-line install
+agent_line() {
+  case $1 in
+    claude) echo 'curl -fsSL https://claude.ai/install.sh | bash' ;;
+    codex) echo 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh' ;;
+    opencode) echo 'curl -fsSL https://opencode.ai/v2/install | bash' ;;
+  esac
+}
+agent_at() { (PATH=$AGENT_PATH; command -v "$1") 2>/dev/null; }
+# say which AnyBot finds from where it runs, and offer to install the others (asked one by one: they are other
+# makers' programs, each with its own account)
+coding_agents() {
+  [ "$DRY" = 0 ] || return 0
+  AGENT_PATH=$("$LIB/anybot-host" __anybot_run --print-path 2>/dev/null </dev/null) || return 0
+  [ -n "$AGENT_PATH" ] || return 0
+  for a in claude codex opencode; do
+    if at=$(agent_at "$a"); then say "found $a: $at"; continue; fi
+    line=$(agent_line "$a")
+    answer=
+    if [ "$INTERACTIVE" = 1 ]; then
+      printf '%s is not here. Install it? (%s) [y/N]: ' "$a" "$line"
+      read -r answer </dev/tty || answer=
+    fi
+    case $answer in
+      y|Y|yes|YES) ;;
+      *) say "not here: $a (to install it: $line)"; continue ;;
+    esac
+    log "run: $line"
+    sh -c "$line" </dev/null || true
+    if at=$(agent_at "$a"); then say "installed $a: $at (sign in once: run $a)"
+    else say "could not install $a; try it yourself: $line"; fi
+  done
+}
+
 # install what is missing (FR-set-33)
 install_needs() {
   lack=$(missing)
@@ -378,6 +457,7 @@ install_needs() {
   [ -n "$extra" ] && say "to build AnyBot here: $extra"
   system_packages "$lack" "$extra"
   case " $lack " in *" python_libs "*) python_libs ;; esac
+  case " $lack " in *" node "*) [ "$PM" = apk ] || node_here ;; esac
   [ "$DRY" = 1 ] && return 0
   left=$(missing)
   if [ -n "$left" ]; then say "still missing: $left"; else say "everything AnyBot needs is here"; fi
@@ -479,6 +559,9 @@ ensure_xcode() {
   run xcode-select --install || true
   die "macOS is installing its command line tools: finish that window, then run this again"
 }
+# how the host is started in the background: with the PATH the person's terminal has (a version from before
+# `__anybot_run` is started as it always was)
+run_arg() { if "$LIB/anybot-host" __anybot_run --print-path >/dev/null 2>&1 </dev/null; then echo ' __anybot_run'; fi; }
 put() { run install -m 755 "$1" "$LIB/$2.new" && run mv -f "$LIB/$2.new" "$LIB/$2"; }
 # the `anybot` command (join, reset-password): a link to the host, never over another program
 link_command() {
@@ -558,6 +641,7 @@ stop_own_hosts() {
   done
 }
 finish_linux() {
+  [ "$DRY" = 1 ] || with_path=$(run_arg)
   if [ "$DRY" = 1 ]; then printf 'would add "AnyBot" to the app menu and run the host in the background\n'; return 0; fi
   mkdir -p "$APPS" "$ICON" "$UNITS"
   if [ -x "$LIB/anybot-desktop" ] && [ -n "$SHELL_BIN" ]; then
@@ -566,17 +650,17 @@ finish_linux() {
     wm_class=anybot-desktop
   else
     rm -f "$LIB/anybot-desktop"
-    cat >"$LIB/anybot-open.new" <<'EOF'
+    cat >"$LIB/anybot-open.new" <<EOF
 #!/bin/sh
 # "AnyBot" without the desktop window: start the host if nothing answers, open it in the browser.
 url=http://127.0.0.1:7700/
-up() { (exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null || curl -s -o /dev/null "$url"; }
+up() { (exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null || curl -s -o /dev/null "\$url"; }
 if ! up; then
-  nohup "$(dirname "$0")/anybot-host" >/dev/null 2>&1 &
+  nohup "\$(dirname "\$0")/anybot-host"$with_path >/dev/null 2>&1 &
   i=0
-  while [ $i -lt 50 ] && ! up; do sleep 0.2; i=$((i + 1)); done
+  while [ \$i -lt 50 ] && ! up; do sleep 0.2; i=\$((i + 1)); done
 fi
-exec xdg-open "$url"
+exec xdg-open "\$url"
 EOF
     chmod 755 "$LIB/anybot-open.new" && mv -f "$LIB/anybot-open.new" "$LIB/anybot-open"
     exec_line="\"$LIB/anybot-open\""
@@ -600,7 +684,7 @@ EOF
 Description=AnyBot
 After=network-online.target
 [Service]
-ExecStart="$LIB/anybot-host"
+ExecStart="$LIB/anybot-host"$with_path
 Restart=on-failure
 RestartSec=5
 [Install]
@@ -618,7 +702,7 @@ EOF
   if sd daemon-reload 2>/dev/null && sd enable "$UNIT" 2>/dev/null && sd restart "$UNIT" 2>/dev/null; then
     say "done: \"AnyBot\" is in your app menu, the host runs in the background (from login): http://localhost:7700"
   else
-    [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" >"$DATA/host.log" 2>&1 &
+    [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" $with_path >"$DATA/host.log" 2>&1 &
     say "done: \"AnyBot\" is in your app menu (no systemd here: the app starts the host): http://localhost:7700"
   fi
 }
@@ -736,6 +820,7 @@ if [ "$QUICK$MODE$OS" = 1appmacos ]; then install_mac_package; exit 0; fi
 install_binary
 
 if [ "$MODE" = app ]; then
+  [ "$QUICK" = 1 ] || coding_agents
   if [ "$OS" = linux ]; then finish_linux; [ "$QUICK" = 0 ] || first_open
   elif [ -n "$SHELL_BIN" ]; then finish_macos
   else say "done. Start it with: anybot   then open http://localhost:7700"; fi

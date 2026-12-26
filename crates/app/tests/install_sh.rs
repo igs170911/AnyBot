@@ -3,119 +3,15 @@
 //! Nothing is installed on the computer running the test.
 
 #[cfg(test)]
+#[path = "install_sh/computer.rs"]
+mod computer;
+
+#[cfg(test)]
 mod fake {
-    use std::os::unix::fs::PermissionsExt;
-    use std::path::{Path, PathBuf};
-    use std::process::{Command, Output};
+    use std::path::PathBuf;
+    use std::process::Command;
 
-    struct Fake {
-        script: PathBuf,
-        root: PathBuf,
-        home: PathBuf,
-        data: PathBuf,
-        calls: PathBuf,
-    }
-
-    fn script() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../install.sh")
-    }
-
-    fn write_program(path: &Path, text: &str) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, format!("#!/bin/sh\n{text}\n")).unwrap();
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-
-    impl Fake {
-        /// A Debian-like computer without a desktop: apt (which knows `chromium-browser`, not `chromium`), sudo and Python 3.12.
-        fn debian(name: &str) -> Self {
-            let dir = anybot_store::scratch::path("app-tests", &format!("install-{name}"));
-            let _ = std::fs::remove_dir_all(&dir);
-            let f = Self {
-                script: dir.join("install.sh"),
-                root: dir.join("root"),
-                home: dir.join("home"),
-                data: dir.join("data"),
-                calls: dir.join("calls.txt"),
-            };
-            std::fs::create_dir_all(&f.home).unwrap();
-            let log = f.calls.display().to_string();
-            std::fs::create_dir_all(f.root.join("etc")).unwrap();
-            std::fs::write(f.root.join("etc/os-release"), "ID=debian\n").unwrap();
-            let bin = f.root.join("usr/bin");
-            write_program(
-                &bin.join("apt-get"),
-                &format!("echo \"apt-get $*\" >> {log}"),
-            );
-            write_program(
-                &bin.join("apt-cache"),
-                "[ \"$2\" = chromium-browser ] || [ \"$2\" = fonts-noto-cjk ]",
-            );
-            write_program(
-                &bin.join("sudo"),
-                &format!("[ \"$1\" = -n ] && exit 0\necho \"sudo $*\" >> {log}\nexec \"$@\""),
-            );
-            // `python3 -c …` is the version check; `python3 -m venv DIR` puts in a pip that writes down its call and makes the packages' folders
-            let pip = dir.join("fake-pip");
-            write_program(
-                &pip,
-                &format!(
-                    "echo \"pip $*\" >> {log}\nfor m in pypdf pdfplumber openpyxl docx pptx; do mkdir -p \"$5/$m\"; done"
-                ),
-            );
-            write_program(
-                &bin.join("python3"),
-                &format!(
-                    "[ \"$1\" = -c ] && exit 0\necho \"python3 $*\" >> {log}\nif [ \"$2\" = venv ]; then mkdir -p \"$3/bin\"; cp {} \"$3/bin/pip\"; fi",
-                    pip.display()
-                ),
-            );
-            // run from a copy, away from the source folder (which it would build from)
-            std::fs::copy(script(), dir.join("install.sh")).unwrap();
-            f
-        }
-
-        fn run(&self, args: &[&str]) -> Output {
-            Command::new("sh")
-                .arg(&self.script)
-                .args(args)
-                .args(["--root", &self.root.display().to_string()])
-                .args(["--data", &self.data.display().to_string()])
-                .env_clear()
-                .env("PATH", format!("{}:/usr/bin:/bin", self.id_bin().display()))
-                .env("HOME", &self.home)
-                // temporary files stay in the test's folder
-                .env("TMPDIR", self.root.parent().unwrap())
-                .output()
-                .unwrap()
-        }
-
-        /// An `id` that says an ordinary person runs this: as root (a cloud container) nothing would ask for `sudo`.
-        fn id_bin(&self) -> PathBuf {
-            let bin = self.script.with_file_name("id-bin");
-            write_program(
-                &bin.join("id"),
-                "[ \"$*\" = -u ] && { echo 1000; exit 0; }\nexec /usr/bin/id \"$@\"",
-            );
-            bin
-        }
-
-        fn calls(&self) -> String {
-            std::fs::read_to_string(&self.calls).unwrap_or_default()
-        }
-
-        fn plant(&self, path: &str) {
-            write_program(&self.root.join(path), "");
-        }
-    }
-
-    fn text(o: &Output) -> String {
-        format!(
-            "{}{}",
-            String::from_utf8_lossy(&o.stdout),
-            String::from_utf8_lossy(&o.stderr)
-        )
-    }
+    use crate::computer::{Fake, text, write_program};
 
     // FR-set-33, NFR-set-6
     #[test]
@@ -161,6 +57,7 @@ mod fake {
         f.plant("usr/bin/chromium");
         f.plant("usr/bin/soffice");
         f.plant("usr/bin/bwrap");
+        f.plant_node("v22.4.0");
         f.plant("usr/share/fonts/noto/NotoSansCJK-Regular.ttc");
         for m in ["pypdf", "pdfplumber", "openpyxl", "docx", "pptx"] {
             std::fs::create_dir_all(f.home.join("AnyBot/.tools/python/lib").join(m)).unwrap();
@@ -198,7 +95,8 @@ mod fake {
                 "libreoffice",
                 "cjk_font",
                 "python_libs",
-                "agent_sandbox"
+                "agent_sandbox",
+                "node"
             ]
         );
         assert_eq!(f.calls(), "");
@@ -324,7 +222,16 @@ mod fake {
         );
         let unit =
             std::fs::read_to_string(f.home.join(".config/systemd/user/anybot2.service")).unwrap();
-        assert!(unit.contains("anybot2/anybot-host"), "{unit}");
+        // through the person's own PATH, or Claude Code and the like are "not installed"
+        assert!(
+            unit.contains("anybot2/anybot-host\" __anybot_run\n"),
+            "{unit}"
+        );
+        let open = std::fs::read_to_string(lib.join("anybot-open")).unwrap();
+        assert!(
+            open.contains("nohup \"$(dirname \"$0\")/anybot-host\" __anybot_run >"),
+            "{open}"
+        );
         let link = std::fs::read_link(f.home.join(".local/bin/anybot")).unwrap();
         assert_eq!(link, lib.join("anybot-host"));
         // another program at ~/.local/bin/anybot (the old AnyBot) is never replaced
@@ -347,6 +254,91 @@ mod fake {
         assert!(o.status.success(), "{}", text(&o));
         assert!(!f.home.join(".local/lib/anybot2").exists());
         assert!(f.home.join(".local/bin/anybot").exists());
+    }
+
+    // `make install`: says which coding agents AnyBot finds; without a terminal nothing of another maker is put in
+    #[test]
+    fn app_says_which_coding_agents_are_found_and_how_to_install_the_others() {
+        let f = Fake::debian("agents");
+        let bin = f.anybot();
+        write_program(&f.home.join(".opencode/bin/opencode"), "");
+        let args = ["app", "--yes", "--skip-packages", "--bin", bin.as_str()];
+        let out = text(&f.run(&args));
+        let at = f.home.join(".opencode/bin/opencode");
+        assert!(
+            out.contains(&format!("found opencode: {}", at.display())),
+            "{out}"
+        );
+        for a in ["claude", "codex"] {
+            assert!(
+                out.contains(&format!("not here: {a} (to install it: curl")),
+                "{out}"
+            );
+        }
+    }
+
+    // a version from before `__anybot_run` is started as it always was, or the service would not start
+    #[test]
+    fn an_older_program_is_started_without_what_it_does_not_know() {
+        let f = Fake::debian("older");
+        let bin = f.root.join("anybot");
+        write_program(
+            &bin,
+            "[ $# = 0 ] || { echo \"unknown argument\" >&2; exit 1; }",
+        );
+        let bin = bin.display().to_string();
+        let o = f.run(&["app", "--yes", "--skip-packages", "--bin", &bin]);
+        assert!(o.status.success(), "{}", text(&o));
+        let unit = f.home.join(".config/systemd/user/anybot2.service");
+        let unit = std::fs::read_to_string(unit).unwrap();
+        assert!(unit.contains("anybot2/anybot-host\"\n"), "{unit}");
+    }
+
+    // FR-set-33: a system's own Node.js that is too old is left alone; AnyBot's own is checked and needs no password
+    #[test]
+    fn a_too_old_node_gets_one_of_its_own_that_is_checked_first() {
+        let f = Fake::debian("node");
+        f.plant_node("v18.19.1");
+        let dir = f.root.parent().unwrap().join("node-dist");
+        let arch = if cfg!(target_arch = "aarch64") {
+            "arm64"
+        } else {
+            "x64"
+        };
+        let name = format!("node-v24.9.0-linux-{arch}");
+        write_program(&dir.join(&name).join("bin/node"), "echo v24.9.0");
+        write_program(&dir.join(&name).join("bin/npx"), "");
+        let made = Command::new("sh")
+            .current_dir(&dir)
+            .args([
+                "-c",
+                "tar -czf $0.tar.gz $0 && sha256sum $0.tar.gz > SHASUMS256.txt",
+                &name,
+            ])
+            .status();
+        assert!(made.unwrap().success());
+        let from = format!("file://{}", dir.display());
+        let node = f.home.join("AnyBot/.tools/node/bin/node");
+        let args = [
+            "needs",
+            "--yes",
+            "--skip-packages",
+            "--node-from",
+            from.as_str(),
+        ];
+        let list = std::fs::read_to_string(dir.join("SHASUMS256.txt")).unwrap();
+        let bad = format!("{}{}", "0".repeat(64), &list[64..]);
+        std::fs::write(dir.join("SHASUMS256.txt"), bad).unwrap();
+        let out = text(&f.run(&args));
+        assert!(
+            out.contains("could not install Node.js") && !node.exists(),
+            "{out}"
+        );
+        std::fs::write(dir.join("SHASUMS256.txt"), list).unwrap();
+        let out = text(&f.run(&args));
+        assert!(node.is_file() && !f.calls().contains("nodejs"), "{out}");
+        let left = text(&f.run(&["--print"]));
+        assert!(!left.contains("\"node\""), "{left}");
     }
 
     /// A release list in the format AnyBot updates itself from (#138), with

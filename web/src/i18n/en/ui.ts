@@ -157,6 +157,9 @@ export const ui: Messages["ui"] = {
   },
   agent: {
     missing: "Not installed",
+    noNode: "Needs Node.js",
+    noNodeHint:
+      "{name} is connected through Node.js 22 or newer. Install it in Manage › System › This computer, then test again.",
     login: "Not signed in",
     okLevel: "Ready · level {level}",
     error: "Error",

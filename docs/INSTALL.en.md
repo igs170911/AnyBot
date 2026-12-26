@@ -64,6 +64,9 @@ flowchart TD
 | `--yes` | Stop asking for confirmation each time |
 | `--bin <executable>` / `--from <release-url>` | Use an existing executable, or download from a release source (reads the same `latest.json` as auto-update, and checks SHA-256) |
 
+After `app` (`make install`), it lists which of Claude Code, Codex and OpenCode it can find here, and asks one by one whether to install the others (each maker's own one-line install, not installed by default; with `--yes` or without a terminal it only prints the command). Claude Code and Codex are connected through Node.js 22 or newer: when it is missing or too old, a checked copy from nodejs.org goes in `~/AnyBot/.tools/node`, with no password and your system's own left alone.
+The background host finds the programs your terminal does (your login shell's PATH, `~/.local/bin`, `~/.opencode/bin`, nvm, Homebrew and so on); see `scripts/native/anybot-run`.
+
 Linux: "AnyBot" appears in the app menu, the host runs in the background (starts at login), and you get the `anybot` command. Mac: "AnyBot" goes into Applications. Windows uses `install.ps1`.
 `make desktop` builds only the desktop app (`AnyBot.app` on Mac, `anybot-desktop` on Linux) in `target/desktop/release/`, with the host program `anybot-host` next to it. If no AnyBot is running on this computer, the desktop app starts it by itself.
 The list of needed tools is in `crates/core/src/needs.rs`. After you change it, run `make gen-types` to update that section in `install.sh`.

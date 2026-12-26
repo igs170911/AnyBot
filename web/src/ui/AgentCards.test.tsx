@@ -139,6 +139,18 @@ describe("AgentCardGrid", () => {
     ).toHaveLength(2);
   });
 
+  it("a_found_program_whose_adapter_cannot_start_says_node_is_missing_not_the_program", () => {
+    const claude = agent("claude", { downloads: true });
+    grid({ claude: result("missing") }, { agents: [claude] });
+    expect(
+      screen.getByText(t("ui.agent.noNode"), { selector: ".pill" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t("ui.agent.noNodeHint", { name: "CLAUDE" })),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("ui.agent.missing"))).toBeNull();
+  });
+
   it("disabled_locks_every_button_and_no_onAct_means_no_action_button", () => {
     const { unmount } = grid({}, { disabled: true });
     for (const b of screen.getAllByRole("button"))

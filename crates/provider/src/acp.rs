@@ -24,6 +24,7 @@ mod pool;
 mod prompt;
 mod sandbox;
 mod serve;
+mod startable;
 mod turn;
 mod wire;
 
@@ -95,12 +96,13 @@ pub enum Failure {
 }
 
 impl AgentSpec {
-    /// The program name, for messages.
+    /// The program name, for messages; `npx` says what brings it.
     fn program(&self) -> String {
-        command::split(&self.command)
-            .into_iter()
-            .next()
-            .unwrap_or_default()
+        let name = command::split(&self.command).into_iter().next();
+        match name.unwrap_or_default() {
+            n if matches!(n.as_str(), "npx" | "npx.cmd") => format!("{n} (Node.js)"),
+            n => n,
+        }
     }
 
     /// The error a chat shows for `f`.

@@ -3,6 +3,15 @@
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
 
+## 待搬：背景服務找不到 Claude Code、Codex、OpenCode（12-26）
+
+<p><b>來源</b>：使用者 12-26：安裝完抓不到 Claude Code 等；他的主機連測 5 次 OpenCode 都是 <code>agent_missing</code>，程式在 <code>~/.opencode/bin</code>。「你幫我 make install 也要確認跟安裝」。</p>
+<p><b>改了</b>：<code>scripts/native/anybot-run</code>、<code>crates/app/src/run_here.rs</code>（新，<code>__anybot_run</code>）、<code>install.sh</code>、<code>desktop/src/local.rs</code>、<code>scripts/native/mac-cli</code>、<code>crates/core/src/needs.rs</code>＋<code>crates/tools/src/needs.rs</code>（新的一項 <code>node</code>）、<code>crates/provider/src/acp/startable.rs</code>（新，Windows 的 <code>.cmd</code>）、<code>web/src/ui/AgentCards.tsx</code>。</p>
+<p><b>決定</b>：①不另做一套：Linux 套件已有的 <code>anybot-run</code> 編進主機程式，每種裝法都用它。②<code>~/.local/bin</code>、<code>~/.opencode/bin</code> 還不存在也先放進 PATH，之後裝的不用重開。③Node.js 要 22 以上（轉接器的要求），多數系統套件太舊，所以從 nodejs.org 下載、核對 SHA-256，放 <code>~/AnyBot/.tools/node</code>；是「這台電腦」清單的一項，「安裝」按鈕同一套。④別家的程式逐個問，預設不裝。⑤舊版主機不認得 <code>__anybot_run</code>，安裝時先試，不認得就照舊啟動。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照（<code>anybot-run</code> 本來就照舊版 <code>cloudbox::tool_path</code>）。</p>
+<p><b>驗證</b>：同一個執行檔用 <code>PATH=/usr/bin:/bin</code> 啟動，<code>/api/providers/templates</code> 的 claude、opencode 修之前是 <code>installed:false</code>，修之後是 <code>true</code>；真的從 nodejs.org 裝好 v24.24.0。<code>install_sh</code>、<code>native_linux</code> 的新測試過。</p>
+<p><b>沒驗證</b>：真的 Mac、Windows；真的登入後聊一輪；各家的一行安裝沒有真的跑；<code>make check-all</code>。</p>
+
 ## 待搬：介面整理第 1 批：不漏事（12-23，共五批）
 
 <p><b>來源</b>：使用者 12-23：「用任何方法看一下我現在 UIUX 如果是你設計的話，有可能好100倍嗎？給我計劃」，計畫五批全做。</p>

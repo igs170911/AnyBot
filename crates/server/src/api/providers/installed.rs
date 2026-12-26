@@ -33,11 +33,11 @@ fn lookup(name: &str) -> Command {
     cmd
 }
 
-/// The command that ends well when `name` can be started: only an `.exe` starts by its bare name.
+/// The command that ends well when `name` can be started: an `.exe`, or the `.cmd` npm puts in.
 #[cfg(windows)]
 fn lookup(name: &str) -> Command {
     let mut cmd = Command::new("where.exe");
-    cmd.arg(format!("{name}.exe"));
+    cmd.arg(name);
     cmd
 }
 
