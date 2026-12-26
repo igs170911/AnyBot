@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::agent::{Agent, lock};
 use crate::error::{Error, Result};
 use crate::looping::{
-    Estimator, LoopSettings, Style, Writer, boundary_when, percent, recent_user, render, summarize,
+    Estimator, LoopSettings, Style, boundary_when, percent, recent_user, render, summarize,
 };
 use crate::meter::Meter;
 use crate::projection::{Item, Status};
@@ -139,10 +139,11 @@ impl Agent {
         // one the last turn left in the writing covers less than this one will
         lock(&self.inner.summaries).remove(&thread_id);
         let who = self.speaker_of(&thread).await?;
-        let first = self.first_model(who).await?;
+        let models = self.ready_models(self.db().get_bot_models(who).await?);
+        let first = models.first();
         let set = LoopSettings::load(self.db(), self.tuning(), who)
             .await
-            .for_model(first.as_ref().map(|m| m.model.as_str()));
+            .for_model(first.map(|m| m.model.as_str()));
         let events = self.prompt_history(&thread).await?;
         let full = self.length_of(&thread, who, &events).await?.percent >= set.start_pct;
         let Some(boundary) = boundary_when(&events, set.keep, full) else {
@@ -164,19 +165,15 @@ impl Agent {
         self.inner.curator.before_summary(thread.id).await;
         let gateway = self.inner.gateway.clone();
         let meter = Meter::new(self.db().clone(), gateway, "summary", Some(thread.bot_id));
-        let by = Writer {
-            provider_id: m.provider_id,
-            model: &m.model,
-            style: Style::of(thread.project_dir.is_some(), set.window),
-        };
-        let (got, usage) = summarize(&meter, by, text).await;
+        let style = Style::of(thread.project_dir.is_some(), set.window);
+        let (got, usage) = summarize(&meter, &models, style, &text).await;
         let text = match got {
-            Ok(t) if !t.trim().is_empty() => t,
-            Ok(_) => return Err(Error::invalid("summary_empty")),
+            Ok(t) => t,
+            Err(e) if e.empty() => return Err(Error::invalid("summary_empty")),
             Err(e) => {
                 return Err(Error::invalid_with(
                     "summarize_failed",
-                    &[("why", &e.message)],
+                    &[("why", &e.error.message)],
                 ));
             }
         };

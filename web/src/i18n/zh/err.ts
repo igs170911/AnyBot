@@ -310,6 +310,8 @@ export const err = {
   note_no_vision_add:
     "這個模型看不到圖，已改成不附圖再問一次。可以在備用模型加一個看得到圖的，它會幫忙描述",
   note_summary_failed: "整理摘要沒成功，稍後再試",
+  note_put_away:
+    "摘要一直寫不成，先收起較早的對話讓你能繼續聊；原本的內容都還在，往上捲就看得到",
   note_too_long_images: "對話太長，先拿掉圖片再問一次",
   note_too_long_collapse: "對話太長，先收起舊的工具結果再問一次",
   note_too_long_summary: "對話太長，已整理成摘要再問一次",

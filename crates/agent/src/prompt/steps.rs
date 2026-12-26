@@ -89,11 +89,11 @@ impl Summary {
         let mut t = format!("【較早的對話已整理成摘要】\n{}", self.text);
         if search {
             t.push('\n');
-            t.push_str(crate::words::SUMMARY_SEARCH);
+            t.push_str(crate::summary_words::SUMMARY_SEARCH);
         }
         if !self.recent.is_empty() {
             t.push_str("\n\n");
-            t.push_str(crate::words::SUMMARY_RECENT);
+            t.push_str(crate::summary_words::SUMMARY_RECENT);
             t.push('\n');
             t.push_str(&self.recent.join("\n"));
         }

@@ -342,6 +342,8 @@ export const err: Messages["err"] = {
   note_no_vision_add:
     "This model cannot see pictures, so it was asked again without them. Add a fallback model that can see pictures and it will describe them",
   note_summary_failed: "Summarizing did not work; it will be tried again later",
+  note_put_away:
+    "The summary could not be written, so the older part was set aside to keep the chat going; it is all still there when you scroll up",
   note_too_long_images:
     "The conversation is too long; asking again without the pictures",
   note_too_long_collapse:

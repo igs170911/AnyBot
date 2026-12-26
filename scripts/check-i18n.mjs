@@ -26,6 +26,8 @@ const MODEL = [
   "crates/agent/src/words.rs",
   // what the engine says about /plan, /goal and /check, and the check of a goal
   "crates/agent/src/goal_words.rs",
+  // the format of a summary, and what is said where one could not be written
+  "crates/agent/src/summary_words.rs",
   "crates/agent/src/verify_words.rs",
   // what a side question (/btw) is asked with
   "crates/agent/src/aside_words.rs",
