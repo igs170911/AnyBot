@@ -74,6 +74,7 @@ async fn ask(client: Arc<OpenAi>, system: String, case: &'static Case) -> String
         session: None,
         host: None,
         cwd: None,
+        command: None,
     };
     let mut rx = client.chat(&req);
     let mut text = String::new();

@@ -73,6 +73,7 @@ impl GatewayAsk {
             session: None,
             host: None,
             cwd: None,
+            command: None,
         };
         let meter = Meter::new(self.db.clone(), self.gateway.clone(), "background", bot);
         match meter.ask(provider_id, req, Some(WAIT)).await.words() {

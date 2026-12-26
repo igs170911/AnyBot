@@ -76,6 +76,8 @@ pub(super) struct Peer {
     stderr: Arc<Mutex<Vec<u8>>>,
     pid: Option<u32>,
     next_id: u64,
+    /// The agent's own `/` commands as it last listed them; `None` until it did.
+    pub commands: Option<Vec<super::AgentCommand>>,
 }
 
 fn parse(line: &str) -> Option<Incoming> {
@@ -195,6 +197,7 @@ impl Peer {
             rx,
             stderr,
             next_id: 1,
+            commands: None,
         })
     }
 
@@ -251,7 +254,13 @@ impl Peer {
 
     /// The next message; [`Incoming::Closed`] once the program is gone.
     pub(super) async fn recv(&mut self) -> Incoming {
-        self.rx.recv().await.unwrap_or(Incoming::Closed)
+        let msg = self.rx.recv().await.unwrap_or(Incoming::Closed);
+        if let Incoming::Notification { params, .. } = &msg
+            && let Some(list) = super::commands::read(&params["update"])
+        {
+            self.commands = Some(list);
+        }
+        msg
     }
 
     /// End the program and everything it started, and wait for it.

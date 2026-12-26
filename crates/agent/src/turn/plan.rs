@@ -1,9 +1,12 @@
 //! Planning (/plan) in the loop: while the plan is written only calls that look run, and the turn that
 //! approves it turns the plan's goal into the goal the turn works to.
 
+use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
 use serde_json::{Value, json};
 
+#[cfg(test)]
+mod agent_command_tests;
 #[cfg(test)]
 mod commands_tests;
 #[cfg(test)]
@@ -37,6 +40,30 @@ impl Turn<'_> {
     /// finds something out) and the call does not only look; `None` when the call may run.
     pub(super) fn plan_refusal(&self, name: &str, args: &Value) -> Option<String> {
         refused_in(self.mode, name, args)
+    }
+
+    /// The person's message as a command for an external agent (`Request::command`), with the text files that came
+    /// with it: when it starts with `/`, is no command or skill of AnyBot, and nothing answered it yet (INV-acp-3).
+    pub(super) fn agent_command(&self, messages: &[Message]) -> Option<String> {
+        let user = self.replies.user.as_str();
+        if self.mode != Mode::Plain || self.speaker.is_some() || !user.trim_start().starts_with('/')
+        {
+            return None;
+        }
+        let new = messages.iter().rposition(|m| m.role != Role::User);
+        let parts: Vec<&str> = messages[new.map_or(0, |i| i + 1)..]
+            .iter()
+            .flat_map(|m| &m.content)
+            .filter_map(|p| match p {
+                Part::Text(t) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect();
+        // a skill became its instruction, what another Bot asked says who asked: neither is the bare text
+        let at = parts.iter().rposition(|t| *t == user)?;
+        let files = parts[at + 1..].iter().filter(|t| crate::prompt::is_file(t));
+        let all: Vec<&str> = std::iter::once(user).chain(files.copied()).collect();
+        Some(all.join("\n\n"))
     }
 
     /// The work notes may not lower an open goal: its goal and criteria stay word for word until the check

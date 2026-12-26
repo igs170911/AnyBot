@@ -166,19 +166,19 @@ pub(super) async fn cancel(live: &mut Live, prompt_id: u64) {
     live.peer.kill().await;
 }
 
-/// Send `text` as the next prompt and stream what comes back as events.
+/// Send `prompt` (its content blocks) as the next prompt and stream what comes back as events.
 /// `idle` is the longest silence allowed. Stops when `tx` is closed.
 pub(super) async fn run(
     live: &mut Live,
     spec: &AgentSpec,
-    text: &str,
+    prompt: &[Value],
     tx: &mpsc::Sender<Event>,
     idle: Duration,
     host: Option<&HostLink>,
 ) -> Ended {
     let params = json!({
         "sessionId": live.session_id,
-        "prompt": [{ "type": "text", "text": text }],
+        "prompt": prompt,
     });
     let Ok(id) = live.peer.request("session/prompt", params).await else {
         let tail = live.peer.stderr_tail();

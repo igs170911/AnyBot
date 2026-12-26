@@ -175,6 +175,9 @@ pub struct Request {
     /// one-off and background requests) keeps it in its own folder under
     /// AnyBot's data.
     pub cwd: Option<std::path::PathBuf>,
+    /// The person's message when it starts with `/` and AnyBot has no such command: an external agent
+    /// that offers it is given just this, so that it runs it.
+    pub command: Option<String>,
 }
 
 impl Request {
@@ -189,6 +192,7 @@ impl Request {
             session: None,
             host: None,
             cwd: None,
+            command: None,
         }
     }
 }

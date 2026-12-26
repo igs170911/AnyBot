@@ -172,6 +172,7 @@ flowchart TD
 - **目標**：工作筆記裡打勾框的「目標：」「驗收：」「不做：」（`goal/notes.rs`）。目標還開著時停下來：交回給使用者的說法（`goal/bail.rs`）→ 要它自己做；還有沒勾的步驟 → 提醒下一步、還沒過的驗收、做了多久；說做完了（沒有沒勾的步驟，或這一輪把目標打勾）→ 驗收（`turn/goal_end.rs`）。
 - **驗收**：`turn/verify.rs` 另外呼叫一次 Bot 的模型（看不到圖時換一個看得到的），只給 `can_look` 的工具、每個呼叫再用 `only_looks` 檢查，經過權限閘和秘密過濾但不寫進對話（`turn/verify_look.rs`）；它讀的是目標、驗收條件、工作筆記、上一輪沒過的地方和這一輪的工具紀錄摘要（`goal/digest.rs`，最新兩張圖），不是整段對話；回 `{passed, gaps, blocking}`（`goal/verdict.rs`）。寫 `goal.verdict` 事件，聊天在回答下面顯示一行（`web/src/features/chat/GoalVerdictLine.tsx`）。沒過：目標改回沒勾、缺的地方交回去；連兩輪沒過而且缺的不一樣 → 先要它想原因換方法；`needs_person` → 卡住卡；一輪最多 5 次驗收，再沒過也是卡住卡。`/check` 的回合結束時跑同一個驗收，對照的是它之前的那個要求。
 - **檢查改動**：`/review` 的回合丟掉先前的討論（`turn/rebuild.rs` 的 `began`），只給看的工具加 `read_changes`、`mark_change`（`crates/files/src/keep/review.rs`）；標的問題是 `review.mark` 事件，`GET /api/threads/{id}/review` 給「改動」面板畫在那一行。
+- **外接 Agent 自己的指令**：Bot 的主模型是外接 Agent 時，`/` 選單後面接著它自己列的指令（`GET /api/threads/{id}/agent-commands`，`provider/src/acp/commands.rs`；問過的記在 `acp/pool.rs`，沒問過就起一次只問清單、不送話）。使用者打的 `/…` 不是 AnyBot 的，就放進 `Request::command`，外接 Agent 認得才原樣送，會繞過權限閘的一律當一般的字（INV-acp-3）。圖片在同一次請求裡一起送（`acp/prompt.rs`），指令那次圖片在前面。
 - **改完自己把關**：寫程式的對話裡 Bot 說做完時，`turn/reply/work.rs` 依序跑型別檢查、使用者替專案設的指令（`project_checks` 表，`PUT /api/projects/check`）、提醒去看改到的畫面；沒過就把結果交回去修。
 
 ## 自己回來跟進、自己修（INV-follow-1、2，INV-turn-8，INV-flow-3）

@@ -180,6 +180,7 @@ fn summary_request(by: Writer<'_>, body: &str, short: Option<&str>) -> Request {
         session: None,
         host: None,
         cwd: None,
+        command: None,
     }
 }
 
