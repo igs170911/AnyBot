@@ -98,6 +98,26 @@ async fn it_says_what_waits_what_works_and_how_the_rest_ended() {
     assert_eq!(db.now_threads("me", 0).await.unwrap().len(), 2);
 }
 
+// A message that waits for a free place is taken back before any turn read it: nothing works on it any more.
+#[tokio::test]
+async fn work_stopped_before_its_turn_came_is_not_running() {
+    let db = Db::open(&temp_dir("now-taken-back")).unwrap();
+    let b = bot(&db).await;
+    let at = (b, db.create_thread(b).await.unwrap().unwrap().id);
+    let said = ev(&db, at, "chat.user", json!({ "text": "整理名單" })).await;
+    // taking back another message leaves it alone
+    ev(
+        &db,
+        at,
+        "interject.cancelled",
+        json!({ "queue_seq": said + 7 }),
+    )
+    .await;
+    assert_eq!(db.now_threads("me", 8).await.unwrap().len(), 1);
+    ev(&db, at, "interject.cancelled", json!({ "queue_seq": said })).await;
+    assert!(db.now_threads("me", 8).await.unwrap().is_empty());
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
     // INV-now-1

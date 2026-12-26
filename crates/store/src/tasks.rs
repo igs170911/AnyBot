@@ -200,6 +200,18 @@ fn turn_ended(tx: &Transaction<'_>, task: i64, at_ms: i64, b: &Value) -> Result<
     Ok(())
 }
 
+/// The person took back the message the task is of, before any turn read it: no turn will end it.
+fn taken_back(tx: &Transaction<'_>, task: i64, at_ms: i64, b: &Value) -> Result<()> {
+    if b.get("queue_seq").and_then(Value::as_i64) == Some(task) {
+        tx.execute(
+            "UPDATE tasks SET status = 'stopped', rank = ?2, last_ms = ?3, ended_ms = ?3
+             WHERE id = ?1 AND open_turns = 0",
+            params![task, rank("stopped"), at_ms],
+        )?;
+    }
+    Ok(())
+}
+
 /// Keep the derived tables up to date with one appended event, inside the
 /// transaction that stores it.
 pub(crate) fn apply(tx: &Transaction<'_>, seq: u64, at_ms: i64, e: &NewEvent) -> Result<()> {
@@ -224,6 +236,7 @@ pub(crate) fn apply(tx: &Transaction<'_>, seq: u64, at_ms: i64, e: &NewEvent) ->
             | "loop.paused"
             | "loop.resolved"
             | "turn.ended"
+            | "interject.cancelled"
     ) {
         return Ok(());
     }
@@ -259,6 +272,7 @@ pub(crate) fn apply(tx: &Transaction<'_>, seq: u64, at_ms: i64, e: &NewEvent) ->
             )?;
         }
         "model.call" => model_call(tx, task, at_ms, bot, &b)?,
+        "interject.cancelled" => taken_back(tx, task, at_ms, &b)?,
         "gate.asked" | "loop.paused" => set_status(tx, task, "waiting")?,
         "gate.answered" | "loop.resolved" => set_status(tx, task, "running")?,
         _ => turn_ended(tx, task, at_ms, &b)?,
