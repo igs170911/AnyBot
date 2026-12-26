@@ -165,6 +165,7 @@ export const chat = {
     notRun: "這一步還沒執行：{name}",
     argSep: "，",
     asked: "問了",
+    helper: "派了分身",
     askedYou: "問你：",
     answered: "你回答：{text}",
     answeredLabel: "你回答過的問題",

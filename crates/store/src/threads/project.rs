@@ -31,6 +31,16 @@ impl Db {
         .await
     }
 
+    /// The thread works in the folder `dir` from now on.
+    pub async fn set_thread_project(&self, id: i64, dir: String) -> Result<()> {
+        self.write(move |conn| {
+            let set = "UPDATE threads SET project_dir = ?1 WHERE id = ?2";
+            conn.execute(set, params![dir, id])?;
+            Ok(())
+        })
+        .await
+    }
+
     /// The project folder of a thread; `None` when it has none.
     pub async fn thread_project(&self, id: i64) -> Result<Option<String>> {
         self.read(move |conn| {

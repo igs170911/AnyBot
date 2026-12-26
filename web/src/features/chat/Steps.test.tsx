@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { setMentionBots } from "../../lib/mentions";
+import { AskedLine } from "./AskedLine";
 import { Steps } from "./Steps";
 import { stepsOnly } from "./turnParts";
 
@@ -52,6 +53,25 @@ describe("Steps", () => {
     fireEvent.click(screen.getByText("@乙"));
     expect(window.location.hash).toBe("#/chat/5/41");
     expect(screen.getByText("一加一？")).toBeTruthy();
+    act(() => setMentionBots([], []));
+  });
+
+  it("a_helper_reads_as_sent_out_and_under_the_answer_by_what_it_was_sent_for", () => {
+    act(() => setMentionBots([{ id: 5, name: "甲" }], []));
+    const detail = {
+      kind: "asked_bot" as const,
+      bot_id: 5,
+      thread_id: 41,
+      helper: "look" as const,
+    };
+    const args = { bot: "自己", question: "找出誰呼叫 save\n回報行號" };
+    const step = line({ name: "ask_bot", args, detail });
+    render(<Steps parts={stepsOnly([step])} />);
+    expect(screen.getByText(t("chat.steps.helper"))).toBeTruthy();
+    expect(screen.getByText("@甲")).toBeTruthy();
+    render(<AskedLine steps={[step]} />);
+    fireEvent.click(screen.getByText("找出誰呼叫 save"));
+    expect(window.location.hash).toBe("#/chat/5/41");
     act(() => setMentionBots([], []));
   });
 

@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use anybot_core::Run;
 use anybot_provider::{Message, Role};
+use anybot_store::Event;
 use anybot_tools::GateCall;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::code_words as words;
 use crate::error::Result;
@@ -27,10 +28,28 @@ const ROUNDS: usize = 3;
 /// Seconds a check may take before it goes on in the background (then the Bot hears of its end like of any command's).
 const WAIT_S: u64 = 120;
 
+/// When the turn was last checked.
+fn checked_at(runs: &[Run]) -> Option<u64> {
+    let ours = |r: &&Run| r.call_id.as_deref().is_some_and(|i| i.starts_with(CALL));
+    runs.iter().filter(ours).filter_map(|r| r.seq).max()
+}
+
+/// The files helpers brought back into the project after `last`, and when.
+fn brought(events: &[Event], last: Option<u64>) -> Vec<(u64, PathBuf)> {
+    let mut out = Vec::new();
+    for e in events.iter().filter(|e| Some(e.seq) > last) {
+        let body: Value = serde_json::from_str(&e.data.body).unwrap_or_default();
+        let files = body["detail"]["brought"].as_array();
+        let files = files.into_iter().flatten().filter_map(Value::as_str);
+        out.extend(files.map(|f| (e.seq, PathBuf::from(f))));
+    }
+    out
+}
+
 /// The files of this computer the turn changed since it was last checked, and how often it was.
 fn changed(runs: &[Run]) -> (Vec<&Run>, usize) {
     let ours = |r: &&Run| r.call_id.as_deref().is_some_and(|i| i.starts_with(CALL));
-    let last = runs.iter().filter(ours).filter_map(|r| r.seq).max();
+    let last = checked_at(runs);
     let rounds = runs.iter().filter(ours).count();
     let new = runs
         .iter()
@@ -60,17 +79,20 @@ impl Turn<'_> {
         let runs = super::runs::runs_of(&events);
         let (new, rounds) = changed(&runs);
         let since = new.iter().filter_map(|r| r.seq).max();
+        let brought = brought(&events, checked_at(&runs));
+        let since = since.max(brought.iter().map(|b| b.0).max());
         let project = anybot_tools::paths::project_dir(db, Some(self.thread.id)).await;
         let (Some(dir), Some(home)) = (project, std::env::home_dir()) else {
             return Ok(None);
         };
-        if new.is_empty() || rounds >= ROUNDS {
+        if (new.is_empty() && brought.is_empty()) || rounds >= ROUNDS {
             return Ok(None);
         }
         let files: Vec<PathBuf> = new
             .iter()
             .filter_map(|r| r.path.as_deref())
             .map(|p| anybot_tools::paths::real_path(p, &home, &dir))
+            .chain(brought.into_iter().map(|b| b.1))
             .collect();
         let mut said = Vec::new();
         for c in checkers::of(&dir, &files) {

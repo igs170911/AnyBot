@@ -119,6 +119,7 @@ flowchart TD
 - **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **專案的快照**（INV-work-3、INV-work-4）：對話有專案資料夾時，`files/src/keep.rs` 的 `Keeper` 是 `Curator`，每一輪前後各記一份，寫成 `project.kept` 事件。內容用系統的 git 存在 AnyBot 資料夾的 `project-history/`，不碰專案自己的 `.git`；不收 `.gitignore` 排除的和超過 20 MB 的檔案，留 30 天。「改動」是兩份快照的差別，退回先存現況再寫 `project.restored`，所以能復原；兩輪之間變過的檔案算使用者改的，沒點名就不動。API 在 `server/src/api/changes.rs`。
 - **專案自己的 git**（INV-work-5、INV-work-6）：`files/src/repo.rs` 的 `Repo` 只在使用者按了才動手（另開一份、commit、開 PR、從 GitHub 抓專案），API 在 `server/src/api/repo.rs`。「自己的一份」是 `~/AnyBot/worktrees/` 裡的 git worktree，不記在資料庫：`tools/src/paths.rs` 的 `copied_from` 讀資料夾裡的 `.git` 檔就知道。和快照用的 git 分開。
+- **分身**（INV-help-1、INV-help-2）：寫程式的對話裡，Bot 用 `ask_bot` 找自己（`agent/src/delegate/helper.rs`），在同一個專案另開一段對話做一部分的事，做完就封存。只查不改的由 `turn/plan.rs` 擋；動手的在專案的另一份改，`tools` 的 `Copies` 介面由 `server/src/copies.rs` 接到 `files/src/repo/lend.rs`（從專案現在的樣子開一份 git worktree，改動用一個 patch 整份放回來）。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。
 

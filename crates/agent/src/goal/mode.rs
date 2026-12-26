@@ -18,6 +18,8 @@ pub(crate) enum Mode {
     Goal,
     /// The person gave the open goal up (`/goal clear`, or the button).
     Dropped,
+    /// A helper the Bot sent to find something out: only calls that look run (INV-help-1).
+    Look,
     /// `/check …`: the check of the work runs at the end.
     Check,
 }

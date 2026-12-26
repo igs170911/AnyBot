@@ -139,6 +139,7 @@ export const chat: Messages["chat"] = {
     notRun: "This step has not run yet: {name}",
     argSep: ", ",
     asked: "Asked",
+    helper: "Sent a helper",
     askedYou: "asks you:",
     answered: "You: {text}",
     answeredLabel: "Questions you answered",

@@ -145,6 +145,9 @@ fn user_parts(e: &Event, files: &Files, skills: Option<&str>) -> Vec<Part> {
     };
     // the question another Bot put to this one (`ask_bot`)
     let wrap = |t: String| match body["asked_by"]["name"].as_str() {
+        Some(_) if body["asked_by"]["helper"].is_string() => {
+            crate::code_words::helper_asked(&t, body["asked_by"]["helper"] == "work")
+        }
         Some(name) => crate::words::asked_by(name, &t),
         None => wrap(t),
     };

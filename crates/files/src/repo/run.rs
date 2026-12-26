@@ -30,7 +30,22 @@ pub(super) async fn git(dir: &Path, args: &[&str], paths: &[&str]) -> Result<Str
     if !paths.is_empty() {
         c.arg("--").args(paths);
     }
-    match run(c, dir).await {
+    told(run(c, dir).await)
+}
+
+/// Run git in `dir` with another index than the repository's own, so what is staged there stays as it is.
+pub(super) async fn git_aside(
+    dir: &Path,
+    args: &[&str],
+    index: &Path,
+) -> Result<String, RepoError> {
+    let mut c = Command::new("git");
+    c.args(args);
+    told(run_with(c, dir, Some(index)).await)
+}
+
+fn told(got: Result<String, Trouble>) -> Result<String, RepoError> {
+    match got {
         Err(Trouble::Missing) => Err(RepoError::NoGit),
         Err(Trouble::Said(s)) => Err(RepoError::Failed(s)),
         Ok(out) => Ok(out),
@@ -46,12 +61,19 @@ pub(super) enum Trouble {
     Said(String),
 }
 
-pub(super) async fn run(mut c: Command, dir: &Path) -> Result<String, Trouble> {
+pub(super) async fn run(c: Command, dir: &Path) -> Result<String, Trouble> {
+    run_with(c, dir, None).await
+}
+
+async fn run_with(mut c: Command, dir: &Path, index: Option<&Path>) -> Result<String, Trouble> {
     if !dir.is_dir() {
         return Err(Trouble::Said(dir.display().to_string()));
     }
     for name in FOREIGN {
         c.env_remove(name);
+    }
+    if let Some(index) = index {
+        c.env("GIT_INDEX_FILE", index);
     }
     let out = c
         .current_dir(dir)

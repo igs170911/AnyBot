@@ -4,6 +4,9 @@
 
 mod clone;
 mod copy;
+mod lend;
+#[cfg(test)]
+mod lend_tests;
 #[cfg(test)]
 mod prop_tests;
 mod pull;
@@ -17,6 +20,7 @@ use serde::Serialize;
 
 pub use clone::{Source, clone};
 pub use copy::{Copied, drop_copy, own_copy};
+pub use lend::{Lent, bring_back, lend};
 pub use pull::{Checks, Pull};
 use run::{git, lines};
 

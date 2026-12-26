@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c044de4cd4c1a0c1c619f6145c5d4d80b7edaecfc33199cd08e94faad855c569 # shrinks to before = [Some("\n\n"), Some("\0\r\n\n"), None, Some("ccb\n\n"), Some("\r\r\r\0\n\0\r\n\n\0")], after = [None, Some("\ncc\0b\0"), Some("\0\0\0a\0ab\rc"), Some("\n\rb\nc\0\n\r\n"), Some("\na\nab\0\n")]
+cc 7a25c2050a969a0238553063f07e89c656a8c1955b7597478645821e9e3cfc80 # shrinks to before = [None, Some("\r\0\r\na\0b"), Some("b\n\n\rc"), None, Some("c\0b")], after = [Some("\0\0\n\0b"), Some("\rab\n\0b\n"), Some("\rc\r\0\n\0a\r\r\0\n"), None, Some("\r\n\n\n\n\n\0\r\r\nb")]
+cc 307282114b19734a404781cbf059bf9a0dedaabd76a8d4edd1becfef9319cd34 # shrinks to before = [None, Some("\0\r\0\r"), Some("\0"), None, None], after = [Some("\r\n\n"), Some("\n\rb\r\n\n\r\0bb\r\0"), Some("\0"), Some("\0\ra\0\0\0b\n\rb\n\r"), None]

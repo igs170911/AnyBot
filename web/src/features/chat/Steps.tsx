@@ -120,7 +120,7 @@ function AskLine({ step }: { step: StepLine }) {
       <StatusPill status={stateStatus(step.state)}>
         {stateLabel(step.state)}
       </StatusPill>
-      <b>{t("chat.steps.asked")}</b>
+      <b>{t(d.helper ? "chat.steps.helper" : "chat.steps.asked")}</b>
       <BotLink
         id={d.bot_id}
         name={args.bot ?? ""}

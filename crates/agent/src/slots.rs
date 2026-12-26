@@ -67,6 +67,15 @@ impl Agent {
         }
     }
 
+    /// Start the runner of a helper: it takes none of the Bot's slots, since the conversation that waits for it
+    /// holds one (a helper in line behind that one would never start).
+    pub(crate) fn start_helper(&self, thread: &Thread) {
+        if self.ensure_writable().is_ok() {
+            let active = self.activate(thread.id, None);
+            tokio::spawn(runner::run_thread(self.clone(), thread.clone(), active));
+        }
+    }
+
     /// A runner ended: give its slot to the next thread in line.
     pub(crate) fn release(&self, thread_id: i64) {
         let next: Vec<(Thread, Arc<Active>)> = {

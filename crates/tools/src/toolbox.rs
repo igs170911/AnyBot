@@ -6,7 +6,7 @@ use anybot_store::{Db, Vault, ViewCtx};
 use serde_json::Value;
 
 use crate::builtin::builtin_tools;
-use crate::{Gate, Machines, NoGate, NoMachines, Questions, Tool, ToolSource};
+use crate::{Copies, Gate, Machines, NoCopies, NoGate, NoMachines, Questions, Tool, ToolSource};
 
 #[derive(Clone)]
 pub struct Toolbox {
@@ -16,6 +16,7 @@ pub struct Toolbox {
     questions: Questions,
     machines: Arc<dyn Machines>,
     source: Option<Arc<dyn ToolSource>>,
+    copies: Arc<dyn Copies>,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -50,6 +51,7 @@ impl Toolbox {
             questions: Questions::default(),
             machines: Arc::new(NoMachines),
             source: None,
+            copies: Arc::new(NoCopies),
         }
     }
 
@@ -102,6 +104,18 @@ impl Toolbox {
     pub fn with_source(mut self, source: Arc<dyn ToolSource>) -> Self {
         self.source = Some(source);
         self
+    }
+
+    /// Have the helpers of a Bot that change files work in the copies `copies` lends.
+    #[must_use]
+    pub fn with_copies(mut self, copies: Arc<dyn Copies>) -> Self {
+        self.copies = copies;
+        self
+    }
+
+    /// Who lends copies of a project.
+    pub fn copies(&self) -> &Arc<dyn Copies> {
+        &self.copies
     }
 
     /// The machines other than the host.

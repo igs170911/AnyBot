@@ -130,3 +130,18 @@ async fn nothing_runs_that_would_be_asked_or_was_just_done() {
     let l = turn("other", 0, &other, None).await;
     assert_eq!(checks(&l).await, 1);
 }
+
+// INV-type-1
+#[test]
+fn what_a_helper_brought_back_is_checked_once_like_the_bots_own_edits() {
+    let body = json!({ "id": "h", "name": "ask_bot", "detail": { "brought": ["/p/a.rs"] } });
+    let event = anybot_store::Event {
+        seq: 5,
+        at_ms: 0,
+        data: anybot_store::NewEvent::new("tool.finished", "bot", body.to_string()),
+    };
+    let files = |last| super::brought(std::slice::from_ref(&event), last);
+    assert_eq!(files(None), [(5, "/p/a.rs".into())]);
+    assert_eq!(files(Some(4)).len(), 1);
+    assert!(files(Some(5)).is_empty());
+}

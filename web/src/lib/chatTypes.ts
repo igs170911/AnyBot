@@ -110,6 +110,8 @@ export type AskedBotDetail = {
   kind: "asked_bot";
   bot_id: number;
   thread_id: number;
+  /** The Bot asked itself, in the same project: only to find out, or to change files in a copy. */
+  helper?: "look" | "work";
   /** The question's message in that conversation. */
   seq?: number;
 };

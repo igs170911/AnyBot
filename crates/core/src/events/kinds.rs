@@ -10,8 +10,9 @@ use super::{EventDef, Field, f, null, opt};
 const ATTACHMENTS: super::Ty = Ts(
     "{ id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[]",
 );
-const ASKED_BY: super::Ty =
-    Ts("{ bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] }");
+const ASKED_BY: super::Ty = Ts(
+    "{ bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[]; helper?: \"look\" | \"work\" }",
+);
 const CANVAS: super::Ty = Ts("{ id: number; name: string }");
 const MODEL_REF: super::Ty = Ts("{ provider_id: number; model: string; label: string }");
 
