@@ -24,7 +24,9 @@ pub mod steps;
 pub mod tool_error;
 mod zone;
 
-pub use agents::{AGENTS, AgentKind, CONTEXT_WINDOW, agent_kind, model_context_window};
+pub use agents::{
+    AGENTS, AgentKind, CONTEXT_WINDOW, agent_kind, model_context_window, model_tidy_window,
+};
 pub use bots::{
     BotTemplate, DESCRIPTION_MAX, INSTRUCTIONS_MAX, NAME_MAX, TEMPLATES, THINKING_LEVELS,
     check_bot_text, check_model_entry, template,

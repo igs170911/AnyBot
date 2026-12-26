@@ -34,6 +34,18 @@ pub(super) enum Update {
     Ignore,
 }
 
+/// Read `used` and `size` of a `usage_update`; an agent that does not know yet says 0.
+fn context_usage(update: &Value) -> Option<Event> {
+    if update.get("sessionUpdate").and_then(Value::as_str) != Some("usage_update") {
+        return None;
+    }
+    let num = |k: &str| update.get(k).and_then(Value::as_u64).filter(|n| *n > 0);
+    Some(Event::ContextUsage {
+        used: num("used")?,
+        size: num("size")?,
+    })
+}
+
 /// Read `_meta["_claude/rateLimit"]` of a `usage_update`.
 fn plan_usage(update: &Value) -> Option<Event> {
     let info = update.pointer("/_meta/_claude~1rateLimit")?;
@@ -235,6 +247,12 @@ async fn step(
             {
                 return next;
             }
+            // the same update may also tell the plan's allowance
+            if let Some(ev) = context_usage(update)
+                && !emit(tx, ev).await
+            {
+                return Step::Over(stopped(live, id).await);
+            }
             let ev = match classify(update) {
                 Update::Text(text) => Event::TextDelta { text },
                 Update::Thought(text) => Event::ThinkingDelta { text },
@@ -385,7 +403,7 @@ pub(super) fn login_error(spec: &AgentSpec) -> ProviderError {
 mod tests {
     use serde_json::json;
 
-    use super::{Update, classify};
+    use super::{Update, classify, context_usage};
     use crate::types::Event;
 
     #[test]
@@ -431,5 +449,18 @@ mod tests {
         assert_eq!(classify(&usage(18.0)), want(18.0));
         let plain = json!({"sessionUpdate": "usage_update", "used": 5});
         assert_eq!(classify(&plain), Update::Ignore);
+    }
+
+    #[test]
+    fn the_agents_own_length_is_read_when_it_knows_it() {
+        let said = |used: u64, size: u64| {
+            context_usage(&json!({"sessionUpdate": "usage_update", "used": used, "size": size}))
+        };
+        let (used, size) = (62_000, 1_000_000);
+        assert_eq!(said(used, size), Some(Event::ContextUsage { used, size }));
+        assert_eq!(said(0, size), None);
+        assert_eq!(said(used, 0), None);
+        let other = json!({"sessionUpdate": "plan", "used": 5, "size": 9});
+        assert_eq!(context_usage(&other), None);
     }
 }

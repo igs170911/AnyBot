@@ -615,3 +615,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：瀏覽器和螢幕各一個「連發兩則」的測試，修之前失敗（「這個帳號今天回過這一篇…/compose/post」），修之後通過；網址分類有屬性測試。</p>
 <p><b>沒驗證</b>：真的 X、Threads、Facebook 帳號（不登入使用者的帳號）、<code>make check-all</code>。</p>
+
+## 待搬：修正：對話用量照模型真正的上限算（12-26）
+
+<p><b>來源</b>：使用者 12-26 附截圖「島編 142%」：「還是沒有及時壓縮 或是可以調整大一點context 之類的？」，說明後選「跟真實的吧」。</p>
+<p><b>原因</b>：模型上限是寫死的表，已經過時：Sonnet 4.6 以後官方是 100 萬，表上是 20 萬，所以 28% 顯示成 142%。外接 Agent（Claude Code）會自己回報長度和上限，但 AnyBot 沒讀，顯示的是自己紀錄的估計。</p>
+<p><b>改了</b>：<code>crates/core/src/agents.rs</code>、<code>crates/agent</code>（<code>looping/settings.rs</code>、<code>control.rs</code>、<code>turn/call.rs</code>、<code>turn/context.rs</code>）、<code>crates/provider/src/acp/turn.rs</code>、<code>web/src/features/chat/ContextChip.tsx</code>、INV-ctx-11、INV-ctx-12。</p>
+<p><b>決定</b>：①上限照官方文件（12-26 查的）：Claude 4.6 以後 100 萬，Grok 4.3、4.20 100 萬，Grok 4.5～4.7 50 萬，GPT-5.4 以後（mini、nano、codex 除外）105 萬；查不到的維持原樣。②開始整理和停下來整理的長度不變（Sonnet 仍是約 10 萬、17 萬），不然每則訊息會更貴更慢。③只有真的到上限的 85% 才標紅、才因為太長停下來。④外接 Agent 回報過就用它的數字，並拿掉「整理對話」按鈕，因為整理 AnyBot 的紀錄不會讓它變短。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_known_models_window_is_the_one_its_maker_gives</code>、<code>the_length_an_external_agent_says_is_the_one_shown</code> 等新測試。</p>
+<p><b>還沒做</b>：摘要一直寫失敗時長度會一直漲（用假模型重現過，一路到 304%），等使用者決定要不要修。</p>
+<p><b>沒驗證</b>：使用者「島編」那段對話本身、真的 Sonnet 和 Claude Code、<code>make check-all</code>。</p>

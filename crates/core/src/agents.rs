@@ -5,10 +5,40 @@
 /// Code's own auto-compact threshold both use this baseline.
 pub const CONTEXT_WINDOW: u64 = 128_000;
 
-/// Context window (in tokens) for a known model name, falling back to
-/// [`CONTEXT_WINDOW`] for unknown or local models so modern large-context
-/// models are not summarized prematurely at 64K tokens.
+/// How many tokens a known model really reads at most, as its maker says
+/// (looked up 2026-12-26); [`CONTEXT_WINDOW`] for unknown or local models.
+/// When a conversation is tidied is [`model_tidy_window`]'s matter.
 pub fn model_context_window(model: &str) -> u64 {
+    let m = model.to_ascii_lowercase();
+    let version = version_of(&m);
+    let small = ["mini", "nano", "codex"].iter().any(|w| m.contains(w));
+    let grok_million = m.contains("grok-4") && matches!(version, Some((4, 3 | 20)));
+    if grok_million || (m.contains("claude") && version >= Some((4, 6))) {
+        1_000_000
+    } else if m.contains("grok-4") && matches!(version, Some((4, 5..=7))) {
+        500_000
+    } else if m.contains("gpt-6") || (m.contains("gpt-5") && !small && version >= Some((5, 4))) {
+        1_050_000
+    } else {
+        model_tidy_window(model)
+    }
+}
+
+/// The first version number in a model's name: `claude-sonnet-4-6` and
+/// `claude-4.6-sonnet` are both 4.6. Dates (three digits or more) are none.
+fn version_of(model: &str) -> Option<(u32, u32)> {
+    let parts: Vec<&str> = model.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    let number = |p: &&str| (p.len() <= 2).then(|| p.parse::<u32>().ok()).flatten();
+    let at = parts.iter().position(|p| number(p).is_some())?;
+    let minor = parts.get(at + 1).and_then(number).unwrap_or(0);
+    Some((number(&parts[at])?, minor))
+}
+
+/// The length the collapse and summary thresholds are percents of. A model
+/// that reads far more than this is still tidied here: every message sends
+/// the whole conversation again, so a longer one costs more and is slower.
+/// Never above [`model_context_window`].
+pub fn model_tidy_window(model: &str) -> u64 {
     let m = model.to_ascii_lowercase();
     if m.contains("gemini-2")
         || m.contains("gemini-3")
@@ -149,17 +179,43 @@ mod tests {
     }
 
     #[test]
-    fn model_context_window_scales_known_models_and_keeps_default_baseline() {
-        assert_eq!(model_context_window("claude-4.6-sonnet"), 200_000);
-        assert_eq!(model_context_window("claude-opus-4-7"), 200_000);
-        assert_eq!(
-            model_context_window("grok-4.20-0309-non-reasoning"),
-            256_000
-        );
-        assert_eq!(model_context_window("gpt-5.4-high"), 400_000);
-        assert_eq!(model_context_window("gemini-3.1-pro"), 1_000_000);
-        assert_eq!(model_context_window("gpt-4.1"), 1_000_000);
-        assert_eq!(model_context_window("husky"), CONTEXT_WINDOW);
-        assert_eq!(model_context_window("fake"), CONTEXT_WINDOW);
+    fn a_known_models_window_is_the_one_its_maker_gives() {
+        for (name, window) in [
+            ("claude-sonnet-5-6", 1_000_000),
+            ("claude-sonnet-4-6", 1_000_000),
+            ("claude-4.6-sonnet", 1_000_000),
+            ("anthropic/claude-opus-4.7", 1_000_000),
+            ("claude-haiku-5-5", 1_000_000),
+            ("claude-sonnet-4-5-20250929", 200_000),
+            ("claude-sonnet-4-20250514", 200_000),
+            ("claude-3-5-sonnet-20241022", 200_000),
+            ("grok-4.20-0309-non-reasoning", 1_000_000),
+            ("grok-4.5", 500_000),
+            ("grok-4-0709", 256_000),
+            ("gpt-6-luna", 1_050_000),
+            ("gpt-5.4-high", 1_050_000),
+            ("gpt-5.4-mini", 400_000),
+            ("gpt-5", 400_000),
+            ("gemini-3.1-pro", 1_000_000),
+            ("gpt-4.1", 1_000_000),
+            ("husky", CONTEXT_WINDOW),
+            ("fake", CONTEXT_WINDOW),
+        ] {
+            assert_eq!(model_context_window(name), window, "{name}");
+            assert!(model_tidy_window(name) <= window, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_larger_window_does_not_move_when_a_conversation_is_tidied() {
+        for (name, tidy) in [
+            ("claude-sonnet-5-6", 200_000),
+            ("claude-opus-4-7", 200_000),
+            ("grok-4.20-0309-non-reasoning", 256_000),
+            ("gpt-5.4-high", 400_000),
+            ("husky", CONTEXT_WINDOW),
+        ] {
+            assert_eq!(model_tidy_window(name), tidy, "{name}");
+        }
     }
 }

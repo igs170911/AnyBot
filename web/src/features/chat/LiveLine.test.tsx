@@ -104,6 +104,8 @@ function setup(kind: "screen" | "browser" = "screen") {
       percent: 10,
       start_pct: 70,
       stop_pct: 90,
+      full_pct: 90,
+      own: false,
       summarized: false,
     },
     "GET /machines": { machines: [HOST], host_version: "1" },

@@ -9,9 +9,9 @@ import { usePlacement } from "../../ui/usePlacement";
 import "./loop.css";
 import { RowButton } from "../../ui/RowButton";
 
-/** How full it is: ok, getting long (the summary starts), or at the limit. */
+/** How full it is: ok, getting long (the summary starts), or at the model's limit. */
 export function levelOf(i: ContextInfo): "ok" | "long" | "full" {
-  if (i.percent >= i.stop_pct) return "full";
+  if (i.percent >= i.full_pct) return "full";
   return i.percent >= i.start_pct ? "long" : "ok";
 }
 
@@ -134,12 +134,14 @@ export function ContextChip(props: {
             })}
           </p>
           <p className="ctx-note">
-            {t("chat.context.explain", {
-              start: info.start_pct,
-              stop: info.stop_pct,
-            })}
+            {info.own
+              ? t("chat.context.own")
+              : t("chat.context.explain", {
+                  start: info.start_pct,
+                  stop: info.stop_pct,
+                })}
           </p>
-          {info.summarized ? (
+          {info.summarized && !info.own ? (
             <p className="ctx-note">{t("chat.context.done")}</p>
           ) : null}
           {error ? (
@@ -147,14 +149,18 @@ export function ContextChip(props: {
               {error}
             </p>
           ) : null}
-          <Button
-            size="sm"
-            disabled={busy || working}
-            onClick={summarize}
-            className="ctx-go"
-          >
-            {working ? t("chat.context.working") : t("chat.context.summarize")}
-          </Button>
+          {info.own ? null : (
+            <Button
+              size="sm"
+              disabled={busy || working}
+              onClick={summarize}
+              className="ctx-go"
+            >
+              {working
+                ? t("chat.context.working")
+                : t("chat.context.summarize")}
+            </Button>
+          )}
         </div>
       ) : null}
     </span>,
