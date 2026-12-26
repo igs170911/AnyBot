@@ -56,6 +56,7 @@
 - **INV-proj-1**：人送出的每一則訊息，在聊天畫面裡剛好出現一次、順序不變，整個畫面照 seq 排。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-2**：後來才到的事件不會改寫已經定下來的部分：切點之前的訊息是之後那份的開頭，已結束的那一輪文字不變（逐步投影＝一次投影）。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
 - **INV-proj-3**：重新載入的一輪和看著它跑完的一輪一樣：Bot 路上說的話和最後的回答，在同一個工具呼叫的地方分開（逐字的 `text.delta` 結束後不留，改從每一步的 `step.model` 讀）。在哪裡成立：`crates/agent/src/projection/steps.rs` 的 `apply`。
+- **INV-proj-4**：一輪跑到一半的任何時候打開對話，Bot 說的字剛好出現一次：讀出來的那一頁等於照 seq 順序投影到那一刻的事件。在哪裡成立：`crates/agent/src/agent/pages.rs` 的 `page_items`（逐字的片段另外讀，要照順序排回去）。
 - **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見（按「立刻插話」時換到佇列的新位置並標成立刻，先寫新的再拿掉舊的）；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。
 - **INV-turn-2**：同一個討論串同一時間最多一輪在跑，每一輪開始了就會結束。在哪裡成立：`crates/agent/src/runner.rs` 的 `run_thread`、`crates/agent/src/interject.rs` 的 `send_beside`。
 - **INV-turn-3**：不管是排隊還是立刻插話，送出的每一則訊息最後都被某一輪讀到（出現在對話裡剛好一次），沒有訊息默默丟掉。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_beside`、`drain_queue`。

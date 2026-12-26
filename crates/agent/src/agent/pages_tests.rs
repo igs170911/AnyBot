@@ -109,3 +109,37 @@ async fn the_newest_page_carries_the_latest_work_notes() {
         .unwrap();
     assert_eq!(older.work_notes, None, "only the newest page has them");
 }
+
+// INV-proj-4
+#[tokio::test]
+async fn a_page_read_at_any_moment_of_a_turn_shows_its_words_once() {
+    let s = setup("page-mid-turn", 1).await;
+    let call = json!([{ "id": "c1", "name": "look", "args": {} }]);
+    // what is shown after each event
+    let turn = [
+        ("turn.started", json!({}), ""),
+        ("text.delta", json!({ "text": "先看" }), "先看"),
+        (
+            "step.model",
+            json!({ "step": 1, "text": "先看", "calls": call }),
+            "先看",
+        ),
+        ("text.delta", json!({ "text": "好" }), "先看好"),
+        ("text.delta", json!({ "text": "了" }), "先看好了"),
+        (
+            "step.model",
+            json!({ "step": 2, "text": "好了", "calls": [] }),
+            "先看好了",
+        ),
+        ("text.done", json!({ "text": "先看好了" }), "先看好了"),
+        ("turn.ended", json!({ "reason": "done" }), "先看好了"),
+    ];
+    let q = ev(s.thread, None, "chat.user", &json!({ "text": "問" }));
+    s.db.append(q).await.unwrap();
+    for (n, (kind, body, shown)) in turn.iter().enumerate() {
+        let e = ev(s.thread, Some(1), kind, body);
+        s.db.append(e).await.unwrap();
+        let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+        assert_eq!(texts(&page.items), ["問", shown], "after {n} {kind}");
+    }
+}
