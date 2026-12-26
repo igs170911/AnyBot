@@ -4,6 +4,7 @@ import {
   type LucideIcon,
   MessageCircleQuestion,
   Puzzle,
+  SquareTerminal,
   Target,
 } from "lucide-react";
 import type { RefObject } from "react";
@@ -41,7 +42,7 @@ export function SlashList({
       ref={pop}
     >
       {matches.map((s, i) => {
-        const Icon = ICONS[s.name] ?? Puzzle;
+        const Icon = s.agent ? SquareTerminal : (ICONS[s.name] ?? Puzzle);
         return (
           <li key={s.id}>
             <RowButton
@@ -57,6 +58,7 @@ export function SlashList({
               <Icon size={16} aria-hidden="true" />
               <b>{s.name}</b>
               {s.hint ? <span className="slash-hint">{s.hint}</span> : null}
+              {s.agent ? <span className="slash-from">{s.agent}</span> : null}
             </RowButton>
           </li>
         );

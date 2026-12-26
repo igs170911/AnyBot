@@ -407,6 +407,13 @@
   font-size: var(--fs-caption);
 }
 
+.slash-from {
+  flex: none;
+  margin-left: auto;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 .msg-pending {
   display: flex;
   flex-direction: column;

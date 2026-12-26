@@ -626,3 +626,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>a_known_models_window_is_the_one_its_maker_gives</code>、<code>the_length_an_external_agent_says_is_the_one_shown</code> 等新測試。</p>
 <p><b>還沒做</b>：摘要一直寫失敗時長度會一直漲（用假模型重現過，一路到 304%），等使用者決定要不要修。</p>
 <p><b>沒驗證</b>：使用者「島編」那段對話本身、真的 Sonnet 和 Claude Code、<code>make check-all</code>。</p>
+
+## 待搬：寫程式模式第 6 步：接完整的 Claude Code（12-26）
+
+<p><b>來源</b>：使用者 12-25：「就按照你規劃」「其他你有繼續做」。規劃的第 6 步「圖片和 <code>/</code> 指令送到 Claude Code」。</p>
+<p><b>改了</b>：<code>crates/provider/src/acp/</code>（<code>commands.rs</code>、<code>live.rs</code> 新、<code>prompt.rs</code>、<code>pool.rs</code>、<code>handshake.rs</code>、<code>wire.rs</code>、<code>turn.rs</code>）、<code>types.rs</code>（<code>Request::command</code>）、<code>crates/agent/src/turn/plan.rs</code>、<code>crates/server/src/api/providers/commands.rs</code>（新）、<code>web/src/features/chat/</code>（<code>slash.ts</code>、<code>useBotSkills.ts</code>、<code>SlashList.tsx</code>）、INV-acp-3。</p>
+<p><b>決定</b>：①清單由外接 Agent 自己給，不寫死；選單裡標「Claude Code」，排在 AnyBot 的指令和技能後面，同名用 AnyBot 的。②第一次打 <code>/</code> 而那個資料夾還沒問過時，起一次只問清單、不送話，不花額度。③會繞過 AnyBot 權限或換登入的 26 個指令不送。④指令要原樣送才會被執行，所以那一句前面不能放指示和歷史；對話的第一句就是指令時，指示留到下一句再帶。⑤沒給它看過的舊圖片最多補最近 4 張。⑥不收圖片的外接 Agent 照舊說明圖片沒有送。</p>
+<p><b>順便修的錯</b>：使用者打 <code>/plugin install …</code> 這類的話，原本會被轉接程式直接執行，不經過權限閘；現在當一般的字送。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>crates/provider/tests/acp_commands.rs</code>、指令的屬性測試、<code>turn/plan/agent_command_tests.rs</code>、<code>api/providers/tests/commands.rs</code>、<code>e2e/agent-commands.spec.ts</code>（1440×900 和 390×844）。外接 Agent 是假的；真的轉接程式（claude-agent-acp 0.113.0）只讀過原始碼。</p>
+<p><b>限制</b>：外接 Agent 上次試連失敗時，選單不列它的指令。</p>
+<p><b>沒驗證</b>：真的 Claude Code（花使用者的額度）、其他外接 Agent 的指令清單、<code>make check-all</code>。</p>
