@@ -297,6 +297,9 @@ impl Hand {
                                 running.spawn(async move { tab.keep_bots(alive).await });
                             }
                         }
+                        Some(Msg::TurnEnded { bot_id, thread_id, turn_id }) => {
+                            self.turn_ended(bot_id, thread_id, turn_id);
+                        }
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}
                     }
@@ -321,6 +324,14 @@ impl Hand {
 }
 
 impl Hand {
+    /// Tell the tools that a turn is over. It goes on by itself: a line that drops meanwhile leaves nothing open.
+    fn turn_ended(&self, bot: i64, thread: i64, turn: i64) {
+        for tool in self.tools.values() {
+            let tool = tool.clone();
+            tokio::spawn(async move { tool.turn_ended(bot, thread, turn).await });
+        }
+    }
+
     /// Start the call `msg` (a [`Msg::Call`]): its tool runs with the permit and the sandbox rules the host sent.
     fn begin_call(
         &self,

@@ -90,6 +90,10 @@ pub trait Input: Send + Sync {
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()>;
     /// Press at `from`, move to `to`, let go.
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()>;
+    /// Ask the desktop to close a window as its × does; `false` when it cannot be asked.
+    fn close_window(&self, _id: i64) -> bool {
+        false
+    }
     /// When a person last used this desktop's mouse or keyboard, when this desktop can tell it from the Bot's own input
     /// (INV-screen-6); `None`: it cannot, and the person is not seen.
     fn user_activity(&self) -> Option<std::sync::Arc<crate::user::Activity>> {

@@ -32,6 +32,7 @@ mod shows;
 mod state;
 mod static_files;
 mod tls;
+mod turn_ends;
 mod update;
 mod video;
 
@@ -145,6 +146,7 @@ pub async fn serve(
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
     tokio::spawn(logs::trace_turns(state.clone()));
+    tokio::spawn(turn_ends::watch(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
     state.agent().hold_cut_off_work();

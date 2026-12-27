@@ -114,6 +114,8 @@ async fn what_is_looked_for_and_done_on_the_prepared_screen_reaches_the_real_one
     let active: Vec<bool> = screen.windows().await.iter().map(|w| w.active).collect();
     assert_eq!(active, [false, true]);
     assert_eq!(screen.raise(&window(9, "Gone")).await, Ok(false));
+    // this one's desktop closes no windows
+    assert_eq!(screen.close(&window(2, "Two")).await, Ok(false));
 
     let found = screen.find("send").await;
     assert_eq!(found.iter().map(|e| &e.name).collect::<Vec<_>>(), ["Send"]);
@@ -158,6 +160,7 @@ async fn a_screen_that_cannot_be_opened_says_why_and_has_nothing_to_show() {
     assert_eq!(screen.act(act.clone()).await, Err(why.clone()));
     assert_eq!(screen.act_by_person(act).await, Err(why.clone()));
     assert_eq!(screen.raise(&window).await, Err(why.clone()));
+    assert_eq!(screen.close(&window).await, Err(why.clone()));
     assert_eq!(screen.live().await.err(), Some(why.clone()));
     assert_eq!(screen.look(Duration::ZERO).await.err(), Some(why));
 }

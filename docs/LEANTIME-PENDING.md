@@ -703,3 +703,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>alone_it_takes_the_published_program_with_everything_it_needs</code>、<code>a_published_program_is_installed_even_when_the_packages_are_not</code>、<code>a_too_old_node_is_left_alone_and_anybot_brings_its_own</code>、<code>one_that_runs_takes_the_place_and_one_that_does_not_leaves_what_was_there</code>；真的下載和三個平台的試裝見 PR 的自動檢查。</p>
 <p><b>沒驗證</b>：真的 Mac、Windows 電腦上接著登入 Claude Code 對話、Fedora 真機、<code>make check-all</code>。</p>
+
+## 待搬：修正：Bot 操作電腦時開的 Chrome 分頁，用完自動關掉（12-27）
+
+<p><b>來源</b>：使用者 12-27：「使用電腦板的chrome 時非常吃記憶體 有沒有辦法他用完就把分頁關掉」。</p>
+<p><b>原因</b>：有桌面的電腦上，Bot 用 <code>computer</code> 的 <code>open_app</code> 在使用者的 Chrome 開網頁，之後沒有任何程式會關它。另外遠端電腦上的 <code>browser</code> 工具靠 <code>turn.ended</code> 事件關分頁，但那台的資料庫從來沒有這個事件，所以也不關。</p>
+<p><b>改了</b>：<code>crates/screen</code>（新的 <code>pages.rs</code>、<code>pages/</code>、<code>page_words.rs</code>、<code>x11/close.rs</code>，<code>act/open.rs</code>、<code>tool.rs</code> 多一個 <code>keep</code>）、<code>crates/server/src/turn_ends.rs</code>（新）、<code>crates/machine</code>（<code>TurnEnded</code>）、<code>crates/tools</code>（<code>Tool::turn_ended</code>）、<code>crates/browser/src/tool.rs</code>、INV-screen-11。</p>
+<p><b>決定</b>：①Bot 的網頁開在它自己的視窗，關的時候關整個視窗，才不會誤關使用者的分頁。②一輪結束就關；同時最多 6 頁，跟 <code>browser</code> 工具的上限一樣。③要留給使用者看的，Bot 用 <code>keep</code> 留著；有沒存的內容也留著。④使用者正在操作時不搶，等他放開再關。⑤沒有新的設定或按鈕。⑥固定提示詞超過預算 20 個 token，把 <code>computer</code> 其他欄位的說明寫短，預算沒動。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：把修正拿掉，<code>pages</code> 的 7 條裡 6 條失敗、<code>turn_ends::tests</code> 2 條都失敗；放回去全部通過。真的 Chrome 159 加 cua-driver 0.53.0（Xvfb＋openbox）親手試：使用者 2 頁時 573 MB，Bot 開 5 頁後 1,006 MB，一輪結束 2～10 秒還有約 970 MB（Chrome 晚一點才放），25 秒後 568 MB；結論是變省。量法的限制：一次、每頁 60 MB 的測試網頁、PSS 加總、沒有真的網站。也試了 Chrome 剛啟動先還原舊分頁、有沒存內容的頁面、<code>keep</code>，使用者的分頁都還在。</p>
+<p><b>限制</b>：使用者自己在 Bot 的那個視窗裡開的分頁會一起關；Bot 自己用快捷鍵或點連結在使用者的視窗裡多開的分頁不會關；Safari 不算在內。</p>
+<p><b>沒驗證</b>：Mac（寫了，這裡沒有 Mac 可試）、Windows、Wayland、真的模型、<code>make check-all</code>。</p>

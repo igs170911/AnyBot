@@ -94,6 +94,16 @@ impl Native {
         Ok(raised)
     }
 
+    /// Ask the desktop to close the window; `false` where our own input has no way to ask.
+    pub(super) async fn close_window(&self, id: i64) -> Result<bool> {
+        let Some(input) = self.input.clone() else {
+            return Ok(false);
+        };
+        tokio::task::spawn_blocking(move || input.close_window(id))
+            .await
+            .map_err(super::failed)
+    }
+
     pub(super) async fn beyond_named(&self, name: &str) -> Vec<Beyond> {
         match self.tree_with(name).await {
             Some((state, _, top)) => beyond_in(&state, top.rect, name),

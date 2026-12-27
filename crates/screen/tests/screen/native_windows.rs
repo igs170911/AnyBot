@@ -158,6 +158,7 @@ async fn a_program_nobody_has_is_a_failure_that_names_it_and_nothing_else_is_sta
     let open = Act::OpenApp {
         name: name.into(),
         file: None,
+        new_window: false,
     };
     let got = n.act(open).await;
     assert!(
@@ -190,6 +191,7 @@ async fn no_browser_at_all_is_the_first_failure_after_every_browser_was_tried() 
     let open = Act::OpenApp {
         name: "firefox".into(),
         file: None,
+        new_window: false,
     };
     let got = n.act(open).await;
     assert!(
@@ -199,4 +201,49 @@ async fn no_browser_at_all_is_the_first_failure_after_every_browser_was_tried() 
     let asked = log(&d);
     let started = asked.lines().filter(|l| l.starts_with("launch_app"));
     assert!(started.count() > 3, "{asked}");
+}
+
+/// What the driver was asked to start with, for a program opened on a page.
+async fn started(name: &str, program: &str, new_window: bool) -> String {
+    let d = dir(name);
+    let (n, _) = with_writer(&d);
+    let open = Act::OpenApp {
+        name: program.into(),
+        file: Some("https://example.com/".into()),
+        new_window,
+    };
+    assert_eq!(n.act(open).await, Ok(()));
+    log(&d)
+}
+
+// INV-screen-11
+#[tokio::test]
+async fn a_page_of_the_bots_is_asked_for_in_a_window_of_its_own() {
+    let own = r#"["--new-window","https://example.com/"]"#;
+    let asked = started("windows-own", "google-chrome", true).await;
+    assert!(asked.contains(own), "{asked}");
+    let asked = started("windows-tab", "google-chrome", false).await;
+    assert!(!asked.contains("--new-window"), "{asked}");
+    // only a browser knows the word
+    let asked = started("windows-other", "code", true).await;
+    assert!(!asked.contains("--new-window"), "{asked}");
+}
+
+// INV-screen-11
+#[tokio::test]
+async fn a_window_is_closed_by_the_desktop_that_can_and_the_others_say_they_cannot() {
+    let d = dir("windows-close");
+    let window = |id| WindowInfo {
+        id,
+        ..WindowInfo::default()
+    };
+    let input = Arc::new(FakeInput {
+        closes: Some(7),
+        ..FakeInput::default()
+    });
+    let n = native(&d, Some(input));
+    assert_eq!(n.close(&window(7)).await, Ok(true));
+    assert_eq!(n.close(&window(8)).await, Ok(false));
+    let bare = native(&dir("windows-close-bare"), None);
+    assert_eq!(bare.close(&window(7)).await, Ok(false));
 }

@@ -42,27 +42,28 @@ fn properties() -> Map<String, Value> {
         "button": { "type": "string", "enum": ["left", "right"] },
         "double": { "type": "boolean" },
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
-        "text": { "type": "string", "description": "type: the text; wait: text to wait for" },
+        "text": { "type": "string", "description": "type: the text; wait: text to appear" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
-        "ms": { "type": "integer", "description": "long_press: hold time 200-5000 (default 600)" },
+        "ms": { "type": "integer", "description": "long_press: 200-5000 (default 600)" },
         "direction": { "type": "string", "enum": ["down", "up", "left", "right"] },
         "amount": { "type": "integer", "description": "scroll: notches 1-20 (default 3); key: times" },
-        "to_id": { "type": "integer", "description": "drag: drop on this element (or to_name, to_x/to_y)" },
+        "to_id": { "type": "integer", "description": "drag: drop here (or to_name, to_x/to_y)" },
         "to_name": { "type": "string" },
         "to_x": { "type": "integer" },
         "to_y": { "type": "integer" },
         "app": { "type": "string", "description": "open_app: program or open window's title" },
-        "file": { "type": "string", "description": "open_app: a path or https:// address to open" },
+        "file": { "type": "string", "description": "open_app: path or https:// address" },
+        "keep": { "type": "boolean", "description": "open_app: leave it open for the user" },
         "w": { "type": "integer" },
         "h": { "type": "integer" },
-        "scale": { "type": "number", "description": "zoom: times larger, at most 4 (default 2)" },
-        "show": { "type": "boolean", "description": "screenshot: also put it into the chat for the user. Use it as proof when you report a screen change done, or when the user asks to see the screen" },
-        "append": { "type": "boolean", "description": "type: add instead of replacing" },
+        "scale": { "type": "number", "description": "zoom: times, at most 4 (default 2)" },
+        "show": { "type": "boolean", "description": "screenshot: also show it to the user in the chat, as proof of a screen change you report done or when they ask to see the screen" },
+        "append": { "type": "boolean", "description": "type: add, not replace" },
         "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) typed into the field id/name points at instead of text, unseen by you; never write {{secret:…}} in text" },
         "field": { "type": "string", "description": "type with secret: username, password (default), otp; number, expiry, cvv, holder; name, phone, email, address" },
-        "gone": { "type": "string", "description": "wait: text to wait to disappear" },
+        "gone": { "type": "string", "description": "wait: text to disappear" },
         "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" },
-        "path": { "type": "array", "items": { "type": "string" }, "description": "menu: item names in order" }
+        "path": { "type": "array", "items": { "type": "string" }, "description": "menu: names in order" }
     });
     let mut map = fields.as_object().cloned().unwrap_or_default();
     map.insert(
@@ -77,8 +78,8 @@ fn properties() -> Map<String, Value> {
 fn batch_step(props: &Map<String, Value>) -> Value {
     const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "menu", "batch"];
     const FIELDS_NOT: &[&str] = &[
-        "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
-        "to_x", "to_y", "secret", "field", "path", "show",
+        "app", "file", "keep", "w", "h", "scale", "gone", "timeout", "mods", "button", "double",
+        "to_name", "to_x", "to_y", "secret", "field", "path", "show",
     ];
     let mut step: Map<String, Value> = props
         .iter()
@@ -219,11 +220,15 @@ async fn dispatch_timed(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<T
             screenshot(s, ctx, show).await
         }
         "zoom" => zoom(s, ctx, args).await,
-        "batch" => batch::run(s, ctx, args).await,
+        "batch" => {
+            let _hands = s.pages().hands.lock().await;
+            batch::run(s, ctx, args).await
+        }
         "wait" => wait::run(s, ctx, args).await,
         // an action answers with what changed and its numbers, and the picture after it for a model that sees (#697)
         _ => {
             let hint = s.make_way().await?;
+            let _hands = s.pages().hands.lock().await;
             let what = step(s, ctx, action, args)
                 .await
                 .map_err(|why| words::told(hint, &why))?;
@@ -261,6 +266,9 @@ impl Tool for ComputerTool {
     }
     fn category(&self) -> Option<&str> {
         Some("screen")
+    }
+    fn turn_ended(&self, _bot: i64, thread: i64, turn: i64) -> BoxFuture<'_, ()> {
+        Box::pin(self.screen.end_turn(thread, turn))
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {

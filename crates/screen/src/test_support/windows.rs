@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use super::{FakeScreen, State};
-use crate::backend::{Beyond, Element, Rect, WindowInfo};
+use super::{FakeScreen, ScreenDef, State};
+use crate::backend::{App, Beyond, Element, Rect, WindowInfo};
 
 /// How far one notch of the wheel moves a long page, in pixels.
 pub const NOTCH: i32 = 60;
@@ -36,6 +36,20 @@ impl State {
         }
     }
 
+    /// The program in front: the browser's window, else the one of the scene `screen`.
+    pub(super) fn front(&self, screen: &ScreenDef) -> App {
+        let browser = self.browser.as_ref().and_then(|b| b.front());
+        browser.unwrap_or_else(|| App {
+            program: screen.program.clone(),
+            title: screen.title.clone(),
+        })
+    }
+
+    pub(super) fn listed(&self) -> Vec<WindowInfo> {
+        let browser = self.browser.as_ref().map(|b| b.list());
+        browser.unwrap_or_else(|| self.windows.clone())
+    }
+
     /// What a slow click led to, once its time has come.
     pub(super) fn arrive(&mut self) {
         if let Some((_, to)) = self.coming.take_if(|(at, _)| *at <= Instant::now()) {
@@ -44,6 +58,9 @@ impl State {
     }
 
     pub(super) fn raise(&mut self, window: &WindowInfo) -> bool {
+        if let Some(b) = &mut self.browser {
+            return b.raise(window.id);
+        }
         if !self.windows.iter().any(|w| w.id == window.id) {
             return false;
         }

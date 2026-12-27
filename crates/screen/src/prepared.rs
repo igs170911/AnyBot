@@ -253,6 +253,14 @@ impl Backend for Prepared {
         })
     }
 
+    fn close(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let window = window.clone();
+        Box::pin(async move {
+            let b = self.ready().await?;
+            self.kept(&b, b.close(&window).await).await
+        })
+    }
+
     fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {
         let name = name.to_owned();
         Box::pin(async move {
