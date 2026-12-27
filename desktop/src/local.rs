@@ -55,6 +55,9 @@ pub fn ensure(at: &Url, exe: Option<&Path>) -> Option<Url> {
     }
     let exe = exe?;
     let mut cmd = Command::new(exe);
+    // the host finds the programs the person's terminal does (Claude Code, Node.js…), not only the system's
+    #[cfg(unix)]
+    cmd.arg("__anybot_run");
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

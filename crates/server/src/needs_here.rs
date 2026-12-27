@@ -70,6 +70,8 @@ pub(crate) struct Target<'a> {
     pub probe: &'a Probe,
     pub data: &'a Path,
     pub ask_password: bool,
+    /// Whether system packages are wanted (or told how to get); without, only what takes no password.
+    pub packages: bool,
 }
 
 /// `pkexec` asks for the password in a window of the desktop: only with a desktop and `pkexec` on it.
@@ -90,6 +92,9 @@ fn args(t: &Target<'_>) -> Vec<String> {
     v.push(if t.probe.desktop { "yes" } else { "no" }.to_owned());
     v.push("--data".to_owned());
     v.push(t.data.display().to_string());
+    if !t.packages {
+        v.push("--skip-packages".to_owned());
+    }
     if t.probe.root != Path::new("/") {
         v.push("--root".to_owned());
         v.push(t.probe.root.display().to_string());

@@ -11,8 +11,13 @@ use crate::hand::has_screen;
 use crate::needs_here::{Target, can_ask_password, data_dir, install as run_installer};
 use crate::state::AppState;
 
+/// What AnyBot brings itself: `install.sh` has no part in it. (Alpine's Node.js comes from its packages: the
+/// published one does not run there.)
+pub(crate) fn brings_itself(id: &str, manager: &str) -> bool {
+    id == "screen_driver" || (id == "node" && manager != "apk")
+}
 /// One install at a time.
-static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -22,7 +27,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// This computer's report, with the screen tool's driver as the screen tool finds it.
-async fn report(state: &AppState) -> anybot_tools::needs::Report {
+pub(crate) async fn report(state: &AppState) -> anybot_tools::needs::Report {
     let screen = state.screen().backend();
     let mut report = crate::screen_here::caps_now(state.engine().available(), screen.as_ref())
         .await
@@ -87,13 +92,19 @@ async fn install(
         let _ = screen.recheck().await;
     }
     let mut outcome = crate::needs_here::Outcome::default();
-    if lacking.iter().any(|id| *id != "screen_driver") {
+    let mut no_node = None;
+    if lacking.contains(&"node") && brings_itself("node", &before.manager) {
+        let home = std::env::home_dir().unwrap_or_default();
+        no_node = crate::node_here::install(&home).await.err();
+    }
+    if lacking.iter().any(|id| !brings_itself(id, &before.manager)) {
         let probe = anybot_tools::needs::Probe::here(has_screen());
         let data = data_dir(state.db());
         let target = Target {
             probe: &probe,
             data: &data,
             ask_password: false,
+            packages: true,
         };
         outcome = run_installer(&target).await;
     }
@@ -101,6 +112,7 @@ async fn install(
     if !outcome.finish_as_root(sudo, password.as_deref()).await {
         return Err(ApiError::bad("wrong_computer_password"));
     }
+    outcome.failed = outcome.failed.or(no_node);
     let after = report(&state).await;
     Ok(Json(json!({
         "ok": outcome.failed.is_none() && after.lacking().is_empty(),

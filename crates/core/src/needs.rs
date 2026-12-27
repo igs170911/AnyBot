@@ -26,6 +26,12 @@ pub enum Find {
         dirs: &'static [&'static str],
         min: (u32, u32),
     },
+    /// A Node.js of at least the major version `min` with its `npx`, in one of
+    /// `dirs` (best first) or on the PATH; else AnyBot brings one into [`NODE_DIR`].
+    Node {
+        dirs: &'static [&'static str],
+        min: u32,
+    },
     /// Python packages for skill scripts, in [`PYTHON_DIR`] under the home
     /// folder: `modules` are the folders `pip` packages put there.
     PythonLibs {
@@ -63,6 +69,11 @@ pub struct NeedDef {
 /// closed to every command, NFR-bot-3).
 pub const PYTHON_DIR: &str = "AnyBot/.tools/python";
 
+/// Where AnyBot puts a Node.js of its own, under the home folder; `scripts/native/anybot-run` looks there first.
+pub const NODE_DIR: &str = "AnyBot/.tools/node";
+/// In it on Windows: `npx` with this Node.js on its PATH.
+pub const NODE_NPX_CMD: &str = "anybot-npx.cmd";
+
 /// The package managers known, in the order they are looked for.
 pub const MANAGERS: &[&str] = &["apt-get", "dnf", "yum", "pacman", "zypper", "apk", "brew"];
 
@@ -78,6 +89,7 @@ const BIN: &[&str] = &[
 
 const LINUX: &[&str] = &["linux"];
 const BOTH: &[&str] = &["linux", "macos"];
+const ALL: &[&str] = &["linux", "macos", "windows"];
 
 /// The system's own browsers a Bot may use when the machine has no Chromium family one (#665):
 /// not needs (nothing is missing without them), only looked for with the same rules.
@@ -360,6 +372,23 @@ pub const NEEDS: &[NeedDef] = &[
         ],
     },
     NeedDef {
+        // what connects Claude Code and Codex runs on it; most systems' own package is too old
+        id: "node",
+        on: ALL,
+        desktop_only: false,
+        find: Find::Node {
+            dirs: &[
+                "~/AnyBot/.tools/node/bin",
+                "/usr/bin",
+                "/usr/local/bin",
+                "/opt/homebrew/bin",
+            ],
+            min: 22,
+        },
+        // elsewhere AnyBot brings its own; the published Node.js does not run on Alpine (musl)
+        packages: &[("apk", "nodejs npm")],
+    },
+    NeedDef {
         id: "screen_driver",
         on: BOTH,
         desktop_only: true,
@@ -409,6 +438,7 @@ mod tests {
             "python_libs",
             "own_desktop",
             "agent_sandbox",
+            "node",
             "screen_driver",
         ] {
             assert_eq!(NEEDS.iter().filter(|n| n.id == id).count(), 1, "{id}");
@@ -440,7 +470,7 @@ mod tests {
         );
         assert!(!mac.contains(&"agent_sandbox"));
         assert!(mac.contains(&"screen_driver"));
-        assert!(ids("windows", true).is_empty());
+        assert_eq!(ids("windows", true), ["node"]);
     }
 
     #[test]

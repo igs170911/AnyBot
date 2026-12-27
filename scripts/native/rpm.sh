@@ -20,6 +20,9 @@ Summary: AnyBot with embedded web interface
 License: Apache-2.0
 Source0: files.tar
 Requires: systemd
+# as in deb.sh
+Recommends: libreoffice-impress libreoffice-writer google-noto-sans-cjk-fonts at-spi2-core
+Recommends: python3 xorg-x11-server-Xvfb openbox bubblewrap
 Conflicts: $conflicts
 SPEC
 if [ "$package" = anybot ]; then

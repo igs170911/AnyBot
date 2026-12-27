@@ -36,7 +36,7 @@ export const machines = {
     bad_checksum: "底層下載回來，檢查碼對不上，沒有使用",
     permission: "要在系統設定打開 {which}",
     mac_permission:
-      "這台 Mac 還沒允許「{app}」看和操作螢幕：在跳出的視窗按「打開系統設定」，把「{app}」的開關打開；沒看到視窗，就按這一列選單裡的「打開權限設定」",
+      "這台 Mac 還沒允許「{app}」看和操作螢幕：在跳出的視窗按「打開系統設定」，把「{app}」的開關打開；沒看到視窗，就按這一列的「打開權限設定」",
     input_unsupported: "這個桌面（{desktop}）的滑鼠鍵盤控制還不支援",
     portal_declined:
       "桌面跳出的「允許遠端控制」視窗沒有按允許；按「重試」會再問一次",

@@ -23,6 +23,8 @@ export function lacksNote(
 ): string | null {
   const names = lacking(report)
     .filter((i) => i.id !== "screen_driver")
+    // the external agents run on the host, never on a hand
+    .filter((i) => isHost || i.id !== "node")
     .map((i) => needName(i.id));
   if (names.length === 0) return null;
   return t(isHost ? "system.needs.lacksHost" : "system.needs.lacksHand", {

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, WINDOWS_BROWSER,
-    need, needs_for,
+    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NODE_DIR, NeedDef, PYTHON_DIR, SAFARI_DRIVER,
+    WINDOWS_BROWSER, need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -210,6 +210,47 @@ fn found(id: &str, state: State, at: Option<&Path>) -> Found {
     }
 }
 
+/// The version `node` tells, as `24.1.0`.
+fn node_version(exe: &Path) -> Option<String> {
+    let out = Command::new(exe).arg("--version").output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    text.strip_prefix('v')
+        .filter(|_| out.status.success())
+        .map(str::to_owned)
+}
+
+/// The first Node.js new enough that has its `npx`; else what to tell (too old, or none).
+/// The PATH's own is looked at too (nvm and the like), but not for a test's fake computer. On Windows the only
+/// folder is AnyBot's own, where the program is not in a `bin`.
+fn check_node(id: &str, dirs: &[&str], min: u32, probe: &Probe) -> Found {
+    let on_path =
+        (std::env::home_dir().as_ref() == Some(&probe.home)).then(|| PathBuf::from("node"));
+    let own = probe.home.join(NODE_DIR);
+    let windows = (probe.os == "windows").then(|| own.join("node.exe"));
+    let mut old = None;
+    for exe in dirs
+        .iter()
+        .map(|d| probe.at(&format!("{d}/node")))
+        .filter(|p| is_program(p) && is_program(&p.with_file_name("npx")))
+        .chain(windows.filter(|p| is_program(p)))
+        .chain(on_path)
+    {
+        let Some(version) = node_version(&exe) else {
+            continue;
+        };
+        let good = at_least(&version, (min, 0));
+        let one = Found {
+            version,
+            ..found(id, if good { State::Ok } else { State::Old }, Some(&exe))
+        };
+        if good {
+            return one;
+        }
+        old.get_or_insert(one);
+    }
+    old.unwrap_or_else(|| found(id, State::Missing, None))
+}
+
 fn check_one(n: &NeedDef, probe: &Probe) -> Found {
     let ok = |b: bool| if b { State::Ok } else { State::Missing };
     match n.find {
@@ -239,6 +280,7 @@ fn check_one(n: &NeedDef, probe: &Probe) -> Found {
                 },
             }
         }
+        Find::Node { dirs, min } => check_node(n.id, dirs, min, probe),
         Find::PythonLibs { modules, .. } => {
             let dir = python_lib_dir(&probe.home);
             let here = modules.iter().all(|m| dir.join(m).is_dir());

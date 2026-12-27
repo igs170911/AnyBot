@@ -129,6 +129,16 @@ async fn missing_command_is_reported_as_missing() {
     );
 }
 
+#[test]
+fn a_missing_npx_says_it_is_node_js_that_is_missing() {
+    let mut s = spec("");
+    s.command = "npx -y @agentclientprotocol/codex-acp@1.0.0".into();
+    assert_eq!(
+        anybot_core::flat(&s.error(Failure::Missing).message),
+        "agent_missing(program=npx (Node.js))"
+    );
+}
+
 #[tokio::test]
 async fn login_needed_names_the_login_command() {
     let pool = AcpPool::default();

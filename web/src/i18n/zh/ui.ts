@@ -147,6 +147,9 @@ export const ui = {
   },
   agent: {
     missing: "沒安裝",
+    noNode: "缺 Node.js",
+    noNodeHint:
+      "{name} 要靠 Node.js 22 以上才接得上。到「管理 → 系統 → 這台電腦」按「安裝」，再回來測一次。",
     login: "沒登入",
     okLevel: "可以用 · {level} 級",
     error: "出錯了",

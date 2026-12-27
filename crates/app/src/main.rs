@@ -4,6 +4,8 @@ mod cli;
 mod data_dir;
 mod reset;
 mod restart;
+#[cfg(unix)]
+mod run_here;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -29,16 +31,25 @@ fn main() -> ExitCode {
     {
         anybot_server::command_watch(&rest);
     }
+    #[cfg(unix)]
+    if first.as_ref().is_some_and(|a| a == run_here::ARG) {
+        eprintln!("{}", run_here::start(&rest));
+        return ExitCode::FAILURE;
+    }
     // `anybot __anybot_version`: how a downloaded update is tried before it takes over (FR-set-26)
     if first.is_some_and(|a| a == anybot_server::UPDATE_VERSION_ARG) {
         println!("{}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    let result = if std::env::args_os()
-        .nth(1)
-        .is_some_and(|a| a == "__anybot_pair")
-    {
+    let hidden = std::env::args_os().nth(1);
+    let result = if hidden.as_ref().is_some_and(|a| a == "__anybot_pair") {
         pair_service(&rest)
+    } else if hidden.as_ref().is_some_and(|a| a == "__anybot_node") {
+        // the installer: AnyBot's own Node.js for this person
+        anybot_server::install_node().map(|at| println!("{}", at.display()))
+    } else if hidden.is_some_and(|a| a == "__anybot_screen_driver") {
+        // the installer, before the first start: `anybot __anybot_screen_driver <data folder>`
+        screen_driver(&rest)
     } else {
         run(std::env::args_os().skip(1))
     };
@@ -49,6 +60,15 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn screen_driver(args: &[std::ffi::OsString]) -> Result<(), String> {
+    let [dir] = args else {
+        return Err("usage: anybot __anybot_screen_driver <data folder>".into());
+    };
+    let dir = std::path::absolute(dir).map_err(|e| e.to_string())?;
+    println!("{}", anybot_server::fetch_screen_driver(&dir)?.display());
+    Ok(())
 }
 
 fn pair_service(args: &[std::ffi::OsString]) -> Result<(), String> {
