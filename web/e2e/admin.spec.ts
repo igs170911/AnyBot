@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -6,6 +6,13 @@ import { login, PASSWORD, SCREENS, startServer } from "./helpers";
 
 // Its own server: this spec changes the password, the port and restarts.
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-admin-data");
+/** The version this AnyBot was built as: raised for every release, so never written here. */
+const VERSION = JSON.parse(
+  readFileSync(
+    path.resolve(import.meta.dirname, "../../desktop/tauri.conf.json"),
+    "utf8",
+  ),
+).version as string;
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -64,7 +71,7 @@ test("appearance, password, port and restart on the system page", async ({
     await page.getByRole("radio", { name: "寬鬆" }).check();
 
     await openMore(page);
-    await expect(page.getByTestId("update-card")).toContainText("0.1.0");
+    await expect(page.getByTestId("update-card")).toContainText(VERSION);
     await page.getByRole("button", { name: "檢查", exact: true }).click();
     await expect(page.locator(".sys-stack [role=status]")).toHaveText("正常");
     await page
