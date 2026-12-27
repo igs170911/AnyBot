@@ -714,3 +714,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：把修正拿掉，<code>pages</code> 的 7 條裡 6 條失敗、<code>turn_ends::tests</code> 2 條都失敗；放回去全部通過。真的 Chrome 159 加 cua-driver 0.53.0（Xvfb＋openbox）親手試：使用者 2 頁時 573 MB，Bot 開 5 頁後 1,006 MB，一輪結束 2～10 秒還有約 970 MB（Chrome 晚一點才放），25 秒後 568 MB；結論是變省。量法的限制：一次、每頁 60 MB 的測試網頁、PSS 加總、沒有真的網站。也試了 Chrome 剛啟動先還原舊分頁、有沒存內容的頁面、<code>keep</code>，使用者的分頁都還在。</p>
 <p><b>限制</b>：使用者自己在 Bot 的那個視窗裡開的分頁會一起關；Bot 自己用快捷鍵或點連結在使用者的視窗裡多開的分頁不會關；Safari 不算在內。</p>
 <p><b>沒驗證</b>：Mac（寫了，這裡沒有 Mac 可試）、Windows、Wayland、真的模型、<code>make check-all</code>。</p>
+
+## 待搬：修正：Bot 給的選項直接寫答案或做法，不再反問（12-27）
+
+<p><b>來源</b>：使用者 12-27：「有時候給我的選項應該要是答案要怎麼做而不是在問一次問題欸」。</p>
+<p><b>原因</b>：問題卡的選項只告訴模型「可以點的選項」，回答底下的按鈕只說「使用者的話」，都沒說要寫答案，所以模型會把問題換句話再寫一次。</p>
+<p><b>改了</b>：<code>crates/tools/src/words.rs</code>（<code>ask_user</code> 的說明）、<code>crates/agent/src/prompt.rs</code>（文末 <code>```next</code> 的說明），和兩邊的測試。</p>
+<p><b>決定</b>：①兩處都寫明「可照做的答案，勿反問」；在等使用者選的時候，文末的按鈕也寫答案。②不用程式擋問號：選標題、選文案時，選項本來就可能是問句。③提示詞上限沒動，把 <code>ask_user</code> 其他說明縮短。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>the_model_is_told_that_choices_are_answers</code>、<code>every_prompt_asks_for_rich_visual_first_replies</code> 修之前失敗、修之後通過；兩個提示詞上限的測試通過。</p>
+<p><b>沒驗證</b>：真的模型照不照做（這台連不到 husky）、<code>make check-all</code>。</p>

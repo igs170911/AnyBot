@@ -186,6 +186,9 @@ fn every_prompt_asks_for_rich_visual_first_replies() {
         "忌純文字牆",
         // the buttons under the answer (web: features/chat/nextSteps.ts)
         "```next",
+        // what a button says is an answer to act on, not the question again
+        "每行寫可照做的答案",
+        "勿反問",
         "視覺總覽",
         "## 分節",
         "> [!TIP]/[!NOTE]/[!WARNING]",
