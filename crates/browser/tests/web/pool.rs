@@ -29,6 +29,7 @@ async fn cookie(
 }
 
 // NFR-br-4
+// INV-br-5
 #[tokio::test]
 async fn one_bots_cookie_is_not_visible_to_another_bot() {
     let Some(exe) = browser_or_skip("one_bots_cookie_is_not_visible_to_another_bot") else {

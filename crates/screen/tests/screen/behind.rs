@@ -115,3 +115,46 @@ async fn a_chromium_pages_elements_move_by_the_shadow_its_window_reports() {
     assert_eq!(at(None).await, Some(wide(600, 500)));
     assert_eq!(at(Some((8, 6))).await, Some(wide(592, 494)));
 }
+
+/// A driver's answer: a page of `rows` buttons 30 pixels apart, scrolled up by `up`, of which the first `walked` were
+/// reached.
+fn page_walked(rows: usize, up: i64, walked: usize) -> Value {
+    let elements: Vec<Value> = (0..rows.min(walked))
+        .map(|i| {
+            let y = i64::try_from(i).unwrap_or(0) * 30 - up;
+            json!({"role": "push_button", "label": format!("Buy {i}"), "in_web_content": true,
+                "frame": {"x": 100, "y": y, "w": 60, "h": 20}})
+        })
+        .collect();
+    json!({"content": [{"type": "text", "text": "state"}],
+        "structuredContent": {"elements": elements, "truncated": walked < rows}})
+}
+
+// INV-screen-12: a long page scrolled down used to come back without one button of the page
+#[tokio::test]
+async fn what_shows_of_a_page_scrolled_down_a_long_way_is_read() {
+    for (name, up) in [
+        ("deep-end", 29_300),
+        ("deep-middle", 15_000),
+        ("deep-top", 0),
+    ] {
+        let d = dir(name);
+        say_windows(&d, &[window("chrome", 1, 11, 9, (0, 0, 1280, 800))]);
+        for (file, walked) in [
+            ("window_state.json", 400),
+            ("window_state_whole.json", 1000),
+        ] {
+            let body = page_walked(1000, up, walked).to_string();
+            assert!(std::fs::write(d.join(file), body).is_ok());
+        }
+        let input = Arc::new(FakeInput {
+            front: Some(app("chrome")),
+            ..FakeInput::default()
+        });
+        let n = native(&d, Some(input));
+        let shot = n.shot().await.ok().unwrap_or_else(|| unreachable!("shot"));
+        assert!(shot.elements.len() >= 20, "{name}: {}", shot.elements.len());
+        // a page at its top is read once: the deep walk takes seconds
+        assert_eq!(state_reads(&d), if up == 0 { 1 } else { 2 }, "{name}");
+    }
+}

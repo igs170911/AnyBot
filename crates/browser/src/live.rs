@@ -173,7 +173,7 @@ impl anybot_tools::BrowserPage for Browser {
     fn text(&self, thread_id: i64) -> anybot_tools::BoxFuture<'_, Option<String>> {
         Box::pin(async move {
             let page = self.live_page(thread_id).await?;
-            crate::read::read(&page, crate::read::Mode::Text, None)
+            crate::read::read(&page, crate::read::Mode::Text, None, 0)
                 .await
                 .ok()
         })

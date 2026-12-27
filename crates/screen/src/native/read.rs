@@ -88,6 +88,21 @@ pub(crate) fn clip(list: &mut [Element], window: Rect) {
     }
 }
 
+/// Whether a read stopped before it got to the end of what the window shows of a web page: the driver walks a page from
+/// its top, so on one scrolled down a long way all it walked is above, and what is in sight was never reached.
+pub(crate) fn cut_short(state: &Value, window: Rect) -> bool {
+    let web = || {
+        let all = state.get("elements").and_then(Value::as_array);
+        all.into_iter()
+            .flatten()
+            .filter(|e| e.get("in_web_content").and_then(Value::as_bool) == Some(true))
+            .filter_map(|e| e.get("frame"))
+    };
+    state.get("truncated").and_then(Value::as_bool) == Some(true)
+        && web().next().is_some()
+        && !web().any(|f| int(f, "y") >= window.y + window.h)
+}
+
 /// The part of a window that is on a screen of this size (all of it when none is).
 fn showing(window: Rect, (w, h): (i32, i32)) -> Rect {
     window.within(&Rect { x: 0, y: 0, w, h }).unwrap_or(window)
@@ -248,11 +263,21 @@ impl Native {
             (OTHER_ELEMENTS, OTHER_MS)
         };
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
-        let args = json!({"pid": w.pid, "window_id": w.id, "tree_format": "elements",
-            "include_screenshot": false, "max_elements": most, "timeout_ms": ms});
-        let Ok(mut state) = cua.call("get_window_state", args).await else {
+        let walk = |most: u32, ms: u32| {
+            json!({"pid": w.pid, "window_id": w.id, "tree_format": "elements",
+                "include_screenshot": false, "max_elements": most, "timeout_ms": ms})
+        };
+        let Ok(mut state) = cua.call("get_window_state", walk(most, ms)).await else {
             return Vec::new();
         };
+        if front
+            && cut_short(&state.data, w.rect)
+            && let Ok(whole) = cua
+                .call("get_window_state", walk(FIND_ELEMENTS, FIND_MS))
+                .await
+        {
+            state = whole;
+        }
         let offset = self.web_offset(w, app).await;
         shift_web_content(&mut state.data, offset);
         let list = elements_of(&state.data, app, screen);

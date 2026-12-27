@@ -131,14 +131,15 @@ async fn open(
 async fn read(driver: &Driver, args: &Value) -> Result<ToolOutput> {
     let mode = Mode::parse(arg(args, "mode"));
     let query = arg(args, "query").filter(|_| mode == Mode::Find);
-    let v = eval(driver, read::SCRIPT, &read::scan_opts(query)).await?;
-    Ok(ToolOutput::ok(read::render(&v, mode)))
+    let from = int(args, "from").unwrap_or(0);
+    let v = eval(driver, read::SCRIPT, &read::scan_opts(query, from)).await?;
+    Ok(ToolOutput::ok(read::render(&v, mode, from)))
 }
 
 async fn screenshot(driver: &Driver, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
     let boxes = args.get("boxes").and_then(Value::as_bool) != Some(false);
     if boxes {
-        eval(driver, read::SCRIPT, &read::scan_opts(None)).await?;
+        eval(driver, read::SCRIPT, &read::scan_opts(None, 0)).await?;
         driver
             .eval(&format!("JSON.stringify(({})(true) || null)", shot::BOXES))
             .await?;

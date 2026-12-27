@@ -36,7 +36,11 @@ async fn eval(page: &Page, args: &Value) -> Result<String> {
                 Value::String(s) => s,
                 other => other.to_string(),
             };
-            let cut: String = text.chars().take(EVAL_MAX).collect();
+            let mut cut: String = text.chars().take(EVAL_MAX).collect();
+            let all = text.chars().count();
+            if all > EVAL_MAX {
+                cut.push_str(&words::eval_cut(all));
+            }
             Ok(words::eval_result(&cut))
         }
         Err(Error::Other(why)) if why.contains("side-effect") => {

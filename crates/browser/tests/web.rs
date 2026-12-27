@@ -12,6 +12,8 @@ mod identity;
 mod instance;
 #[path = "web/live.rs"]
 mod live;
+#[path = "web/long.rs"]
+mod long;
 #[path = "web/perf.rs"]
 mod perf;
 #[path = "web/perf_input.rs"]

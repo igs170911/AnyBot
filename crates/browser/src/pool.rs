@@ -20,6 +20,7 @@ use crate::page::Page;
 
 mod own;
 mod popups;
+mod profiles;
 mod toolbar;
 mod turns;
 pub(crate) use own::Own;
@@ -55,8 +56,6 @@ pub(crate) struct Inner {
     pub(crate) pin: StdMutex<Option<crate::chrome::Pin>>,
     finder: StdMutex<Option<Finder>>,
     watching: AtomicBool,
-    /// A person's desktop is here: web pages are done in their own browser on it, this one is not offered.
-    pub(crate) desktop_first: AtomicBool,
     pub(crate) pictures: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
@@ -112,7 +111,6 @@ impl Browser {
                 pin: StdMutex::new(None),
                 finder: StdMutex::new(None),
                 watching: AtomicBool::new(false),
-                desktop_first: AtomicBool::new(false),
                 pictures: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
@@ -291,46 +289,6 @@ impl Browser {
             Ok((v, _)) => v.as_i64().unwrap_or(fallback),
             Err(_) => fallback,
         }
-    }
-
-    /// The profile `ctx`'s Bot opens pages in: the one it names (by name or
-    /// id) among those given to it, else its default (made the first time).
-    pub async fn profile_for(
-        &self,
-        ctx: &ToolContext,
-        named: Option<&str>,
-    ) -> Result<BrowserProfile> {
-        let db = &self.inner.db;
-        let name = match db.get_bot(ctx.bot_id).await {
-            Ok(Some(b)) => b.name,
-            _ => format!("Bot {}", ctx.bot_id),
-        };
-        let own = db
-            .default_browser_profile(ctx.bot_id, &name)
-            .await
-            .map_err(|e| Error::Store(e.to_string()))?;
-        let Some(want) = named.filter(|n| !n.trim().is_empty()) else {
-            return Ok(own);
-        };
-        let given = db
-            .bot_browser_profiles(ctx.bot_id)
-            .await
-            .map_err(|e| Error::Store(e.to_string()))?;
-        given
-            .into_iter()
-            .find(|p| p.name == want || p.id.to_string() == want)
-            .ok_or_else(|| Error::NotAssigned(want.to_owned()))
-    }
-
-    /// The profile folder of the browser that reads one page alone.
-    pub(crate) fn alone_dir(&self) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db).join("browser/alone")
-    }
-
-    fn profile_dir(&self, id: i64) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db)
-            .join("browser/profiles")
-            .join(id.to_string())
     }
 
     /// Open a new tab for `ctx`'s turn in `profile`, starting the browser if

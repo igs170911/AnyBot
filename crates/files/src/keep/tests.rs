@@ -392,3 +392,34 @@ async fn old_snapshots_and_unused_projects_are_let_go() {
     );
     assert!(!unused.exists() && store.has(&tree).await);
 }
+
+/// `git gc` removes the folders of objects it has emptied, also between another git making one
+/// and writing in it: here that happens all the time instead of once in a long while.
+#[tokio::test]
+async fn a_folder_that_packing_takes_away_does_not_fail_a_snapshot() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let r = rig("keep-packed", "").await;
+    let store = r.keeper.store(r.thread).await.unwrap();
+    store.take(true).await.unwrap();
+    let objects = store.dir().join("objects");
+    let done = Arc::new(AtomicBool::new(false));
+    let until = done.clone();
+    let packing = std::thread::spawn(move || {
+        while !until.load(Ordering::Relaxed) {
+            for n in 0..=255 {
+                // only an empty folder goes
+                let _ = std::fs::remove_dir(objects.join(format!("{n:02x}")));
+            }
+        }
+    });
+    let mut failed = Vec::new();
+    for n in 0..100 {
+        for f in 0..10 {
+            r.write(&format!("{f}.txt"), format!("{n} {f}"));
+        }
+        failed.extend(store.take(true).await.err());
+    }
+    done.store(true, Ordering::Relaxed);
+    packing.join().unwrap();
+    assert_eq!(failed, []);
+}

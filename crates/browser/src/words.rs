@@ -37,8 +37,23 @@ pub fn options_are(list: &str) -> String {
     format!(" 選項：{list}")
 }
 
+/// The page's text goes on after `next` of `total` characters.
+pub fn text_goes_on(next: u64, total: u64) -> String {
+    format!("…（還沒完：到第 {next} 字，共 {total} 字；read 加 from={next} 讀下去）")
+}
+
+/// A table goes on after row `next` of `rows`.
+pub fn rows_cut(next: u64, rows: u64) -> String {
+    format!("…（還沒完：到第 {next} 列，最長的表格共 {rows} 列；read table 加 from={next} 讀下去）")
+}
+
+/// What `eval` gave was longer than what is handed over.
+pub fn eval_cut(all: usize) -> String {
+    format!("…（還沒完，共 {all} 字；用 slice 分段取）")
+}
+
 pub fn more_elements(n: u64) -> String {
-    format!("…還有 {n} 個元素沒列出（用 scroll 往下，或 read 的 find 找字）")
+    format!("…還有 {n} 個元素沒列出（用 scroll 往下再 read，或 read 的 find 找字）")
 }
 
 pub fn table_head(n: usize) -> String {
@@ -70,6 +85,14 @@ pub fn still_loading(secs: u64) -> String {
 pub fn tab_line(n: usize, current: bool, url: &str, title: &str) -> String {
     let mark = if current { "（目前）" } else { "" };
     format!("[{n}]{mark} {title} — {url}")
+}
+
+/// The Bot has other login profiles than `now`, the one the page is in.
+pub fn other_profiles(now: &str, others: &[String]) -> String {
+    format!(
+        "（設定檔：{now}；要換帳號，open 加 profile，可用：{}）",
+        others.join("、")
+    )
 }
 
 pub const NO_TABS: &str = "這一輪還沒有開任何分頁。";
@@ -148,7 +171,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "Bot 內建瀏覽器：網頁登入、填表、操作一律照編號用它（不猜座標）；每個 Bot 有獨立設定檔會保留登入。";
+pub const BROWSER_DESC: &str = "你專用的 Chrome：網頁登入、填表、操作照編號用它（不猜座標），設定檔會保留登入。已接 MCP 的服務先用 mcp__ 工具。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {

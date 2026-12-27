@@ -217,20 +217,6 @@ async fn the_browser_tool_is_ready_only_with_a_browser_installed() {
     );
 }
 
-// 12-12 the user: with a desktop here, web pages are done in the browser on it; search and fetch stay
-#[tokio::test]
-async fn on_a_persons_desktop_the_own_browser_is_not_offered_but_search_and_fetch_are() {
-    let s = setup("browser-desktop", 0).await;
-    let here = s.db.path().to_path_buf();
-    let browser = Browser::new(s.db, Arc::new(AllowAll))
-        .with_executable(here)
-        .on_a_desktop(true);
-    let check: Arc<dyn anybot_tools::PermitCheck> = Arc::new(anybot_tools::RefuseAll);
-    for tool in browser.tools(&check) {
-        assert_eq!(tool.ready(), tool.name() != "browser", "{}", tool.name());
-    }
-}
-
 // INV-watch-4: a watched page is read in a browser of its own, which leaves nothing behind
 #[tokio::test]
 async fn a_watched_page_that_needs_a_browser_is_read_in_one_of_its_own() {

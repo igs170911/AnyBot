@@ -20,6 +20,10 @@ const MAX_FILES: usize = 50_000;
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// One git command may take this long.
 const WAIT: Duration = Duration::from_secs(120);
+/// How often a git that lost its place to `gc` is run, at most.
+const TRIES: u32 = 5;
+/// What git says when `gc` took away the folder it had just made to write an object in.
+const FOLDER_GONE: &str = "unable to create temporary file: No such file or directory";
 /// Snapshots are kept this many days.
 const DAYS: u64 = 30;
 
@@ -121,7 +125,23 @@ impl Store {
     }
 
     /// Run git on this store with `index`; what it printed, or why it did not work.
+    /// [`Self::pack`] may run beside it, and can take away a folder it is about to write in: then it runs again.
     pub async fn git(
+        &self,
+        args: &[&str],
+        input: Option<Vec<u8>>,
+        index: Option<&Path>,
+    ) -> Result<Vec<u8>, KeepError> {
+        for _ in 1..TRIES {
+            match self.git_once(args, input.clone(), index).await {
+                Err(KeepError::Failed(why)) if why.contains(FOLDER_GONE) => {}
+                done => return done,
+            }
+        }
+        self.git_once(args, input, index).await
+    }
+
+    async fn git_once(
         &self,
         args: &[&str],
         input: Option<Vec<u8>>,
@@ -292,7 +312,7 @@ impl Store {
         Ok(true)
     }
 
-    /// Make the store small; safe beside anything else that uses it.
+    /// Make the store small; safe beside anything else that uses it ([`Self::git`] runs again where it has to).
     pub async fn pack(&self) {
         let _ = self
             .git(&["gc", "-q", "--prune=2.hours.ago"], None, None)

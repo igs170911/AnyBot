@@ -58,7 +58,7 @@ async fn shoot(page: &Page, params: Value) -> Result<Vec<u8>> {
 async fn capture(page: &Page, boxes: bool) -> Result<(Vec<u8>, Vec<u8>)> {
     if boxes {
         // numbers the elements the same way read does, then draws them
-        scan(page, None).await?;
+        scan(page, None, 0).await?;
         page.evaluate(&format!("({BOXES})(true)")).await?;
     }
     // password and card fields are covered whether or not the boxes are drawn

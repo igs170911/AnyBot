@@ -79,7 +79,7 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     };
     page.settle(super::SETTLE_MAX).await;
     // the page comes back as a read does (text and numbered elements): no extra read call (#696, after ab2)
-    let mut text = match read(&page, Mode::Text, None).await {
+    let mut text = match read(&page, Mode::Text, None, 0).await {
         Ok(seen) => seen,
         Err(_) => {
             let (now, title) = page.url_title().await;
@@ -93,6 +93,13 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     for why in page.state().take_blocked() {
         text.push('\n');
         text.push_str(&why);
+    }
+    if let Some((now, others)) = browser
+        .profiles_besides(ctx, page.state().profile_id())
+        .await
+    {
+        text.push('\n');
+        text.push_str(&words::other_profiles(&now, &others));
     }
     Ok(ToolOutput::ok(text))
 }
