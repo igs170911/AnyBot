@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-agent"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-provider",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-files",
@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-browser"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-embed"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-store",
  "anybot-tools",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-files"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-flows"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-gate"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-machine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-files",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-store",
  "anybot-tools",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-memory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-embed",
@@ -330,7 +330,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-provider"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-provider",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-sandbox"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-screen"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-agent",
  "anybot-core",
@@ -393,7 +393,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm 0.10.3",
  "anybot-agent",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-skills"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm 0.10.3",
  "anybot-core",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-stream"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-store",
  "anybot-stream",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-tools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-core",
  "anybot-store",
@@ -517,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "anybot-update"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybot-store",
  "aws-lc-rs",
