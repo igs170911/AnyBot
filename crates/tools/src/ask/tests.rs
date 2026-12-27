@@ -146,6 +146,18 @@ async fn a_question_that_does_not_fit_is_not_shown() {
     assert!(s.bodies("loop.paused").await.is_empty());
 }
 
+/// A choice is what to do when it is pressed, never the question put another way.
+#[test]
+fn the_model_is_told_that_choices_are_answers() {
+    let schema = Questions::default().tool().schema();
+    let said = schema["properties"]["choices"]["description"]
+        .as_str()
+        .unwrap();
+    for part in ["答案或具體做法", "勿反問"] {
+        assert!(said.contains(part), "missing {part} in: {said}");
+    }
+}
+
 #[test]
 fn one_purpose_line_and_three_to_six_notes() {
     let t = Questions::default().tool();

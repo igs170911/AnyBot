@@ -98,12 +98,12 @@ pub fn notes_not_saved(why: &str) -> String {
 
 pub const ASK_DESC: &str = "向使用者發問題卡（可附選項）並等回覆。";
 pub const ASK_NOTES: &[crate::Note] = &[
-    crate::Note::plain("僅在需決策或缺唯有他知的資料時問；一次一題、2～6 選項。"),
-    crate::Note::plain("單獨呼叫，勿與其他工具同批。"),
+    crate::Note::plain("僅在需決策或缺唯有他知的資料時問；一次一題。"),
+    crate::Note::plain("勿與其他工具同批。"),
     crate::Note::plain("逾時未回時改走最穩當可逆方案或說明等待事項。"),
 ];
-pub const ASK_QUESTION: &str = "要問的問題";
-pub const ASK_CHOICES: &str = "options to click (optional, at most 6)";
+pub const ASK_QUESTION: &str = "問題";
+pub const ASK_CHOICES: &str = "2～6 個可按的答案或具體做法，勿反問";
 pub const ASK_EMPTY: &str = "question 不能是空的：寫下要問使用者的問題。";
 pub const ASK_BUSY: &str = "已經有一個問題在等使用者回答；等它有結果再問下一題。";
 pub const ASK_STOPPED: &str = "使用者按了停止，問題沒有回答。";
