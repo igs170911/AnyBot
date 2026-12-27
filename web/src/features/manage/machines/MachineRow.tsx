@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
 import { lacksNote } from "../../../lib/needs";
@@ -22,7 +23,6 @@ import {
   facts,
   needsMacSwitch,
   screenNote,
-  screenNotReady,
   seen,
   state,
   titleOf,
@@ -42,7 +42,8 @@ export function MachineRow({
   hostVersion: string;
   onEdit: () => void;
   onRemove: () => void;
-  onRetryScreen: () => void;
+  /** Get the screen tool ready again; resolves when it answered (a download can take a while). */
+  onRetryScreen: () => Promise<void>;
   onUpdate: () => void;
   /** What this computer lacks was installed (or tried): read the list again. */
   onInstalled: () => void;
@@ -52,6 +53,12 @@ export function MachineRow({
   const note = screenNote(machine);
   const lacks = lacksNote(machine.caps?.needs, machine.is_host);
   const installer = useInstallNeeds(onInstalled);
+  const [trying, setTrying] = useState(false);
+  async function retry() {
+    setTrying(true);
+    await onRetryScreen();
+    setTrying(false);
+  }
   return (
     <>
       <ListRow
@@ -67,21 +74,6 @@ export function MachineRow({
               onClick: onEdit,
             }}
             items={[
-              ...(screenNotReady(machine) && machine.online
-                ? [
-                    needsMacSwitch(machine)
-                      ? {
-                          icon: ShieldCheck,
-                          label: t("machines.screenOpenSettings"),
-                          onSelect: onRetryScreen,
-                        }
-                      : {
-                          icon: RotateCw,
-                          label: t("machines.screenRetry"),
-                          onSelect: onRetryScreen,
-                        },
-                  ]
-                : []),
               ...(machine.can_update && !machine.updating
                 ? [
                     {
@@ -106,7 +98,23 @@ export function MachineRow({
         }
       />
       {note ? (
-        <p className="machine-add-hint machine-screen-note">{note}</p>
+        <div className="machine-screen-note machine-lacks">
+          <p className="machine-add-hint">{note}</p>
+          {machine.online ? (
+            <Button size="sm" disabled={trying} onClick={() => void retry()}>
+              {needsMacSwitch(machine) ? (
+                <ShieldCheck size={16} />
+              ) : (
+                <RotateCw size={16} />
+              )}
+              {t(
+                needsMacSwitch(machine)
+                  ? "machines.screenOpenSettings"
+                  : "machines.screenRetry",
+              )}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {lacks ? (
         <div className="machine-screen-note machine-lacks">

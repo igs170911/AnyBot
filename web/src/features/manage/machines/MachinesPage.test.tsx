@@ -297,7 +297,7 @@ describe("登入過的裝置", () => {
   });
 
   // FR-scr-24
-  it("a_screen_tool_that_is_not_ready_says_why_and_the_menu_retries_it", async () => {
+  it("a_screen_tool_that_is_not_ready_says_why_with_a_button_that_retries_it", async () => {
     const notReady = {
       ...HOST,
       caps: {
@@ -319,14 +319,16 @@ describe("登入過的裝置", () => {
     expect(
       await screen.findByText(/螢幕操作還沒準備好：底層下載失敗（HTTP 404）/),
     ).toBeTruthy();
-    await viaMenu("studio", t("machines.screenRetry"));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("machines.screenRetry") }),
+    );
     await waitFor(() =>
       expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
     );
   });
 
   // FR-scr-24
-  it("a_mac_waiting_for_its_switches_names_the_app_and_the_menu_opens_the_settings", async () => {
+  it("a_mac_waiting_for_its_switches_names_the_app_and_a_button_opens_the_settings", async () => {
     const waiting = (app: string) => ({
       ...HOST,
       caps: {
@@ -345,7 +347,9 @@ describe("登入過的裝置", () => {
     expect(
       await screen.findByText(/還沒允許「AnyBot」看和操作螢幕/),
     ).toBeTruthy();
-    await viaMenu("studio", t("machines.screenOpenSettings"));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("machines.screenOpenSettings") }),
+    );
     await waitFor(() =>
       expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
     );

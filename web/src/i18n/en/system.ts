@@ -121,6 +121,7 @@ export const system: Messages["system"] = {
       python_libs: "Python packages for skills",
       own_desktop: "A desktop of the Bot's own (Xvfb)",
       agent_sandbox: "Sandbox for external agents",
+      node: "Node.js (connects Claude Code and Codex)",
       screen_driver: "Screen driver",
     },
     why: {
@@ -136,6 +137,7 @@ export const system: Messages["system"] = {
         "Without it a Bot waits in line while another uses the screen",
       agent_sandbox:
         "Without it Codex and other external agents cannot run commands or write files; Install turns it on with this computer's password",
+      node: "Without it Claude Code and Codex cannot be connected; Install downloads it, no password needed",
       screen_driver:
         "Without it the screen cannot be used; Install downloads it",
     },

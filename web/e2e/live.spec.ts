@@ -11,11 +11,15 @@ test("two_tabs_see_same_event", async ({ context }) => {
   await openDiagnostics(a);
   await openDiagnostics(b);
   await a.getByRole("button", { name: "送一個測試事件" }).click();
-  const first = (p: typeof a) =>
-    p.getByRole("list", { name: "最近事件" }).locator("li").first();
-  await expect(first(a)).toContainText("test 測試");
-  await expect(first(b)).toContainText("test 測試");
-  expect(await first(b).textContent()).toBe(await first(a).textContent());
+  // its own line, not the newest one: other work on the shared server writes events in between
+  const sent = (p: typeof a) =>
+    p
+      .getByRole("list", { name: "最近事件" })
+      .locator("li", { hasText: "test 測試" });
+  await expect(sent(a)).toHaveCount(1);
+  await expect(sent(b)).toHaveCount(1);
+  // the same event, number and all
+  expect(await sent(b).textContent()).toBe(await sent(a).textContent());
 });
 
 test("offline_then_online_catches_up", async ({ browser }) => {

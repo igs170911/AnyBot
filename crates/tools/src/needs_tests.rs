@@ -182,3 +182,24 @@ fn the_agent_sandbox_counts_only_when_bubblewrap_can_start_it() {
         None
     );
 }
+
+// FR-set-32
+#[test]
+fn node_counts_only_when_new_enough_and_with_its_npx() {
+    let p = probe(&root("node"), "linux", false);
+    let of = |p: &Probe| check(p).items.into_iter().find(|f| f.id == "node").unwrap();
+    assert_eq!(of(&p).state, State::Missing);
+    // Ubuntu's own: too old for what connects Claude Code
+    let system = p.root.join("usr/bin");
+    program(&system.join("node"), "#!/bin/sh\necho v18.19.1\n");
+    assert_eq!(of(&p).state, State::Missing, "no npx beside it");
+    program(&system.join("npx"), "");
+    let old = of(&p);
+    assert_eq!((old.state, old.version.as_str()), (State::Old, "18.19.1"));
+    // the one AnyBot puts in
+    let own = p.home.join("AnyBot/.tools/node/bin");
+    program(&own.join("node"), "#!/bin/sh\necho v24.1.0\n");
+    program(&own.join("npx"), "");
+    let new = of(&p);
+    assert_eq!((new.state, new.version.as_str()), (State::Ok, "24.1.0"));
+}

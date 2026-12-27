@@ -12,7 +12,7 @@ write_agent() {
     plutil -insert Label -string "$label" "$agent"
     plutil -insert ProgramArguments -xml '<array/>' "$agent"
     i=0
-    for arg in "$host" join --data "$hand"; do
+    for arg in "$host" __anybot_run join --data "$hand"; do
       plutil -insert "ProgramArguments.$i" -string "$arg" "$agent"
       i=$((i+1))
     done

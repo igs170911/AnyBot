@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import {
   freshDir,
@@ -54,19 +54,14 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
   );
   const page = await ctx.newPage();
   await page.goto("/#/manage/machines");
-  const rows = page.locator(".ui-list-row");
-  const host = rows.nth(0);
   // nobody pressed anything: both computers checked on their own and say why
   const noDriver = /螢幕操作還沒準備好：這個版本還沒有可用的底層/;
   await expect(page.getByText(noDriver)).toHaveCount(2);
   await shot(page, "screen-machines-no-driver");
 
-  // 重試螢幕操作 in a row's menu asks that computer again and shows its answer
-  const retry = async (row: Locator, id: number, menuShot?: string) => {
-    await row.getByRole("button", { name: "更多" }).click();
-    const item = page.getByRole("menuitem", { name: "重試螢幕操作" });
-    await expect(item).toBeVisible();
-    if (menuShot) await shot(page, menuShot);
+  // 重試螢幕操作 beside a computer's reason asks that computer again and shows its answer
+  const retry = async (nth: number, id: number) => {
+    const item = page.getByRole("button", { name: "重試螢幕操作" }).nth(nth);
     const answer = page.waitForResponse(
       (r) => new URL(r.url()).pathname === `/api/machines/${id}/screen/retry`,
     );
@@ -80,9 +75,9 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
     await expect(page.getByText(noDriver)).toHaveCount(2);
   };
   const [hostId, handId] = list.machines.map((m) => m.id) as [number, number];
-  await retry(host, hostId, "screen-machines-menu");
+  await retry(0, hostId);
   // the other computer: asked over the line, it answers with its own state
-  await retry(rows.nth(1), handId);
+  await retry(1, handId);
 
   // the cover for card numbers and codes: on, and a switch
   const card = page.locator(".ui-section", { hasText: "螢幕操作" }).last();

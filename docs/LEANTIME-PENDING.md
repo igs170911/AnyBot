@@ -3,6 +3,24 @@
 Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）。一件事一段，欄位跟 AGENTS.md 第八節一樣。連得上之後監督者搬成票和子任務，搬完的段落刪掉。
 
 
+## 待搬：裝好就能用螢幕（12-26）
+
+<p><b>來源</b>：使用者 12-26：「Install 十應該也要幫她安裝手腳該有的 不然螢幕用不了欸 還是說在機器那邊要讓他可以使用呢」。</p>
+<p><b>改了</b>：<code>install.sh</code>（<code>screen_driver</code>）、<code>crates/app/src/main.rs</code>（<code>__anybot_screen_driver</code>）、<code>crates/server/src/screen_here.rs</code>、<code>web/src/features/manage/machines/MachineRow.tsx</code>。</p>
+<p><b>決定</b>：①螢幕底層本來就會在第一次啟動時自己下載，只是沒人看得到、失敗也不知道；改成安裝時就抓好並說結果，主機和手腳都一樣。②主機比桌面早啟動時以前就放棄了，改成等桌面出現。③「機器」頁的重試從選單搬到原因旁邊（只留一處）。④不另外做安裝頁或設定。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>a_desktop_that_shows_up_later_is_waited_for</code>、<code>what_the_screen_needs_is_fetched_with_the_install_and_a_failure_does_not_end_it</code>、<code>MachinesPage.test.tsx</code>；真的從發行來源下載一次。</p>
+<p><b>沒驗證</b>：真的桌面（這台沒有）、Mac；手腳比桌面早啟動時，仍要重新連上主機才會更新「有沒有螢幕」。</p>
+
+## 待搬：背景服務找不到 Claude Code、Codex、OpenCode（12-26）
+
+<p><b>來源</b>：使用者 12-26：安裝完抓不到 Claude Code 等；他的主機連測 5 次 OpenCode 都是 <code>agent_missing</code>，程式在 <code>~/.opencode/bin</code>。「你幫我 make install 也要確認跟安裝」。</p>
+<p><b>改了</b>：<code>scripts/native/anybot-run</code>、<code>crates/app/src/run_here.rs</code>（新，<code>__anybot_run</code>）、<code>install.sh</code>、<code>desktop/src/local.rs</code>、<code>scripts/native/mac-cli</code>、<code>crates/core/src/needs.rs</code>＋<code>crates/tools/src/needs.rs</code>（新的一項 <code>node</code>）、<code>crates/provider/src/acp/startable.rs</code>（新，Windows 的 <code>.cmd</code>）、<code>web/src/ui/AgentCards.tsx</code>。</p>
+<p><b>決定</b>：①不另做一套：Linux 套件已有的 <code>anybot-run</code> 編進主機程式，每種裝法都用它。②<code>~/.local/bin</code>、<code>~/.opencode/bin</code> 還不存在也先放進 PATH，之後裝的不用重開。③Node.js 要 22 以上（轉接器的要求），多數系統套件太舊，所以從 nodejs.org 下載、核對 SHA-256，放 <code>~/AnyBot/.tools/node</code>；是「這台電腦」清單的一項，「安裝」按鈕同一套。④別家的程式逐個問，預設不裝。⑤舊版主機不認得 <code>__anybot_run</code>，安裝時先試，不認得就照舊啟動。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照（<code>anybot-run</code> 本來就照舊版 <code>cloudbox::tool_path</code>）。</p>
+<p><b>驗證</b>：同一個執行檔用 <code>PATH=/usr/bin:/bin</code> 啟動，<code>/api/providers/templates</code> 的 claude、opencode 修之前是 <code>installed:false</code>，修之後是 <code>true</code>；真的從 nodejs.org 裝好 v24.24.0。<code>install_sh</code>、<code>native_linux</code> 的新測試過。</p>
+<p><b>沒驗證</b>：真的 Mac、Windows；真的登入後聊一輪；各家的一行安裝沒有真的跑；<code>make check-all</code>。</p>
+
 ## 待搬：介面整理第 1 批：不漏事（12-23，共五批）
 
 <p><b>來源</b>：使用者 12-23：「用任何方法看一下我現在 UIUX 如果是你設計的話，有可能好100倍嗎？給我計劃」，計畫五批全做。</p>
@@ -675,6 +693,16 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>a_conversation_whose_summary_always_fails_stops_growing</code>（太短、空白、出錯三種，各 24 輪）修之前失敗、修之後通過。</p>
 <p><b>沒驗證</b>：使用者「島編」那段對話、真的模型、<code>make check-all</code>。</p>
+
+## 待搬：修正：從 GitHub Releases 安裝，依賴沒有一起裝好（12-26）
+
+<p><b>來源</b>：使用者 12-26：「如果是直接安裝的就是去我GitHub 上面裝release 版本的也要可以都把依賴直接安裝好喔」「不然不能用」。</p>
+<p><b>原因</b>：貼一行的裝法把所有依賴留到之後在畫面上按；<code>.deb</code>／<code>.rpm</code> 沒列建議套件；Mac、Windows 的安裝檔什麼都不補，Windows 連「缺 Node.js」都不會說。</p>
+<p><b>改了</b>：<code>crates/server/src/needs_start.rs</code>、<code>node_here.rs</code>（新）、<code>needs_here.rs</code>、<code>api/needs.rs</code>、<code>core/src/needs.rs</code>（Windows 也要 Node.js）、<code>tools/src/needs.rs</code>、<code>provider/src/acp/startable.rs</code>、<code>app/src/main.rs</code>（<code>__anybot_node</code>）、<code>install.sh</code>、<code>scripts/native/deb.sh</code>、<code>rpm.sh</code>、<code>.github/workflows/release.yml</code>（試裝時也檢查有沒有補好）。</p>
+<p><b>決定</b>：①不用密碼的由主機第一次啟動自己補，每種裝法都一樣；只有安裝好的程式會補，開發和測試的不會。②下載 Node.js 只留主機那一份，<code>install.sh</code> 原本的拿掉；版本釘死 24.24.0，不再跟著最新的。③從 release 裝時，系統套件裝不成不擋 AnyBot 本身。④<code>.deb</code> 順便加 Ubuntu 給 bwrap 的 AppArmor 規則（跟 <code>install.sh</code> 同一條，移除時刪掉），不然 Codex 的指令跑不了。⑤Claude Code、Codex、OpenCode 是別家的程式，不自動裝。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：<code>alone_it_takes_the_published_program_with_everything_it_needs</code>、<code>a_published_program_is_installed_even_when_the_packages_are_not</code>、<code>a_too_old_node_is_left_alone_and_anybot_brings_its_own</code>、<code>one_that_runs_takes_the_place_and_one_that_does_not_leaves_what_was_there</code>；真的下載和三個平台的試裝見 PR 的自動檢查。</p>
+<p><b>沒驗證</b>：真的 Mac、Windows 電腦上接著登入 Claude Code 對話、Fedora 真機、<code>make check-all</code>。</p>
 
 ## 待搬：修正：Bot 操作電腦時開的 Chrome 分頁，用完自動關掉（12-27）
 

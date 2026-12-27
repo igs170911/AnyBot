@@ -26,7 +26,7 @@ mod memory;
 mod memory_embed;
 mod memory_map;
 mod memory_probe;
-mod needs;
+pub(crate) mod needs;
 mod now;
 #[cfg(test)]
 mod old_events_tests;

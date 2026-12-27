@@ -124,7 +124,7 @@ mod fake {
         std::fs::copy(source("anybot-run"), lib.join("anybot-run")).unwrap();
         write_program(
             &lib.join("anybot-host"),
-            "echo \"PATH=$PATH\"\nfor p in claude node fromlogin; do echo \"$p=$(command -v $p)\"; done\necho \"args=$*\"",
+            "echo \"PATH=$PATH\"\nfor p in claude opencode node fromlogin; do echo \"$p=$(command -v $p)\"; done\necho \"args=$*\"",
         );
         let mut run = Command::new(lib.join("anybot-run"));
         run
@@ -138,6 +138,37 @@ mod fake {
         text(&o)
     }
 
+    /// The program itself started with `args` the way a user service starts it: a bare PATH.
+    fn real_program(c: &Computer, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_anybot"))
+            .args(args)
+            .env_clear()
+            .env("PATH", format!("{}:/usr/bin:/bin", c.bin.display()))
+            .env("HOME", &c.home)
+            .output()
+            .unwrap()
+    }
+
+    // what `make install` and the desktop app start: the same places, with no script beside the program
+    #[test]
+    fn the_program_started_by_a_service_looks_where_the_persons_terminal_does() {
+        let c = Computer::new("run-built-in", "/bin/sh");
+        let o = real_program(&c, &["__anybot_run", "--print-path"]);
+        assert!(o.status.success(), "{}", text(&o));
+        let home = c.home.display();
+        // both are there before the folders are: an agent put in later is found without a restart
+        for d in [".local/bin", ".opencode/bin", "AnyBot/.tools/node/bin"] {
+            let out = text(&o);
+            assert!(
+                out.trim().split(':').any(|p| p == format!("{home}/{d}")),
+                "{d}: {out}"
+            );
+        }
+        // and then it is this very program that goes on, with the arguments after
+        let o = real_program(&c, &["__anybot_run", "__anybot_version"]);
+        assert_eq!(text(&o).trim(), env!("CARGO_PKG_VERSION"));
+    }
+
     fn login_with(c: &Computer, shell: &Path) {
         let getent = std::fs::read_to_string(c.bin.join("getent")).unwrap();
         std::fs::write(
@@ -149,6 +180,7 @@ mod fake {
 
     fn plant_programs(c: &Computer) {
         write_program(&c.home.join(".local/bin/claude"), "");
+        write_program(&c.home.join(".opencode/bin/opencode"), "");
         write_program(&c.home.join(".nvm/versions/node/v9.11.0/bin/node"), "");
         write_program(&c.home.join(".nvm/versions/node/v20.1.0/bin/node"), "");
         write_program(&c.home.join("login-bin/fromlogin"), "");
@@ -171,6 +203,11 @@ mod fake {
             out.contains(&format!("claude={home}/.local/bin/claude")),
             "{out}"
         );
+        // the maker's installer puts it in a folder of its own, which only ~/.bashrc names
+        assert!(
+            out.contains(&format!("opencode={home}/.opencode/bin/opencode")),
+            "{out}"
+        );
         // nvm's newest Node is on the path (after the system's own, as a terminal without nvm)
         assert!(
             out.contains(&format!("{home}/.nvm/versions/node/v20.1.0/bin")),
@@ -181,7 +218,13 @@ mod fake {
             out.contains(&format!("fromlogin={home}/login-bin/fromlogin")),
             "{out}"
         );
-        assert!(out.contains(&format!("PATH={home}/login-bin:")), "{out}");
+        // only AnyBot's own Node.js (there when the person's is missing or too old) goes before it
+        assert!(
+            out.contains(&format!(
+                "PATH={home}/AnyBot/.tools/node/bin:{home}/login-bin:"
+            )),
+            "{out}"
+        );
         assert!(out.contains("args=--data /d"), "{out}");
     }
 

@@ -20,6 +20,8 @@ mod manage;
 mod mcp_vault;
 mod memory_embed;
 mod needs_here;
+mod needs_start;
+mod node_here;
 mod page_tool;
 mod push;
 mod reach;
@@ -53,7 +55,9 @@ pub use auth::{ResetError, reset_password};
 pub use hand::{join, pair_service};
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
+pub use node_here::install_node;
 pub use runtime::Run;
+pub use screen_here::fetch_driver as fetch_screen_driver;
 pub use state::AppState;
 pub use update::back_out as back_out_update;
 
@@ -148,6 +152,7 @@ pub async fn serve(
     state.agent().hold_cut_off_work();
     tokio::spawn(resume_cut_off_work(state.clone()));
     tokio::spawn(screen_here::warm_up(state.clone()));
+    tokio::spawn(needs_start::bring(state.clone()));
     tokio::spawn(screen_here::restart_when_switched_on(state.clone()));
     tokio::spawn(close_desks_at_stop(state.clone()));
     axum::serve(

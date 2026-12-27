@@ -1,41 +1,63 @@
 #!/bin/sh
-# Start AnyBot with the programs the person's own terminal finds. A service starts with only
-# /usr/bin and friends, so Claude Code in ~/.local/bin or Node from nvm counted as "not
-# installed" (old AnyBot: cloudbox::tool_path). The login shell's PATH comes first, then
-# the one this was started with, then the places installers usually put programs.
+# Start AnyBot with the programs the person's own terminal finds. A service, or an app opened from
+# its icon, starts with only /usr/bin and friends, so Claude Code in ~/.local/bin, OpenCode in
+# ~/.opencode/bin or Node from nvm counted as "not installed" (old AnyBot: cloudbox::tool_path).
+# The Node.js AnyBot put in itself comes first (it is only there when the person's was missing or
+# too old), then the login shell's PATH, the one this was started with, and the places installers
+# usually put programs.
+#
+# Run in two ways: as a file beside anybot-host (the Linux packages), or built into the program
+# itself, `anybot-host __anybot_run [args]` (install.sh, the desktop app, a Mac's hand): $0 is then
+# the program to start. --print-path only prints the PATH it would start with.
 set -u
-here=$(dirname "$0")
+case ${0##*/} in
+  anybot-run) host=$(dirname "$0")/anybot-host ;;
+  *) host=$0 ;;
+esac
 found=
-add() {
-  [ -n "$1" ] && [ -d "$1" ] || return 0
+keep() {
+  [ -n "$1" ] || return 0
   case ":$found:" in
     *":$1:"*) ;;
     *) found=${found:+$found:}$1 ;;
   esac
 }
+add() { [ ! -d "$1" ] || keep "$1"; }
 add_all() {
   old_ifs=$IFS
   IFS=:
   for d in $1; do add "$d"; done
   IFS=$old_ifs
 }
+# the account's own shell (a Mac has no getent)
 shell=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f7)
+[ -n "$shell" ] || shell=$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | sed -n 's/^UserShell: *//p')
 [ -n "$shell" ] && [ -x "$shell" ] || shell=/bin/sh
 mark=__ANYBOT_PATH__
 # an interactive shell ignores TERM, so a ~/.bashrc that hangs needs the KILL or AnyBot never starts
-login=$(timeout -k 1 5 "$shell" -lic "printf '\\n$mark%s\\n' \"\$PATH\"" </dev/null 2>/dev/null |
-  sed -n "s/^$mark//p" | tail -n 1)
+# (by hand: a Mac has no `timeout`)
+ask_shell() {
+  "$shell" -lic "printf '\\n$mark%s\\n' \"\$PATH\"" </dev/null 2>/dev/null &
+  asked=$!
+  (sleep 5 & nap=$!; trap 'kill $nap; exit' TERM; wait $nap; kill -9 $asked) >/dev/null 2>&1 &
+  guard=$!
+  wait $asked
+  kill $guard 2>/dev/null
+}
+login=$(ask_shell 2>/dev/null | sed -n "s/^$mark//p" | tail -n 1)
+home=${HOME:-}
+[ -z "$home" ] || keep "$home/AnyBot/.tools/node/bin"
 add_all "$login"
 add_all "$PATH"
-home=${HOME:-}
 if [ -n "$home" ]; then
-  for d in .local/bin bin .npm-global/bin .bun/bin .cargo/bin .deno/bin .volta/bin go/bin; do
-    add "$home/$d"
-  done
+  # kept even when not there yet: what is installed later is found without starting AnyBot again
+  for d in .local/bin .opencode/bin .npm-global/bin; do keep "$home/$d"; done
+  for d in bin .bun/bin .cargo/bin .deno/bin .volta/bin go/bin; do add "$home/$d"; done
   # nvm: the newest Node it has
   add "$(ls -d "$home"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -n 1)"
 fi
-for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /snap/bin; do add "$d"; done
+for d in /opt/homebrew/bin /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /snap/bin; do add "$d"; done
+if [ "${1:-}" = --print-path ]; then printf '%s\n' "$found"; exit 0; fi
 PATH=$found
 export PATH
-exec "$here/anybot-host" "$@"
+exec "$host" "$@"

@@ -42,6 +42,9 @@ fn have_line(n: &NeedDef) -> String {
         Find::Python { names, dirs, .. } => {
             format!("have_python {}", program_paths(names, dirs, &[]))
         }
+        Find::Node { dirs, min } => {
+            format!("have_node {min} {}", program_paths(&["node"], dirs, &[]))
+        }
         Find::PythonLibs { .. } => "have_python_libs".to_owned(),
         // AnyBot fetches it itself the first time the screen tool is used (FR-scr-21)
         Find::Bundled => "return 0".to_owned(),
@@ -161,6 +164,7 @@ mod tests {
                 }
                 Find::Font { words: w, dirs } => words.extend(w.iter().chain(dirs)),
                 Find::Python { names, dirs, .. } => words.extend(names.iter().chain(dirs)),
+                Find::Node { dirs, .. } => words.extend(dirs),
                 Find::PythonLibs { modules, pip } => words.extend(modules.iter().chain(pip)),
                 Find::Bundled | Find::Sandbox => {}
             }

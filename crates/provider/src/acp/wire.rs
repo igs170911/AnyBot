@@ -139,7 +139,7 @@ impl Peer {
         tokio::fs::create_dir_all(cwd)
             .await
             .map_err(|e| SpawnError::Other(coded("agent_workdir", &[("why", &e.to_string())])))?;
-        let mut cmd = Command::new(program);
+        let mut cmd = Command::new(super::startable::startable(program).await);
         cmd.args(args)
             .current_dir(cwd)
             .stdin(Stdio::piped())

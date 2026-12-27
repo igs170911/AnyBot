@@ -89,6 +89,7 @@ async fn install_asks_for_the_password_once_on_a_desktop() {
         probe: &probe,
         data: &data,
         ask_password: true,
+        packages: true,
     };
     let o = install(&t).await;
     assert_eq!(o, Outcome::default());
@@ -126,6 +127,7 @@ async fn without_a_way_to_ask_the_command_to_copy_is_given() {
         probe: &probe,
         data: &data,
         ask_password: false,
+        packages: true,
     };
     let o = install(&t).await;
     assert_eq!(o.failed, None);

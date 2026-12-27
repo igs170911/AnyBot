@@ -64,8 +64,12 @@ jobs:
         run: |
           sudo installer -pkg "target/native/AnyBot-$(uname -m).pkg" -target /
           anybot --version
-          /Applications/AnyBot.app/Contents/MacOS/anybot-host --data "$RUNNER_TEMP/data" &
+          # a computer without Node.js: AnyBot brings its own at its first start
+          (PATH=/usr/bin:/bin:/usr/sbin:/sbin; sudo rm -f /usr/local/bin/node /opt/homebrew/bin/node
+            exec /Applications/AnyBot.app/Contents/MacOS/anybot-host --data "$RUNNER_TEMP/data") &
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
+          for _ in $(seq 60); do [ -x ~/AnyBot/.tools/node/bin/node ] && break; sleep 2; done
+          ~/AnyBot/.tools/node/bin/node --version
       - run: |
           mkdir -p out/macos-pkg/${{ matrix.arch }} out/macos/${{ matrix.arch }}
           cp target/native/AnyBot-*.pkg out/macos-pkg/${{ matrix.arch }}/
@@ -98,6 +102,10 @@ jobs:
           sudo apt-get install -y ./target/native/anybot_*.deb
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
           anybot doctor
+          # what jobs want besides comes with it: the packages from apt, the rest from AnyBot at its first start
+          soffice --version; Xvfb -help 2>&1 | head -1; test -f /usr/bin/bwrap
+          for _ in $(seq 90); do [ -d ~/AnyBot/.tools/python/lib/pptx ] && break; sleep 2; done
+          ls ~/AnyBot/.tools/python/lib | grep -x pptx
       - run: |
           put() { mkdir -p "out/$1/${{ matrix.arch }}"; cp "$2" "out/$1/${{ matrix.arch }}/"; }
           put linux target/release/anybot
@@ -138,12 +146,20 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           Invoke-Expression $script
           Stop-Process -Id $web.Id
+          # a computer without Node.js: AnyBot brings its own at its first start
+          $path = $env:PATH
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           Start-Process "$env:LOCALAPPDATA\AnyBot2\anybot-host.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\data" `
             -RedirectStandardOutput "$env:RUNNER_TEMP\host.log" -RedirectStandardError "$env:RUNNER_TEMP\host-error.log"
           curl.exe -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/api/auth/state
           $failed = $LASTEXITCODE
+          $node = "$env:USERPROFILE\AnyBot\.tools\node"
+          for ($i = 0; $i -lt 90 -and -not (Test-Path "$node\node.exe"); $i++) { Start-Sleep 2 }
+          $npx = & "$node\anybot-npx.cmd" --version
+          $env:PATH = $path
           Get-Content "$env:RUNNER_TEMP\host.log", "$env:RUNNER_TEMP\host-error.log"
           if ($failed) { throw 'AnyBot does not answer' }
+          if (-not $npx) { throw 'AnyBot did not bring a working Node.js' }
       - run: |
           New-Item -ItemType Directory out\windows-setup\x86_64 | Out-Null
           Copy-Item target\native\AnyBot-Setup.exe out\windows-setup\x86_64

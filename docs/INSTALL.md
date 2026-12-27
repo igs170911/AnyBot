@@ -35,7 +35,9 @@ irm https://raw.githubusercontent.com/igs170911/AnyBot/main/install.ps1 | iex
 - Linux 需要 Ubuntu 22.04、Debian 12、Fedora 36 或更新的版本。
 - 更新：再貼一次同一行（Mac 先結束 AnyBot）。對話和設定都會留著。
 - 移除：Windows 在「設定 → 應用程式」；用一行裝的 Linux 和 Mac 執行 `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`。
-- LibreOffice、Python 等少數工作才用到的工具不會一起裝，之後在「管理 → 系統 → 這台電腦」按安裝。
+- 需要的東西會一起裝：Node.js（接 Claude Code、Codex 用）、沒有瀏覽器時的 Chromium、看螢幕和操作螢幕的元件，AnyBot 第一次啟動會自己在背景下載，不用密碼（Mac、Windows、Linux 都一樣，要連網，大約幾分鐘）。Linux 的 LibreOffice、中文字型、Python、`bubblewrap` 等系統套件，貼一行的方式會問一次密碼一起裝，`.deb`、`.rpm` 由套件管理器一起裝（用 `dpkg -i`、`rpm -i` 不會，改用 `sudo apt install ./檔名.deb`、`sudo dnf install ./檔名.rpm`）。
+- Mac 的 LibreOffice（預覽 Word、PowerPoint）和 Python 要靠 Homebrew：貼一行時有 Homebrew 就一起裝，沒有就先裝 Homebrew，再到「管理 → 系統 → 這台電腦」按安裝。
+- 少了什麼、沒裝成功的，都列在「管理 → 系統 → 這台電腦」，可以再按安裝。Claude Code、Codex、OpenCode 本身是各家的程式，要自己裝和登入。
 - 讓這台當另一台 AnyBot 的手腳：`curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <主機> <配對碼>`。
 
 ## 所有方式
@@ -63,6 +65,10 @@ flowchart TD
 | `--dry-run` | 只看會做什麼 |
 | `--yes` | 不再一一確認 |
 | `--bin <執行檔>`／`--from <發行網址>` | 用現成的執行檔，或從發行來源下載（讀和自動更新同一份 `latest.json`，核對 SHA-256） |
+
+`app`（`make install`）裝完會列出這台找得到哪些 Claude Code、Codex、OpenCode；沒有的一個一個問要不要裝（用各家官方的一行安裝，預設不裝；`--yes` 或沒有終端機時只印出指令）。Claude Code 和 Codex 要靠 Node.js 22 以上才接得上，沒有或太舊時 AnyBot 會自己從 nodejs.org 下載一份核對過的到 `~/AnyBot/.tools/node`，不用密碼、不動系統原本的。
+有桌面時，`app` 和 `hands` 都會先把看螢幕、操作螢幕要用的元件下載好（AnyBot 自己帶的，不用密碼）；下載不到會說原因，安裝照樣完成，之後 AnyBot 啟動時或在「管理 → 機器」按「重試螢幕操作」再試。
+主機在背景跑時也找得到你終端機用得到的程式（登入 shell 的 PATH、`~/.local/bin`、`~/.opencode/bin`、nvm、Homebrew 等），做法在 `scripts/native/anybot-run`。
 
 Linux：App 選單出現「AnyBot」、主機在背景跑（登入就啟動）、有 `anybot` 指令。Mac：「AnyBot」放進應用程式。Windows 用 `install.ps1`。
 `make desktop` 只建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），在 `target/desktop/release/`，旁邊放主機程式 `anybot-host`：這台沒有 AnyBot 在跑時，桌面程式會自己啟動它。

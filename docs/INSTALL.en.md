@@ -35,7 +35,9 @@ The installers do not have a paid signature yet, so the system blocks the first 
 - Linux needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 - To update, paste the same line again (on a Mac, quit AnyBot first). Your chats and settings stay.
 - To remove: on Windows, Settings → Apps. On a Mac, or Linux installed with the one line, `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- --uninstall`.
-- Tools only a few jobs use (LibreOffice, Python…) are not included. Install them later in Manage → System → This computer.
+- What it needs comes with it: Node.js (connects Claude Code and Codex), a Chromium when there is no browser, and what looking at and working the screen takes. AnyBot downloads them itself in the background at its first start, with no password (the same on Mac, Windows and Linux; it needs the internet and takes a few minutes). On Linux the system packages (LibreOffice, Chinese fonts, Python, `bubblewrap`…) are installed too: the one line asks for your password once, and `.deb` and `.rpm` bring them through the package manager (`dpkg -i` and `rpm -i` do not: use `sudo apt install ./file.deb` or `sudo dnf install ./file.rpm`).
+- On a Mac, LibreOffice (previews of Word and PowerPoint files) and Python come from Homebrew: the one line installs them when Homebrew is there. Without it, install Homebrew first, then press Install in Manage → System → This computer.
+- Whatever is missing or did not install is listed in Manage → System → This computer, where you can install it again. Claude Code, Codex and OpenCode themselves are their makers' programs: install and sign in to those yourself.
 - To make this computer a hand of another AnyBot: `curl -fsSL https://raw.githubusercontent.com/igs170911/AnyBot/main/install.sh | sh -s -- hands <host> <pairing-code>`.
 
 ## Every way
@@ -63,6 +65,10 @@ flowchart TD
 | `--dry-run` | Only show what it would do |
 | `--yes` | Stop asking for confirmation each time |
 | `--bin <executable>` / `--from <release-url>` | Use an existing executable, or download from a release source (reads the same `latest.json` as auto-update, and checks SHA-256) |
+
+After `app` (`make install`), it lists which of Claude Code, Codex and OpenCode it can find here, and asks one by one whether to install the others (each maker's own one-line install, not installed by default; with `--yes` or without a terminal it only prints the command). Claude Code and Codex are connected through Node.js 22 or newer: when it is missing or too old, a checked copy from nodejs.org goes in `~/AnyBot/.tools/node`, with no password and your system's own left alone.
+With a desktop, `app` and `hands` also download what seeing and working the screen needs (AnyBot brings it, no password). If that fails, it says why and the install still finishes; AnyBot tries again when it starts, or press "Retry screen control" in Manage → Machines.
+The background host finds the programs your terminal does (your login shell's PATH, `~/.local/bin`, `~/.opencode/bin`, nvm, Homebrew and so on); see `scripts/native/anybot-run`.
 
 Linux: "AnyBot" appears in the app menu, the host runs in the background (starts at login), and you get the `anybot` command. Mac: "AnyBot" goes into Applications. Windows uses `install.ps1`.
 `make desktop` builds only the desktop app (`AnyBot.app` on Mac, `anybot-desktop` on Linux) in `target/desktop/release/`, with the host program `anybot-host` next to it. If no AnyBot is running on this computer, the desktop app starts it by itself.
