@@ -1,12 +1,16 @@
 //! Pictures and the agent's own `/` commands, against a fake agent program.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anybot_provider::{Acp, AcpPool, AgentSpec, Event, Message, Part, Request, Role, Timeouts};
 
 fn client(words: &str, pool: &AcpPool) -> (Acp, PathBuf) {
-    let name = words.replace(' ', "-");
+    // a folder of its own: the tests run at the same time, and one must not take away the folder another works in
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let nth = NEXT.fetch_add(1, Ordering::Relaxed);
+    let name = format!("{}-{nth}", words.replace(' ', "-"));
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("acp-commands")
         .join(name);
