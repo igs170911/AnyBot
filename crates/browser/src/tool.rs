@@ -135,6 +135,15 @@ impl Tool for BrowserTool {
     fn ready(&self) -> bool {
         self.browser.could_get() && !self.browser.desktop_first()
     }
+    /// On a hand nobody else says that a turn is over: its tabs close as they do on the host (FR-br-4).
+    fn turn_ended(&self, bot_id: i64, thread_id: i64, turn_id: i64) -> BoxFuture<'_, ()> {
+        let owner = crate::Owner {
+            bot_id,
+            thread_id,
+            turn_id,
+        };
+        Box::pin(async move { self.browser.end_turn(owner).await })
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             // the person may be driving this tab (FR-br-14): the step waits for the hand-back

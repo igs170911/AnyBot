@@ -8,9 +8,13 @@ use crate::act::send;
 use crate::backend::Act;
 use crate::screen::{Facts, Screen};
 use crate::words;
+use crate::{page_words, pages};
 
 /// How long `open_app` waits for the program's window (a cold LibreOffice takes ten seconds and more).
 const OPEN_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// What a browser opened by its name alone shows, with the cursor in the address bar.
+const BLANK: &str = "about:blank";
 
 /// The absolute path of a file to open, after the permission gate allowed reading it
 /// (the same rules as the read tool). A web address (`https://…`) goes to the program as it is, so
@@ -64,20 +68,49 @@ pub(super) async fn open_app(
         text: String::new(),
     };
     s.ask(ctx, "operate", &f).await?;
+    let keep = args.get("keep").and_then(Value::as_bool) == Some(true);
     if let Some(w) = &window
         && super::switch::raise(s, ctx.bot_id, w).await?
     {
-        return Ok(words::done(&words::switched(&w.app, &w.title)));
+        s.pages().taken_up(ctx, w.id, keep);
+        return Ok(told(&words::switched(&w.app, &w.title), keep));
     }
+    // a page, or a browser with none asked for: in a window of the Bot's own (INV-screen-11)
+    let page = pages::means_browser(&name) && (raw_file.is_none() || infer_app(raw_file).is_some());
+    if !page {
+        return open_and_wait(s, &name, file, false).await.map(|(t, _)| t);
+    }
+    let plan = pages::plan(s, ctx, keep).await;
+    let file = file.or_else(|| Some(BLANK.to_owned()));
+    let (said, act) = open_and_wait(s, &name, file, plan.new_window()).await?;
+    if keep {
+        return Ok(format!("{said}{}", page_words::KEPT));
+    }
+    let own = pages::claim(s, ctx, plan, &act).await;
+    let note = if own { page_words::OWN_WINDOW } else { "" };
+    Ok(format!("{said}{note}"))
+}
+
+/// What was done, and that the window stays when it is to be kept.
+fn told(done: &str, keep: bool) -> String {
+    let note = if keep { page_words::KEPT } else { "" };
+    format!("{}{note}", words::done(done))
+}
+
+/// Have the program opened and wait for its window; what to say, and what was sent.
+async fn open_and_wait(
+    s: &Screen,
+    name: &str,
+    file: Option<String>,
+    new_window: bool,
+) -> Result<(String, Act), String> {
     let before = s.front().await.ok();
-    send(
-        s,
-        Act::OpenApp {
-            name: name.clone(),
-            file,
-        },
-    )
-    .await?;
+    let act = Act::OpenApp {
+        name: name.to_owned(),
+        file,
+        new_window,
+    };
+    send(s, act.clone()).await?;
     let end = std::time::Instant::now() + OPEN_WAIT;
     loop {
         let front = s.front().await?;
@@ -85,19 +118,16 @@ pub(super) async fn open_app(
         // name often is not what it asked for: `soffice` shows up as `libreoffice-startcenter`)
         // a browser asked for may come up as another one (the one installed here stands in for it)
         let same_kind =
-            crate::native_act::is_browser(&name) && crate::native_act::is_browser(&front.program);
+            crate::native_act::is_browser(name) && crate::native_act::is_browser(&front.program);
         if front.program.to_lowercase().contains(&name.to_lowercase())
             || same_kind
             || before.as_ref().is_some_and(|b| *b != front)
         {
-            return Ok(words::done(&words::opened(&name)));
+            return Ok((words::done(&words::opened(name)), act));
         }
         if std::time::Instant::now() >= end {
-            return Ok(words::opened_not_front(
-                &name,
-                &front.program,
-                OPEN_WAIT.as_secs(),
-            ));
+            let said = words::opened_not_front(name, &front.program, OPEN_WAIT.as_secs());
+            return Ok((said, act));
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }

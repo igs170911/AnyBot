@@ -35,6 +35,8 @@ pub(crate) struct FakeInput {
     pub(crate) extents: Option<(i32, i32)>,
     /// Clicks fail: the field cannot be reached.
     pub(crate) no_click: bool,
+    /// The window this desktop closes when asked.
+    pub(crate) closes: Option<i64>,
 }
 
 impl FakeInput {
@@ -91,6 +93,9 @@ impl Input for FakeInput {
     }
     fn front_pid(&self) -> Option<u32> {
         self.front_pid
+    }
+    fn close_window(&self, id: i64) -> bool {
+        self.closes == Some(id)
     }
     fn gtk_frame_extents(&self, _window_id: i64) -> Option<(i32, i32)> {
         self.extents
@@ -383,6 +388,7 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
         n.act(Act::OpenApp {
             name: "calculator".into(),
             file: None,
+            new_window: false,
         })
         .await
         .is_ok()
@@ -390,6 +396,7 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
     let with_file = Act::OpenApp {
         name: "writer".into(),
         file: Some("/home/u/a.docx".into()),
+        new_window: false,
     };
     assert!(n.act(with_file).await.is_ok());
     let l = log(&d);

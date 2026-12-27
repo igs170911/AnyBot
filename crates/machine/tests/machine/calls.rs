@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use anybot_machine::{Msg, Timing};
-use anybot_tools::ToolOutput;
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 use serde_json::json;
 
 use super::support::{Connected, Fake, connected, rig_on};
@@ -275,4 +275,49 @@ async fn remote_background_job_events_are_forwarded_to_host_with_remapped_starte
         "started_seq must be remapped to the host's job.started seq"
     );
     assert_eq!(body["tail"].as_str(), Some("rendered voice.wav"));
+}
+
+/// A tool that remembers which turns it was told are over.
+struct Hears(Arc<std::sync::Mutex<Vec<(i64, i64, i64)>>>);
+
+impl Tool for Hears {
+    fn name(&self) -> &str {
+        "hears"
+    }
+    fn description(&self) -> &str {
+        "a test tool"
+    }
+    fn schema(&self) -> serde_json::Value {
+        json!({"type": "object", "properties": {}})
+    }
+    fn run(&self, _: serde_json::Value, _: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        Box::pin(async { ToolOutput::ok("") })
+    }
+    fn turn_ended(&self, bot: i64, thread: i64, turn: i64) -> BoxFuture<'_, ()> {
+        if let Ok(mut heard) = self.0.lock() {
+            heard.push((bot, thread, turn));
+        }
+        Box::pin(async {})
+    }
+}
+
+// INV-screen-11
+#[tokio::test]
+async fn a_hands_tools_are_told_that_a_turn_is_over() {
+    let heard = Arc::default();
+    let tool: Arc<dyn Tool> = Arc::new(Hears(Arc::clone(&heard)));
+    let c = connected("call-turn-ended", Timing::default(), || vec![tool]).await;
+    let over = Msg::TurnEnded {
+        bot_id: 1,
+        thread_id: 2,
+        turn_id: 3,
+    };
+    assert!(c.rig.hub.send_to(c.machine, over).await);
+    for _ in 0..500 {
+        if !heard.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(*heard.lock().unwrap(), [(1, 2, 3)]);
 }

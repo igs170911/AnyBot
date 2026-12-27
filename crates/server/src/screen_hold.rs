@@ -157,21 +157,26 @@ impl ScreenHold {
         set.contains(&machine)
     }
 
-    /// Wait while the person drives `machine`; `false` when the user stopped the turn first.
-    async fn wait_released(&self, machine: i64, ctx: &ToolContext) -> bool {
-        let mut ctx = ctx.clone();
+    /// Wait while the person drives `machine`.
+    pub(crate) async fn given_back(&self, machine: i64) {
         loop {
             let wake = self.released.notified();
             tokio::pin!(wake);
             // register before looking, so a hand-back between the two is not missed
             wake.as_mut().enable();
             if !self.is_taken(machine) {
-                return true;
+                return;
             }
-            tokio::select! {
-                () = &mut wake => {}
-                () = ctx.cancelled() => return false,
-            }
+            wake.await;
+        }
+    }
+
+    /// Wait while the person drives `machine`; `false` when the user stopped the turn first.
+    async fn wait_released(&self, machine: i64, ctx: &ToolContext) -> bool {
+        let mut ctx = ctx.clone();
+        tokio::select! {
+            () = self.given_back(machine) => true,
+            () = ctx.cancelled() => false,
         }
     }
 

@@ -173,6 +173,8 @@ pub enum Act {
         name: String,
         /// A file for the program to open, as an absolute path.
         file: Option<String>,
+        /// A browser opens it in a window of its own, not as a tab of the window that is there.
+        new_window: bool,
     },
 }
 
@@ -307,6 +309,11 @@ pub trait Backend: Send + Sync {
     fn raise(&self, _window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
         Box::pin(async { Ok(false) })
     }
+    /// Ask an open window of [`Backend::windows`] to close, as its × does, wherever it is; `false` when this desktop
+    /// has no way to but its keys.
+    fn close(&self, _window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        Box::pin(async { Ok(false) })
+    }
     /// The elements whose text holds `name` in the window in front that are above or below what shows of it, when the
     /// desktop tells of them: scrolling brings them there.
     fn beyond(&self, _name: &str) -> BoxFuture<'_, Vec<Beyond>> {
@@ -388,6 +395,7 @@ mod tests {
         assert!(!b.holds("shift"));
         assert!(b.windows().await.is_empty());
         assert_eq!(b.raise(&WindowInfo::default()).await, Ok(false));
+        assert_eq!(b.close(&WindowInfo::default()).await, Ok(false));
         assert!(b.find("Send").await.is_empty());
         assert!(b.beyond("Send").await.is_empty());
     }

@@ -173,6 +173,10 @@ pub trait Tool: Send + Sync {
     fn one_at_a_time(&self) -> bool {
         false
     }
+    /// Turn `turn` of conversation `thread` is over: put away what the tool left open for it (a browser's tabs).
+    fn turn_ended(&self, _bot: i64, _thread: i64, _turn: i64) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
     /// Run it. Dropping the future cancels it.
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput>;
 }

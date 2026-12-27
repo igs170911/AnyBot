@@ -420,6 +420,10 @@ impl Input for X11 {
         parse_extents(&raw)
     }
 
+    fn close_window(&self, id: i64) -> bool {
+        self.ask_to_close(id).is_some()
+    }
+
     fn front(&self) -> Option<App> {
         let raw = self.property(self.root, "_NET_ACTIVE_WINDOW", AtomEnum::WINDOW)?;
         let w = u32::from_ne_bytes(raw.get(..4)?.try_into().ok()?);
@@ -450,6 +454,7 @@ fn parse_extents(raw: &[u8]) -> Option<(i32, i32)> {
     (left > 0 || top > 0).then_some((left, top))
 }
 
+mod close;
 mod shm;
 mod shot;
 mod typing;

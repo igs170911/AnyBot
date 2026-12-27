@@ -73,7 +73,7 @@ pub(super) async fn open_window(s: &Screen, ctx: &ToolContext, name: &str) -> Op
 
 /// Bring `window` to the front; whether it got there. One that is there already is left as it is, and no change is
 /// what comes of that.
-pub(super) async fn raise(s: &Screen, bot: i64, window: &WindowInfo) -> Result<bool, String> {
+pub(crate) async fn raise(s: &Screen, bot: i64, window: &WindowInfo) -> Result<bool, String> {
     let there = |f: &App| f.program == window.app && f.title == window.title;
     if window.active && there(&s.front().await?) {
         s.note_there(bot);
