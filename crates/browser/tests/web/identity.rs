@@ -70,6 +70,12 @@ async fn open_with_another_profile_named_uses_a_tab_of_that_profile() {
     db.set_browser_profile_bots(shop.id, vec![c.setup.bot])
         .await
         .unwrap();
+    // the Bot is told which one it is in and what it may change to
+    let again = c
+        .run(json!({"action": "open", "url": site.url("index.html")}))
+        .await;
+    assert!(again.text.contains("可用：shop"), "{}", again.text);
+    assert!(!first.text.contains("可用："), "{}", first.text);
     let own = c.page().await.state().profile_id();
     assert_ne!(own, shop.id);
     let second = c

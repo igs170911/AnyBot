@@ -87,12 +87,14 @@ pub fn tab_line(n: usize, current: bool, url: &str, title: &str) -> String {
     format!("[{n}]{mark} {title} — {url}")
 }
 
-/// The page is in the person's own Chrome, not in a browser of the Bot's.
-pub const IN_PERSONS: &str = "（這是使用者自己的 Chrome，用他的登入；你的視窗這一輪結束會關，要留給他看的頁面用 computer 的 open_app 加 keep:true 開。）";
-pub const PERSON_CHROME_OFF: &str =
-    "使用者的 Chrome 現在接不上（沒開著，或遠端偵錯關了），這次改用 computer 操作。";
-pub const PERSON_CHROME_REFUSED: &str =
-    "使用者沒有在 Chrome 按「允許」，沒有接上；不要一直重試，這次改用 computer 操作。";
+/// The Bot has other login profiles than `now`, the one the page is in.
+pub fn other_profiles(now: &str, others: &[String]) -> String {
+    format!(
+        "（設定檔：{now}；要換帳號，open 加 profile，可用：{}）",
+        others.join("、")
+    )
+}
+
 pub const NO_TABS: &str = "這一輪還沒有開任何分頁。";
 pub const NO_BACK: &str = "沒有上一頁可以回。";
 pub const WAIT_STOPPED: &str = "等待被停止了";
@@ -169,7 +171,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "用程式操作 Chrome：網頁登入、填表、操作照編號用它（不猜座標），設定檔會保留登入。已接 MCP 的服務先用 mcp__ 工具。";
+pub const BROWSER_DESC: &str = "你專用的 Chrome：網頁登入、填表、操作照編號用它（不猜座標），設定檔會保留登入。已接 MCP 的服務先用 mcp__ 工具。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {

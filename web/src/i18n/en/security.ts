@@ -191,15 +191,6 @@ export const security: Messages["security"] = {
     usernsBlocked:
       "The system blocked the downloaded browser's sandbox so it could not start. Install system Google Chrome or Chromium and AnyBot will use it automatically.",
     loadFailed: "Could not read the browser settings",
-    person: "Your Chrome",
-    personOn: "Allowed",
-    personOff: "Not allowed",
-    personOnHint:
-      "Bots work in windows of their own in your Chrome, with your logins, and close them when done",
-    personOffHint:
-      "Bots work Chrome from what the screen shows. To let them read whole pages and run scripts: copy {url} into Chrome's address bar, turn remote debugging on, and press Allow in Chrome the first time a Bot connects. While it is on, other programs on this computer can ask to connect too.",
-    personCopy: "Copy address",
-    personCopied: "Address copied",
     usedBy: "Bots: {names}",
     unused: "No Bot uses it",
     assign: "Give to Bots",

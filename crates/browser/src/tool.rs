@@ -85,26 +85,6 @@ struct BrowserTool {
     browser: Browser,
 }
 
-impl Browser {
-    /// A person's desktop is on this computer: web pages are done in the browser on it, where their logins are, and the
-    /// `browser` tool is not offered while this computer is the only one (12-12 the user: 「都用桌面的就好」, two
-    /// browsers meant logging in twice), or drives that one itself once they let it (12-27). Its search and fetch stay.
-    #[must_use]
-    pub fn on_a_desktop(self, yes: bool) -> Self {
-        self.inner
-            .desktop_first
-            .store(yes, std::sync::atomic::Ordering::Relaxed);
-        self
-    }
-
-    /// Whether web pages are done on the person's desktop instead.
-    pub(crate) fn desktop_first(&self) -> bool {
-        self.inner
-            .desktop_first
-            .load(std::sync::atomic::Ordering::Relaxed)
-    }
-}
-
 const NOTES: &[Note] = &[
     Note::plain(words::NOTE_READ),
     Note::plain(words::NOTE_REREAD),
@@ -134,11 +114,7 @@ impl Tool for BrowserTool {
     }
     /// Without a browser installed the tool is not offered (FR-set-35).
     fn ready(&self) -> bool {
-        match self.browser.person_chrome() {
-            // web pages are done in the person's own Chrome, once they let it be driven
-            Some(allowed) => allowed,
-            None => self.browser.could_get(),
-        }
+        self.browser.could_get()
     }
     /// On a hand nobody else says that a turn is over: its tabs close as they do on the host (FR-br-4).
     fn turn_ended(&self, bot_id: i64, thread_id: i64, turn_id: i64) -> BoxFuture<'_, ()> {

@@ -26,8 +26,7 @@ pub struct Tab {
 #[derive(Debug)]
 pub struct Instance {
     cdp: Cdp,
-    /// `None`: the person's own browser, which was running already and is never quit from here.
-    child: Option<Child>,
+    child: Child,
     display: Display,
 }
 
@@ -136,24 +135,8 @@ impl Instance {
         }
         Ok(Self {
             cdp,
-            child: Some(launched.child),
+            child: launched.child,
             display: launched.display,
-        })
-    }
-
-    /// Connect to the person's own browser at `ws_url`: it asks them whether to allow this. Its pages are left
-    /// alone: no page of theirs is attached to, only the ones opened here ([`Instance::open_tab`]).
-    pub async fn join(ws_url: &str) -> Result<Self> {
-        let cdp = Cdp::connect(ws_url).await?.of_person();
-        // told of pages that come and go, without being attached to them
-        let discover =
-            json!({ "discover": true, "filter": [{ "type": "page" }, { "exclude": true }] });
-        cdp.call("Target.setDiscoverTargets", discover, None)
-            .await?;
-        Ok(Self {
-            cdp,
-            child: None,
-            display: Display::Own,
         })
     }
 
@@ -164,10 +147,7 @@ impl Instance {
 
     /// The process group the browser and its helper processes run in.
     pub fn pgid(&self) -> Option<i32> {
-        self.child
-            .as_ref()?
-            .id()
-            .and_then(|p| i32::try_from(p).ok())
+        self.child.id().and_then(|p| i32::try_from(p).ok())
     }
 
     /// The connection, for commands and events.
@@ -177,15 +157,11 @@ impl Instance {
 
     /// Whether the browser is still running.
     pub fn alive(&mut self) -> bool {
-        let runs = |c: &mut Child| matches!(c.try_wait(), Ok(None));
-        !self.cdp.is_closed() && self.child.as_mut().is_none_or(runs)
+        !self.cdp.is_closed() && matches!(self.child.try_wait(), Ok(None))
     }
 
     /// Open a blank tab; the browser attaches to it (held at its start) and says which session.
     pub async fn open_tab(&self) -> Result<Tab> {
-        if self.cdp.is_persons() {
-            return self.open_in_persons().await;
-        }
         let mut events = self.cdp.subscribe();
         let made = self
             .cdp
@@ -219,18 +195,6 @@ impl Instance {
         Ok(Tab { target_id, session })
     }
 
-    /// A window of the Bot's own in the person's browser, in sight: they see what is done in it.
-    async fn open_in_persons(&self) -> Result<Tab> {
-        let window =
-            json!({ "url": "about:blank", "newWindow": true, "width": 1280, "height": 900 });
-        let made = self.cdp.call("Target.createTarget", window, None).await?;
-        let target_id = text(&made, "targetId")?.to_owned();
-        let to = json!({ "targetId": target_id, "flatten": true });
-        let got = self.cdp.call("Target.attachToTarget", to, None).await?;
-        let session = text(&got, "sessionId")?.to_owned();
-        Ok(Tab { target_id, session })
-    }
-
     /// Close a tab; closing one that is already gone is not an error.
     pub async fn close_tab(&self, target_id: &str) {
         let _ = self
@@ -239,14 +203,14 @@ impl Instance {
             .await;
     }
 
-    /// Quit the browser (its profile folder stays), and kill it if it will not. The person's own is only let go of.
-    pub async fn shutdown(self) {
-        let Some(mut child) = self.child else {
-            return;
-        };
+    /// Quit the browser (its profile folder stays), and kill it if it will not.
+    pub async fn shutdown(mut self) {
         let _ = self.cdp.call("Browser.close", json!({}), None).await;
-        if tokio::time::timeout(QUIT_WAIT, child.wait()).await.is_err() {
-            let _ = child.kill().await;
+        if tokio::time::timeout(QUIT_WAIT, self.child.wait())
+            .await
+            .is_err()
+        {
+            let _ = self.child.kill().await;
         }
     }
 }

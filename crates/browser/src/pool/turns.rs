@@ -141,8 +141,7 @@ impl Browser {
             for e in gone {
                 run.inst.close_tab(&e.page.tab.target_id).await;
             }
-            // the person's own browser is theirs to quit, and asks them again for a new connection
-            if close_all && run.tabs.is_empty() && !run.inst.cdp().is_persons() {
+            if close_all && run.tabs.is_empty() {
                 idle.push(*id);
             }
         }

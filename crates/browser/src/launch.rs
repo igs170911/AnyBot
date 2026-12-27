@@ -139,7 +139,7 @@ pub struct Launched {
 }
 
 /// The address from the `DevToolsActivePort` file: a port line, then a path line.
-pub(crate) fn parse_port_file(text: &str) -> Option<String> {
+fn parse_port_file(text: &str) -> Option<String> {
     let mut lines = text.lines();
     let port: u16 = lines.next()?.trim().parse().ok()?;
     let path = lines.next()?.trim();

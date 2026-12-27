@@ -27,15 +27,6 @@ describe("activity", () => {
     expect(activityText(step("zz", {}))).toBe("正在使用 zz");
   });
 
-  it("says_what_the_step_waits_for_when_the_step_says_so", () => {
-    const waits = step("browser", { action: "open" });
-    waits.live = '@i18n:{"code":"browser_allow","params":{}}';
-    expect(activityText(waits)).toContain("按「允許」");
-    // ordinary output so far is not a status
-    waits.live = "half done";
-    expect(activityText(waits)).toBe("正在用瀏覽器");
-  });
-
   it("cuts_a_long_command", () => {
     const text = activityText(step("shell", { command: "x".repeat(200) }));
     expect(text.length).toBeLessThan(60);

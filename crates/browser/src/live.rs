@@ -187,9 +187,7 @@ impl anybot_tools::BrowserPage for Browser {
             };
             // elsewhere the windows sit on the browser's own screen, which only the live view shows
             #[cfg(target_os = "macos")]
-            if !page.cdp.is_persons() {
-                crate::instance::move_window(&page.cdp, &page.tab.target_id, shown).await;
-            }
+            crate::instance::move_window(&page.cdp, &page.tab.target_id, shown).await;
             if shown {
                 let _ = page.cmd("Page.bringToFront", json!({})).await;
             }

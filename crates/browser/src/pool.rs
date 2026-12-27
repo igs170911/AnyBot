@@ -2,6 +2,7 @@
 //! they close (FR-br-2, FR-br-3, FR-br-4, NFR-br-3, NFR-br-4).
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry as Slot;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex as StdMutex};
@@ -17,10 +18,9 @@ use crate::instance::Instance;
 use crate::launch::{Display, StartBlocked};
 use crate::page::Page;
 
-mod open;
 mod own;
-mod person;
 mod popups;
+mod profiles;
 mod toolbar;
 mod turns;
 pub(crate) use own::Own;
@@ -56,12 +56,6 @@ pub(crate) struct Inner {
     pub(crate) pin: StdMutex<Option<crate::chrome::Pin>>,
     finder: StdMutex<Option<Finder>>,
     watching: AtomicBool,
-    /// A person's desktop is here: web pages are done in their own browser on it, this one is not offered.
-    pub(crate) desktop_first: AtomicBool,
-    /// Where the person's own browsers keep their profiles (`None`: the usual places).
-    person_dirs: StdMutex<Option<Vec<PathBuf>>>,
-    /// Held while the person's browser is asked for: they are asked once, not once for each call.
-    joining: Mutex<()>,
     pub(crate) pictures: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
@@ -117,9 +111,6 @@ impl Browser {
                 pin: StdMutex::new(None),
                 finder: StdMutex::new(None),
                 watching: AtomicBool::new(false),
-                desktop_first: AtomicBool::new(false),
-                person_dirs: StdMutex::new(None),
-                joining: Mutex::new(()),
                 pictures: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
@@ -257,11 +248,6 @@ impl Browser {
     pub async fn shutdown_all(&self) {
         let all: Vec<_> = self.inner.running.lock().await.drain().collect();
         for (_, run) in all {
-            if run.inst.cdp().is_persons() {
-                for e in &run.tabs {
-                    run.inst.close_tab(&e.page.tab.target_id).await;
-                }
-            }
             run.inst.shutdown().await;
         }
         self.system_close().await;
@@ -305,44 +291,62 @@ impl Browser {
         }
     }
 
-    /// The profile `ctx`'s Bot opens pages in: the one it names (by name or
-    /// id) among those given to it, else its default (made the first time).
-    pub async fn profile_for(
-        &self,
-        ctx: &ToolContext,
-        named: Option<&str>,
-    ) -> Result<BrowserProfile> {
-        let db = &self.inner.db;
-        let name = match db.get_bot(ctx.bot_id).await {
-            Ok(Some(b)) => b.name,
-            _ => format!("Bot {}", ctx.bot_id),
+    /// Open a new tab for `ctx`'s turn in `profile`, starting the browser if
+    /// it is not running; the oldest unused tab of the turn is closed when
+    /// the turn would go over the limit (FR-br-3).
+    pub async fn new_page(&self, ctx: &ToolContext, profile: &BrowserProfile) -> Result<Page> {
+        self.watch_turns();
+        let max =
+            usize::try_from(self.int_setting("browser.max_tabs", 6).await.max(1)).unwrap_or(6);
+        let owner = Owner::of(ctx);
+        let mut all = self.inner.running.lock().await;
+        if all.get_mut(&profile.id).is_some_and(|r| !r.inst.alive()) {
+            all.remove(&profile.id);
+        }
+        if let Slot::Vacant(slot) = all.entry(profile.id) {
+            let exe = self.ensure_executable(ctx).await?;
+            let inst = match Instance::start(&exe, &self.profile_dir(profile.id)).await {
+                Ok(inst) => {
+                    self.note_started(inst.display());
+                    inst
+                }
+                Err(err) => {
+                    self.note_start_error(&err);
+                    return Err(err);
+                }
+            };
+            self.watch_over(&inst);
+            self.watch_popups(profile.id, inst.cdp().clone(), inst.pgid());
+            slot.insert(Running {
+                inst,
+                tabs: Vec::new(),
+            });
+        }
+        let Some(run) = all.get_mut(&profile.id) else {
+            return Err(Error::Closed);
         };
-        let own = db
-            .default_browser_profile(ctx.bot_id, &name)
-            .await
-            .map_err(|e| Error::Store(e.to_string()))?;
-        let Some(want) = named.filter(|n| !n.trim().is_empty()) else {
-            return Ok(own);
-        };
-        let given = db
-            .bot_browser_profiles(ctx.bot_id)
-            .await
-            .map_err(|e| Error::Store(e.to_string()))?;
-        given
-            .into_iter()
-            .find(|p| p.name == want || p.id.to_string() == want)
-            .ok_or_else(|| Error::NotAssigned(want.to_owned()))
-    }
-
-    /// The profile folder of the browser that reads one page alone.
-    pub(crate) fn alone_dir(&self) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db).join("browser/alone")
-    }
-
-    fn profile_dir(&self, id: i64) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db)
-            .join("browser/profiles")
-            .join(id.to_string())
+        while run.tabs.iter().filter(|e| e.owner == owner).count() >= max {
+            let oldest = run
+                .tabs
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.owner == owner)
+                .min_by_key(|(_, e)| e.last_used)
+                .map(|(i, _)| i);
+            let Some(i) = oldest else { break };
+            let gone = run.tabs.remove(i);
+            run.inst.close_tab(&gone.page.tab.target_id).await;
+        }
+        let tab = run.inst.open_tab().await?;
+        let page = Page::attach(run.inst.cdp().clone(), tab, self.inner.gate.clone()).await?;
+        page.set_caller(ctx);
+        page.state.set_profile(profile.id);
+        run.tabs.push(Entry {
+            page: page.clone(),
+            owner,
+            last_used: Instant::now(),
+        });
+        Ok(page)
     }
 
     /// The tab `ctx`'s turn means: number `n` of its tabs (from 1), else the
@@ -350,8 +354,6 @@ impl Browser {
     pub async fn page(&self, ctx: &ToolContext, n: Option<u64>) -> Result<Page> {
         let owner = Owner::of(ctx);
         let mut all = self.inner.running.lock().await;
-        // the person may have quit their browser: its tabs are gone with it
-        all.retain(|_, r| r.inst.alive());
         let mut mine: Vec<&mut Entry> = all
             .values_mut()
             .flat_map(|r| r.tabs.iter_mut())

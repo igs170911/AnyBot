@@ -189,7 +189,7 @@
 - **INV-br-2**：網頁上的密碼、卡號、驗證碼（一次性密碼）欄位，內容不會出現在讀到的文字、動作的結果和截圖裡，不管網頁用哪一種寫法標示它；一般欄位照常看得到。在哪裡成立：`crates/browser/src/js/common.js` 的 `secret`（讀網頁、截圖、填欄位、示範都用這一條）。
 - **INV-br-3**：在首頁、撰寫頁、社團、聊天室這類「很多則都從這裡發」的頁面，發過一則不會擋住下一則不一樣的內容；只擋十分鐘內一模一樣的字（按了兩次）。同一篇文章仍然只回一次。瀏覽器和螢幕兩個工具同一套。在哪裡成立：`crates/store/src/post_place.rs` 的 `Repeat`（測試在同一個檔案、`browser_posts_tests.rs`、`crates/browser/tests/web/post.rs`、`crates/screen/tests/screen/post.rs`）。
 - **INV-br-4**：瀏覽器發一則文只問一次，不管按鈕寫「送出」還是「發佈」；對一個網站按過「一律允許」，那個網站之後就不再問，別的網站照問。送出鍵按下去不是發文（沒有寫好的字）時，照一般按鈕的規則問；擋住那顆按鈕的規則在發文時一樣擋。在哪裡成立：`crates/gate/src/extract.rs`、`crates/browser/src/act/step.rs` 的 `click`（測試 `crates/gate/src/post_tests.rs`、`crates/browser/tests/web/post.rs`）。
-- **INV-br-5**：Bot 接上使用者自己的 Chrome 時，只碰替它開的視窗和那些視窗打開的頁面：使用者的分頁不接、不列、不關，也不關他的 Chrome；一輪結束或 AnyBot 停下來，Bot 的視窗就關。開放與否只由使用者在 Chrome 裡決定，AnyBot 不替他打開、不替他按「允許」。在哪裡成立：`crates/browser/src/pool/person.rs`，`pool/popups.rs` 的 `popup_in_persons`、`let_popup_stay`，`pool.rs` 的 `shutdown_all`（測試 `crates/browser/tests/web/person.rs`）。
+- **INV-br-5**：每個 Bot 上網用自己的設定檔：兩個 Bot 同時開同一個網站，一個的登入另一個看不到；只有使用者把同一個設定檔指定給兩個 Bot 才共用。有沒有桌面都一樣，也不碰使用者自己的 Chrome。在哪裡成立：`crates/browser/src/pool.rs` 的 `profile_for`、`profile_dir`（測試 `crates/browser/tests/web/pool.rs`）。
 - **INV-br-6**：讀網頁的結果不會超過一個工具結果的上限（20,000 字），所以元件清單和「從哪裡讀下去」不會被切掉；放不下時先留看得到的元件，照說的位置一直讀下去，拿到的就是整頁的字，一個不少、一個不重複（12-27：長頁的元件清單整份被切掉，Bot 不知道後面還有）。在哪裡成立：`crates/browser/src/read.rs` 的 `render`、`js/read.js`。
 - **INV-live-1**：螢幕抓不到畫面的時候，什麼都不送，不會把上一張當成現在的再送一次（每秒補的那一張，一定是剛抓到的）。在哪裡成立：`crates/stream/src/feed.rs` 的 `run`（測試同檔）。
 - **INV-live-2**：有人在看的時候，畫面的來源結束了就會再開，最後一個人離開就不再開。在哪裡成立：`crates/stream/src/streams.rs`（測試同檔）。

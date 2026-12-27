@@ -18,10 +18,10 @@ use crate::instance::Tab;
 
 pub(crate) const COMMON: &str = include_str!("js/common.js");
 
+/// How long after the last sign of activity a page counts as settled.
 /// How long after the person's last input a navigation still counts as theirs.
 const PERSON_WINDOW: Duration = Duration::from_secs(10);
 
-/// How long after the last sign of activity a page counts as settled.
 const QUIET: Duration = Duration::from_millis(400);
 /// What a step waits before it looks, so a click that navigates has started to.
 const START_WAIT: Duration = Duration::from_millis(250);
@@ -129,11 +129,6 @@ impl PageState {
 
     pub(crate) fn next_nav(&self) -> u64 {
         self.nav_count.fetch_add(1, Ordering::Relaxed) + 1
-    }
-
-    /// Whether the gate was ever asked about a step of this page.
-    pub(crate) fn asked(&self) -> bool {
-        self.nav_count.load(Ordering::Relaxed) > 0
     }
 
     pub(crate) fn pending(&self) -> &AtomicUsize {
@@ -302,18 +297,11 @@ impl Page {
         // together: the guard goes first and the release last, and the browser takes them in order.
         let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
         let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
-        let sized = async {
-            // a page drawn in another size than its window is cut off in front of the person
-            if page.cdp.is_persons() {
-                return Ok(Value::Null);
-            }
-            page.cmd("Emulation.setDeviceMetricsOverride", view).await
-        };
         let (fetch, enable, network, size, run) = tokio::join!(
             page.cmd("Fetch.enable", guard_on),
             page.cmd("Page.enable", json!({})),
             page.cmd("Network.enable", json!({})),
-            sized,
+            page.cmd("Emulation.setDeviceMetricsOverride", view),
             page.cmd("Runtime.runIfWaitingForDebugger", json!({})),
         );
         for done in [fetch, enable, network, size, run] {
@@ -356,6 +344,41 @@ impl Page {
                 stop: ctx.stop.clone(),
             });
         }
+    }
+
+    /// Ask the permission gate about a step on the page now: `action` (`click`,
+    /// `type`) on the button or field called `text` (FR-br-12).
+    pub async fn ask(&self, action: &str, text: &str) -> std::result::Result<(), String> {
+        let (url, _) = self.url_title().await;
+        let args = json!({ "action": action, "url": url, "text": text });
+        guard::ask_gate(self, &self.gate, "browser", args).await
+    }
+
+    /// Ask the gate whether the secret `id` of `kind` may be filled in at `url`,
+    /// the tab's own address; `listed` is whether a login lists that site (FR-sec-13 to 15).
+    pub async fn ask_fill(
+        &self,
+        id: i64,
+        kind: &str,
+        listed: bool,
+        url: &str,
+    ) -> std::result::Result<(), String> {
+        let args =
+            json!({ "action": "fill", "url": url, "secret": id, "kind": kind, "listed": listed });
+        guard::ask_gate_in(self, &self.gate, "browser", Some("secret"), args).await
+    }
+
+    /// Ask the gate whether the file at `path` (already a real path) may be read, as `read_file` is asked.
+    pub async fn ask_file(&self, path: &str) -> std::result::Result<(), String> {
+        guard::ask_gate(self, &self.gate, "read_file", json!({ "path": path })).await
+    }
+
+    /// Check a navigation of this tab that the tool starts itself (back): the
+    /// hard blocks and the gate, as for any other navigation.
+    pub async fn check_nav(&self, url: &str) -> std::result::Result<(), String> {
+        guard::judge(self, &self.gate, url, "Document", &self.tab.target_id).await?;
+        self.state.allow_once(url);
+        Ok(())
     }
 
     /// What the page is doing, for the tools.

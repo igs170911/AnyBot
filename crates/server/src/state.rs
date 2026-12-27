@@ -77,15 +77,12 @@ pub struct AppState {
     mcp: anybot_mcp::Mcp,
 }
 
-/// AnyBot's own browser on this computer.
+/// AnyBot's own browser on this computer, with a desktop here too: each Bot has a profile of its own, which the
+/// person's Chrome cannot give (12-27; before, web pages were done in theirs, 12-12).
 fn host_browser(db: &Db, gate: &PermissionGate, vault: &Vault) -> Browser {
-    // with a person's desktop here, web pages are done in their own browser on it (12-12); the end-to-end build's
-    // fake screen and these tests keep AnyBot's
-    let desktop = crate::hand::has_screen() && !cfg!(any(test, feature = "fake-screen"));
     let browser = Browser::new(db.clone(), Arc::new(gate.clone()))
         .with_pictures()
-        .with_vault(vault.clone())
-        .on_a_desktop(desktop);
+        .with_vault(vault.clone());
     // a browser ends with AnyBot, even when AnyBot is killed (NFR-files-5)
     match (cfg!(test), std::env::current_exe()) {
         (false, Ok(me)) => browser.with_watchdog(me),

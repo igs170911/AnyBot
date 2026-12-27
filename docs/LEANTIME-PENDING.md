@@ -725,13 +725,13 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：<code>the_model_is_told_that_choices_are_answers</code>、<code>every_prompt_asks_for_rich_visual_first_replies</code> 修之前失敗、修之後通過；兩個提示詞上限的測試通過。</p>
 <p><b>沒驗證</b>：真的模型照不照做（這台連不到 husky）、<code>make check-all</code>。</p>
 
-## 待搬：修正：Bot 操作 Chrome 時內容被截斷；使用者開放後改用 CDP 操作他自己的 Chrome（12-27）
+## 待搬：修正：Bot 操作 Chrome 時內容被截斷；有桌面的電腦上每個 Bot 也用自己的 Chrome 設定檔（12-27）
 
-<p><b>來源</b>：使用者 12-27：「他chrome 有時候會被截斷 可以讓他用script 操控嗎？應該有啥rdp」「對cdp 操作使用 然後有mcp 的東西就讓mcp 做，只是也要兼顧觀察性」。</p>
-<p><b>原因</b>：①<code>computer</code> 讀網頁時，驅動程式從頁首數到 400 個元件就停，長頁捲下去後看得到的一個都讀不到。②<code>browser</code> 讀長頁時字就佔滿一個工具結果的上限，元件清單和「後面還有」整段被切掉；字、元件、表格過了上限也沒有辦法接著讀。</p>
-<p><b>改了</b>：<code>crates/screen/src/native/read.rs</code>；<code>crates/browser</code>（<code>read.rs</code>、<code>js/read.js</code> 的 <code>from</code>，新的 <code>pool/person.rs</code>、<code>pool/open.rs</code>，<code>pool/popups.rs</code>、<code>instance.rs</code>、<code>cdp.rs</code>、<code>words.rs</code>）；<code>crates/server/src/api/browser.rs</code>（<code>person_chrome</code>）；網頁 <code>PersonChrome.tsx</code>、<code>activity.ts</code>；INV-screen-12、INV-br-5、INV-br-6。</p>
-<p><b>決定</b>：①沿用本來的 <code>browser</code> 工具，只是改接使用者自己的 Chrome，不加新工具；12-12「都用桌面的就好」不變，還是同一個瀏覽器、同一份登入。②Chrome 136 起不准用啟動參數對平常的設定檔開遠端偵錯，所以走 Chrome 144 起的開關（<code>chrome://inspect/#remote-debugging</code>），由使用者自己開、自己按「允許」；AnyBot 不替他按。③沒開放或沒允許就照舊用 <code>computer</code>。④連線留著，不然 Chrome 每次都要問。⑤接上時不改頁面大小、不搶滑鼠鍵盤、不碰使用者的分頁。⑥已接 MCP 的服務先用 MCP，寫在兩個工具的說明；提示詞上限沒動，把其他欄位的說明縮短。⑦等「允許」時寫在對話的狀態列，不加新畫面；管理頁只多一列說有沒有開放。</p>
+<p><b>來源</b>：使用者 12-27：「他chrome 有時候會被截斷 可以讓他用script 操控嗎？應該有啥rdp」「對cdp 操作使用 然後有mcp 的東西就讓mcp 做，只是也要兼顧觀察性」「可以自動嗎？ 我該不會每個profile 都要做一次吧」「我需要可以換profile 才可以因為我目前多個bot 共用同一台電腦」。</p>
+<p><b>原因</b>：①<code>computer</code> 讀網頁時，驅動程式從頁首數到 400 個元件就停，長頁捲下去後看得到的一個都讀不到。②<code>browser</code> 讀長頁時字就佔滿一個工具結果的上限，元件清單和「後面還有」整段被切掉；過了上限也沒有辦法接著讀。③有桌面的電腦上 <code>browser</code> 被藏起來（12-12），Bot 只能看螢幕操作使用者的 Chrome。</p>
+<p><b>改了</b>：<code>crates/screen/src/native/read.rs</code>；<code>crates/browser</code>（<code>read.rs</code>、<code>js/read.js</code> 的 <code>from</code>，<code>pool/profiles.rs</code> 的 <code>profiles_besides</code>，<code>tool.rs</code>、<code>words.rs</code>）；<code>crates/server/src/state.rs</code>；INV-screen-12、INV-br-5、INV-br-6。另外修好 <code>acp_commands</code> 偶爾失敗（兩個測試共用資料夾）。</p>
+<p><b>決定</b>：①取代 12-12「都用桌面的就好」：有桌面時也提供 <code>browser</code>，沿用本來就有的「每個 Bot 一個設定檔」、即時畫面、登入交給使用者，不加新畫面。代價是要在 Bot 的 Chrome 另外登入一次。②先做過「接上使用者自己的 Chrome」（<code>chrome://inspect/#remote-debugging</code>），用真的 Chrome 159 試過後拿掉：每次重新連線都要按「允許」；Chrome 開著兩個設定檔時，新視窗開在使用者最後用的那個，連線中途換了也跟著換，指定另一個會被拒絕，所以沒辦法讓每個 Bot 固定用一個。③Bot 有兩個以上設定檔時，<code>open</code> 的結果會列出來，它才知道可以換；只有一個就不寫。④已接 MCP 的服務先用 MCP，寫在兩個工具的說明；提示詞上限沒動。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
-<p><b>驗證</b>：拿掉修正，<code>what_shows_of_a_page_scrolled_down_a_long_way_is_read</code>、<code>a_long_page_is_never_cut_off_and_is_read_to_its_end</code>（屬性測試）、<code>a_very_long_page_is_read_to_its_end</code> 都失敗；放回去通過。屬性測試另外找到「剛好切在 emoji 中間」，一起修了。真的 Chrome 159（Xvfb＋openbox）從頭走一遍：開關沒開時沒有 <code>browser</code>、管理頁說沒開放；開了之後 Chrome 問「允許」、狀態列說要按；按了之後 Bot 開自己的視窗、即時畫面看得到，停止後視窗關掉，使用者的分頁都在；一分鐘沒按就說改用 <code>computer</code>。讀長頁捲到底的時間（各量一次、同一頁）：螢幕讀 400 個 830 ms（看得到的 0 個）、讀 6000 個 3080 ms（13 個），CDP 31～176 ms。</p>
-<p><b>限制</b>：開關開著時，這台電腦上的其他程式也能向 Chrome 要求連線（Chrome 每次會問）。沒按的「允許」視窗會留在 Chrome 上，要自己按取消。遠端電腦上的 Bot 還是用 AnyBot 自己的瀏覽器。</p>
-<p><b>沒驗證</b>：Mac、Windows、Wayland，真的模型會不會先選 MCP，<code>make check-all</code>。</p>
+<p><b>驗證</b>：拿掉修正，<code>what_shows_of_a_page_scrolled_down_a_long_way_is_read</code>、<code>a_long_page_is_never_cut_off_and_is_read_to_its_end</code>（屬性測試）、<code>a_very_long_page_is_read_to_its_end</code> 都失敗；放回去通過。屬性測試另外找到「剛好切在 emoji 中間」，一起修了。真的 Chrome（Xvfb 當桌面）加假的模型：兩個 Bot 同時開同一個網站，各自登入，互相看不到；一輪結束、瀏覽器關掉後再開，兩個都還登入著；給其中一個第二個設定檔，它看得到名字、換過去是沒登入的狀態。</p>
+<p><b>限制</b>：遇到不讓程式操作的瀏覽器登入的網站，Bot 會改用 <code>computer</code> 或請使用者處理。</p>
+<p><b>沒驗證</b>：Mac、Windows、真的網站登入（例如 Google）、真的模型，<code>make check-all</code>。</p>

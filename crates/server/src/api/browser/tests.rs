@@ -226,36 +226,6 @@ async fn the_browser_page_reports_when_sandbox_blocks_startup() {
     assert_eq!(r.json["blocked"], json!("userns_blocked"));
 }
 
-#[tokio::test]
-async fn the_browser_page_says_whether_the_persons_chrome_can_be_driven() {
-    let db = temp_db("browser_person");
-    let state = AppState::new(db.clone(), vault_of(&db));
-    let browser = state.browser().clone();
-    let mut c = Client::with_state(db, state);
-    c.post("/api/auth/setup", json!({"password": "longenough"}))
-        .await;
-    let dir = anybot_store::scratch::path("server-tests", "person-chrome");
-    std::fs::create_dir_all(&dir).unwrap();
-    let browser = browser
-        .on_a_desktop(false)
-        .with_person_dirs(vec![dir.clone()]);
-    // no desktop: there is no Chrome of theirs to drive
-    let r = c.get("/api/browser").await.json;
-    assert_eq!(r["person_chrome"], json!(null));
-    let _browser = browser.on_a_desktop(true);
-    let r = c.get("/api/browser").await.json;
-    assert_eq!(r["person_chrome"], json!(false));
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let n = port.local_addr().unwrap().port();
-    std::fs::write(
-        dir.join("DevToolsActivePort"),
-        format!("{n}\n/devtools/browser/x"),
-    )
-    .unwrap();
-    let r = c.get("/api/browser").await.json;
-    assert_eq!(r["person_chrome"], json!(true));
-}
-
 // INV-show-1: the person shows the Bot a job in its tab: each thing they do is a step, in their order
 #[tokio::test]
 async fn what_the_person_does_in_the_tab_while_showing_is_written_down() {

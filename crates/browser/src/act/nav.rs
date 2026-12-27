@@ -69,7 +69,7 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     let page = match browser.page(ctx, int(args, "tab")).await {
         Ok(p) if int(args, "tab").is_some() => p,
         Ok(p) if reuse && !other_profile(&p, &profile, named) => p,
-        _ => browser.work_page(ctx, &profile, named).await?,
+        _ => browser.new_page(ctx, &profile).await?,
     };
     let wait = open_wait(browser).await;
     let loaded = match page.navigate(&url, wait).await {
@@ -94,9 +94,12 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
         text.push('\n');
         text.push_str(&why);
     }
-    if page.cdp.is_persons() {
+    if let Some((now, others)) = browser
+        .profiles_besides(ctx, page.state().profile_id())
+        .await
+    {
         text.push('\n');
-        text.push_str(words::IN_PERSONS);
+        text.push_str(&words::other_profiles(&now, &others));
     }
     Ok(ToolOutput::ok(text))
 }
