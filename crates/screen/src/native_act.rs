@@ -114,6 +114,23 @@ fn other_browsers(name: &str) -> Vec<&'static str> {
     alternatives
 }
 
+/// Tell the driver what `program` is to open: in a window of its own when that is asked of a browser.
+fn opening(args: &mut serde_json::Value, program: &str, file: Option<&str>, new_window: bool) {
+    let apart = new_window && is_browser(program);
+    let mut words: Vec<&str> = Vec::new();
+    if apart {
+        words.push("--new-window");
+    }
+    words.extend(file);
+    if !words.is_empty() {
+        args["additional_arguments"] = json!(words);
+    }
+    // a Mac hands arguments only to a program it starts: the second copy gives them to the one running, and ends
+    if apart && cfg!(target_os = "macos") {
+        args["creates_new_application_instance"] = json!(true);
+    }
+}
+
 impl Native {
     /// FR-scr-17: someone else is moving the mouse, so the Bot waits. Only where the desktop
     /// can say where the pointer is (Hyprland, X11); elsewhere nothing is seen and it goes on.
@@ -267,7 +284,11 @@ impl Native {
                 })
                 .await
             }
-            Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
+            Act::OpenApp {
+                name,
+                file,
+                new_window,
+            } => self.open_app(&name, file.as_deref(), new_window).await,
         }
     }
 
@@ -335,13 +356,13 @@ impl Native {
         Ok(())
     }
 
-    async fn open_app(&self, name: &str, file: Option<&str>) -> Result<()> {
+    async fn open_app(&self, name: &str, file: Option<&str>, new_window: bool) -> Result<()> {
         let name = if cfg!(target_os = "macos") {
             mac_app_name(name)
         } else {
             name
         };
-        let first = self.launch(name, file).await;
+        let first = self.launch(name, file, new_window).await;
         // a browser asked for by a name this computer does not have ("chromium" where Chrome is installed): the
         // browser that is there, rather than failing the whole job
         let Err(Error::Failed(why)) = &first else {
@@ -352,7 +373,7 @@ impl Native {
         }
         let alternatives = other_browsers(name);
         for other in &alternatives {
-            if self.launch(other, file).await.is_ok() {
+            if self.launch(other, file, new_window).await.is_ok() {
                 return Ok(());
             }
         }
@@ -364,7 +385,7 @@ impl Native {
             .await
             .unwrap_or_default();
         match crate::apps::find(name, &apps) {
-            crate::apps::Found::One(app) => self.launch_path(&app.launch, file).await,
+            crate::apps::Found::One(app) => self.launch_path(&app.launch, file, new_window).await,
             crate::apps::Found::Many(names) => {
                 Err(Error::Failed(crate::words::apps_to_choose(name, &names)))
             }
@@ -376,23 +397,19 @@ impl Native {
     }
 
     /// Start the program by the command its description gives (`nautilus --new-window`).
-    async fn launch_path(&self, launch: &str, file: Option<&str>) -> Result<()> {
+    async fn launch_path(&self, launch: &str, file: Option<&str>, new_window: bool) -> Result<()> {
         // a Mac's app is started by its name
         if cfg!(target_os = "macos") {
-            return self.launch(launch, file).await;
+            return self.launch(launch, file, new_window).await;
         }
         let mut args = json!({"launch_path": launch});
-        if let Some(f) = file {
-            args["additional_arguments"] = json!([f]);
-        }
+        opening(&mut args, launch, file, new_window);
         self.start(args).await
     }
 
-    async fn launch(&self, name: &str, file: Option<&str>) -> Result<()> {
-        let args = match file {
-            Some(f) => json!({"name": name, "additional_arguments": [f]}),
-            None => json!({"name": name}),
-        };
+    async fn launch(&self, name: &str, file: Option<&str>, new_window: bool) -> Result<()> {
+        let mut args = json!({"name": name});
+        opening(&mut args, name, file, new_window);
         self.start(args).await
     }
 

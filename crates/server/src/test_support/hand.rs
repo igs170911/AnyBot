@@ -58,7 +58,7 @@ impl FakeHand {
         loop {
             let text = tokio::time::timeout(WAIT, self.0.rx.recv()).await;
             match Msg::parse(&text.unwrap().unwrap()).unwrap() {
-                Msg::Beat | Msg::Bots { .. } => {}
+                Msg::Beat | Msg::Bots { .. } | Msg::TurnEnded { .. } => {}
                 m => return m,
             }
         }

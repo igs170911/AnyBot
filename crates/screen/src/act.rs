@@ -11,6 +11,7 @@ use crate::backend::{Act, App};
 use crate::clock::Phase;
 
 use self::reach::Reach;
+pub(crate) use self::switch::raise;
 pub(crate) use self::target::{Hit, aim, facts, has_target, one_line, unchanged};
 use crate::screen::{Facts, Screen, Seen, said};
 use crate::words;

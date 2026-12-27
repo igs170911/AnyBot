@@ -44,7 +44,7 @@ impl Screen {
     }
 
     /// Whether the action just done found its window in front already (asked once).
-    pub(super) fn take_there(&self, bot: i64) -> bool {
+    pub(crate) fn take_there(&self, bot: i64) -> bool {
         let mut worked = lock(&self.shared.worked);
         worked
             .get_mut(&bot)

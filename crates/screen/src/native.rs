@@ -450,6 +450,11 @@ impl Backend for Native {
         Box::pin(async move { self.raise_window(pid, id).await })
     }
 
+    fn close(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let id = window.id;
+        Box::pin(async move { self.close_window(id).await })
+    }
+
     fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {
         let name = name.to_owned();
         Box::pin(async move { self.beyond_named(&name).await })

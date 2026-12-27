@@ -51,6 +51,8 @@ struct Shared {
     kept_twice: std::sync::atomic::AtomicBool,
     /// Text typed into a field, to be found in it by the look after the action (#564).
     typed: Mutex<Option<crate::typed::Typed>>,
+    /// The browser windows that are the Bots' own.
+    pages: crate::pages::Pages,
     /// Sends in flight and the words typed for them, per Bot (#685).
     posting: crate::posting::Posting,
     /// Last click/drag target in screen pixels per Bot, drawn as a crosshair on the next picture.
@@ -176,6 +178,15 @@ impl Screen {
 
     pub(crate) fn posting(&self) -> &crate::posting::Posting {
         &self.shared.posting
+    }
+
+    pub(crate) fn pages(&self) -> &crate::pages::Pages {
+        &self.shared.pages
+    }
+
+    /// `times` the pace of the screen, at most `most` (tests use none).
+    pub(crate) fn paced(&self, times: u32, most: Duration) -> Duration {
+        (self.settle * times).min(most)
     }
 
     /// How long a send is given to show on the screen: with the pace of the screen, at most 8 seconds (tests use none).

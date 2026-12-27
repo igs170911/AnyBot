@@ -1,11 +1,13 @@
 //! Profiles, tabs and the end of a turn against a real browser (FR-br-2 to FR-br-4, NFR-br-4).
 //! Covers `pool` and `pool/turns` (the end of a turn closes tabs and the browser).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anybot_browser::{Browser, Error};
 use anybot_store::{NewEvent, Target};
-use anybot_tools::test_support::setup;
+use anybot_tools::PermitCheck;
+use anybot_tools::test_support::{AcceptAll, setup};
 use serde_json::json;
 
 use super::common::{Call, Recorder, Site, browser_of, browser_or_skip, ok, second_ctx};
@@ -187,6 +189,27 @@ async fn the_turn_ended_event_closes_the_browser_by_itself() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(browser.running().await, 0, "the browser should have closed");
+}
+
+// FR-br-4: a hand has no events of its own, there the tool is told that the turn is over
+#[tokio::test]
+async fn telling_the_tool_that_a_turn_is_over_closes_its_tabs_and_no_others() {
+    let Some(exe) = browser_or_skip("telling_the_tool_that_a_turn_is_over") else {
+        return;
+    };
+    let s = setup("pool-told", 0).await;
+    let browser = browser_of(&s, exe);
+    let (ctx, _stop) = s.ctx("call-1");
+    let profile = ok(browser.profile_for(&ctx, None).await, "profile");
+    ok(browser.new_page(&ctx, &profile).await, "new page");
+    let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+    let tool = browser.tools(&check).remove(0);
+    tool.turn_ended(ctx.bot_id, ctx.thread_id, ctx.turn_id + 1)
+        .await;
+    assert_eq!(browser.running().await, 1);
+    tool.turn_ended(ctx.bot_id, ctx.thread_id, ctx.turn_id)
+        .await;
+    assert_eq!(browser.running().await, 0);
 }
 
 /// Whether any process still has `needle` in its command line.

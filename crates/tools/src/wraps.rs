@@ -50,6 +50,9 @@ impl<W: Wraps> Tool for W {
     fn one_at_a_time(&self) -> bool {
         self.inner().one_at_a_time()
     }
+    fn turn_ended(&self, bot: i64, thread: i64, turn: i64) -> BoxFuture<'_, ()> {
+        self.inner().turn_ended(bot, thread, turn)
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         self.run_wrapped(args, ctx)
     }
@@ -57,9 +60,14 @@ impl<W: Wraps> Tool for W {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicI64, Ordering};
+
     use serde_json::json;
 
     use super::*;
+
+    /// The turn the inner tool was last told is over.
+    static ENDED: AtomicI64 = AtomicI64::new(0);
 
     const NOTES: &[Note] = &[Note::plain("worth knowing")];
 
@@ -97,6 +105,10 @@ mod tests {
         fn run(&self, _args: Value, _ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
             Box::pin(async { ToolOutput::ok("inner") })
         }
+        fn turn_ended(&self, _bot: i64, _thread: i64, turn: i64) -> BoxFuture<'_, ()> {
+            ENDED.store(turn, Ordering::Relaxed);
+            Box::pin(async {})
+        }
     }
 
     struct Outer(Option<String>);
@@ -122,6 +134,12 @@ mod tests {
         assert_eq!((w.category(), w.kind()), (Some("screen"), Some("run")));
         assert!(!w.ready() && w.one_at_a_time());
         assert_eq!(w.items_field(&Value::Null), Some("steps"));
+    }
+
+    #[tokio::test]
+    async fn the_end_of_a_turn_reaches_the_tool_behind_it() {
+        Outer(None).turn_ended(1, 2, 3).await;
+        assert_eq!(ENDED.load(Ordering::Relaxed), 3);
     }
 
     #[test]

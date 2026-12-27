@@ -222,6 +222,13 @@ impl AppState {
         self
     }
 
+    /// Use `screen` as it is, with the gate it was made with.
+    #[cfg(test)]
+    pub(crate) fn with_screen(mut self, screen: Screen) -> Self {
+        self.screen = screen;
+        self
+    }
+
     /// Use another screen backend on this computer (tests use the fake screen).
     #[cfg(any(test, feature = "fake-screen"))]
     #[must_use]

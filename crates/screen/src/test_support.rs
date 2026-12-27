@@ -14,6 +14,7 @@ use crate::backend::{
 use crate::frame::Frame;
 use crate::user::Activity;
 
+mod browser;
 mod demo;
 mod windows;
 pub use demo::DEMO;
@@ -69,6 +70,7 @@ struct State {
     deep: Vec<Element>,
     /// The open windows, when this screen lists them; bringing one to the front shows its program's scene.
     windows: Vec<WindowInfo>,
+    browser: Option<browser::FakeBrowser>,
     /// Elements of a long page, each where it is before the wheel turns ([`windows::NOTCH`] pixels a notch).
     far: Vec<Element>,
     /// How long after the click a program shows what it does.
@@ -114,6 +116,7 @@ impl FakeScreen {
                 cursor: None,
                 deep: Vec::new(),
                 windows: Vec::new(),
+                browser: None,
                 far: Vec::new(),
                 slow: std::time::Duration::ZERO,
                 coming: None,
@@ -285,10 +288,7 @@ impl State {
         Ok(Shot {
             frame,
             elements,
-            front: App {
-                program: screen.program.clone(),
-                title: screen.title.clone(),
-            },
+            front: self.front(screen),
         })
     }
 
@@ -314,6 +314,9 @@ impl State {
     }
 
     fn apply(&mut self, act: &Act) -> Result<()> {
+        if self.browser.as_mut().is_some_and(|b| b.apply(act)) {
+            return Ok(());
+        }
         match act {
             // a button let go is a click where the pointer is
             Act::Click { at, .. }
@@ -438,12 +441,17 @@ impl Backend for FakeScreen {
     }
 
     fn windows(&self) -> BoxFuture<'_, Vec<WindowInfo>> {
-        Box::pin(async move { self.with(|s| s.windows.clone()) })
+        Box::pin(async move { self.with(|s| s.listed()) })
     }
 
     fn raise(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
         let window = window.clone();
         Box::pin(async move { self.with(|s| Ok(s.raise(&window))) })
+    }
+
+    fn close(&self, window: &WindowInfo) -> BoxFuture<'_, Result<bool>> {
+        let id = window.id;
+        Box::pin(async move { self.with(|s| Ok(s.browser.as_mut().is_some_and(|b| b.close(id)))) })
     }
 
     fn beyond(&self, name: &str) -> BoxFuture<'_, Vec<Beyond>> {

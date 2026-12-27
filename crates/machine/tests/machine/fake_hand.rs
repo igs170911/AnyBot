@@ -85,7 +85,7 @@ async fn heard(hand: &mut Link) -> Msg {
             .unwrap()
             .unwrap();
         match Msg::parse(&text).unwrap() {
-            Msg::Beat | Msg::Bots { .. } => {}
+            Msg::Beat | Msg::Bots { .. } | Msg::TurnEnded { .. } => {}
             m => return m,
         }
     }

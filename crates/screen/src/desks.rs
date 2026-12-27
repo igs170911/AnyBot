@@ -117,6 +117,12 @@ impl Desks {
         Ok((screen, desk.name))
     }
 
+    /// The screens of the desktops that are open.
+    pub(crate) async fn screens(&self) -> Vec<Screen> {
+        let open = self.open.lock().await;
+        open.values().map(|o| o.screen.clone()).collect()
+    }
+
     /// The desktop conversation `thread` used last, for its live view: the video key and what to grab.
     pub async fn for_thread(&self, thread: i64) -> Option<(i64, Arc<dyn Backend>)> {
         let open = self.open.lock().await;

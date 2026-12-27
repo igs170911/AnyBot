@@ -43,6 +43,7 @@ const MODEL = [
   // the button texts that send what is in a box (browser and screen tools)
   "crates/store/src/send_words.rs",
   // what the screen tool tells the model about posting and stale numbers (#685)
+  "crates/screen/src/page_words.rs",
   "crates/screen/src/post_words.rs",
   "crates/skills/src/words.rs",
   "crates/machine/src/words.rs",
