@@ -13,6 +13,7 @@ import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { AssignDialog, NewProfileDialog } from "./BrowserDialogs";
 import { BrowserSettings } from "./BrowserSettings";
+import { PersonChrome } from "./PersonChrome";
 
 /** 管理 › 安全 › 瀏覽器: profiles (where logins are kept), who may use them, and the settings. */
 export function BrowserCard() {
@@ -70,6 +71,9 @@ export function BrowserCard() {
       ) : null}
       {data?.blocked === "userns_blocked" ? (
         <ErrorNote text={t("security.browser.usernsBlocked")} />
+      ) : null}
+      {typeof data?.person_chrome === "boolean" ? (
+        <PersonChrome on={data.person_chrome} />
       ) : null}
       {data?.profiles.map((p) => {
         const names = p.bots

@@ -48,9 +48,17 @@ fn reply(tool: &str, args: &Value) -> Value {
         }
         // a test's own window (a file next to the program), or the recorded one
         "get_window_state" => {
-            let own = std::env::current_exe()
-                .ok()
-                .and_then(|p| std::fs::read_to_string(p.with_file_name("window_state.json")).ok());
+            let own = std::env::current_exe().ok().and_then(|p| {
+                // a test may have the tree a deeper walk finds in a file of its own
+                let deep = args.get("max_elements").and_then(Value::as_u64) > Some(400);
+                let whole = p.with_file_name("window_state_whole.json");
+                let file = if deep && whole.is_file() {
+                    whole
+                } else {
+                    p.with_file_name("window_state.json")
+                };
+                std::fs::read_to_string(file).ok()
+            });
             serde_json::from_str(own.as_deref().unwrap_or(WINDOW_STATE)).unwrap_or_default()
         }
         "get_desktop_state" => {

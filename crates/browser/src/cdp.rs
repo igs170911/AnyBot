@@ -40,6 +40,7 @@ pub struct Cdp {
     next: Arc<AtomicU64>,
     pending: Pending,
     timeout: Duration,
+    persons: bool,
 }
 
 fn fail_all(pending: &Pending) {
@@ -118,7 +119,20 @@ impl Cdp {
             next: Arc::new(AtomicU64::new(1)),
             pending,
             timeout: CALL_TIMEOUT,
+            persons: false,
         })
+    }
+
+    /// Mark this as a connection to the person's own browser: only the Bot's own pages are touched on it.
+    #[must_use]
+    pub(crate) fn of_person(mut self) -> Self {
+        self.persons = true;
+        self
+    }
+
+    /// Whether the browser is the person's own, not one started for the Bot.
+    pub(crate) fn is_persons(&self) -> bool {
+        self.persons
     }
 
     /// The same connection with another time a command may take.
@@ -167,6 +181,7 @@ impl Cdp {
 
     /// Whether the connection is gone.
     pub fn is_closed(&self) -> bool {
-        self.out.is_closed()
+        // the browser hung up: nobody waits any more, though nothing has failed to be sent yet
+        self.out.is_closed() || self.pending.lock().map_or(true, |m| m.is_none())
     }
 }

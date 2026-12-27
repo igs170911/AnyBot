@@ -39,14 +39,15 @@ pub fn schema() -> Value {
             "action": { "type": "string", "enum": ACTIONS },
             "url": { "type": "string", "description": "open: the address; download: the link" },
             "new_tab": { "type": "boolean", "description": "open: in another tab" },
-            "profile": { "type": "string", "description": "open: login profile (default: this Bot's)" },
+            "profile": { "type": "string", "description": "open: login profile (default: own)" },
             "tab": { "type": "integer", "description": "from tabs (default: current)" },
             "mode": { "type": "string", "enum": ["text", "elements", "table", "find"], "description": "read (default text)" },
             "query": { "type": "string", "description": "read find: the word" },
-            "boxes": { "type": "boolean", "description": "screenshot: numbered boxes (default true)" },
-            "show": { "type": "boolean", "description": "screenshot: also put this picture into the chat for the user. Use it as proof when you report a page change done, or when the user asks to see the page" },
+            "from": { "type": "integer", "description": "read: go on from" },
+            "boxes": { "type": "boolean", "description": "screenshot: numbers (default true)" },
+            "show": { "type": "boolean", "description": "screenshot: also put it into the chat: as proof of a page change, or when the user asks to see the page" },
             "id": { "type": "integer", "description": "element number [n] from read" },
-            "text": { "type": "string", "description": "the element's text, when there is no id; wait: until this text shows" },
+            "text": { "type": "string", "description": "the element's text (no id); wait: until it shows" },
             "value": { "type": "string", "description": "type: the text; select: the option" },
             "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) filled in instead of value, unseen by you" },
             "field": { "type": "string", "description": "type with secret: username, password, otp; number, expiry, cvv, holder; name, phone, email, address. Without id or text the field is found" },
@@ -87,7 +88,7 @@ struct BrowserTool {
 impl Browser {
     /// A person's desktop is on this computer: web pages are done in the browser on it, where their logins are, and the
     /// `browser` tool is not offered while this computer is the only one (12-12 the user: 「都用桌面的就好」, two
-    /// browsers meant logging in twice). Its search and fetch stay.
+    /// browsers meant logging in twice), or drives that one itself once they let it (12-27). Its search and fetch stay.
     #[must_use]
     pub fn on_a_desktop(self, yes: bool) -> Self {
         self.inner
@@ -133,7 +134,11 @@ impl Tool for BrowserTool {
     }
     /// Without a browser installed the tool is not offered (FR-set-35).
     fn ready(&self) -> bool {
-        self.browser.could_get() && !self.browser.desktop_first()
+        match self.browser.person_chrome() {
+            // web pages are done in the person's own Chrome, once they let it be driven
+            Some(allowed) => allowed,
+            None => self.browser.could_get(),
+        }
     }
     /// On a hand nobody else says that a turn is over: its tabs close as they do on the host (FR-br-4).
     fn turn_ended(&self, bot_id: i64, thread_id: i64, turn_id: i64) -> BoxFuture<'_, ()> {

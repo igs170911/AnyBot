@@ -75,6 +75,32 @@ describe("BrowserCard", () => {
     ).toBeNull();
   });
 
+  it("says_whether_bots_can_drive_the_persons_chrome_and_how_to_let_them", async () => {
+    const person = (on: boolean | null) => {
+      const r = routes(true);
+      fakeApi({
+        ...r,
+        "GET /browser": { ...r["GET /browser"], person_chrome: on },
+      });
+      render(<BrowserCard />);
+    };
+    person(false);
+    await screen.findByText(t("security.browser.personOff"));
+    expect(screen.getByText(/remote-debugging/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("security.browser.personCopy") }),
+    ).toBeTruthy();
+    cleanup();
+    person(true);
+    await screen.findByText(t("security.browser.personOn"));
+    expect(screen.queryByText(/remote-debugging/)).toBeNull();
+    cleanup();
+    // no desktop here: nothing to let
+    person(null);
+    await screen.findByText("Work");
+    expect(screen.queryByText(t("security.browser.person"))).toBeNull();
+  });
+
   // FR-br-2
   it("lists_each_profile_with_the_bots_that_may_use_it", async () => {
     fakeApi(routes(true));

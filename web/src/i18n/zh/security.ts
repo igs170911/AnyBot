@@ -181,6 +181,14 @@ export const security = {
     usernsBlocked:
       "系統擋下了下載版瀏覽器的沙盒，無法啟動。請安裝系統的 Google Chrome 或 Chromium，裝好後 AnyBot 會自動改用它。",
     loadFailed: "讀不到瀏覽器的設定",
+    person: "你的 Chrome",
+    personOn: "已開放",
+    personOff: "沒開放",
+    personOnHint: "Bot 會在你的 Chrome 開自己的視窗做事，用你的登入，做完就關",
+    personOffHint:
+      "Bot 現在看螢幕操作 Chrome。要讓它直接讀整頁、跑程式：複製 {url} 貼到 Chrome 的網址列，打開遠端偵錯；Bot 第一次連線時在 Chrome 按「允許」。開著的時候，這台電腦上的其他程式也能要求連線。",
+    personCopy: "複製網址",
+    personCopied: "網址已複製",
     usedBy: "Bot：{names}",
     unused: "沒有 Bot 在用",
     assign: "指定給 Bot",

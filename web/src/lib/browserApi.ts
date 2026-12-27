@@ -16,6 +16,8 @@ export type BrowserOverview = {
   headless?: "no_screen" | null;
   /** Why the Bot's browser last refused to start (`null`: not blocked). */
   blocked?: "userns_blocked" | null;
+  /** Whether the Bot can drive the person's own Chrome (`null`: no desktop here, it has a browser of its own). */
+  person_chrome?: boolean | null;
   profiles: BrowserProfile[];
 };
 

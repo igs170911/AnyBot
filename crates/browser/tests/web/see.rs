@@ -84,7 +84,7 @@ async fn text_is_cut_at_twenty_thousand_characters_and_elements_at_two_hundred_f
     c.run(json!({"action": "open", "url": site.url("long.html")}))
         .await;
     let long = c.run(json!({"action": "read"})).await.text;
-    assert!(long.contains("省略"), "the text is cut");
+    assert!(long.contains("from="), "it says where the text goes on");
     let body: String = long.split("可以操作的元素").next().unwrap_or("").to_owned();
     assert!(body.chars().count() < 20_400, "{}", body.chars().count());
     assert!(body.contains("Paragraph 1:") && !body.contains("Paragraph 500:"));

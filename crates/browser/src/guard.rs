@@ -230,3 +230,40 @@ pub(crate) async fn on_paused(page: Page, gate: Arc<dyn Gate>, params: Value) {
     // the tab may have closed while the gate waited
     let _ = reply;
 }
+
+impl Page {
+    /// Ask the permission gate about a step on the page now: `action` (`click`,
+    /// `type`) on the button or field called `text` (FR-br-12).
+    pub async fn ask(&self, action: &str, text: &str) -> std::result::Result<(), String> {
+        let (url, _) = self.url_title().await;
+        let args = json!({ "action": action, "url": url, "text": text });
+        ask_gate(self, &self.gate, "browser", args).await
+    }
+
+    /// Ask the gate whether the secret `id` of `kind` may be filled in at `url`,
+    /// the tab's own address; `listed` is whether a login lists that site (FR-sec-13 to 15).
+    pub async fn ask_fill(
+        &self,
+        id: i64,
+        kind: &str,
+        listed: bool,
+        url: &str,
+    ) -> std::result::Result<(), String> {
+        let args =
+            json!({ "action": "fill", "url": url, "secret": id, "kind": kind, "listed": listed });
+        ask_gate_in(self, &self.gate, "browser", Some("secret"), args).await
+    }
+
+    /// Ask the gate whether the file at `path` (already a real path) may be read, as `read_file` is asked.
+    pub async fn ask_file(&self, path: &str) -> std::result::Result<(), String> {
+        ask_gate(self, &self.gate, "read_file", json!({ "path": path })).await
+    }
+
+    /// Check a navigation of this tab that the tool starts itself (back): the
+    /// hard blocks and the gate, as for any other navigation.
+    pub async fn check_nav(&self, url: &str) -> std::result::Result<(), String> {
+        judge(self, &self.gate, url, "Document", &self.tab.target_id).await?;
+        self.state.allow_once(url);
+        Ok(())
+    }
+}

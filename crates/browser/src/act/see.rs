@@ -3,8 +3,8 @@
 use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::Value;
 
-use super::arg;
 use super::nav::page_of;
+use super::{arg, int};
 use crate::error::Result;
 use crate::pool::Browser;
 use crate::read::{Mode, read};
@@ -24,5 +24,8 @@ pub async fn run(
         return shot::screenshot(&page, ctx, boxes, shown).await;
     }
     let mode = Mode::parse(arg(args, "mode"));
-    Ok(ToolOutput::ok(read(&page, mode, arg(args, "query")).await?))
+    let from = int(args, "from").unwrap_or(0);
+    Ok(ToolOutput::ok(
+        read(&page, mode, arg(args, "query"), from).await?,
+    ))
 }

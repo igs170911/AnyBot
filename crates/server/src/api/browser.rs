@@ -52,10 +52,13 @@ async fn overview(State(state): State<AppState>) -> Result<Json<Value>, ApiError
         Display::Headless(why) => json!(why.code()),
     };
     let blocked = state.browser().blocked().map(|why| why.code());
+    // whether the Bot drives the person's own Chrome (`null`: no desktop here, it has a browser of its own)
+    let person_chrome = state.browser().person_chrome();
     Ok(Json(json!({
         "available": state.browser().executable().is_some(),
         "headless": headless,
         "blocked": blocked,
+        "person_chrome": person_chrome,
         "profiles": profiles,
     })))
 }

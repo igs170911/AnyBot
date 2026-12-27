@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import type { ChatItem, StepLine } from "../../lib/chatTypes";
+import { codedText, codeOf } from "../../lib/codedText";
 import { hasToolName, toolName } from "../../lib/toolName";
 import { machineName } from "../../lib/useMachines";
 
@@ -27,6 +28,8 @@ function arg(args: unknown, key: string): string {
 
 /** What the Bot is doing, in words, for the line next to its face. */
 export function activityText(step: StepLine): string {
+  // the step says itself what it waits for (「允許」 in the person's Chrome)
+  if (step.live && codeOf(step.live)) return codedText(step.live);
   const a = step.args;
   switch (step.name) {
     case "shell":

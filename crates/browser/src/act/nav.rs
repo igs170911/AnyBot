@@ -69,7 +69,7 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     let page = match browser.page(ctx, int(args, "tab")).await {
         Ok(p) if int(args, "tab").is_some() => p,
         Ok(p) if reuse && !other_profile(&p, &profile, named) => p,
-        _ => browser.new_page(ctx, &profile).await?,
+        _ => browser.work_page(ctx, &profile, named).await?,
     };
     let wait = open_wait(browser).await;
     let loaded = match page.navigate(&url, wait).await {
@@ -79,7 +79,7 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     };
     page.settle(super::SETTLE_MAX).await;
     // the page comes back as a read does (text and numbered elements): no extra read call (#696, after ab2)
-    let mut text = match read(&page, Mode::Text, None).await {
+    let mut text = match read(&page, Mode::Text, None, 0).await {
         Ok(seen) => seen,
         Err(_) => {
             let (now, title) = page.url_title().await;
@@ -93,6 +93,10 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     for why in page.state().take_blocked() {
         text.push('\n');
         text.push_str(&why);
+    }
+    if page.cdp.is_persons() {
+        text.push('\n');
+        text.push_str(words::IN_PERSONS);
     }
     Ok(ToolOutput::ok(text))
 }

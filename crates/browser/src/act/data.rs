@@ -36,7 +36,11 @@ async fn eval(page: &Page, args: &Value) -> Result<String> {
                 Value::String(s) => s,
                 other => other.to_string(),
             };
-            let cut: String = text.chars().take(EVAL_MAX).collect();
+            let mut cut: String = text.chars().take(EVAL_MAX).collect();
+            let all = text.chars().count();
+            if all > EVAL_MAX {
+                cut.push_str(&words::eval_cut(all));
+            }
             Ok(words::eval_result(&cut))
         }
         Err(Error::Other(why)) if why.contains("side-effect") => {
@@ -107,7 +111,12 @@ async fn wait_download(
     let end = tokio::time::Instant::now() + DOWNLOAD_MAX;
     while let Ok(Ok(ev)) = tokio::time::timeout_at(end, events.recv()).await {
         match ev.method.as_str() {
-            "Browser.downloadWillBegin" => {
+            // the person may be downloading something of their own
+            "Browser.downloadWillBegin"
+                if !page.cdp.is_persons()
+                    || ev.params.get("frameId").and_then(Value::as_str)
+                        == Some(&page.tab.target_id) =>
+            {
                 let text = |k: &str| {
                     ev.params
                         .get(k)
@@ -138,6 +147,22 @@ async fn wait_download(
     Err(Error::Other(words::download_failed("timeout")))
 }
 
+/// Start the download and wait for it; the name of the file.
+async fn fetch_file(page: &Page, args: &Value, url: Option<&str>) -> Result<String> {
+    let events = page.cdp.subscribe();
+    if let Some(u) = url {
+        let a = json!({ "url": u });
+        page.evaluate(&format!(
+            "(function(o){{var a=document.createElement('a');a.href=o.url;a.download='';document.body.appendChild(a);a.click();a.remove()}})({a})"
+        ))
+        .await?;
+    } else {
+        let t = locate(page, args).await?;
+        left_click(page, &t).await?;
+    }
+    wait_download(page, events).await.map(|(name, _)| name)
+}
+
 /// Save what a link or `args.url` leads to in the Bot's work folder.
 async fn download(page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
     let work = work_dir(&ctx.db, ctx.bot_id, Some(ctx.thread_id), &home()).await;
@@ -156,18 +181,16 @@ async fn download(page: &Page, args: &Value, ctx: &ToolContext) -> Result<String
     page.cdp
         .call("Browser.setDownloadBehavior", behavior, None)
         .await?;
-    let events = page.cdp.subscribe();
-    if let Some(u) = &url {
-        let a = json!({ "url": u });
-        page.evaluate(&format!(
-            "(function(o){{var a=document.createElement('a');a.href=o.url;a.download='';document.body.appendChild(a);a.click();a.remove()}})({a})"
-        ))
-        .await?;
-    } else {
-        let t = locate(page, args).await?;
-        left_click(page, &t).await?;
+    let got = fetch_file(page, args, url.as_deref()).await;
+    if page.cdp.is_persons() {
+        // the person's own downloads go where they did before
+        let back = json!({ "behavior": "default" });
+        let _ = page
+            .cdp
+            .call("Browser.setDownloadBehavior", back, None)
+            .await;
     }
-    let (name, _) = wait_download(page, events).await?;
+    let name = got?;
     let mut saved = work.join(safe_name(&name));
     if let Some(want) = arg(args, "path") {
         let to = work.join(safe_name(want));

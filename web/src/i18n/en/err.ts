@@ -1,7 +1,9 @@
 import type { Messages } from "../zh-TW";
+import { browser } from "./errBrowser";
 import { folders } from "./errFolders";
 
 export const err: Messages["err"] = {
+  ...browser,
   ...folders,
   unauthorized: "Please sign in",
   internal: "Something went wrong on the server",
@@ -123,18 +125,6 @@ export const err: Messages["err"] = {
   screen_queue: "Waiting in line for the screen: {bot} is using it",
   post_check_send: "Send it",
   post_check_stop: "Do not send",
-  browser_get_ask:
-    "This computer has no Chrome-style browser. How should pages be opened?",
-  browser_get_download: "Download Chromium (about {mb} MB, only once)",
-  browser_get_skip: "Not now",
-  browser_get_system: "Use the system's {name} (no download)",
-  browser_need_chrome:
-    "This step ({action}) needs a Chrome-style browser; the system one cannot do it. Download Chromium?",
-  browser_safari_ask:
-    'Safari does not allow remote automation yet. Open Safari, tick "Show features for web developers" under Settings > Advanced, then tick "Allow Remote Automation" in the Develop menu.',
-  browser_safari_retry: "It is on, try again",
-  browser_downloading:
-    "No browser on this computer, downloading Chromium {version} (about {mb} MB), please wait",
   bad_title: "A title can be at most 40 characters on one line",
   bad_group_name: "A section name must be 1 to 20 characters",
   group_name_taken: "A section with this name already exists",

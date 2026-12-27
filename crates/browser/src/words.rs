@@ -37,8 +37,23 @@ pub fn options_are(list: &str) -> String {
     format!(" 選項：{list}")
 }
 
+/// The page's text goes on after `next` of `total` characters.
+pub fn text_goes_on(next: u64, total: u64) -> String {
+    format!("…（還沒完：到第 {next} 字，共 {total} 字；read 加 from={next} 讀下去）")
+}
+
+/// A table goes on after row `next` of `rows`.
+pub fn rows_cut(next: u64, rows: u64) -> String {
+    format!("…（還沒完：到第 {next} 列，最長的表格共 {rows} 列；read table 加 from={next} 讀下去）")
+}
+
+/// What `eval` gave was longer than what is handed over.
+pub fn eval_cut(all: usize) -> String {
+    format!("…（還沒完，共 {all} 字；用 slice 分段取）")
+}
+
 pub fn more_elements(n: u64) -> String {
-    format!("…還有 {n} 個元素沒列出（用 scroll 往下，或 read 的 find 找字）")
+    format!("…還有 {n} 個元素沒列出（用 scroll 往下再 read，或 read 的 find 找字）")
 }
 
 pub fn table_head(n: usize) -> String {
@@ -72,6 +87,12 @@ pub fn tab_line(n: usize, current: bool, url: &str, title: &str) -> String {
     format!("[{n}]{mark} {title} — {url}")
 }
 
+/// The page is in the person's own Chrome, not in a browser of the Bot's.
+pub const IN_PERSONS: &str = "（這是使用者自己的 Chrome，用他的登入；你的視窗這一輪結束會關，要留給他看的頁面用 computer 的 open_app 加 keep:true 開。）";
+pub const PERSON_CHROME_OFF: &str =
+    "使用者的 Chrome 現在接不上（沒開著，或遠端偵錯關了），這次改用 computer 操作。";
+pub const PERSON_CHROME_REFUSED: &str =
+    "使用者沒有在 Chrome 按「允許」，沒有接上；不要一直重試，這次改用 computer 操作。";
 pub const NO_TABS: &str = "這一輪還沒有開任何分頁。";
 pub const NO_BACK: &str = "沒有上一頁可以回。";
 pub const WAIT_STOPPED: &str = "等待被停止了";
@@ -148,7 +169,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "Bot 內建瀏覽器：網頁登入、填表、操作一律照編號用它（不猜座標）；每個 Bot 有獨立設定檔會保留登入。";
+pub const BROWSER_DESC: &str = "用程式操作 Chrome：網頁登入、填表、操作照編號用它（不猜座標），設定檔會保留登入。已接 MCP 的服務先用 mcp__ 工具。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {

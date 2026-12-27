@@ -178,7 +178,7 @@ impl Site {
 pub struct Call {
     pub setup: Setup,
     browser: Browser,
-    tool: Arc<dyn Tool>,
+    pub tool: Arc<dyn Tool>,
     ctx: ToolContext,
     _stop: tokio::sync::watch::Sender<bool>,
     count: std::sync::atomic::AtomicU32,
@@ -231,6 +231,18 @@ impl Call {
             .with_executable(exe)
             .with_post_check(check)
             .with_questions(questions);
+        Self::of(setup, browser)
+    }
+
+    /// Like `with_gate`, with the browser made as `how` says.
+    pub async fn on(
+        name: &str,
+        exe: PathBuf,
+        gate: Arc<dyn anybot_tools::Gate>,
+        how: impl FnOnce(Browser) -> Browser,
+    ) -> Self {
+        let setup = anybot_tools::test_support::setup(&format!("call-{name}"), 0).await;
+        let browser = how(Browser::new(setup.db.clone(), gate).with_executable(exe));
         Self::of(setup, browser)
     }
 

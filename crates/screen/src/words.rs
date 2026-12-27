@@ -11,7 +11,7 @@ pub const OTP_CN: &str = "验证码";
 pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
-pub const DESC: &str = "操作桌面程式與桌面瀏覽器。有 browser 工具時網頁上的事用 browser；沒有時改用使用者自己的瀏覽器做，照編號或名字點，不要看截圖猜座標；能用指令或專用工具時勿用它。";
+pub const DESC: &str = "操作桌面程式與桌面瀏覽器。有 browser 工具時網頁上的事用 browser；沒有時改用使用者自己的瀏覽器做，照編號或名字點，不要看截圖猜座標；能用指令、mcp__ 或專用工具時勿用它。";
 pub const NOTE_ORDER: &str = "先 screenshot 看編號；每步會回變化與新圖（紅白準星為上次落點），不用重拍。有字的按鈕用 name，無字用 id，最後才用座標。type 預設整格取代（append 才續打）；選單用 menu，等待用 wait。";
 pub const NOTE_KEYS: &str = "key 與未指定欄位的 type 只送到截圖時最前面的程式，按 ctrl+w／ctrl+q／ctrl+s 前先確認前景程式沒換。";
 pub const NOTE_BATCH: &str = "2～16 步連續操作用 batch 一次做完（不可切程式），失敗或沒出現 expect 就停；表單哪格錯只重打該格。";

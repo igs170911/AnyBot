@@ -173,7 +173,7 @@ impl anybot_tools::BrowserPage for Browser {
     fn text(&self, thread_id: i64) -> anybot_tools::BoxFuture<'_, Option<String>> {
         Box::pin(async move {
             let page = self.live_page(thread_id).await?;
-            crate::read::read(&page, crate::read::Mode::Text, None)
+            crate::read::read(&page, crate::read::Mode::Text, None, 0)
                 .await
                 .ok()
         })
@@ -187,7 +187,9 @@ impl anybot_tools::BrowserPage for Browser {
             };
             // elsewhere the windows sit on the browser's own screen, which only the live view shows
             #[cfg(target_os = "macos")]
-            crate::instance::move_window(&page.cdp, &page.tab.target_id, shown).await;
+            if !page.cdp.is_persons() {
+                crate::instance::move_window(&page.cdp, &page.tab.target_id, shown).await;
+            }
             if shown {
                 let _ = page.cmd("Page.bringToFront", json!({})).await;
             }
