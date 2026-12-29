@@ -168,6 +168,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.screen_input",
         "That input could not be sent to the screen",
     ),
+    ("err.screen_stops_sharing", "That would stop the sharing"),
     (
         "err.screen_none",
         "This machine cannot operate its screen right now",

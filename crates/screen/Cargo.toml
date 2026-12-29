@@ -63,3 +63,7 @@ anybot-screen = { version = "0.1.0", path = ".", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "test-util"] }
 zune-jpeg = { version = "0.5.15", default-features = false }
 proptest = "=1.11.0"
+
+# the tests serve what a desktop would on one end of a D-Bus line of their own (no bus needed)
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "=5.19.0", default-features = false, features = ["tokio", "p2p"] }

@@ -2,8 +2,12 @@
 //! RemoteDesktop session: the desktop asks the user once ("Allow"), and the
 //! pointer and keys are then sent as the desktop's own remote control.
 
+mod front;
+#[cfg(test)]
+mod peer;
 mod pictures;
 mod session;
+mod sharing;
 #[cfg(test)]
 mod tests;
 
@@ -224,6 +228,14 @@ impl Portal {
         rx.recv().map_err(|_| gone(ended))?
     }
 
+    /// What the live view is told when no picture came: that the session is over, when it is (INV-live-4).
+    fn or_over(&self, why: Error) -> Error {
+        match why {
+            Error::Failed(_) => self.send(Vec::new()).err().unwrap_or(why),
+            other => other,
+        }
+    }
+
     /// The size the live view's pictures are read in: the screen's, once the driver told it.
     fn size(&self) -> Result<(u32, u32)> {
         if self.jobs.is_closed() {
@@ -244,12 +256,15 @@ impl Shoot for Portal {
     }
 
     fn shoot(&self) -> Result<Frame> {
-        let raw = self.pictures.latest(self.size()?)?;
-        raw.frame().ok_or_else(|| failed("a picture cut short"))
+        let raw = self.size().and_then(|size| self.pictures.latest(size));
+        raw.map_err(|e| self.or_over(e))?
+            .frame()
+            .ok_or_else(|| failed("a picture cut short"))
     }
 
     fn look(&self, wait: Duration) -> Result<Option<Raw>> {
-        self.pictures.look(self.size()?, wait)
+        let got = self.size().and_then(|size| self.pictures.look(size, wait));
+        got.map_err(|e| self.or_over(e))
     }
 
     fn apart(&self) -> Duration {

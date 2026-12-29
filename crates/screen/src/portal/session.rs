@@ -3,6 +3,7 @@
 //! every batch of steps is sent in order until the `Portal` is dropped.
 
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
@@ -16,16 +17,22 @@ use ashpd::{PortalError, zbus::Error as BusError};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::{Job, Op, Started, failed, gone};
+use super::front::{self, Mended};
+use super::{Job, Op, Started, failed, gone, sharing};
 use crate::backend::{Error, NotReady, Result as Did};
 use crate::locate;
 
-/// The session and the stream node the pointer is placed on.
+/// The session and the stream the pointer is placed on.
 struct Open {
+    bus: Connection,
     remote: RemoteDesktop,
     session: Session<RemoteDesktop>,
     node: u32,
+    /// Where the stream's monitor is on the desktop.
+    corner: (i32, i32),
 }
+
+static MENDED: LazyLock<Mended> = LazyLock::new(Mended::default);
 
 /// Why the portal cannot be used, from one of its errors.
 fn reason(e: &ashpd::Error) -> NotReady {
@@ -65,7 +72,9 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
     let remote = RemoteDesktop::with_connection(conn.clone())
         .await
         .map_err(missing)?;
-    let cast = Screencast::with_connection(conn).await.map_err(missing)?;
+    let cast = Screencast::with_connection(conn.clone())
+        .await
+        .map_err(missing)?;
     let wanted = DeviceType::Keyboard | DeviceType::Pointer;
     let have = remote.available_device_types().await.map_err(missing)?;
     if !have.contains(wanted) {
@@ -111,12 +120,30 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
     };
     Ok((
         Open {
+            bus: conn,
             remote,
             session,
             node,
+            corner: stream.position().unwrap_or_default(),
         },
         ready,
     ))
+}
+
+/// Open a session, once more when the desktop's portal had to be started again for it.
+async fn open_mended(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
+    let mut opened = open(token).await;
+    if let Err(why) = &opened
+        && matches!(why.code.as_str(), "portal_missing" | "portal_failed")
+        && let Ok(bus) = connect().await
+        && front::mend(&bus, &MENDED).await
+    {
+        opened = open(token).await;
+    }
+    if opened.is_ok() {
+        MENDED.worked();
+    }
+    opened
 }
 
 fn state(down: bool) -> KeyState {
@@ -136,8 +163,22 @@ fn ended(e: &ashpd::Error) -> bool {
     }
 }
 
-/// Send the steps of one batch in order, each answered before the next.
+/// A point of the stream on the desktop.
+fn on_desktop(corner: (i32, i32), (x, y): (f64, f64)) -> (i32, i32) {
+    (corner.0 + x.floor() as i32, corner.1 + y.floor() as i32)
+}
+
+/// Send the steps of one batch in order, each answered before the next; none when the session is over or the batch
+/// presses what ends it. A batch of no steps only asks whether the session is over.
 async fn play(o: &Open, ops: &[Op]) -> Did<()> {
+    if front::forgot(&o.bus).await {
+        return Err(gone("the program behind the desktop's portal ended"));
+    }
+    if let Some(at) = sharing::pressed_at(ops)
+        && sharing::is_stop(&o.bus, on_desktop(o.corner, at)).await
+    {
+        return Err(Error::NotReady(NotReady::new("stops_sharing")));
+    }
     let (r, s) = (&o.remote, &o.session);
     for op in ops {
         let sent = match *op {
@@ -177,7 +218,7 @@ async fn serve(
     ready: &SyncSender<Result<Started, NotReady>>,
     mut jobs: UnboundedReceiver<Job>,
 ) {
-    let (open, started) = match open(token.as_deref()).await {
+    let (open, started) = match open_mended(token.as_deref()).await {
         Ok(o) => o,
         Err(why) => {
             let _ = ready.send(Err(why));
@@ -250,6 +291,12 @@ mod tests {
             closed.into()
         ))));
         assert!(!ended(&ashpd::Error::NoResponse));
+    }
+
+    #[test]
+    fn a_point_of_a_second_monitor_is_told_where_it_is_on_the_desktop() {
+        assert_eq!(on_desktop((0, 0), (1080.9, 16.0)), (1080, 16));
+        assert_eq!(on_desktop((1920, -40), (0.0, 50.2)), (1920, 10));
     }
 
     #[test]

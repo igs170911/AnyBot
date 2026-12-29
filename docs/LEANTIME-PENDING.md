@@ -755,3 +755,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：①真的 GNOME 50 桌面（Ubuntu，Wayland）：改之前，畫面開著時截圖服務約 26 分鐘從 44 MB 長到 2,024 MB，每張截圖約 0.35 MB；改之後的讀法跑 25 秒、看 539 次，一張截圖都沒拍，第一張 63 ms，gnome-shell 固定多 35 MB（40 秒內不再長，停掉就還，連開連關 5 次不累積）。結論：省記憶體。限制：一台、各量一次，改之後量的是讀畫面的那一段，還沒量裝好的整個程式。②砍掉截圖服務，讀的那一端 1 秒內說「斷了」，讀取程式沒有殘留。③<code>the_live_view_of_a_desktop_that_pays_for_every_screenshot_takes_few_of_them</code>：拿掉限速時 1.5 秒截 24 張（上限 4）失敗，放回去通過；<code>a_stream_that_ended_while_nobody_looked_is_gone_too</code> 修之前失敗、修之後通過。④同一台的 snap Chromium：<code>one_bots_cookie_is_not_visible_to_another_bot</code> 修之前「exit status: 21」，修之後通過；其他會自動跑的瀏覽器測試也過（其中 3 個的資料夾在 <code>~/.cache</code> 底下，snap 讀寫不到，換到一般資料夾才過）。⑤Linux 的 check-fast、螢幕測試（Linux、Mac）全過。</p>
 <p><b>限制</b>：①snap Chromium 只能上傳、下載家目錄裡不是隱藏的資料夾（Bot 的 <code>~/AnyBot/…</code> 可以）。②它的設定檔不在 AnyBot 的資料夾，「儲存空間」頁沒有算進去。③GNOME 上執行中改解析度，畫面會縮放成舊的大小，要重新接上才對（點擊的位置本來就有這個問題）。④每個 Bot 的 Chromium 是全新的，要各登入一次。</p>
 <p><b>沒驗證</b>：KDE、Ubuntu 24.04 的 GStreamer、真的模型操作一輪、<code>make check-all</code>。Mac 上 check-fast 過不了：<code>crates/sandbox/src/words.rs</code> 的 <code>NO_BOX</code> 在 Mac 沒用到，main 就有，這次沒動。</p>
+
+## 待搬：修正：GNOME 上點到「停止分享螢幕」就斷線，桌面的畫面服務當掉後接不回來（12-29）
+
+<p><b>來源</b>：使用者 12-29：「為什麼遠端這麼容易壞掉，好像又壞了」「好，幫我修好遠端斷線，裝上去重啟」。</p>
+<p><b>原因</b>：①GNOME 上面那條的「停止分享螢幕」一按下去就切斷所有遠端連線。16:19 使用者在即時畫面連點三次，每次按下約 0.02 秒後就斷（點的位置沒有紀錄，是從時間和 GNOME 的程式碼推的）。②第三次重接時 <code>xdg-desktop-portal-gnome</code> 自己當掉（SEGV）。它會自己重開，但前面那層 <code>xdg-desktop-portal</code> 從此一直說 <code>AvailableDeviceTypes</code> 是 0，所以重接和「重試」都失敗，要重開那一層才行。③服務當掉後，舊的連線照收點擊、回「成功」，其實沒有按。</p>
+<p><b>改了</b>：<code>crates/screen/src/portal/sharing.rs</code>（新）、<code>portal/front.rs</code>（新）、<code>portal/peer.rs</code>（新，測試用）、<code>portal.rs</code>、<code>portal/session.rs</code>、<code>atspi.rs</code>、<code>words.rs</code>；<code>crates/server/src/api/screen/input.rs</code>；網頁的錯誤文字分出 <code>errScreens.ts</code>（<code>err.ts</code> 滿 500 行）；INV-live-4、INV-live-13（新）。</p>
+<p><b>決定</b>：①按鈕用無障礙的樹找，看樣子認（一個按鈕裡剛好兩個圖示、沒有字），不看名字，所以什麼語言都一樣。只有按在最上面 48 點以內才找，約 10～20 毫秒；0.4 秒內找不到就照常按。②每次動手前問一次前面那層。③只重開 <code>xdg-desktop-portal</code> 這一個服務（經 systemd 的 D-Bus），不重啟 AnyBot；一次沒用，60 秒內不再試。④正在做的那一下不自動重送，回「沒送到」，下一下就正常。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：同一台 Ubuntu（GNOME 50）另開一個看不見的獨立桌面，跑同一個測試兩次。修正開著：按「停止分享」3 次都擋下，每次約 18 毫秒，連線沒斷，旁邊照常能按；讓服務當掉 4 次（先看、先點各 2 次），每次都說「斷了」並在 0.5～0.6 秒內接回，沒有再跳允許視窗。修正關掉：按下去連線就斷；當掉後的點擊都回「成功」，沒有發現斷線。單元測試：<code>exactly_the_place_of_the_stop_sharing_button_is_it</code>、<code>a_portal_that_forgot_what_can_be_pressed_is_started_again_each_time_it_worked_in_between</code>。</p>
+<p><b>限制</b>：①獨立桌面沒有 systemd，重開服務那一步是用代替的程式做的。②遠端的手腳上也會擋，但網頁顯示的是一般的「沒辦法操作」。③當掉的那一刻，正在做的那一下要重做。</p>
+<p><b>沒驗證</b>：KDE、GNOME 46（Ubuntu 24.04）、<code>make check-all</code>。</p>

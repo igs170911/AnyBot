@@ -1,8 +1,10 @@
 import type { Messages } from "../zh-TW";
 import { folders } from "./errFolders";
+import { screens } from "./errScreens";
 
 export const err: Messages["err"] = {
   ...folders,
+  ...screens,
   unauthorized: "Please sign in",
   internal: "Something went wrong on the server",
   locked: "Too many wrong attempts. Try again in {seconds} s",
@@ -241,18 +243,6 @@ export const err: Messages["err"] = {
   not_found_preset: "That style was not found",
   not_found_browser_profile: "That profile was not found",
   browser_not_open: "The Bot has no page open",
-  screen_not_taken: "Take over first",
-  screen_input: "That input could not be sent to the screen",
-  screen_none: "This machine cannot operate its screen right now",
-  screen_stream: "The live picture could not start: {why}",
-  show_host_only: "You can only show a job on the host's own screen or browser",
-  show_no_browser: "No browser can be started here to show the job in",
-  show_gone: "This showing is gone; please show it again",
-  show_empty: "No step is left, so there is nothing to learn",
-  show_no_model:
-    "The Bot's model did not answer. Your steps are kept, so you can try again: {why}",
-  show_no_draft:
-    "The Bot's model did not write a skill. Your steps are kept, so you can try again",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
   browser_url_bad:
