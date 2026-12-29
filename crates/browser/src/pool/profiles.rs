@@ -7,6 +7,7 @@ use anybot_tools::ToolContext;
 
 use super::Browser;
 use crate::error::{Error, Result};
+use crate::snap;
 
 impl Browser {
     /// The profile `ctx`'s Bot opens pages in: the one it names (by name or
@@ -51,14 +52,27 @@ impl Browser {
         (!others.is_empty()).then_some((here.name, others))
     }
 
+    /// Where profile folders are kept: the data folder, or the one place a browser packed as a snap can write to.
+    fn kept_in(&self) -> PathBuf {
+        let data = anybot_tools::paths::data_dir(&self.inner.db);
+        self.executable()
+            .zip(std::env::home_dir())
+            .and_then(|(exe, home)| snap::profiles(&exe, &home, &data))
+            .unwrap_or_else(|| data.join("browser"))
+    }
+
     /// The profile folder of the browser that reads one page alone.
     pub(crate) fn alone_dir(&self) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db).join("browser/alone")
+        self.kept_in().join("alone")
     }
 
     pub(super) fn profile_dir(&self, id: i64) -> PathBuf {
-        anybot_tools::paths::data_dir(&self.inner.db)
-            .join("browser/profiles")
-            .join(id.to_string())
+        self.kept_in().join("profiles").join(id.to_string())
+    }
+
+    /// Everywhere the logins of profile `id` may be: the browser of this machine may have been another one before.
+    pub(super) fn profile_dirs(&self, id: i64) -> [PathBuf; 2] {
+        let before = anybot_tools::paths::data_dir(&self.inner.db).join("browser/profiles");
+        [self.profile_dir(id), before.join(id.to_string())]
     }
 }

@@ -25,6 +25,7 @@ mod review;
 mod search;
 mod send;
 mod shot;
+mod snap;
 mod spot;
 mod sys;
 mod tool;
