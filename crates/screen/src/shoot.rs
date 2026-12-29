@@ -55,6 +55,11 @@ pub trait Shoot: Send + Sync {
     fn look(&self, _wait: Duration) -> Result<Option<Raw>> {
         self.shoot().map(|f| Some(f.into()))
     }
+    /// How far apart the driver's screenshots that cover for this look in the live view must be: a desktop may keep
+    /// memory for every one of them (INV-live-12).
+    fn apart(&self) -> Duration {
+        Duration::ZERO
+    }
     /// Switch the screen on when it sleeps (the person pressed something on it).
     fn wake(&self) {}
 }

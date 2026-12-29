@@ -2,6 +2,7 @@
 //! RemoteDesktop session: the desktop asks the user once ("Allow"), and the
 //! pointer and keys are then sent as the desktop's own remote control.
 
+mod pictures;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -15,8 +16,10 @@ use serde_json::json;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::backend::{App, Error, NotReady, Result};
+use crate::frame::Frame;
 use crate::input::{Button, Input, NOTCH, Turn};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
+use crate::shoot::{Raw, Shoot};
 
 /// The file next to the driver that keeps the desktop's "remember this" token, so the user allows once.
 pub const TOKEN_FILE: &str = "portal-restore-token";
@@ -29,6 +32,9 @@ const BTN_MIDDLE: i32 = 0x112;
 /// Milliseconds between the steps of a click, a drag and between typed characters.
 const STEP: u64 = 8;
 const TYPE_GAP: u64 = 4;
+/// How far apart the live view's screenshots are when the desktop's video cannot be read: the desktop's portal keeps
+/// about a third of a megabyte for each one until it ends.
+const SHOTS_APART: Duration = Duration::from_secs(2);
 
 /// One thing sent to the portal, in order.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -50,16 +56,15 @@ pub(crate) enum Op {
 }
 
 /// One batch of steps and where to say how it went.
-type Job = (
-    Vec<Op>,
-    std::sync::mpsc::Sender<std::result::Result<(), String>>,
-);
+type Job = (Vec<Op>, std::sync::mpsc::Sender<Result<()>>);
 
 /// The stream the pointer is placed on, as the portal reported it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Started {
     /// The size of the stream in the desktop's own coordinates, when said.
     pub size: Option<(i32, i32)>,
+    /// Its PipeWire node.
+    pub node: u32,
 }
 
 /// A started RemoteDesktop session, spoken to on its own thread.
@@ -67,10 +72,17 @@ pub struct Portal {
     jobs: UnboundedSender<Job>,
     stream: Option<(i32, i32)>,
     screen: Mutex<(i32, i32)>,
+    pictures: pictures::Pictures,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("portal: {why}"))
+}
+
+/// The session ended (the desktop's portal stopped, or somebody ended the sharing): this one never works again, the next
+/// one is started with the remembered answer (INV-live-4).
+fn gone(why: impl std::fmt::Display) -> Error {
+    Error::Gone(format!("portal: {why}"))
 }
 
 /// Start a session on the desktop's portal, asking the user the first time (the token in `token`, when
@@ -87,6 +99,7 @@ pub fn probe(token: Option<PathBuf>) -> std::result::Result<Portal, NotReady> {
             jobs,
             stream: started.size,
             screen: Mutex::new((0, 0)),
+            pictures: pictures::Pictures::of(started.node),
         }),
         Ok(Err(why)) => Err(why),
         Err(RecvTimeoutError::Timeout) => Err(NotReady::new("portal_no_answer")),
@@ -206,12 +219,41 @@ impl Portal {
     /// Send the steps and wait until the portal has taken them all.
     fn send(&self, ops: Vec<Op>) -> Result<()> {
         let (tx, rx) = std::sync::mpsc::channel();
-        self.jobs
-            .send((ops, tx))
-            .map_err(|_| failed("the session has ended"))?;
-        rx.recv()
-            .map_err(|_| failed("the session has ended"))?
-            .map_err(failed)
+        let ended = "the session has ended";
+        self.jobs.send((ops, tx)).map_err(|_| gone(ended))?;
+        rx.recv().map_err(|_| gone(ended))?
+    }
+
+    /// The size the live view's pictures are read in: the screen's, once the driver told it.
+    fn size(&self) -> Result<(u32, u32)> {
+        if self.jobs.is_closed() {
+            return Err(gone("the session has ended"));
+        }
+        let (w, h) = *self.screen.lock().unwrap_or_else(PoisonError::into_inner);
+        match (u32::try_from(w), u32::try_from(h)) {
+            (Ok(w), Ok(h)) if w > 0 && h > 0 => Ok((w, h)),
+            _ => Err(failed("the size of the screen is not known yet")),
+        }
+    }
+}
+
+/// The live view reads the video of the session, so that no screenshot is taken for it.
+impl Shoot for Portal {
+    fn name(&self) -> &'static str {
+        "portal"
+    }
+
+    fn shoot(&self) -> Result<Frame> {
+        let raw = self.pictures.latest(self.size()?)?;
+        raw.frame().ok_or_else(|| failed("a picture cut short"))
+    }
+
+    fn look(&self, wait: Duration) -> Result<Option<Raw>> {
+        self.pictures.look(self.size()?, wait)
+    }
+
+    fn apart(&self) -> Duration {
+        SHOTS_APART
     }
 }
 

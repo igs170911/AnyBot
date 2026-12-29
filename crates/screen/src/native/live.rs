@@ -1,7 +1,7 @@
 //! Looking at this computer's screen for the live view: the quick look where the desktop has one, else the driver.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::{Native, lock};
 use crate::backend::{Error, Result};
@@ -56,9 +56,27 @@ impl Native {
         })
     }
 
+    /// The driver covers for the quick look, no more often than the desktop can bear ([`Shoot::apart`]): whether it may
+    /// look now, waiting for its turn when that comes within `wait` (always, for one who needs the screen of now).
+    async fn driver_may_look(&self, wait: Duration) -> bool {
+        let apart = self.shooter.as_ref().map_or(Duration::ZERO, |s| s.apart());
+        let last = *lock(&self.covered);
+        let left = last.map_or(Duration::ZERO, |at| apart.saturating_sub(at.elapsed()));
+        if !wait.is_zero() && left > wait {
+            tokio::time::sleep(wait).await;
+            return false;
+        }
+        tokio::time::sleep(left).await;
+        *lock(&self.covered) = Some(Instant::now());
+        true
+    }
+
     /// The same for the live video, as it was copied.
     pub(super) async fn live_look(&self, wait: Duration) -> Result<Option<Raw>> {
         let Some(got) = self.quickly(move |s| s.look(wait)).await? else {
+            if !self.driver_may_look(wait).await {
+                return Ok(None);
+            }
             return self.desktop().await.map(|f| Some(f.into()));
         };
         if let Some(raw) = &got {

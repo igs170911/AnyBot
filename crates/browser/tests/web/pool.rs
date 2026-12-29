@@ -235,11 +235,9 @@ async fn shutting_down_quits_every_running_browser() {
     let profile = ok(browser.profile_for(&ctx, None).await, "profile");
     ok(browser.new_page(&ctx, &profile).await, "new page");
     assert_eq!(browser.running().await, 1);
-    let marker = anybot_tools::paths::data_dir(&s.db)
-        .join("browser/profiles")
-        .join(profile.id.to_string())
-        .display()
-        .to_string();
+    // the profile folder has the data folder's own name in it, wherever this machine's browser keeps it
+    let data = anybot_tools::paths::data_dir(&s.db);
+    let marker = data.file_name().unwrap().to_string_lossy().into_owned();
     assert!(process_with(&marker));
     browser.shutdown_all().await;
     assert_eq!(browser.running().await, 0);

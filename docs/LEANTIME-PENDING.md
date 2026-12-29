@@ -744,3 +744,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>決定</b>：不讓整理佔住鎖，大專案整理要很久，下一輪會等它。</p>
 <p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
 <p><b>驗證</b>：<code>a_folder_that_packing_takes_away_does_not_fail_a_snapshot</code> 修之前 5 次裡失敗 4 次，修之後 5 次都過；用真的 <code>git gc</code> 同時跑也重現過同一個錯誤。</p>
+
+## 待搬：修正：GNOME 桌面的即時畫面開著，電腦記憶體一直被吃滿；Ubuntu 的 Chromium 開不起來，Bot 互搶桌面（12-29）
+
+<p><b>來源</b>：使用者 12-29：「這應該是個Bug 要幫我修復我的Bug 我不能一直塞滿記憶體」「改到firefox 也可以每個Bot 有自己對應的設定檔案，不要跟人家打架，然後記憶體問題也要修正，要自動可以釋放，不要塞爆電腦」。</p>
+<p><b>原因</b>：①GNOME 上的即時畫面沒有快速抓圖的方法，就一直用桌面的截圖服務，最快一秒 11 張；那個服務（<code>xdg-desktop-portal-gnome</code>）每截一張就留住約 0.35 MB 不放，45 分鐘用掉 10 GB，被系統砍掉。②它被砍掉後，遠端控制的連線就沒了，但程式把「連線沒了」當成普通失敗，不會重接，之後每個點擊和按鍵都失敗。③Ubuntu 的 Chromium 是 snap，不准寫 <code>~/.local/share</code>，Bot 的設定檔放在那裡，每次一開就結束（代碼 21），所有 Bot 只好共用桌面上的同一個瀏覽器。</p>
+<p><b>改了</b>：<code>crates/screen/src/portal/pictures.rs</code>（新）、<code>portal.rs</code>、<code>portal/session.rs</code>、<code>desktop.rs</code>、<code>shoot.rs</code>、<code>native.rs</code>、<code>native/live.rs</code>；<code>crates/browser/src/snap.rs</code>（新）、<code>pool/profiles.rs</code>、<code>pool/turns.rs</code>；INV-live-12（新）、INV-br-5、<code>docs/ARCHITECTURE.md</code>。</p>
+<p><b>決定</b>：①即時畫面改讀遠端控制連線本來就有的影像串流，用系統的 <code>gst-launch-1.0</code> 讀：不用連結 PipeWire 函式庫，沒有它的電腦照樣能裝。10 秒沒人看就結束。②沒有 GStreamer，或版本太舊沒有 <code>on-disconnect</code>（串流斷了不會說，會把舊畫面當現在的）時，退回截圖，但最少隔 2 秒一張：會慢，也還是會慢慢長。③串流斷了、或 portal 說「Invalid session」，都算桌面不見了，用記住的允許重新接上，不再跳視窗。所以在 GNOME 按「停止分享」只會停到下一次使用；要真的停，停 Bot 或停 AnyBot。④不改用 Firefox：現在的 Firefox 是所有 Bot 共用一份設定檔，能做的動作也比較少；Chromium 本來就是每個 Bot 一份，只要放對地方。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：①真的 GNOME 50 桌面（Ubuntu，Wayland）：改之前，畫面開著時截圖服務約 26 分鐘從 44 MB 長到 2,024 MB，每張截圖約 0.35 MB；改之後的讀法跑 25 秒、看 539 次，一張截圖都沒拍，第一張 63 ms，gnome-shell 固定多 35 MB（40 秒內不再長，停掉就還，連開連關 5 次不累積）。結論：省記憶體。限制：一台、各量一次，改之後量的是讀畫面的那一段，還沒量裝好的整個程式。②砍掉截圖服務，讀的那一端 1 秒內說「斷了」，讀取程式沒有殘留。③<code>the_live_view_of_a_desktop_that_pays_for_every_screenshot_takes_few_of_them</code>：拿掉限速時 1.5 秒截 24 張（上限 4）失敗，放回去通過；<code>a_stream_that_ended_while_nobody_looked_is_gone_too</code> 修之前失敗、修之後通過。④同一台的 snap Chromium：<code>one_bots_cookie_is_not_visible_to_another_bot</code> 修之前「exit status: 21」，修之後通過；其他會自動跑的瀏覽器測試也過（其中 3 個的資料夾在 <code>~/.cache</code> 底下，snap 讀寫不到，換到一般資料夾才過）。⑤Linux 的 check-fast、螢幕測試（Linux、Mac）全過。</p>
+<p><b>限制</b>：①snap Chromium 只能上傳、下載家目錄裡不是隱藏的資料夾（Bot 的 <code>~/AnyBot/…</code> 可以）。②它的設定檔不在 AnyBot 的資料夾，「儲存空間」頁沒有算進去。③GNOME 上執行中改解析度，畫面會縮放成舊的大小，要重新接上才對（點擊的位置本來就有這個問題）。④每個 Bot 的 Chromium 是全新的，要各登入一次。</p>
+<p><b>沒驗證</b>：KDE、Ubuntu 24.04 的 GStreamer、真的模型操作一輪、<code>make check-all</code>。Mac 上 check-fast 過不了：<code>crates/sandbox/src/words.rs</code> 的 <code>NO_BOX</code> 在 Mac 沒用到，main 就有，這次沒動。</p>

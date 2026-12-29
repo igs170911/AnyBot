@@ -12,11 +12,12 @@ use ashpd::desktop::remote_desktop::{
 use ashpd::desktop::screencast::{Screencast, SelectSourcesOptions, SourceType};
 use ashpd::desktop::{PersistMode, ResponseError, Session};
 use ashpd::zbus::{Connection, connection::Builder};
+use ashpd::{PortalError, zbus::Error as BusError};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::{Job, Op, Started};
-use crate::backend::NotReady;
+use super::{Job, Op, Started, failed, gone};
+use crate::backend::{Error, NotReady, Result as Did};
 use crate::locate;
 
 /// The session and the stream node the pointer is placed on.
@@ -103,10 +104,11 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
         .streams()
         .first()
         .ok_or_else(|| NotReady::with("portal_failed", json!({"why": "no screen was shared"})))?;
+    let node = stream.pipe_wire_node_id();
     let ready = Started {
         size: stream.size(),
+        node,
     };
-    let node = stream.pipe_wire_node_id();
     Ok((
         Open {
             remote,
@@ -125,8 +127,17 @@ fn state(down: bool) -> KeyState {
     }
 }
 
+/// Whether the session (or the bus it is on) is no more, so that nothing sent to it can work again.
+fn ended(e: &ashpd::Error) -> bool {
+    match e {
+        ashpd::Error::Zbus(BusError::InputOutput(_))
+        | ashpd::Error::Portal(PortalError::ZBus(BusError::InputOutput(_))) => true,
+        other => other.to_string().contains("Invalid session"),
+    }
+}
+
 /// Send the steps of one batch in order, each answered before the next.
-async fn play(o: &Open, ops: &[Op]) -> Result<(), String> {
+async fn play(o: &Open, ops: &[Op]) -> Did<()> {
     let (r, s) = (&o.remote, &o.session);
     for op in ops {
         let sent = match *op {
@@ -156,7 +167,7 @@ async fn play(o: &Open, ops: &[Op]) -> Result<(), String> {
                 Ok(())
             }
         };
-        sent.map_err(|e| e.to_string())?;
+        sent.map_err(|e| if ended(&e) { gone(&e) } else { failed(&e) })?;
     }
     Ok(())
 }
@@ -176,7 +187,12 @@ async fn serve(
     // the caller gave up waiting for the answer: the session is closed again (the token is kept)
     if ready.send(Ok(started)).is_ok() {
         while let Some((ops, reply)) = jobs.recv().await {
-            let _ = reply.send(play(&open, &ops).await);
+            let did = play(&open, &ops).await;
+            let over = matches!(did, Err(Error::Gone(_)));
+            let _ = reply.send(did);
+            if over {
+                return;
+            }
         }
     }
     let _ = open.session.close().await;
@@ -213,6 +229,27 @@ mod tests {
         let other = reason(&ashpd::Error::Response(ResponseError::Other));
         assert_eq!(other.code, "portal_failed");
         assert!(other.params["why"].is_string());
+    }
+
+    // INV-live-4: what the portal answers after the desktop's side of it was ended (out of memory, a new login)
+    #[test]
+    fn a_session_the_portal_no_longer_knows_is_over_and_another_refusal_is_not() {
+        let said = |why: &str| {
+            ended(&ashpd::Error::Portal(PortalError::ZBus(BusError::Failure(
+                why.to_owned(),
+            ))))
+        };
+        assert!(said(
+            "org.freedesktop.DBus.Error.AccessDenied: Invalid session"
+        ));
+        assert!(!said(
+            "org.freedesktop.DBus.Error.AccessDenied: Session is not allowed to call Notify methods"
+        ));
+        let closed = std::io::Error::from(std::io::ErrorKind::BrokenPipe);
+        assert!(ended(&ashpd::Error::Zbus(BusError::InputOutput(
+            closed.into()
+        ))));
+        assert!(!ended(&ashpd::Error::NoResponse));
     }
 
     #[test]

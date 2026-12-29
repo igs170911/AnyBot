@@ -159,7 +159,9 @@ impl Browser {
         if let Some(run) = run {
             run.inst.shutdown().await;
         }
-        let _ = tokio::fs::remove_dir_all(self.profile_dir(id)).await;
+        for dir in self.profile_dirs(id) {
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
     }
 
     /// Forget the profiles of every Bot not in `alive` (on a hand, when the host says which Bots
