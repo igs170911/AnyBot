@@ -1,11 +1,11 @@
 //! Tests of what the person does on the screen of the host in the live view.
 
-use anybot_screen::{Act, Button};
+use anybot_screen::{Act, Button, Error, NotReady};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde_json::{Value, json};
 
-use super::Driver;
+use super::{Driver, not_done};
 use crate::api::screen::tests::{login_with_screen, put};
 use crate::state::AppState;
 
@@ -124,4 +124,14 @@ async fn the_input_is_written_as_a_record_without_the_text_typed() {
     for (note, kind) in inputs.iter().zip(["text", "wheel", "key"]) {
         assert!(note.contains(kind) && !note.contains("hunter2"), "{note}");
     }
+}
+
+// INV-live-13
+#[test]
+fn a_press_on_the_stop_sharing_button_is_told_apart_from_one_that_failed() {
+    let told = |e: Error| not_done(&e).into_response().status();
+    let stop = Error::NotReady(NotReady::new("stops_sharing"));
+    assert_eq!(told(stop), StatusCode::CONFLICT);
+    let failed = Error::Failed("portal: no".to_owned());
+    assert_eq!(told(failed), StatusCode::BAD_REQUEST);
 }

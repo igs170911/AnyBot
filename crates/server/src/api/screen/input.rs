@@ -3,7 +3,7 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use anybot_screen::Person;
+use anybot_screen::{Error, Person};
 use anybot_store::{Db, NewEvent};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -61,7 +61,7 @@ impl Driver {
             let screen = desk.unwrap_or_else(|| state.screen().backend().clone());
             let before = state.shows().before_screen(self.thread, body).await;
             let done = self.person.input(&screen, body).await;
-            done.map_err(|_| ApiError::bad("screen_input"))?;
+            done.map_err(|e| not_done(&e))?;
             if let (Some(before), Some(thread)) = (before, self.thread) {
                 state.shows().done(state, thread, body, before).await;
             }
@@ -87,6 +87,14 @@ impl Driver {
         }
         let body = json!({ "machine": self.id, "input": kind }).to_string();
         let _ = self.notes.send(NewEvent::new("screen.input", "user", body));
+    }
+}
+
+/// Why the screen did not take the person's input: the one press that would end the live view is told by its name.
+fn not_done(e: &Error) -> ApiError {
+    match e {
+        Error::NotReady(n) if n.code == "stops_sharing" => ApiError::clash("screen_stops_sharing"),
+        _ => ApiError::bad("screen_input"),
     }
 }
 

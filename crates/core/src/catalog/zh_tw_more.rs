@@ -100,6 +100,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.browser_not_open", "Bot 現在沒有開網頁"),
     ("err.screen_not_taken", "還沒按「我來操作」"),
     ("err.screen_input", "這個操作送不到螢幕"),
+    (
+        "err.screen_stops_sharing",
+        "沒有按：那是「停止分享螢幕」，按了畫面會斷線",
+    ),
     ("err.screen_none", "這台機器現在沒辦法操作螢幕"),
     ("err.screen_stream", "即時畫面開不起來：{why}"),
     ("err.browser_not_taken", "還沒按「我來操作」"),

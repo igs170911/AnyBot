@@ -22,7 +22,7 @@ const BUDGET: Duration = Duration::from_millis(1500);
 /// The most characters of a field read (a terminal or a document can hold a whole book).
 const MAX_CHARS: i32 = 4000;
 
-type Obj = (String, OwnedObjectPath);
+pub(crate) type Obj = (String, OwnedObjectPath);
 
 async fn call<B, R>(c: &Connection, o: &Obj, iface: &str, method: &str, body: &B) -> Option<R>
 where
@@ -77,7 +77,11 @@ pub(crate) async fn bus(given: Option<&str>, session: Option<&str>) -> Option<Co
     if given.is_some() {
         return connect(given).await;
     }
-    let s = connect(session).await?;
+    bus_on(&connect(session).await?).await
+}
+
+/// The accessibility bus the session bus `s` names.
+pub(crate) async fn bus_on(s: &Connection) -> Option<Connection> {
     let reply = s
         .call_method(
             Some("org.a11y.Bus"),
@@ -99,16 +103,39 @@ fn obj(bus: &str, path: &str) -> Option<Obj> {
     ))
 }
 
+/// What lists the programs that publish a tree.
+pub(crate) fn registry() -> Option<Obj> {
+    obj("org.a11y.atspi.Registry", ROOT)
+}
+
+pub(crate) async fn children(c: &Connection, o: &Obj) -> Option<Vec<Obj>> {
+    call(c, o, ACCESSIBLE, "GetChildren", &()).await
+}
+
+pub(crate) async fn name(c: &Connection, o: &Obj) -> Option<String> {
+    let name = property(c, o, ACCESSIBLE, "Name").await?;
+    String::try_from(name).ok()
+}
+
+pub(crate) async fn role(c: &Connection, o: &Obj) -> Option<u32> {
+    call(c, o, ACCESSIBLE, "GetRole", &()).await
+}
+
+/// Whether `o` is over a point of the screen; one that is hidden is nowhere.
+pub(crate) async fn holds(c: &Connection, o: &Obj, (x, y): (i32, i32)) -> bool {
+    let place: Option<(i32, i32, i32, i32)> =
+        call(c, o, "org.a11y.atspi.Component", "GetExtents", &(0u32,)).await;
+    place.is_some_and(|(left, top, w, h)| {
+        let within = |at: i32, from: i32, size: i32| {
+            (i64::from(from)..i64::from(from) + i64::from(size)).contains(&i64::from(at))
+        };
+        within(x, left, w) && within(y, top, h)
+    })
+}
+
 /// The top window of the program `pid` whose name is `title` (or holds it, or is held by it).
 async fn window_of(c: &Connection, pid: u32, title: &str) -> Option<Obj> {
-    let apps: Vec<Obj> = call(
-        c,
-        &obj("org.a11y.atspi.Registry", ROOT)?,
-        ACCESSIBLE,
-        "GetChildren",
-        &(),
-    )
-    .await?;
+    let apps = children(c, &registry()?).await?;
     let dbus = obj("org.freedesktop.DBus", "/org/freedesktop/DBus")?;
     for (name, _) in apps {
         let owner: Option<u32> = call(
@@ -122,14 +149,9 @@ async fn window_of(c: &Connection, pid: u32, title: &str) -> Option<Obj> {
         if owner != Some(pid) {
             continue;
         }
-        let tops: Vec<Obj> = call(c, &obj(&name, ROOT)?, ACCESSIBLE, "GetChildren", &()).await?;
         let mut named = Vec::new();
-        for t in tops {
-            let n = property(c, &t, ACCESSIBLE, "Name").await;
-            named.push((
-                n.and_then(|v| String::try_from(v).ok()).unwrap_or_default(),
-                t,
-            ));
+        for t in children(c, &obj(&name, ROOT)?).await? {
+            named.push((self::name(c, &t).await.unwrap_or_default(), t));
         }
         let names: Vec<&str> = named.iter().map(|(n, _)| n.as_str()).collect();
         let pick = pick_top(&names, title)?;

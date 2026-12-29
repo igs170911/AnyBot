@@ -77,6 +77,9 @@ fn the_short_sentences_carry_their_arguments() {
 
 #[test]
 fn a_screen_that_is_not_ready_says_which_way_it_is_not() {
+    // INV-live-13
+    let stop = not_ready(&NotReady::new("stops_sharing"));
+    assert!(stop.contains("停止分享螢幕") && stop.contains("不要再按"));
     let own = not_ready(&NotReady::new("own_window"));
     assert_eq!(own, OWN_WINDOW);
     let adapter = not_ready(&NotReady::new("no_adapter"));

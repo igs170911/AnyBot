@@ -21,6 +21,8 @@ pub const NOTE_ZOOM: &str = "字太小用 zoom 放大（刻度即原圖座標）
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
+pub const STOPS_SHARING: &str =
+    "沒有按：那是桌面自己的「停止分享螢幕」按鈕，按下去遠端控制就會斷線。不要再按它，做別的。";
 pub const ONLY_PIXELS: &str =
     "畫面變了，但可以操作的元件和它們的字都沒變（可能只是勾選、顏色或圖片）；要確認就 screenshot。";
 pub const SAME_SCREEN: &str = "沒看到任何效果：不要重複同一個動作，也不要當成成功。";
@@ -177,6 +179,9 @@ pub fn not_ready(n: &NotReady) -> String {
     };
     if n.code == "own_window" {
         return OWN_WINDOW.to_owned();
+    }
+    if n.code == "stops_sharing" {
+        return STOPS_SHARING.to_owned();
     }
     let why = match n.code.as_str() {
         "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),

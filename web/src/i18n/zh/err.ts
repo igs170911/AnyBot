@@ -1,7 +1,9 @@
 import { folders } from "./errFolders";
+import { screens } from "./errScreens";
 
 export const err = {
   ...folders,
+  ...screens,
   unauthorized: "請先登入",
   internal: "伺服器發生錯誤",
   locked: "錯誤次數太多，請 {seconds} 秒後再試",
@@ -217,16 +219,6 @@ export const err = {
   not_found_preset: "找不到這個風格",
   not_found_browser_profile: "找不到這個設定檔",
   browser_not_open: "Bot 現在沒有開網頁",
-  screen_not_taken: "還沒按「我來操作」",
-  screen_input: "這個操作送不到螢幕",
-  screen_none: "這台機器現在沒辦法操作螢幕",
-  screen_stream: "即時畫面開不起來：{why}",
-  show_host_only: "示範只能在主機這台的畫面上做",
-  show_no_browser: "這台開不了瀏覽器，沒辦法在這裡示範",
-  show_gone: "這次示範已經不在了，請再示範一次",
-  show_empty: "一步都沒有留下，沒有東西可以學",
-  show_no_model: "Bot 的模型沒有回應，示範還留著，可以再試：{why}",
-  show_no_draft: "Bot 的模型沒寫出技能，示範還留著，可以再試",
   browser_not_taken: "還沒按「我來操作」",
   browser_input: "這個操作送不過去",
   browser_url_bad: "沒開：「{url}」不是完整的網址（要 http:// 或 https://）",
