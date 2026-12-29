@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
@@ -30,6 +30,8 @@ pub struct Native {
     shooter: Option<Arc<dyn Shoot>>,
     /// How big the last quick look was: the person may change the resolution.
     looked: Mutex<Option<(u32, u32)>>,
+    /// When the driver last covered for the quick look in the live view.
+    covered: Mutex<Option<Instant>>,
     /// Whether to ask the driver which system permissions the app has (macOS).
     permissions: bool,
     /// Milliseconds each action spent waiting to see the user is not moving the mouse, and pressing, since the log was last taken
@@ -155,6 +157,7 @@ impl Native {
             scratch,
             shooter: None,
             looked: Mutex::new(None),
+            covered: Mutex::new(None),
             permissions: false,
             pressed: Mutex::new(Vec::new()),
             left_at: Mutex::new(None),

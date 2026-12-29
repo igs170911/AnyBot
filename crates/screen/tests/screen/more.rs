@@ -149,6 +149,55 @@ async fn the_live_video_gets_the_screen_in_its_own_size_and_nothing_when_nothing
     assert!(matches!(n.look(wait).await, Err(Error::Gone(_))));
 }
 
+/// A desktop whose video cannot be read, and that keeps memory for every screenshot.
+struct Dear(Duration);
+
+impl Shoot for Dear {
+    fn name(&self) -> &'static str {
+        "dear"
+    }
+    fn shoot(&self) -> Result<Frame> {
+        Err(Error::Failed("no video".into()))
+    }
+    fn apart(&self) -> Duration {
+        self.0
+    }
+}
+
+// INV-live-12: 12-29, an open live view took eleven screenshots a second until the desktop ran out of memory
+#[tokio::test]
+async fn the_live_view_of_a_desktop_that_pays_for_every_screenshot_takes_few_of_them() {
+    let d = dir("dear");
+    let apart = Duration::from_millis(400);
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots"))
+        .sized(1280, 800)
+        .with_shooter(Some(Arc::new(Dear(apart))));
+    let shots = || log(&d).matches("get_desktop_state").count();
+    let began = std::time::Instant::now();
+    let (mut looks, mut given) = (0, 0);
+    while began.elapsed() < Duration::from_millis(1500) {
+        // as the video asks: mostly for a change, now and then for the screen of now
+        let wait = Duration::from_millis(if looks % 10 == 9 { 0 } else { 5 });
+        let got = n.look(wait).await.ok().flatten();
+        assert!(
+            got.is_some() || !wait.is_zero(),
+            "nothing for the screen of now"
+        );
+        given += usize::from(got.is_some());
+        looks += 1;
+    }
+    let most = (began.elapsed().as_millis() / apart.as_millis()) as usize + 1;
+    assert_eq!(shots(), given);
+    assert!(
+        (2..=most).contains(&shots()),
+        "{} of at most {most}",
+        shots()
+    );
+    // a Bot's own look is not held back
+    assert!(n.live().await.is_ok() && n.live().await.is_ok());
+    assert_eq!(shots(), given + 2);
+}
+
 // FR-scr-5
 #[tokio::test]
 async fn a_quick_picture_just_taken_is_the_picture_of_a_full_look_when_it_has_the_screens_size() {

@@ -126,11 +126,11 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
 }
 
 /// The input of a GNOME or KDE desktop: a RemoteDesktop portal session; its "remember" token is kept next to
-/// the driver, so the user allows once (a new driver version asks once more). No quick look for the live view.
+/// the driver, so the user allows once (a new driver version asks once more). The live view reads the session's own video.
 #[cfg(target_os = "linux")]
 fn portal_input(dir: &Path, env: Vec<(String, String)>) -> Result<Found, NotReady> {
-    let input = portal::probe(Some(dir.join(portal::TOKEN_FILE)))?;
-    Ok((Some(Arc::new(input)), None, env))
+    let session = Arc::new(portal::probe(Some(dir.join(portal::TOKEN_FILE)))?);
+    Ok((Some(session.clone()), Some(session), env))
 }
 
 /// A Mac presses with its own events (the driver's presses go to one app's window and miss the Dock, the menu
