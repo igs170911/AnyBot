@@ -62,6 +62,7 @@ export const skills = {
     uses: "用過 {n} 次",
     unused: "還沒用過",
     manual: "只有你叫才用",
+    backgroundOnly: "僅背景自動用",
     scripts: "{n} 個腳本",
   },
   sources: {
@@ -79,6 +80,10 @@ export const skills = {
     loadFailed: "讀不到這個技能",
     on: "開啟",
     onHint: "關掉後，所有 Bot 都不會用它",
+    slash: "顯示在 / 選單",
+    slashHint: "關閉時僅由 Bot 在背景自動選用，不佔用聊天 / 選單",
+    slashManualHint: "此技能只能用 / 呼叫，固定顯示在 / 選單",
+    slashToggle: "{name}顯示在 / 選單",
     from: "來源",
     bots: "會的 Bot",
     noBots: "沒有 Bot 會這個技能",

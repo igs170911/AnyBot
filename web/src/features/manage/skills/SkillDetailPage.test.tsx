@@ -198,4 +198,39 @@ describe("SkillDetailPage", () => {
     ).toBeTruthy();
     expect(screen.getByText(t("skills.outcome.failed"))).toBeTruthy();
   });
+
+  // INV-evo-4
+  it("toggles_slash_visibility_and_locks_it_on_for_manual_skills", async () => {
+    const api = routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "xlsx", { source: "bot", slash_visible: false }),
+      }),
+      "PUT /skills/:id/slash": { id: 7, slash_visible: true },
+    });
+    render(<SkillDetailPage id={7} />);
+    const sw = await screen.findByRole("switch", {
+      name: t("skills.detail.slashToggle", { name: "xlsx" }),
+    });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(api.called("PUT /skills/:id/slash")).toHaveLength(1),
+    );
+    expect(api.called("PUT /skills/:id/slash")[0]?.body).toEqual({
+      visible: true,
+    });
+
+    cleanup();
+    routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "plan", { manual: true, slash_visible: true }),
+      }),
+    });
+    render(<SkillDetailPage id={7} />);
+    const manualSw = await screen.findByRole("switch", {
+      name: t("skills.detail.slashToggle", { name: "plan" }),
+    });
+    expect((manualSw as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(t("skills.detail.slashManualHint"))).toBeTruthy();
+  });
 });

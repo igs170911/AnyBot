@@ -189,3 +189,83 @@ async fn skill_list_and_detail_report_quality_stats_and_use_outcomes() {
     assert_eq!(detail.json["uses"][0]["outcome"], "failed");
     assert_eq!(detail.json["uses"][0]["version"], 1);
 }
+
+// INV-evo-4
+#[tokio::test]
+async fn bot_learned_skill_is_hidden_from_slash_by_default_and_toggles_via_api() {
+    let mut c = login("skill_library_slash").await;
+    let bot = c.post("/api/bots", json!({"name": "乙"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let (id, _) =
+        c.db.skill_save(anybot_store::NewSkill {
+            id: None,
+            name: "auto-flow".into(),
+            description: "bot learned".into(),
+            source: "bot".into(),
+            builtin_key: None,
+            note: String::new(),
+            files: vec![anybot_store::SkillFile::new(
+                "SKILL.md",
+                b"---\nname: auto-flow\ndescription: bot learned\n---\nx".to_vec(),
+            )],
+        })
+        .await
+        .unwrap();
+
+    // Hidden from `/` menu by default, reported as slash_visible=false in detail & list
+    let menu = c.get(&format!("/api/bots/{bot}/skills")).await;
+    assert!(
+        !menu.json["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["id"] == id)
+    );
+    let d = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(d.json["skill"]["slash_visible"], false);
+    let list = c.get("/api/skills").await;
+    let listed = list.json["skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id)
+        .unwrap();
+    assert_eq!(listed["slash_visible"], false);
+
+    // Toggle on via PUT /api/skills/{id}/slash -> appears in `/` menu
+    let on = put(
+        &mut c,
+        &format!("/api/skills/{id}/slash"),
+        json!({ "visible": true }),
+    )
+    .await;
+    assert_eq!(on.status, StatusCode::OK);
+    assert_eq!(on.json["slash_visible"], true);
+    let menu2 = c.get(&format!("/api/bots/{bot}/skills")).await;
+    assert!(
+        menu2.json["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["id"] == id)
+    );
+
+    // Toggle off again -> hidden from `/` menu
+    let off = put(
+        &mut c,
+        &format!("/api/skills/{id}/slash"),
+        json!({ "visible": false }),
+    )
+    .await;
+    assert_eq!(off.status, StatusCode::OK);
+    assert_eq!(off.json["slash_visible"], false);
+    let menu3 = c.get(&format!("/api/bots/{bot}/skills")).await;
+    assert!(
+        !menu3.json["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["id"] == id)
+    );
+}

@@ -57,6 +57,8 @@ export type SkillInfo = {
   deleted_ms: number | null;
   /** `invoke: manual`: the Bot uses it only when you type `/name`. */
   manual: boolean;
+  /** Whether this skill appears in the chat `/` menu (false = background-only). */
+  slash_visible?: boolean;
   stats?: SkillStats;
 };
 
@@ -114,6 +116,12 @@ export const skillLibraryApi = {
     request<{ id: number; enabled: boolean }>("PUT", `/skills/${id}/enabled`, {
       enabled,
     }),
+  setSkillSlash: (id: number, visible: boolean) =>
+    request<{ id: number; slash_visible: boolean }>(
+      "PUT",
+      `/skills/${id}/slash`,
+      { visible },
+    ),
   botSkillTicks: (botId: number) =>
     request<{ ids: number[] }>("GET", `/bots/${botId}/skill-ticks`).then(
       (r) => r.ids,

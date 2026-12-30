@@ -188,4 +188,22 @@ describe("SkillList", () => {
       screen.getByText(t("skills.quality.needsAttention", { n: 3 })),
     ).toBeTruthy();
   });
+
+  // INV-evo-4
+  it("tags_background_only_skills_in_the_list", async () => {
+    fakeApi({
+      "GET /skills": (_b: unknown, _p: unknown, url: URL) =>
+        url.searchParams.get("deleted") === "true"
+          ? { skills: [] }
+          : {
+              skills: [
+                info(10, "auto-shop", { source: "bot", slash_visible: false }),
+              ],
+            },
+    });
+    render(<SkillList />);
+    expect(
+      await screen.findByText(t("skills.list.backgroundOnly")),
+    ).toBeTruthy();
+  });
 });

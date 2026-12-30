@@ -33,6 +33,7 @@ pub fn routes() -> Router<AppState> {
         .route("/skills/{id}/undelete", post(library::undelete))
         .route("/skills/{id}/export", get(library::export))
         .route("/skills/{id}/enabled", put(set_enabled))
+        .route("/skills/{id}/slash", put(set_slash))
         .route("/skills/{id}/trust", post(trust::scripts))
         .route("/skills/{id}/allowed-tools", get(trust::tools))
         .route("/skills/{id}/allowed-tools/rules", post(trust::tool_rules))
@@ -116,7 +117,7 @@ async fn list(
     let all_stats = state.db().skill_stats_all().await?;
     let mut skills: Vec<Value> = Vec::new();
     for s in &rows {
-        let manual = anybot_skills::is_manual(state.db(), s.id).await;
+        let (manual, slash_visible) = anybot_skills::slash_visibility(state.db(), s).await;
         let st = all_stats.get(&s.id).copied().unwrap_or_default();
         skills.push({
             json!({
@@ -124,7 +125,7 @@ async fn list(
                 "enabled": s.enabled, "version": s.version, "uses": s.uses,
                 "scripts": s.scripts, "last_used_ms": s.last_used_ms,
                 "last_thread_id": s.last_thread_id, "deleted_ms": s.deleted_ms,
-                "manual": manual, "stats": stats_json(&st),
+                "manual": manual, "slash_visible": slash_visible, "stats": stats_json(&st),
             })
         });
     }
@@ -146,4 +147,27 @@ async fn set_enabled(
         return Err(ApiError::missing("not_found_skill"));
     }
     Ok(Json(json!({ "id": id, "enabled": body.enabled })))
+}
+
+#[derive(Deserialize)]
+struct SlashVisible {
+    visible: bool,
+}
+
+/// Show or hide a skill in the chat `/` menu (`INV-evo-4`).
+async fn set_slash(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<SlashVisible>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().skill_set_slash_visible(id, body.visible).await? {
+        return Err(ApiError::missing("not_found_skill"));
+    }
+    let s = state
+        .db()
+        .skill_get(id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_skill"))?;
+    let (_, slash_visible) = anybot_skills::slash_visibility(state.db(), &s).await;
+    Ok(Json(json!({ "id": id, "slash_visible": slash_visible })))
 }

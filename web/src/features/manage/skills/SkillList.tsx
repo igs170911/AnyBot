@@ -162,6 +162,9 @@ export function SkillList() {
                     </StatusPill>
                   )}
                   {s.manual && <Tag>{tr("skills.list.manual")}</Tag>}
+                  {s.slash_visible === false && (
+                    <Tag>{tr("skills.list.backgroundOnly")}</Tag>
+                  )}
                   <Tag>{sourceLabel(s.source)}</Tag>
                 </>
               }
