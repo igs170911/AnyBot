@@ -118,3 +118,34 @@ proptest! {
         }
     }
 }
+
+// INV-post-2: the reply box of Threads told only marks, so nobody could see what was in it
+#[test]
+fn a_rich_text_is_read_to_the_words_of_its_paragraphs_and_links() {
+    let words = |w: &[&str]| w.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        put_in("\u{fffc}\u{fffc}", &words(&["第一行", "第二行"])),
+        "第一行\n第二行"
+    );
+    assert_eq!(
+        put_in("看\u{fffc}好用", &words(&["https://a.tw/b"])),
+        "看https://a.tw/b好用"
+    );
+    assert_eq!(put_in("\u{fffc}\u{fffc}", &words(&["一"])), "一\n\u{fffc}");
+    let roles = words(&["static", "link", "static"]);
+    assert_eq!(things(&roles, 1), Some(vec![1]));
+    assert_eq!(things(&roles, 3), Some(vec![0, 1, 2]));
+    assert_eq!(things(&roles, 2), None);
+}
+
+#[test]
+fn a_long_text_is_kept_whole_beside_what_is_shown_of_it() {
+    let long = "字".repeat(700);
+    let mut list = vec![el("entry", "回覆", 300)];
+    fill(&mut list, &[field("entry", "回覆", 300, &long)]);
+    assert!(list[0].value.contains('…') && list[0].value.chars().count() < 700);
+    assert_eq!(list[0].text(), long);
+    let mut list = vec![el("entry", "回覆", 300)];
+    fill(&mut list, &[field("entry", "回覆", 300, "短\n的")]);
+    assert_eq!((list[0].whole.as_str(), list[0].text()), ("", "短 的"));
+}

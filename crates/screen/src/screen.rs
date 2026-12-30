@@ -241,6 +241,11 @@ impl Screen {
         *lock(&self.shared.typed) = Some(crate::typed::Typed { field, text });
     }
 
+    /// What was typed was entered: a field that is done with shows something else (an address bar, the address alone).
+    pub(crate) fn forget_typed(&self) {
+        *lock(&self.shared.typed) = None;
+    }
+
     /// The last full look while it may still be used for what an action points at: not old, with elements, and with
     /// the same program and window in front as now.
     pub(crate) async fn kept(&self) -> Option<Shot> {

@@ -10,11 +10,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::backend::{Error, Result};
+use crate::backend::{Element, Error, Result};
 use crate::input::{Clipboard, Input};
 use crate::keys::parse_combo;
 use crate::native::Native;
-use crate::native_act::on_input;
+use crate::native_act::{is_browser, on_input};
 
 /// From how many characters typing is slower than pasting.
 const LONG: usize = 30;
@@ -55,6 +55,27 @@ pub(crate) fn pastes(text: &str, program: &str) -> bool {
     !is_terminal(program) && (text.chars().count() >= LONG || !text.is_ascii())
 }
 
+/// Whether `text` is pasted into the browser `program` although it could be typed, where the clipboard is our own input's
+/// (filling that never moves the focus): a screen reader takes keys for itself while a page loads (12-30: 27 of the 53
+/// letters of an address were lost that way). A password is typed: it is not left on the clipboard.
+fn pastes_in_browser(text: &str, program: &str, into: Option<&Element>) -> bool {
+    let password = into.is_some_and(|e| e.role.to_lowercase().contains("password"));
+    is_browser(program) && !password && text.trim_end_matches('\n').chars().count() > 1
+}
+
+/// What is pasted in one go, with Return between: a browser gets all lines at once, so that no Return sends the first
+/// lines alone and no line can be lost; other programs get a line at a time.
+fn parts(text: &str, at_once: bool) -> Vec<&str> {
+    if !at_once {
+        return text.split('\n').collect();
+    }
+    let body = text.trim_end_matches('\n');
+    let ends = text.len() - body.len();
+    std::iter::once(body)
+        .chain(std::iter::repeat_n("", ends))
+        .collect()
+}
+
 /// The person's clipboard text in the driver's answer, if there is any.
 fn text_of(read: &Value) -> Option<String> {
     read.get("text")
@@ -67,6 +88,8 @@ fn text_of(read: &Value) -> Option<String> {
 pub(crate) struct Filled {
     old: Option<String>,
     key: &'static str,
+    /// All lines are pasted at once.
+    at_once: bool,
 }
 
 fn parse(combo: &str) -> Result<crate::keys::Combo> {
@@ -85,6 +108,12 @@ async fn with_own<T: Send + 'static>(
 }
 
 impl Native {
+    /// The clipboard's text as [`crate::backend::Backend::copied`] tells it.
+    pub(crate) async fn on_clipboard(&self) -> Option<String> {
+        let input = self.input.as_ref().filter(|_| cfg!(target_os = "linux"))?;
+        self.copied(input).await
+    }
+
     /// The clipboard's text, if there is any.
     async fn copied(&self, input: &Arc<dyn Input>) -> Option<String> {
         if let Some(own) = with_own(input, |c| c.read()).await {
@@ -104,14 +133,14 @@ impl Native {
         self.cua.call("clipboard_write", args).await.map(|_| ())
     }
 
-    /// When `text`, typed into the program in front, is to be pasted (see [`pastes`]; into no field named only what the
-    /// keyboard has no keys for): save the person's clipboard text and put the first line on the clipboard. An error
+    /// When `text`, typed into the program in front, is to be pasted (see [`pastes`] and [`pastes_in_browser`]; else into
+    /// no field named only what the keyboard has no keys for): save the person's clipboard text and put the first line on the clipboard. An error
     /// when it can be neither typed nor pasted.
     pub(crate) async fn fill_clipboard(
         &self,
         input: &Arc<dyn Input>,
         text: &str,
-        named: bool,
+        into: Option<&Element>,
     ) -> Result<Option<Filled>> {
         if !cfg!(target_os = "linux") {
             return Ok(None);
@@ -119,11 +148,13 @@ impl Native {
         let front = self.front_app().await.map(|a| a.program);
         let front = front.unwrap_or_default();
         let must = !input.has_keys_for(text);
-        if !must && !(named && pastes(text, &front)) {
+        let own = input.clipboard().is_some() && pastes_in_browser(text, &front, into);
+        if !must && !own && !(into.is_some() && pastes(text, &front)) {
             return Ok(None);
         }
         let old = self.copied(input).await;
-        let first = text.split('\n').next().unwrap_or(text);
+        let at_once = is_browser(&front);
+        let first = parts(text, at_once)[0];
         if !first.is_empty()
             && let Err(why) = self.copy(input, first).await
         {
@@ -134,7 +165,7 @@ impl Native {
         } else {
             PASTE
         };
-        Ok(Some(Filled { old, key }))
+        Ok(Some(Filled { old, key, at_once }))
     }
 
     /// Put the person's clipboard text back.
@@ -144,21 +175,22 @@ impl Native {
         }
     }
 
-    /// Paste `text` (splitting on `\n` so each line break still sends Return), then put the old text back.
+    /// Paste `text` (see [`parts`]), then put the old text back.
     pub(crate) async fn paste_lines(
         &self,
         input: &Arc<dyn Input>,
         text: &str,
         filled: Filled,
     ) -> Result<()> {
-        let done = self.paste_each(input, text, filled.key).await;
+        let parts = parts(text, filled.at_once);
+        let done = self.paste_each(input, &parts, filled.key).await;
         self.put_back(input, filled).await;
         done
     }
 
-    async fn paste_each(&self, input: &Arc<dyn Input>, text: &str, key: &str) -> Result<()> {
+    async fn paste_each(&self, input: &Arc<dyn Input>, parts: &[&str], key: &str) -> Result<()> {
         let (paste, enter) = (parse(key)?, parse("Return")?);
-        for (n, line) in text.split('\n').enumerate() {
+        for (n, line) in parts.iter().enumerate() {
             if n > 0 {
                 on_input(input, move |i| i.key(enter.mods, enter.keysym)).await?;
             }
@@ -188,6 +220,31 @@ mod tests {
         assert!(!pastes(&"a".repeat(80), "kitty"));
         // multiline non-ASCII text is pasted line by line with Return between lines
         assert!(pastes("第一行\n第二行", "Google-chrome"));
+    }
+
+    #[test]
+    fn a_browser_gets_all_lines_at_once_and_another_program_one_at_a_time() {
+        assert_eq!(parts("一\n\n二\n", true), ["一\n\n二", ""]);
+        assert_eq!(parts("https://a.tw", true), ["https://a.tw"]);
+        assert_eq!(parts("\n", true), ["", ""]);
+        assert_eq!(parts("一\n二\n", false), ["一", "二", ""]);
+    }
+
+    #[test]
+    fn short_words_are_pasted_into_a_browser_but_not_a_password_or_one_letter() {
+        let field = |role: &str| Element {
+            role: role.into(),
+            ..Element::default()
+        };
+        assert!(pastes_in_browser("abc\n", "Chromium", None));
+        assert!(pastes_in_browser("abc", "Chromium", Some(&field("entry"))));
+        assert!(!pastes_in_browser(
+            "abc",
+            "Chromium",
+            Some(&field("password text"))
+        ));
+        assert!(!pastes_in_browser("a", "Chromium", None));
+        assert!(!pastes_in_browser("abc", "Gedit", None));
     }
 
     #[test]

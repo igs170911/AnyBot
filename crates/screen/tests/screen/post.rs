@@ -270,3 +270,118 @@ async fn a_browser_whose_address_cannot_be_read_is_told_by_its_title_and_the_wor
         other.text
     );
 }
+
+const LINK: &str = "https://s.shopee.tw/6AmGasI06z";
+
+/// A note of the Bot with a link in it.
+async fn note(r: &Rig, body: &str) {
+    let chunk = anybot_store::ChunkIn {
+        heading: "產品".into(),
+        body: body.into(),
+        stale: false,
+        index: body.into(),
+    };
+    let saved = r.setup.db.memory_save(anybot_store::MemSave {
+        note_id: None,
+        title: Some("產品".into()),
+        kind: None,
+        scope: None,
+        owner_bot: Some(r.setup.bot),
+        pinned: None,
+        body: body.into(),
+        made_by: "bot".into(),
+        author: "user".into(),
+        from: None,
+        new_version: true,
+        chunks: vec![chunk],
+        links: vec![],
+    });
+    assert!(saved.await.is_ok());
+}
+
+// INV-post-1: 12-27, a comment went out with half a link
+#[tokio::test]
+async fn a_link_cut_short_is_not_sent_and_the_whole_one_is_told() {
+    let r = rig("post-cut-link", "compose").await;
+    note(&r, &format!("防踢被：{LINK}")).await;
+    let write = |text: &str| json!({"action": "type", "name": "Write a reply", "text": text});
+    r.call(json!({"action": "screenshot"})).await;
+    r.call(write("好用！https://s.shopee.tw/6AmG")).await;
+    for send in [
+        json!({"action": "click", "name": "發佈"}),
+        json!({"action": "key", "key": "ctrl+Enter"}),
+    ] {
+        let acts = r.fake.acts().len();
+        let out = r.call(send).await;
+        assert!(out.is_error && out.text.contains(LINK), "{}", out.text);
+        assert_eq!(r.fake.acts().len(), acts, "nothing is pressed");
+    }
+    r.call(write(&format!("好用！{LINK}"))).await;
+    let out = r.call(json!({"action": "click", "name": "回覆"})).await;
+    assert!(!out.is_error, "{}", out.text);
+}
+
+// INV-post-2
+#[tokio::test]
+async fn a_box_that_lacks_a_line_is_not_sent_until_all_of_it_is_typed_again() {
+    let r = rig("post-part", "compose").await;
+    let text = format!("我家寶寶也是這樣\n{LINK}");
+    r.call(json!({"action": "screenshot"})).await;
+    r.call(json!({"action": "click", "name": "Write a reply"}))
+        .await;
+    // the clipboard is pasted, and only the last line arrives
+    r.fake.set_copied(&text);
+    r.call(json!({"action": "key", "key": "ctrl+v"})).await;
+    r.fake.holding("box", LINK, 0, 0);
+    r.call(json!({"action": "screenshot"})).await;
+    let out = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(
+        out.is_error && out.text.contains("我家寶寶也是這樣"),
+        "{}",
+        out.text
+    );
+    assert!(r.posts().await.is_empty());
+    r.call(json!({"action": "type", "name": "Write a reply", "text": text}))
+        .await;
+    let out = r.call(json!({"action": "click", "name": "回覆"})).await;
+    assert!(!out.is_error, "{}", out.text);
+}
+
+// INV-post-2
+#[tokio::test]
+async fn a_box_that_cannot_be_read_is_looked_at_by_the_bot_before_it_is_sent() {
+    let r = rig("post-unread", "compose").await;
+    r.call(json!({"action": "screenshot"})).await;
+    r.call(json!({"action": "type", "name": "Write a reply", "text": WORDS}))
+        .await;
+    r.fake.holding("box", "", 0, 0);
+    r.call(json!({"action": "screenshot"})).await;
+    let out = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(
+        out.is_error && out.text.contains("讀不到輸入框"),
+        "{}",
+        out.text
+    );
+    let out = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(!out.is_error, "{}", out.text);
+}
+
+// INV-post-2, NFR-scr-4: a shop's long link has a number as long as a card's, which is covered in what the Bot is shown
+#[tokio::test]
+async fn a_link_with_a_number_as_long_as_a_cards_is_sent_when_it_is_whole() {
+    let r = rig("post-long-number", "compose").await;
+    let text = "這件\nhttps://shopee.tw/product/123456789/12345678901234";
+    r.call(json!({"action": "screenshot"})).await;
+    let write = json!({"action": "type", "name": "Write a reply", "text": text});
+    r.call(write).await;
+    let look = r.call(json!({"action": "screenshot"})).await;
+    assert!(!look.text.contains("12345678901234"), "{}", look.text);
+    r.fake.holding("box", &text[..text.len() - 4], 0, 0);
+    r.call(json!({"action": "screenshot"})).await;
+    let out = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(out.is_error && out.text.contains("不完整"), "{}", out.text);
+    r.fake.holding("box", text, 0, 0);
+    r.call(json!({"action": "screenshot"})).await;
+    let out = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(!out.is_error, "{}", out.text);
+}

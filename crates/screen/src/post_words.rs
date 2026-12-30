@@ -66,6 +66,21 @@ pub fn stale_spot(x: i64, y: i64) -> String {
     )
 }
 
+/// The box cannot be read, so whether all the Bot's words are in it is not known: told once before a send.
+pub const BOX_UNREAD: &str = "還沒有送出：讀不到輸入框裡的字，不能替你確認是不是完整。先 screenshot，一行一行看你打的字和連結是不是都在框裡；都在，再送一次就會送出；少了字，按 ctrl+a 全選，整段重打。";
+
+/// The box does not hold all the Bot put into it.
+pub fn not_whole(line: &str) -> String {
+    format!(
+        "沒有送出：輸入框裡的字不完整，少了（或只剩一部分）這一行：「{line}」。點輸入框、按 ctrl+a 全選，用 type 把整段一次重打，再看一次框裡的字。這個網站自己會改寫的字，就照框裡的樣子打。"
+    )
+}
+
+/// The notes' links could not be read: a send is not let through blind.
+pub fn links_unreadable(why: &str) -> String {
+    format!("沒有送出：讀不到筆記裡的連結（{why}），不能確認框裡的連結完不完整。")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,6 +91,8 @@ mod tests {
         assert!(already_replied(3, "https://a.test").contains("3 天前"));
         assert!(by_title("Inbox").contains("Inbox"));
         assert!(log_unreadable("disk full").contains("disk full"));
+        assert!(links_unreadable("disk full").contains("disk full"));
+        assert!(not_whole("防踢被").contains("防踢被"));
         assert!(sent_ok("https://a.test", TITLE_ONLY).contains(TITLE_ONLY));
         assert!(sent_here("x.test/home").contains("x.test/home"));
         assert!(log_failed("readonly").contains("readonly"));

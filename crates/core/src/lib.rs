@@ -12,6 +12,7 @@ pub mod evolution;
 mod face;
 mod gate;
 pub mod limits;
+pub mod links;
 mod looks;
 pub mod needs;
 pub mod note_revision;

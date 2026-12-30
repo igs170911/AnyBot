@@ -165,6 +165,19 @@ async fn real_desktop_a_second_reply_at_the_same_address_is_refused() {
     );
 }
 
+// INV-post-2
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by scripts/real-desktop.sh"]
+async fn real_desktop_only_a_whole_reply_is_sent() {
+    let mut eval = harness::Eval::start("reply-whole").await;
+    reply::only_the_whole(&mut eval).await;
+    eval.finish();
+    assert!(
+        eval.rows.iter().all(|r| r.ok),
+        "a step failed: see the report"
+    );
+}
+
 #[tokio::test]
 #[ignore = "moves the real mouse and keyboard; run by scripts/real-desktop.sh"]
 async fn real_desktop_a_browser_does_what_a_person_expects() {

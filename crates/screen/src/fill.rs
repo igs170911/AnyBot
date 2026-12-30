@@ -143,6 +143,7 @@ mod tests {
             },
             app: app.to_owned(),
             states: Vec::new(),
+            whole: String::new(),
         }
     }
 

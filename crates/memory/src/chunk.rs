@@ -1,8 +1,12 @@
 //! Cutting a note into chunks by heading (each at most about 500 characters), finding its `[[links]]`, marking a chunk stale (FR-mem-2, 5, 6).
 
+use std::ops::Range;
+
+use anybot_core::links::whole_spans;
+
 use crate::words::STALE_MARK;
 
-/// Longest chunk, in characters.
+/// Longest chunk, in characters; only a link longer than this makes a longer one.
 pub const MAX_CHARS: usize = 500;
 
 /// A chunk cut from a note: `body` is a piece of the note's own text.
@@ -56,25 +60,44 @@ fn trimmed(body: &str, start: usize, end: usize) -> (usize, usize) {
     (start + lead, start + lead + s.trim().len())
 }
 
-/// Cut a section that is too long at paragraph breaks (or sentence ends), or inside a long paragraph.
-fn cut(body: &str, start: usize, end: usize, out: &mut Vec<(usize, usize)>) {
-    let mut from = start;
-    let mut candidate: Option<usize> = None;
-    let mut count = 0usize;
-    for (i, c) in body[start..end].char_indices() {
-        let at = start + i;
-        if count >= MAX_CHARS {
-            let to = candidate.filter(|b| *b > from).unwrap_or(at);
-            out.push(trimmed(body, from, to));
-            from = to;
-            candidate = None;
-            count = body[from..at].chars().count();
+/// Where to cut `body[from..limit]`, which is as long as a chunk may be: after the last paragraph (or a sentence of its
+/// second half), else after the last line of its second half, else at `limit`; never inside one of `kept`
+/// (INV-mem-10), so a link that begins just before `limit` goes to the next chunk whole.
+fn break_at(body: &str, from: usize, limit: usize, kept: &[Range<usize>]) -> usize {
+    let inside = |at: usize| kept.iter().find(|r| r.start < at && at < r.end);
+    let (mut good, mut line) = (None, None);
+    for (n, (i, c)) in body[from..limit].char_indices().enumerate() {
+        let (at, after) = (from + i, from + i + c.len_utf8());
+        let late = n >= MAX_CHARS / 2;
+        let sentence_end = late && matches!(c, '。' | '！' | '？');
+        if after == from || inside(after).is_some() {
+            continue;
         }
-        count += 1;
-        let sentence_end = matches!(c, '。' | '！' | '？') && count > MAX_CHARS / 2;
         if body[at..].starts_with("\n\n") || sentence_end {
-            candidate = Some(at + c.len_utf8());
+            good = Some(after);
         }
+        if late && c == '\n' {
+            line = Some(after);
+        }
+    }
+    good.or(line).unwrap_or_else(|| match inside(limit) {
+        Some(r) if r.start > from => r.start,
+        Some(r) => r.end,
+        None => limit,
+    })
+}
+
+/// Cut a section that is too long into chunks (see [`break_at`]).
+fn cut(body: &str, start: usize, end: usize, out: &mut Vec<(usize, usize)>) {
+    let kept: Vec<Range<usize>> = whole_spans(&body[start..end])
+        .into_iter()
+        .map(|r| start + r.start..start + r.end)
+        .collect();
+    let mut from = start;
+    while let Some((i, _)) = body[from..end].char_indices().nth(MAX_CHARS) {
+        let to = break_at(body, from, from + i, &kept);
+        out.push(trimmed(body, from, to));
+        from = to;
     }
     out.push(trimmed(body, from, end));
 }
@@ -193,7 +216,56 @@ pub fn links(body: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
+
+    /// A list of products with their links, long enough for several chunks.
+    fn products(codes: &[String], pad: usize) -> String {
+        let mut out = format!("## 連結\n{}\n", "字".repeat(pad));
+        for (i, c) in codes.iter().enumerate() {
+            out.push_str(&format!("- 產品{i}：https://s.shopee.tw/{c}\n"));
+        }
+        out
+    }
+
+    proptest! {
+        // INV-mem-10: the note of 12-26 lost half of a link to the next chunk, and the half was posted
+        #[test]
+        fn every_link_of_a_note_is_whole_in_a_chunk(
+            codes in proptest::collection::vec("[A-Za-z0-9]{8,12}", 1..60), pad in 0usize..60, lines in any::<bool>(),
+        ) {
+            let mut body = products(&codes, pad);
+            if !lines {
+                body = body.replace("\n- ", " ");
+            }
+            let chunks = split("t", &body);
+            for c in &codes {
+                let link = format!("https://s.shopee.tw/{c}");
+                prop_assert!(chunks.iter().any(|p| p.body.contains(&link)), "{link} is cut");
+            }
+            let told: Vec<&str> = chunks.iter().flat_map(|p| anybot_core::links::links(&p.body)).collect();
+            prop_assert_eq!(told, anybot_core::links::links(&body), "a chunk tells a link the note does not have");
+        }
+
+        #[test]
+        fn nothing_of_a_note_is_lost_and_no_chunk_is_too_long(body in "[字a 。\n]{0,1800}") {
+            let chunks = split("t", &body);
+            let plain = |t: &str| t.split_whitespace().collect::<String>();
+            let all: String = chunks.iter().map(|p| plain(&p.body)).collect();
+            prop_assert_eq!(all, plain(&body));
+            prop_assert!(chunks.iter().all(|p| p.body.chars().count() <= MAX_CHARS));
+        }
+    }
+
+    #[test]
+    fn a_link_longer_than_a_chunk_stays_whole() {
+        let link = format!("https://a.tw/{}", "x".repeat(700));
+        let p = split("t", &format!("{}{link} 之後", "字".repeat(490)));
+        assert_eq!(p.len(), 3);
+        assert_eq!(p[1].body, link);
+        assert_eq!(p[2].body, "之後");
+    }
 
     #[test]
     fn a_note_is_cut_at_headings_and_the_first_chunk_is_named_by_the_title() {

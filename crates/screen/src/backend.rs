@@ -89,14 +89,28 @@ pub struct Element {
     pub role: String,
     /// The text on it.
     pub name: String,
-    /// What a field holds, when it can be read.
+    /// What a field holds, when it can be read; a long text only as its start and its end.
     pub value: String,
+    /// The text itself where `value` is shortened or has a number covered; empty when `value` is all there is
+    /// ([`Element::text`]). Only compared with what the Bot typed: never shown, as a number in it may be a card's.
+    pub whole: String,
     /// Where it is.
     pub rect: Rect,
     /// The program it belongs to.
     pub app: String,
     /// Relevant accessibility states (`focused`, `checked`, `selected`, `expanded`).
     pub states: Vec<String>,
+}
+
+impl Element {
+    /// Everything the field holds.
+    pub fn text(&self) -> &str {
+        if self.whole.is_empty() {
+            &self.value
+        } else {
+            &self.whole
+        }
+    }
 }
 
 /// What the screen looks like at one moment, in its own pixels.
@@ -249,6 +263,10 @@ pub trait Backend: Send + Sync {
     }
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// The text on the clipboard, when this desktop can tell: what a Bot's `ctrl+v` just pasted (INV-post-2).
+    fn copied(&self) -> BoxFuture<'_, Option<String>> {
+        Box::pin(async { None })
+    }
     /// Where the pointer is now, in screen pixels, when this desktop can tell (the
     /// report names it); `None` when it cannot.
     fn cursor(&self) -> Option<(i32, i32)> {

@@ -59,10 +59,10 @@ pub(super) fn beyond_in(state: &Value, window: Rect, name: &str) -> Vec<Beyond> 
             let label = e.get("label").and_then(Value::as_str)?;
             let f = e.get("frame")?;
             let rect = Rect {
-                x: super::int(f, "x"),
-                y: super::int(f, "y"),
-                w: super::int(f, "w"),
-                h: super::int(f, "h"),
+                x: super::elements::int(f, "x"),
+                y: super::elements::int(f, "y"),
+                w: super::elements::int(f, "w"),
+                h: super::elements::int(f, "h"),
             };
             let named = !want.is_empty() && label.to_lowercase().contains(&want);
             (named && rect.w > 0 && rect.h > 0).then(|| Beyond {

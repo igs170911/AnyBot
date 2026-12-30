@@ -149,6 +149,7 @@ pub async fn serve(
     tokio::spawn(turn_ends::watch(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
+    tokio::spawn(recut_notes(state.clone()));
     state.agent().hold_cut_off_work();
     tokio::spawn(resume_cut_off_work(state.clone()));
     tokio::spawn(screen_here::warm_up(state.clone()));
@@ -280,6 +281,15 @@ async fn hourly_file_cleanup(state: AppState) {
 
 /// The hour (in the zone in use, FR-set-14) the journals are written: late evening (FR-mem-8).
 const JOURNAL_HOUR: u32 = 23;
+
+/// Notes an earlier version cut in the middle of a link are cut again (INV-mem-10).
+async fn recut_notes(state: AppState) {
+    match anybot_memory::notes::recut(state.db()).await {
+        Ok(0) => {}
+        Ok(n) => println!("memory: {n} notes cut into chunks again"),
+        Err(e) => eprintln!("memory: notes could not be cut again: {e}"),
+    }
+}
 
 /// Every night: each Bot's journal of the day, from the events that are new (FR-mem-8).
 /// Checked every hour; what was already written is never read again, so a night

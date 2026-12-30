@@ -18,6 +18,8 @@ use crate::post_words as pw;
 use crate::screen::{Screen, Seen};
 use crate::words;
 
+pub(crate) mod whole;
+
 /// How long a confirmed post is remembered when the setting is not there (days).
 const KEEP_DAYS: i64 = 60;
 const DAY_MS: i64 = 24 * 3600 * 1000;
@@ -45,6 +47,8 @@ pub(crate) struct Pending {
 pub(crate) struct Posting {
     sending: Mutex<HashMap<i64, Pending>>,
     drafts: Mutex<HashMap<i64, String>>,
+    /// What was put into the boxes: only the whole of it is sent.
+    pub(crate) whole: whole::Whole,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -105,6 +109,14 @@ pub(crate) fn send_key(combo: &str) -> bool {
     parse_combo(combo).is_some_and(|c| c.keysym == 0xff0d && c.mods & (CTRL | SUPER) != 0)
 }
 
+/// The box in front that holds the most words.
+fn box_in(shot: &crate::backend::Shot) -> Option<&Element> {
+    shot.elements
+        .iter()
+        .filter(|e| e.app == shot.front.program && editable(e) && !e.value.trim().is_empty())
+        .max_by_key(|e| e.text().chars().count())
+}
+
 /// The words waiting to be sent, and the field that holds them: the longest value of a box in front, else what the
 /// Bot typed last (only when the front window has an editable box or exposes no elements at all, so clicking "Reply" on
 /// an inbox page with no input box is not mistaken for sending an earlier draft).
@@ -112,16 +124,11 @@ fn words_in(
     shot: &crate::backend::Shot,
     typed: Option<String>,
 ) -> Option<(String, Option<String>)> {
-    let front = &shot.front.program;
-    let front_els: Vec<&Element> = shot.elements.iter().filter(|e| e.app == *front).collect();
-    if let Some(e) = front_els
-        .iter()
-        .copied()
-        .filter(|e| editable(e) && !e.value.trim().is_empty())
-        .max_by_key(|e| e.value.chars().count())
-    {
+    if let Some(e) = box_in(shot) {
         return Some((e.value.clone(), Some(e.key.clone())));
     }
+    let front = &shot.front.program;
+    let front_els: Vec<&Element> = shot.elements.iter().filter(|e| e.app == *front).collect();
     let can_have_draft = front_els.is_empty() || front_els.iter().any(|e| editable(e));
     can_have_draft.then_some(typed).flatten().map(|t| (t, None))
 }
@@ -224,6 +231,7 @@ pub(crate) async fn before(
             Ok(None) => {}
         }
     }
+    whole::check(&s.posting().whole, ctx, box_in(&seen.shot), &text).await?;
     let already_shown = shown_count(seen, &excerpt(&text));
     let p = Pending {
         key,
@@ -321,6 +329,7 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
         return (seen, None);
     };
     if p.key.is_empty() {
+        s.posting().whole.clear(ctx.bot_id);
         return (seen, Some(pw::NO_ADDRESS.to_owned()));
     }
     let end = Instant::now() + s.confirm_wait();
@@ -335,6 +344,9 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
             Err(_) => break v,
         }
     };
+    if verdict != Verdict::Left {
+        s.posting().whole.clear(ctx.bot_id);
+    }
     let line = match verdict {
         Verdict::Left => pw::NOT_SENT.to_owned(),
         Verdict::Nothing => pw::UNCONFIRMED.to_owned(),

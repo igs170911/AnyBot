@@ -54,6 +54,7 @@ pub mod scratch;
 #[cfg(test)]
 mod test_support;
 
+pub use anybot_core::links::{cut_link, links as links_in};
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
 pub use backup::{
@@ -104,7 +105,7 @@ pub use secrets::{
     CommandKeyHint, FileSource, Fill, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret,
     Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, backup_key, check_fields,
 };
-pub use send_words::{JUST_SENT, SEND_WORDS, is_send_word};
+pub use send_words::{JUST_SENT, SEND_WORDS, cut_link_told, is_send_word};
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
     KEEP_DELETED_MS, MarketRow, NewPending, NewSkill, Pending, SkillFile, SkillOrigin, SkillRow,

@@ -324,3 +324,35 @@ async fn a_log_that_cannot_be_written_is_an_error_not_a_silent_skip() {
     );
     c.end().await;
 }
+
+// INV-post-1
+#[tokio::test]
+async fn a_link_cut_short_is_not_sent() {
+    let Some((c, _s)) = start("post_cut_link", Recorder::new("")).await else {
+        return;
+    };
+    let link = "https://s.shopee.tw/6AmGasI06z";
+    let saved = c.setup.db.memory_save(anybot_store::MemSave {
+        note_id: None,
+        title: Some("產品".into()),
+        kind: None,
+        scope: None,
+        owner_bot: Some(c.setup.bot),
+        pinned: None,
+        body: format!("防踢被：{link}"),
+        made_by: "bot".into(),
+        author: "user".into(),
+        from: None,
+        new_version: true,
+        chunks: vec![],
+        links: vec![],
+    });
+    ok(saved.await, "note");
+    write(&c, "這件好用 https://s.shopee.tw/6AmG").await;
+    let out = c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert!(out.is_error && out.text.contains(link), "{}", out.text);
+    write(&c, &format!("這件好用 {link}")).await;
+    let out = c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert!(!out.is_error, "{}", out.text);
+    c.end().await;
+}

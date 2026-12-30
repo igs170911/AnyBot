@@ -279,7 +279,7 @@ impl Native {
         // into a named field the text may be pasted: the clipboard is filled before the field is clicked and
         // selected (filling it can drop a selection made before); typed into whatever has the focus, only what there
         // are no keys for is, as that may be a selection made by the step before (the address after ctrl+l)
-        let filled = self.fill_clipboard(input, &text, into.is_some()).await?;
+        let filled = self.fill_clipboard(input, &text, into.as_ref()).await?;
         if let Err(e) = Self::focus_field(input, into, replace).await {
             // the person's clipboard comes back even when the field could not be reached
             if let Some(filled) = filled {

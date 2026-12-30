@@ -145,3 +145,21 @@ async fn search_sees_only_what_the_bot_may_and_deleted_notes_are_kept_then_purge
     assert!(db.memory_list(gone).await.unwrap().is_empty());
     assert_eq!(db.memory_stats(None, None).await.unwrap().notes, 1);
 }
+
+// INV-post-1
+#[tokio::test]
+async fn the_links_a_bot_knows_are_those_of_the_notes_it_sees_each_once() {
+    let db = Db::open(&temp_dir("mem-links")).unwrap();
+    let (a, b) = ("https://a.tw/1", "https://a.tw/2");
+    for (owner, body) in [
+        (1, format!("{b} {a}")),
+        (1, a.to_owned()),
+        (2, "https://a.tw/3".to_owned()),
+    ] {
+        let mut n = save(None, &format!("n{}", body.len()), &[], &[]);
+        n.owner_bot = Some(owner);
+        n.body = body;
+        db.memory_save(n).await.unwrap();
+    }
+    assert_eq!(db.note_links(1).await.unwrap(), [a, b]);
+}

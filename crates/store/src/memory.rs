@@ -122,7 +122,8 @@ pub struct MemSave {
     pub author: String,
     /// The message the change came from.
     pub from: Option<Origin>,
-    /// Keep a version of this text; `false` only when the chunks are rebuilt.
+    /// Keep a version of this text; `false` only when the chunks are rebuilt: the note then stays as old as it was, and
+    /// its new chunks came from the messages the old ones came from.
     pub new_version: bool,
     /// The chunks of `body`, in order.
     pub chunks: Vec<ChunkIn>,
@@ -175,7 +176,7 @@ fn write_fields(tx: &Transaction<'_>, s: &MemSave, now: i64) -> Result<i64> {
         tx.execute(
             "UPDATE notes SET title = COALESCE(?2, title), title_key = COALESCE(?3, title_key),
                  kind = COALESCE(?4, kind), scope = COALESCE(?5, scope),
-                 pinned = COALESCE(?6, pinned), updated_ms = ?7 WHERE id = ?1",
+                 pinned = COALESCE(?6, pinned), updated_ms = COALESCE(?7, updated_ms) WHERE id = ?1",
             params![
                 id,
                 s.title.as_deref().map(str::trim),
@@ -183,7 +184,7 @@ fn write_fields(tx: &Transaction<'_>, s: &MemSave, now: i64) -> Result<i64> {
                 s.kind,
                 s.scope,
                 s.pinned,
-                now
+                s.new_version.then_some(now)
             ],
         )?;
         return Ok(id);
@@ -207,8 +208,14 @@ fn write_fields(tx: &Transaction<'_>, s: &MemSave, now: i64) -> Result<i64> {
 }
 
 /// Replace the chunks of a note, keeping the id (and sources) of a chunk whose
-/// text did not change. Returns the ids of the chunks that are new.
-fn write_chunks(tx: &Transaction<'_>, note_id: i64, chunks: &[ChunkIn]) -> Result<Vec<i64>> {
+/// text did not change. Returns the ids of the chunks that are new; with `inherit` they get the sources of the ones
+/// that are gone.
+fn write_chunks(
+    tx: &Transaction<'_>,
+    note_id: i64,
+    chunks: &[ChunkIn],
+    inherit: bool,
+) -> Result<Vec<i64>> {
     let mut old: Vec<(i64, String)> = {
         let mut stmt =
             tx.prepare("SELECT id, body FROM note_chunks WHERE note_id = ?1 ORDER BY idx")?;
@@ -242,6 +249,13 @@ fn write_chunks(tx: &Transaction<'_>, note_id: i64, chunks: &[ChunkIn]) -> Resul
         )?;
     }
     for (id, _) in old {
+        for new in fresh.iter().filter(|_| inherit) {
+            tx.execute(
+                "INSERT OR IGNORE INTO chunk_sources (chunk_id, message_seq, thread_id, bot_id)
+                 SELECT ?1, message_seq, thread_id, bot_id FROM chunk_sources WHERE chunk_id = ?2",
+                [*new, id],
+            )?;
+        }
         tx.execute("DELETE FROM note_fts WHERE rowid = ?1", [id])?;
         tx.execute("DELETE FROM note_chunks WHERE id = ?1", [id])?;
     }
@@ -277,7 +291,7 @@ fn save_in(tx: &Transaction<'_>, s: &MemSave) -> Result<i64> {
             )?;
         }
     }
-    let fresh = write_chunks(tx, id, &s.chunks)?;
+    let fresh = write_chunks(tx, id, &s.chunks, !s.new_version)?;
     if let Some(from) = s.from {
         for chunk in fresh {
             tx.execute(

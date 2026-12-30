@@ -36,12 +36,18 @@ fn plain(text: &str) -> String {
     out
 }
 
+/// Whether `combo` is Enter, which ends what is typed in a field.
+pub(crate) fn submits(combo: &str) -> bool {
+    crate::keys::parse_combo(combo).is_some_and(|c| c.keysym == 0xff0d)
+}
+
 /// The text that did not get into its field, when the look shows that field and it lacks it; `None` when it is there or
 /// the look cannot tell (the field is gone, is not one whose value is told, or tells no value).
 pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
     let field = shot.elements.iter().find(|e| e.key == t.field)?;
     let want = plain(&t.text);
-    if want.is_empty() {
+    // typed with Enter at its end it is done with: an address bar then shows the page's address in its own way
+    if want.is_empty() || t.text.ends_with('\n') {
         return None;
     }
     // an empty value says nothing: cua-driver does not tell the text of a browser's or GTK's field at all (#538, measured)
@@ -50,9 +56,9 @@ pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
     let elsewhere = shot
         .elements
         .iter()
-        .any(|e| e.key != t.field && holds_text(e) && plain(&e.value) == want);
+        .any(|e| e.key != t.field && holds_text(e) && plain(e.text()) == want);
     let told = !field.value.is_empty() || elsewhere;
-    (told && holds_text(field) && !plain(&field.value).contains(&want)).then(|| t.text.clone())
+    (told && holds_text(field) && !plain(field.text()).contains(&want)).then(|| t.text.clone())
 }
 
 #[cfg(test)]
@@ -82,6 +88,16 @@ mod tests {
             field: "f".into(),
             text: text.into(),
         }
+    }
+
+    // 1 of 5 addresses of 12-30 was told as 「沒有進到欄位裡」 although the page had opened
+    #[test]
+    fn an_address_entered_is_not_told_as_missing_when_the_bar_shows_it_in_its_own_way() {
+        let bar = shot("entry", "threads.com/search?q=防踢被");
+        let address = "https://www.threads.com/search?q=%E9%98%B2%E8%B8%A2%E8%A2%AB";
+        assert_eq!(missing(&typed(&format!("{address}\n")), &bar), None);
+        assert_eq!(missing(&typed(address), &bar).as_deref(), Some(address));
+        assert!(submits("Return") && submits("ctrl+Enter") && !submits("Tab"));
     }
 
     // FR-scr-5

@@ -190,6 +190,11 @@ pub async fn before(
         let gone = (now_ms() - old.created_ms) / DAY_MS;
         return Err(Error::Other(words::already_replied(gone, &url)));
     }
+    let known = browser.db().note_links(ctx.bot_id).await;
+    let known = known.map_err(|e| Error::Other(e.to_string()))?;
+    if let Some((cut, whole)) = anybot_store::cut_link(&p.text, &known) {
+        return Err(Error::Other(anybot_store::cut_link_told(&cut, whole)));
+    }
     check::run(browser, ctx, &p.text).await?;
     page.ask("submit", label).await.map_err(Error::Other)?;
     Ok(Some(p))
