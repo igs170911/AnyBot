@@ -186,4 +186,20 @@ describe("event stream", () => {
     expect(a).toMatch(/^[0-9a-f]{24}$/);
     expect(mod.freshId()).not.toBe(a);
   });
+
+  it("ignores_malformed_sse_payloads_and_keeps_delivering_later_events", async () => {
+    const mod = await load();
+    fakeApi({ "GET /events/tail": { seq: 0 } });
+    const seen: number[] = [];
+    mod.onServerEvent((e) => seen.push(e.seq));
+    mod.startEvents();
+    await mod.eventsStarted();
+    const es = FakeES.all[0];
+    expect(() =>
+      es.onmessage?.({ data: "not json" } as MessageEvent),
+    ).not.toThrow();
+    act(() => es.send(ev(5)));
+    expect(seen).toEqual([5]);
+    mod.stopEvents();
+  });
 });

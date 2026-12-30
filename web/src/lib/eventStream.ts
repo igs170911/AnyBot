@@ -46,7 +46,13 @@ export function onServerEvent(fn: (e: ServerEvent) => void): () => void {
 }
 
 function onMessage(m: MessageEvent) {
-  const ev = JSON.parse(String(m.data)) as ServerEvent;
+  let ev: ServerEvent;
+  try {
+    ev = JSON.parse(String(m.data)) as ServerEvent;
+  } catch {
+    return;
+  }
+  if (!ev || typeof ev.seq !== "number") return;
   lastSeq = Math.max(lastSeq, ev.seq);
   for (const t of taps) t(ev);
   if (state.latest.some((e) => e.seq === ev.seq)) return;
