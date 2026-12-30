@@ -69,6 +69,14 @@ export function SkillDetailPage({ id }: { id: number }) {
       toast.failed(reasonOf(e));
     }
   };
+  const toggleSlash = async (visible: boolean) => {
+    try {
+      await api.setSkillSlash(id, visible);
+      await reload();
+    } catch (e) {
+      toast.failed(reasonOf(e));
+    }
+  };
   return (
     <Page
       kind="settings"
@@ -108,6 +116,21 @@ export function SkillDetailPage({ id }: { id: number }) {
             })}
             on={s.enabled}
             onChange={(on) => void toggle(on)}
+          />
+        </FieldRow>
+        <FieldRow label={tr("skills.detail.slash")}>
+          <span className="sk-caption">
+            {tr(
+              s.manual
+                ? "skills.detail.slashManualHint"
+                : "skills.detail.slashHint",
+            )}
+          </span>
+          <Toggle
+            label={tr("skills.detail.slashToggle", { name: s.name })}
+            on={s.manual ? true : (s.slash_visible ?? true)}
+            disabled={s.manual}
+            onChange={(v) => void toggleSlash(v)}
           />
         </FieldRow>
         <FieldRow label={tr("skills.detail.from")}>

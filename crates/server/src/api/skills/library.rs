@@ -61,6 +61,7 @@ pub(super) async fn detail(
         })
         .collect();
     let stats = db.skill_stats(id).await?;
+    let (manual, slash_visible) = anybot_skills::slash_visibility(db, &s).await;
     let data = anybot_tools::paths::data_dir(db);
     let t = trust::shared::status(db, &data, id).await.map_err(api)?;
     let tools = trust::allowed_tools(db, id).await.map_err(api)?;
@@ -69,7 +70,8 @@ pub(super) async fn detail(
             "id": s.id, "name": s.name, "description": s.description, "source": s.source,
             "enabled": s.enabled, "version": s.version, "uses": s.uses, "scripts": s.scripts,
             "last_used_ms": s.last_used_ms, "last_thread_id": s.last_thread_id,
-            "deleted_ms": s.deleted_ms, "stats": super::stats_json(&stats),
+            "deleted_ms": s.deleted_ms, "manual": manual, "slash_visible": slash_visible,
+            "stats": super::stats_json(&stats),
         },
         "files": files,
         "versions": versions,

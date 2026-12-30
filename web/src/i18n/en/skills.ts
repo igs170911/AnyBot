@@ -62,6 +62,7 @@ export const skills = {
     uses: "Used {n} times",
     unused: "Never used",
     manual: "Only when you type /",
+    backgroundOnly: "Background only",
     scripts: "{n} scripts",
   },
   sources: {
@@ -79,6 +80,11 @@ export const skills = {
     loadFailed: "Could not load this skill",
     on: "On",
     onHint: "When off, no Bot uses it",
+    slash: "Show in / menu",
+    slashHint:
+      "When off, Bots still pick it automatically in the background without cluttering /",
+    slashManualHint: "This skill is invoked only via / and stays in the / menu",
+    slashToggle: "Show {name} in / menu",
     from: "Source",
     bots: "Bots that know it",
     noBots: "No Bot knows this skill",
