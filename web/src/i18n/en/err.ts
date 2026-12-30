@@ -254,6 +254,7 @@ export const err: Messages["err"] = {
     "Not opened {url}: the permission settings refused it ({why})",
   browser_url_rule: "Not opened {url}: the permission settings refused it",
   input_timeout: "The page did not answer in time; that input was not sent",
+  live_disconnected: "The live view is reconnecting; that input was not sent",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",
   kind_quota_exceeded: "The quota is used up",
