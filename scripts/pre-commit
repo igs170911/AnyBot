@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refuse a commit unless `make check-fast` is green (AGENTS.md 第五節).
+# Refuse a commit unless `make check-fast` is green (AGENTS.md 第四節).
 # Only what the staged files touch runs; anything unclear runs everything.
 # Install once with `make hooks`.
 exec ./scripts/check-fast.sh --staged
