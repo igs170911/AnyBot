@@ -93,6 +93,44 @@ pub(crate) async fn near(
     out.join("\n\n")
 }
 
+/// Whether a skill appears in the chat `/` menu (`INV-evo-4`):
+/// - `manual` skills are always visible (otherwise neither the user nor the Bot could invoke them).
+/// - An explicit user `override_visible` wins next.
+/// - Otherwise `background` frontmatter and Bot-learned (`source == "bot"`) skills stay background-only.
+#[must_use]
+pub fn show_in_slash(
+    source: &str,
+    manual: bool,
+    background: bool,
+    override_visible: Option<bool>,
+) -> bool {
+    if manual {
+        return true;
+    }
+    if let Some(v) = override_visible {
+        return v;
+    }
+    if background || source == "bot" {
+        return false;
+    }
+    true
+}
+
+/// Read `(manual, show_in_slash)` for one skill row from its current `SKILL.md`.
+pub async fn slash_visibility(db: &Db, s: &SkillRow) -> (bool, bool) {
+    let md = db.skill_file(s.id, "SKILL.md").await.ok().flatten();
+    let (manual, background) = md
+        .map(|f| {
+            let m = crate::format::split(&String::from_utf8_lossy(&f.content)).0;
+            (m.manual, m.background)
+        })
+        .unwrap_or((false, false));
+    (
+        manual,
+        show_in_slash(&s.source, manual, background, s.slash_visible),
+    )
+}
+
 /// Whether the skill says `invoke: manual` in its SKILL.md.
 pub async fn is_manual(db: &Db, id: i64) -> bool {
     let md = db.skill_file(id, "SKILL.md").await.ok().flatten();
@@ -118,13 +156,18 @@ pub struct SlashEntry {
     pub manual: bool,
 }
 
-/// The skills `bot` is offered, as the 「/」 menu lists them (FR-chat-6, FR-skill-15).
+/// The skills `bot` is offered in the chat `/` menu (FR-chat-6, FR-skill-15, `INV-evo-4`).
 pub async fn slash_entries(db: &Db, bot: i64) -> Vec<SlashEntry> {
     let mut out = Vec::new();
     for s in offered(db, bot).await {
         let md = db.skill_file(s.id, "SKILL.md").await.ok().flatten();
         let meta = md.map(|f| crate::format::split(&String::from_utf8_lossy(&f.content)).0);
-        let (hint, manual) = meta.map_or_else(Default::default, |m| (m.argument_hint, m.manual));
+        let (hint, manual, background) = meta.map_or_else(Default::default, |m| {
+            (m.argument_hint, m.manual, m.background)
+        });
+        if !show_in_slash(&s.source, manual, background, s.slash_visible) {
+            continue;
+        }
         out.push(SlashEntry {
             id: s.id,
             name: s.name,
@@ -194,6 +237,7 @@ mod tests {
             scripts: 0,
             created_ms: 0,
             deleted_ms: None,
+            slash_visible: None,
         }
     }
 
@@ -326,6 +370,63 @@ mod tests {
         );
     }
 
+    // INV-evo-4
+    #[tokio::test]
+    async fn bot_learned_and_background_skills_stay_out_of_slash_until_opted_in() {
+        let s = anybot_tools::test_support::setup("skills-slash-bg", 0).await;
+        let save = |name: &str, source: &str, md: &str| NewSkill {
+            id: None,
+            name: name.into(),
+            description: format!("{name} 做法"),
+            source: source.into(),
+            builtin_key: None,
+            note: String::new(),
+            files: vec![SkillFile::new("SKILL.md", md.as_bytes().to_vec())],
+        };
+        let (bot_id, _) =
+            s.db.skill_save(save(
+                "auto-shop",
+                "bot",
+                "---\nname: auto-shop\ndescription: d\n---\nx",
+            ))
+            .await
+            .unwrap();
+        let (bg_id, _) =
+            s.db.skill_save(save(
+                "bg-only",
+                "manual",
+                "---\nname: bg-only\ndescription: d\ninvoke: background\n---\nx",
+            ))
+            .await
+            .unwrap();
+        let (user_id, _) =
+            s.db.skill_save(save(
+                "xlsx",
+                "manual",
+                "---\nname: xlsx\ndescription: d\n---\nx",
+            ))
+            .await
+            .unwrap();
+
+        // Both bot-learned and background skills stay in the Bot's prompt index, but not in `/`
+        let prompt = SkillsContext::new(s.db.clone()).skills_index(s.bot).await;
+        assert!(
+            prompt.contains("auto-shop") && prompt.contains("bg-only") && prompt.contains("xlsx")
+        );
+        let names = |list: Vec<SlashEntry>| list.into_iter().map(|e| e.name).collect::<Vec<_>>();
+        assert_eq!(names(slash_entries(&s.db, s.bot).await), ["xlsx"]);
+
+        // Explicit user overrides flip individual skills in or out of `/`
+        s.db.skill_set_slash_visible(bot_id, true).await.unwrap();
+        s.db.skill_set_slash_visible(user_id, false).await.unwrap();
+        assert_eq!(names(slash_entries(&s.db, s.bot).await), ["auto-shop"]);
+        s.db.skill_set_slash_visible(bg_id, true).await.unwrap();
+        assert_eq!(
+            names(slash_entries(&s.db, s.bot).await),
+            ["auto-shop", "bg-only"]
+        );
+    }
+
     use proptest::prelude::*;
 
     proptest! {
@@ -339,6 +440,33 @@ mod tests {
             prop_assert_eq!(f(""), 0);
             prop_assert!(f(&joined) >= f(&a).max(f(&b)));
             prop_assert!(f(&joined) <= f(&a) + f(&b));
+        }
+
+        // INV-evo-4
+        #[test]
+        fn slash_visibility_respects_manual_then_override_then_background_and_bot(
+            source in prop_oneof![
+                Just("bot"),
+                Just("manual"),
+                Just("builtin"),
+                Just("market"),
+                Just("upload"),
+                Just("github"),
+            ],
+            manual in any::<bool>(),
+            background in any::<bool>(),
+            override_visible in prop::option::of(any::<bool>()),
+        ) {
+            let got = show_in_slash(source, manual, background, override_visible);
+            if manual {
+                prop_assert!(got);
+            } else if let Some(v) = override_visible {
+                prop_assert_eq!(got, v);
+            } else if background || source == "bot" {
+                prop_assert!(!got);
+            } else {
+                prop_assert!(got);
+            }
         }
     }
 }
