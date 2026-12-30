@@ -213,9 +213,9 @@ async fn id_of(r: &Rig, name: &str) -> i64 {
     r.s.db.skill_by_name(name).await.unwrap().unwrap().id
 }
 
-// M4-29.5
+// M4-29.5, INV-evo-3
 #[tokio::test]
-async fn a_skill_the_person_brought_is_never_written_over() {
+async fn a_skill_the_person_brought_is_never_written_over_and_makes_a_proposal_card() {
     let r = rig("theirs", Some(DRAFT)).await;
     let old = save::skill_md("shop 註冊", "shop.example：我自己的", "## 步驟\n我的做法");
     let id = pending::stage(
@@ -232,7 +232,21 @@ async fn a_skill_the_person_brought_is_never_written_over() {
     assert_eq!(r.learn.look_back(r.s.thread).await.unwrap(), None);
     let row = r.s.db.skill_by_name("shop 註冊").await.unwrap().unwrap();
     assert_eq!((row.version, row.source.as_str()), (1, "upload"));
-    assert!(r.noted().await.is_empty());
+    let noted = r.noted().await;
+    assert_eq!(noted.len(), 1);
+    let item = &noted[0]["items"][0];
+    assert_eq!(
+        (
+            item["action"].as_str(),
+            item["before"].as_i64(),
+            item["version"].as_i64()
+        ),
+        (Some("skill_propose"), Some(1), Some(2))
+    );
+    let pending_id = item["note_id"].as_i64().unwrap();
+    let card = pending::card(&r.s.db, pending_id).await.unwrap().unwrap();
+    assert_eq!(card.pending.name, "shop 註冊");
+    assert_eq!(card.update.unwrap().from, 1);
 }
 
 // M4-29.1
@@ -303,4 +317,104 @@ async fn unverified_turns_do_not_install_skills_until_verified() {
     .await;
     let learned = r.learn.look_back(r.s.thread).await.unwrap();
     assert!(learned.is_some());
+}
+
+// INV-evo-3
+#[tokio::test]
+async fn repair_mode_updates_used_bot_skill_after_failure_with_fewer_than_five_steps() {
+    let r = rig("repair", Some(DRAFT)).await;
+    let old = save::skill_md("shop 註冊", "shop.example：舊做法", "## 步驟\n舊步驟");
+    let pid = pending::stage(
+        &r.s.db,
+        "bot",
+        "1",
+        None,
+        vec![Incoming::new("SKILL.md", old)],
+    )
+    .await
+    .unwrap();
+    pending::install(&r.s.db, pid).await.unwrap();
+
+    // Load the existing skill, fail once, then succeed in just 1 acting step (< MIN_STEPS = 5).
+    r.ev("chat.user", json!({ "text": "照技能幫我註冊" })).await;
+    r.ev("turn.started", json!({})).await;
+    r.ev(
+        "tool.call",
+        json!({ "id": "u0", "name": "use_skill", "args": { "name": "shop 註冊" } }),
+    )
+    .await;
+    r.ev(
+        "tool.finished",
+        json!({ "id": "u0", "name": "use_skill", "outcome": "done", "text": "ok", "duration_ms": 1 }),
+    )
+    .await;
+    r.ev(
+        "tool.call",
+        json!({ "id": "u1", "name": "browser", "args": { "url": SHOP } }),
+    )
+    .await;
+    r.ev(
+        "tool.finished",
+        json!({ "id": "u1", "name": "browser", "outcome": "failed", "text": "button moved", "duration_ms": 5 }),
+    )
+    .await;
+    r.ev(
+        "tool.call",
+        json!({ "id": "u2", "name": "browser", "args": { "url": SHOP } }),
+    )
+    .await;
+    r.ev(
+        "tool.finished",
+        json!({ "id": "u2", "name": "browser", "outcome": "done", "text": "ok", "duration_ms": 5 }),
+    )
+    .await;
+    r.ev("text.done", json!({ "text": "好了" })).await;
+    r.ev(
+        "turn.ended",
+        json!({ "reason": "done", "assessment": "verified", "usage": {} }),
+    )
+    .await;
+
+    let updated = r.learn.look_back(r.s.thread).await.unwrap().unwrap();
+    let row = r.s.db.skill_get(updated).await.unwrap().unwrap();
+    assert_eq!(row.version, 2);
+    let asked = r.model.asked.lock().unwrap()[0].clone();
+    assert!(asked.contains(words::LEARN_REPAIR_HINT), "{asked}");
+}
+
+// INV-evo-3
+#[tokio::test]
+async fn settle_last_turn_records_deterministic_skill_outcome() {
+    let r = rig("settle", None).await;
+    let md = save::skill_md("shop 註冊", "shop.example：註冊", "## 步驟\n1. 開網頁");
+    let pid = pending::stage(
+        &r.s.db,
+        "bot",
+        "1",
+        None,
+        vec![Incoming::new("SKILL.md", md)],
+    )
+    .await
+    .unwrap();
+    let installed = pending::install(&r.s.db, pid).await.unwrap().unwrap();
+    r.s.db
+        .skill_used_in_turn(installed.skill_id, r.s.bot, r.s.thread, Some(42), Some(1))
+        .await
+        .unwrap();
+
+    let mut end = NewEvent::new(
+        "turn.ended",
+        "bot",
+        json!({ "reason": "done", "assessment": "partial", "usage": {} }).to_string(),
+    );
+    end.bot_id = Some(r.s.bot);
+    end.thread_id = Some(r.s.thread);
+    end.turn_id = Some(42);
+    r.s.db.append(end).await.unwrap();
+
+    assert_eq!(r.learn.settle_last_turn(r.s.thread).await.unwrap(), 1);
+    let log = r.s.db.skill_use_log(installed.skill_id, 5).await.unwrap();
+    assert_eq!(log[0].outcome.as_deref(), Some("partial"));
+    let st = r.s.db.skill_stats(installed.skill_id).await.unwrap();
+    assert_eq!((st.failed, st.fail_streak), (1, 1));
 }

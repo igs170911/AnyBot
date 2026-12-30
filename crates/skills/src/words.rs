@@ -53,6 +53,13 @@ pub fn files_note(dir: &str, files: &[String]) -> String {
 /// A cache folder that could not be made; the text is still given.
 pub const CACHE_FAILED: &str = "（技能的檔案放不到硬碟上，所以現在只能讀文字，不能跑裡面的腳本）";
 
+/// Deterministic warning appended when a skill's current version has consecutive failures.
+pub fn failing_warning(streak: i64) -> String {
+    format!(
+        "\n\n---\n（注意：這個技能目前版本近期已連續失敗 {streak} 次。執行前請先核對實際畫面或輸出，不要盲目照舊步驟硬試；如果原步驟失效，找到可行做法後可幫助改進這個技能。）"
+    )
+}
+
 /// The arguments, added at the end of a skill that has no place for them.
 pub fn appended_arguments(args: &str) -> String {
     format!("\n\n參數：{args}")
@@ -109,10 +116,19 @@ fn none(s: &str) -> &str {
     if s.is_empty() { "（沒有）" } else { s }
 }
 
+/// Extra guidance shown to [`LEARN_SYSTEM`] when repairing a skill after failure or correction.
+pub const LEARN_REPAIR_HINT: &str = "（重點：這次過程中有使用既有技能，並且經歷了失敗或使用者糾正才完成。若問題出自原技能步驟過時或漏寫陷阱，請沿用完全相同的技能名稱，把修正後的步驟與這次踩到的坑寫進「## 陷阱」。）";
+
 /// The input of [`LEARN_SYSTEM`]: what was said, the steps, the skills it knows and the ones near.
-pub fn learn_input(talk: &str, steps: &str, known: &str, near: &str) -> String {
+/// Adds [`LEARN_REPAIR_HINT`] when `repair` is true.
+pub fn learn_input(talk: &str, steps: &str, known: &str, near: &str, repair: bool) -> String {
+    let head = if repair {
+        format!("{LEARN_REPAIR_HINT}\n\n")
+    } else {
+        String::new()
+    };
     format!(
-        "使用者和 Bot 說的話：\n{}\n\nBot 依序做的步驟：\n{}\n\nBot 已經會的技能：\n{}\n\n可能是同一件事的技能全文：\n{}",
+        "{head}使用者和 Bot 說的話：\n{}\n\nBot 依序做的步驟：\n{}\n\nBot 已經會的技能：\n{}\n\n可能是同一件事的技能全文：\n{}",
         none(talk),
         none(steps),
         none(known),
@@ -268,7 +284,7 @@ mod tests {
     // M4-29.1
     #[test]
     fn the_look_back_input_says_none_for_empty_parts() {
-        let t = learn_input("a", "", "", "");
+        let t = learn_input("a", "", "", "", false);
         assert_eq!(t.matches("（沒有）").count(), 3);
         assert!(learn_step(2, "browser", "{}", "done", "").ends_with("成功"));
         assert!(learn_step(2, "browser", "{}", "failed", "壞了").contains("壞了"));

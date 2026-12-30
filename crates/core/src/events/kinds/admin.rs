@@ -316,7 +316,7 @@ pub(super) const ADMIN: [EventDef; 59] = [
         &[f(
             "items",
             Ts(
-                "{ note_id: number; title: string; action: \"add\" | \"append\" | \"update\" | \"stale\" | \"rule\" | \"skill\"; version: number | null; before: number | null; text: string }[]",
+                "{ note_id: number; title: string; action: \"add\" | \"append\" | \"update\" | \"stale\" | \"rule\" | \"skill\" | \"skill_propose\"; version: number | null; before: number | null; text: string }[]",
             ),
         )],
     ),

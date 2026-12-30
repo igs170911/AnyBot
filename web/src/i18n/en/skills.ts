@@ -186,7 +186,23 @@ export const skills = {
   learned: {
     line: 'Learned "{name}"',
     updated: 'Learned more about "{name}" (version {n})',
+    propose: 'Proposed an update for "{name}" (version {n})',
+    review: "Review",
+    reviewed: "Handled",
     undo: "Not this",
     undone: "Taken back",
+  },
+  quality: {
+    label: "Quality",
+    rate: "{pct}% ok ({ok}/{total})",
+    current: "Current version: {ok} ok, {failed} failed",
+    none: "No settled runs yet",
+    needsAttention: "{n} failed in a row",
+  },
+  outcome: {
+    ok: "OK",
+    failed: "Failed",
+    stopped: "Stopped",
+    pending: "Pending",
   },
 };

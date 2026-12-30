@@ -93,7 +93,21 @@ async fn read_skill(skill: &SkillRow, arguments: &str, ctx: &ToolContext) -> Too
         }
     }
     // a failed count must not fail the read
-    let _ = ctx.db.skill_used(skill.id, ctx.bot_id, ctx.thread_id).await;
+    let _ = ctx
+        .db
+        .skill_used_in_turn(
+            skill.id,
+            ctx.bot_id,
+            ctx.thread_id,
+            Some(ctx.turn_id),
+            Some(skill.version),
+        )
+        .await;
+    if let Ok(stats) = ctx.db.skill_stats(skill.id).await
+        && stats.needs_attention()
+    {
+        out.push_str(&words::failing_warning(stats.fail_streak));
+    }
     ToolOutput::ok(out)
 }
 
@@ -309,5 +323,39 @@ mod tests {
             best = best.min(t.elapsed().as_millis());
         }
         assert!(best < 50, "read {best} ms");
+    }
+
+    // INV-evo-3
+    #[tokio::test]
+    async fn use_skill_warns_after_consecutive_failures_and_clears_on_new_version() {
+        let s = setup("use-skill-warn", 0).await;
+        let (id, _) =
+            s.db.skill_save(skill("flaky", "old steps", vec![]))
+                .await
+                .unwrap();
+        for turn in 1..=3 {
+            s.db.skill_used_in_turn(id, s.bot, s.thread, Some(turn), Some(1))
+                .await
+                .unwrap();
+            s.db.skill_settle_turn(s.thread, turn, "failed")
+                .await
+                .unwrap();
+        }
+        let warned = call(&s, json!({ "name": "flaky" })).await;
+        assert!(
+            warned.text.contains("連續失敗 3 次"),
+            "expected warning in {}",
+            warned.text
+        );
+        let log = s.db.skill_use_log(id, 1).await.unwrap();
+        assert_eq!(log[0].skill_version, Some(1));
+        assert!(log[0].turn_id.is_some());
+
+        // Upgrading to v2 resets the current-version streak and removes the warning
+        let mut v2 = skill("flaky", "new steps", vec![]);
+        v2.id = Some(id);
+        s.db.skill_save(v2).await.unwrap();
+        let clean = call(&s, json!({ "name": "flaky" })).await;
+        assert!(!clean.text.contains("連續失敗"), "{}", clean.text);
     }
 }

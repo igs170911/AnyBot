@@ -13,6 +13,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use anybot_core::TaskAssessment;
+use anybot_core::evolution::skill_outcome_of;
 use anybot_store::{Db, NewEvent};
 use anybot_tools::{Curator, ModelAsk};
 use serde_json::{Value, json};
@@ -111,7 +113,36 @@ impl Learner {
         }
     }
 
-    /// Look back at `thread` now. Returns the skill it learned, if any.
+    /// Deterministically settle `skill_uses.outcome` for the latest finished turn of `thread`
+    /// (`INV-evo-3`). Runs immediately on `turn_ended` without waiting for `idle`.
+    pub async fn settle_last_turn(&self, thread: i64) -> Result<usize> {
+        let ended = self
+            .inner
+            .db
+            .thread_events_of_kind(thread, "turn.ended", 0, u64::MAX)
+            .await?;
+        let Some(last) = ended.last() else {
+            return Ok(0);
+        };
+        let Some(turn_id) = last.data.turn_id else {
+            return Ok(0);
+        };
+        let b: Value = serde_json::from_str(&last.data.body).unwrap_or(Value::Null);
+        let reason = b.get("reason").and_then(Value::as_str).unwrap_or("");
+        let assessment = b
+            .get("assessment")
+            .and_then(Value::as_str)
+            .and_then(TaskAssessment::parse);
+        let outcome = skill_outcome_of(reason, assessment);
+        Ok(self
+            .inner
+            .db
+            .skill_settle_turn(thread, turn_id, outcome)
+            .await?)
+    }
+
+    /// Look back at `thread` now. Returns the skill it learned (installed immediately), if any.
+    /// Proposals for non-Bot skills are staged as pending confirmation cards and return `Ok(None)`.
     pub async fn look_back(&self, thread: i64) -> Result<Option<i64>> {
         let db = &self.inner.db;
         let Some(th) = db.get_thread(thread).await? else {
@@ -147,14 +178,16 @@ impl Learner {
             return Ok(None);
         };
         let before = db.skill_by_name(&draft.name).await?;
-        if before.as_ref().is_some_and(|s| s.source != "bot") {
-            return Ok(None);
-        }
         let md = save::skill_md(&draft.name, &draft.description, &draft.instructions);
         let files = vec![Incoming::new("SKILL.md", md)];
-        // checked like any other skill, then put in the library without a card
-        let id = pending::stage(db, "bot", &bot.to_string(), None, files).await?;
-        let Some(done) = pending::install(db, id).await? else {
+        let pending_id = pending::stage(db, "bot", &bot.to_string(), None, files).await?;
+        if let Some(existing) = before.as_ref().filter(|s| s.source != "bot") {
+            // Non-Bot skills are never overwritten automatically: offer a pending confirm card.
+            self.announce_proposal(bot, thread, pending_id, existing.version, &draft)
+                .await?;
+            return Ok(None);
+        }
+        let Some(done) = pending::install(db, pending_id).await? else {
             return Ok(None);
         };
         let was = before.map(|s| s.version);
@@ -172,7 +205,32 @@ impl Learner {
             &s.steps_text(),
             &index::index_of(&known),
             &near,
+            s.is_repair(),
         )
+    }
+
+    /// Say in the chat that a repair proposal waits for confirmation (for non-Bot skills).
+    async fn announce_proposal(
+        &self,
+        bot: i64,
+        thread: i64,
+        pending_id: i64,
+        before: i64,
+        d: &Draft,
+    ) -> Result<()> {
+        let item = json!({
+            "note_id": pending_id, "title": d.name, "action": "skill_propose",
+            "version": before + 1, "before": before, "text": d.why,
+        });
+        let mut e = NewEvent::new(
+            "memory.noted",
+            "bot",
+            json!({ "items": [item] }).to_string(),
+        );
+        e.bot_id = Some(bot);
+        e.thread_id = Some(thread);
+        self.inner.db.append(e).await?;
+        Ok(())
     }
 
     /// Say in the chat what was learned, as a margin note: the skill, its new version and the
@@ -209,6 +267,12 @@ impl Curator for Learner {
             *n += 1;
             *n
         };
+        let settle = self.clone();
+        tokio::spawn(async move {
+            if let Err(e) = settle.settle_last_turn(thread).await {
+                eprintln!("settling skill uses for thread {thread} failed: {e}");
+            }
+        });
         let me = self.clone();
         tokio::spawn(async move {
             tokio::time::sleep(me.inner.idle).await;
