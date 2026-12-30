@@ -161,6 +161,46 @@ describe("Shot", () => {
     ]);
   });
 
+  it("keeps_coalescing_wheel_events_across_frame_rerenders_without_rebinding_the_listener", () => {
+    const view = render(
+      <Shot
+        size={size}
+        taken
+        driveLabel="drive"
+        take={take}
+        send={(i) => sent.push(i)}
+      >
+        <img className="live-shot" alt="pic" src="blob:p1" />
+      </Shot>,
+    );
+    const surface = screen.getByRole("button", { name: "drive" });
+    const addSpy = vi.spyOn(surface, "addEventListener");
+    fireEvent.wheel(surface, { clientX: 110, clientY: 120, deltaY: 60 });
+    // a new live picture arrives before the next animation frame
+    view.rerender(
+      <Shot
+        size={size}
+        taken
+        driveLabel="drive"
+        take={take}
+        send={(i) => sent.push(i)}
+      >
+        <img className="live-shot" alt="pic" src="blob:p2" />
+      </Shot>,
+    );
+    expect(sent).toEqual([]);
+    expect(addSpy).not.toHaveBeenCalledWith(
+      "wheel",
+      expect.any(Function),
+      expect.anything(),
+    );
+    fireEvent.wheel(surface, { clientX: 110, clientY: 120, deltaY: 60 });
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual([
+      { type: "wheel", x: 200, y: 200, w: 800, h: 600, dx: 0, dy: 120 },
+    ]);
+  });
+
   // FR-scr-15
   it("tells_keys_with_the_modifiers_and_leaves_the_paste_shortcut_and_modifier_keys_alone", () => {
     const { keys } = shown();
