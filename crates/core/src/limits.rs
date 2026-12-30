@@ -76,8 +76,12 @@ pub const DELEGATE_MAX_CHAIN: usize = 3;
 pub const TASK_DETAIL_MAX_STEPS: usize = 2_000;
 /// Minimum successful acting steps required before proposing a learned skill.
 pub const LEARN_MIN_STEPS: usize = 5;
+/// Minimum successful acting steps required to repair a skill after failure or correction.
+pub const LEARN_REPAIR_MIN_STEPS: usize = 1;
 /// Maximum recent acting steps inspected when distilling a learned skill.
 pub const LEARN_MAX_STEPS: usize = 80;
+/// Consecutive failures on a skill's current version before warning the Bot and UI.
+pub const SKILL_FAIL_WARN_STREAK: usize = 3;
 
 #[cfg(test)]
 mod tests {
@@ -121,7 +125,9 @@ mod tests {
             assert!(FLOW_REPAIR_EVERY_MS > 0);
             assert!(GROUP_MAX_HANDOFFS >= 1 && DELEGATE_MAX_CHAIN >= 2);
             assert!(TASK_DETAIL_MAX_STEPS >= 1);
+            assert!(LEARN_REPAIR_MIN_STEPS >= 1 && LEARN_REPAIR_MIN_STEPS <= LEARN_MIN_STEPS);
             assert!(LEARN_MIN_STEPS >= 1 && LEARN_MIN_STEPS < LEARN_MAX_STEPS);
+            assert!(SKILL_FAIL_WARN_STREAK >= 1);
             assert!(crate::MAX_RETRIES == REPLY_RULE_MAX_RETRIES);
             assert!(crate::MAX_MODEL_ASKS == REPLY_RULE_MAX_MODEL_ASKS);
         }

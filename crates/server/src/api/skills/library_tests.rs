@@ -161,3 +161,31 @@ async fn trust_without_a_bot_is_for_everyone_and_shows_in_the_page() {
     let back = c.get(&format!("/api/skills/{id}")).await;
     assert_eq!(back.json["trust"]["trusted"], 0);
 }
+
+// INV-evo-3
+#[tokio::test]
+async fn skill_list_and_detail_report_quality_stats_and_use_outcomes() {
+    let mut c = login("skill_library_stats").await;
+    let id = add(&c, "report", "").await;
+    for turn in 1..=3 {
+        c.db.skill_used_in_turn(id, 1, 99, Some(turn), Some(1))
+            .await
+            .unwrap();
+        c.db.skill_settle_turn(99, turn, "failed").await.unwrap();
+    }
+    let list = c.get("/api/skills").await;
+    let row = list.json["skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id)
+        .unwrap();
+    assert_eq!(row["stats"]["failed"], 3);
+    assert_eq!(row["stats"]["fail_streak"], 3);
+    assert_eq!(row["stats"]["needs_attention"], true);
+
+    let detail = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(detail.json["skill"]["stats"]["needs_attention"], true);
+    assert_eq!(detail.json["uses"][0]["outcome"], "failed");
+    assert_eq!(detail.json["uses"][0]["version"], 1);
+}

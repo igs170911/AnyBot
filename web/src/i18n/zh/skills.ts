@@ -185,7 +185,23 @@ export const skills = {
   learned: {
     line: "學會了「{name}」",
     updated: "把「{name}」學得更好了（第 {n} 版）",
+    propose: "提議更新「{name}」（第 {n} 版）",
+    review: "檢視更新",
+    reviewed: "已處理",
     undo: "不要這個",
     undone: "已拿掉",
+  },
+  quality: {
+    label: "表現",
+    rate: "成功率 {pct}%（{ok}／{total}）",
+    current: "目前版本：成功 {ok}、失敗 {failed}",
+    none: "尚無結案紀錄",
+    needsAttention: "連敗 {n} 次",
+  },
+  outcome: {
+    ok: "成功",
+    failed: "失敗",
+    stopped: "已停止",
+    pending: "未結案",
   },
 };

@@ -154,4 +154,38 @@ describe("SkillList", () => {
     render(<SkillList />);
     expect(await screen.findByText(t("skills.list.empty"))).toBeTruthy();
   });
+
+  // INV-evo-3
+  it("shows_success_rate_and_needs_attention_pill_on_failing_skills", async () => {
+    fakeApi({
+      "GET /skills": (_b: unknown, _p: unknown, url: URL) =>
+        url.searchParams.get("deleted") === "true"
+          ? { skills: [] }
+          : {
+              skills: [
+                info(9, "flaky", {
+                  stats: {
+                    ok: 1,
+                    failed: 3,
+                    stopped: 0,
+                    current_ok: 0,
+                    current_failed: 3,
+                    fail_streak: 3,
+                    needs_attention: true,
+                  },
+                }),
+              ],
+            },
+    });
+    render(<SkillList />);
+    expect(
+      await screen.findByText(
+        t("skills.quality.rate", { pct: 25, ok: 1, total: 4 }),
+        { exact: false },
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t("skills.quality.needsAttention", { n: 3 })),
+    ).toBeTruthy();
+  });
 });

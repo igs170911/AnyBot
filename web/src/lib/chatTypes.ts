@@ -56,8 +56,16 @@ export type MarginNote = {
   note_id: number;
   title: string;
   /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why.
-   * `skill`: a skill learned from a finished job (M4-29), already in the library; `note_id` is the skill, `title` its name, `before` the version 「not this」 goes back to. */
-  action: "add" | "append" | "update" | "stale" | "rule" | "skill";
+   * `skill`: a skill learned from a finished job (M4-29), already in the library; `note_id` is the skill, `title` its name, `before` the version 「not this」 goes back to.
+   * `skill_propose`: a repair proposal for a non-Bot skill waiting on a pending confirmation card (`note_id` is the pending id). */
+  action:
+    | "add"
+    | "append"
+    | "update"
+    | "stale"
+    | "rule"
+    | "skill"
+    | "skill_propose";
   /** The version it made; null when none. */
   version: number | null;
   /** The version before (what 「撤銷」 goes back to); null for a new note. */

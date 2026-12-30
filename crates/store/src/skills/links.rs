@@ -16,6 +16,12 @@ pub struct SkillUse {
     pub thread_id: i64,
     /// When, milliseconds since the Unix epoch.
     pub used_ms: i64,
+    /// The turn that loaded the skill, when known.
+    pub turn_id: Option<i64>,
+    /// The skill version loaded during that turn, when known.
+    pub skill_version: Option<i64>,
+    /// Settled outcome (`verified`, `done`, `failed`, `stopped`, ...), or `None` while unsettled.
+    pub outcome: Option<String>,
 }
 
 impl Db {
@@ -81,6 +87,19 @@ impl Db {
 
     /// Note a use: counts it, remembers the thread and adds a line to the history.
     pub async fn skill_used(&self, id: i64, bot_id: i64, thread_id: i64) -> Result<()> {
+        self.skill_used_in_turn(id, bot_id, thread_id, None, None)
+            .await
+    }
+
+    /// Note a use tied to `turn_id` and `skill_version` so its outcome can be settled on `turn.ended`.
+    pub async fn skill_used_in_turn(
+        &self,
+        id: i64,
+        bot_id: i64,
+        thread_id: i64,
+        turn_id: Option<i64>,
+        skill_version: Option<i64>,
+    ) -> Result<()> {
         self.write(move |c| {
             let now = now_ms();
             c.execute(
@@ -88,10 +107,30 @@ impl Db {
                 params![id, thread_id, now],
             )?;
             c.execute(
-                "INSERT INTO skill_uses (skill_id, bot_id, thread_id, used_ms) VALUES (?1, ?2, ?3, ?4)",
-                params![id, bot_id, thread_id, now],
+                "INSERT INTO skill_uses (skill_id, bot_id, thread_id, used_ms, turn_id, skill_version) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, bot_id, thread_id, now, turn_id, skill_version],
             )?;
             Ok(())
+        })
+        .await
+    }
+
+    /// Settle every unsettled skill use recorded during `(thread_id, turn_id)`.
+    pub async fn skill_settle_turn(
+        &self,
+        thread_id: i64,
+        turn_id: i64,
+        outcome: &str,
+    ) -> Result<usize> {
+        let outcome = outcome.to_owned();
+        self.write(move |c| {
+            let n = c.execute(
+                "UPDATE skill_uses SET outcome = ?3 \
+                 WHERE thread_id = ?1 AND turn_id = ?2 AND outcome IS NULL",
+                params![thread_id, turn_id, outcome],
+            )?;
+            Ok(n)
         })
         .await
     }
@@ -100,13 +139,17 @@ impl Db {
     pub async fn skill_use_log(&self, id: i64, limit: i64) -> Result<Vec<SkillUse>> {
         self.read(move |c| {
             let mut st = c.prepare(
-                "SELECT bot_id, thread_id, used_ms FROM skill_uses WHERE skill_id = ?1 ORDER BY id DESC LIMIT ?2",
+                "SELECT bot_id, thread_id, used_ms, turn_id, skill_version, outcome \
+                 FROM skill_uses WHERE skill_id = ?1 ORDER BY id DESC LIMIT ?2",
             )?;
             let rows = st.query_map(params![id, limit], |r| {
                 Ok(SkillUse {
                     bot_id: r.get(0)?,
                     thread_id: r.get(1)?,
                     used_ms: r.get(2)?,
+                    turn_id: r.get(3)?,
+                    skill_version: r.get(4)?,
+                    outcome: r.get(5)?,
                 })
             })?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
