@@ -2,7 +2,7 @@
 # `make check-fast`: the static gates (format, lint, types, UI and repo rules) on
 # what the change touches (scripts/changed.mjs). No tests run here: the author
 # runs the tests they touched, and `make check-all` runs every test once per
-# batch on main (AGENTS.md 第五節). Unclear or build/config change = static gates
+# batch on main (AGENTS.md 第四節). Unclear or build/config change = static gates
 # on the whole repo.
 #   scripts/check-fast.sh [--staged]    (the pre-commit hook passes --staged)
 set -eu
@@ -30,6 +30,7 @@ node scripts/check-loop-core.mjs
 node scripts/check-prompt-budget.mjs
 node scripts/check-invariants.mjs
 node scripts/check-tool-wrappers.mjs
+node scripts/check-web-rules.mjs
 
 if [ "$RUST" = 1 ]; then
   cargo fmt --all --check
