@@ -10,7 +10,7 @@ import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { SkillDetailPage } from "./SkillDetailPage";
-import { detail } from "./skills.testutil";
+import { detail, info } from "./skills.testutil";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -159,5 +159,43 @@ describe("SkillDetailPage", () => {
     fakeApi({ "GET /bots": { bots: [] } });
     render(<SkillDetailPage id={7} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  // INV-evo-3
+  it("shows_quality_summary_and_settled_use_outcomes", async () => {
+    routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "xlsx", {
+          stats: {
+            ok: 2,
+            failed: 3,
+            stopped: 1,
+            current_ok: 0,
+            current_failed: 3,
+            fail_streak: 3,
+            needs_attention: true,
+          },
+        }),
+        uses: [
+          {
+            bot_id: 1,
+            thread_id: 9,
+            used_ms: 3000,
+            version: 2,
+            outcome: "failed",
+          },
+        ],
+      }),
+    });
+    render(<SkillDetailPage id={7} />);
+    expect(
+      await screen.findByText(
+        t("skills.quality.rate", { pct: 40, ok: 2, total: 5 }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t("skills.quality.needsAttention", { n: 3 })),
+    ).toBeTruthy();
+    expect(screen.getByText(t("skills.outcome.failed"))).toBeTruthy();
   });
 });

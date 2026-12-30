@@ -50,8 +50,17 @@ pub(super) async fn detail(
         .skill_use_log(id, 20)
         .await?
         .iter()
-        .map(|u| json!({ "bot_id": u.bot_id, "thread_id": u.thread_id, "used_ms": u.used_ms }))
+        .map(|u| {
+            json!({
+                "bot_id": u.bot_id,
+                "thread_id": u.thread_id,
+                "used_ms": u.used_ms,
+                "version": u.skill_version,
+                "outcome": u.outcome,
+            })
+        })
         .collect();
+    let stats = db.skill_stats(id).await?;
     let data = anybot_tools::paths::data_dir(db);
     let t = trust::shared::status(db, &data, id).await.map_err(api)?;
     let tools = trust::allowed_tools(db, id).await.map_err(api)?;
@@ -60,7 +69,7 @@ pub(super) async fn detail(
             "id": s.id, "name": s.name, "description": s.description, "source": s.source,
             "enabled": s.enabled, "version": s.version, "uses": s.uses, "scripts": s.scripts,
             "last_used_ms": s.last_used_ms, "last_thread_id": s.last_thread_id,
-            "deleted_ms": s.deleted_ms,
+            "deleted_ms": s.deleted_ms, "stats": super::stats_json(&stats),
         },
         "files": files,
         "versions": versions,

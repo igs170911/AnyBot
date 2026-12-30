@@ -56,6 +56,7 @@ export type {
   MadeRules,
   SkillDetail,
   SkillInfo,
+  SkillStats,
   SlashSkill,
 } from "./api/skills";
 export type {

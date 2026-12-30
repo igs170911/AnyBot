@@ -94,22 +94,37 @@ struct ListQuery {
     deleted: bool,
 }
 
+/// Serialize skill quality statistics into the API JSON shape.
+pub(super) fn stats_json(st: &anybot_store::SkillStats) -> Value {
+    json!({
+        "ok": st.ok,
+        "failed": st.failed,
+        "stopped": st.stopped,
+        "current_ok": st.current_ok,
+        "current_failed": st.current_failed,
+        "fail_streak": st.fail_streak,
+        "needs_attention": st.needs_attention(),
+    })
+}
+
 /// The library: name, one line, where it came from, on or off, how often used.
 async fn list(
     State(state): State<AppState>,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let rows = state.db().skills_list(q.deleted).await?;
+    let all_stats = state.db().skill_stats_all().await?;
     let mut skills: Vec<Value> = Vec::new();
     for s in &rows {
         let manual = anybot_skills::is_manual(state.db(), s.id).await;
+        let st = all_stats.get(&s.id).copied().unwrap_or_default();
         skills.push({
             json!({
                 "id": s.id, "name": s.name, "description": s.description, "source": s.source,
                 "enabled": s.enabled, "version": s.version, "uses": s.uses,
                 "scripts": s.scripts, "last_used_ms": s.last_used_ms,
                 "last_thread_id": s.last_thread_id, "deleted_ms": s.deleted_ms,
-                "manual": manual,
+                "manual": manual, "stats": stats_json(&st),
             })
         });
     }

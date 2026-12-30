@@ -10,12 +10,14 @@ import { Page } from "../../../ui/Page";
 import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
+import { StatusPill } from "../../../ui/StatusPill";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
 import { deleteSkill } from "../../../ui/undoDelete";
 import { FilesSection } from "./FilesSection";
 import { MdSection } from "./MdSection";
+import { rateText } from "./quality";
 import { download } from "./SkillList";
 import { sourceLabel } from "./source";
 import { TrustSection } from "./TrustSection";
@@ -112,6 +114,28 @@ export function SkillDetailPage({ id }: { id: number }) {
           <Tag>{sourceLabel(s.source)}</Tag>
           <Tag>{tr("skills.list.version", { n: s.version })}</Tag>
         </FieldRow>
+        {s.stats ? (
+          <FieldRow label={tr("skills.quality.label")}>
+            <span className="sk-plain">
+              {rateText(s.stats) || tr("skills.quality.none")}
+            </span>
+            {s.stats.current_ok + s.stats.current_failed > 0 ? (
+              <span className="sk-caption">
+                {tr("skills.quality.current", {
+                  ok: s.stats.current_ok,
+                  failed: s.stats.current_failed,
+                })}
+              </span>
+            ) : null}
+            {s.stats.needs_attention ? (
+              <StatusPill status="wait">
+                {tr("skills.quality.needsAttention", {
+                  n: s.stats.fail_streak,
+                })}
+              </StatusPill>
+            ) : null}
+          </FieldRow>
+        ) : null}
         <FieldRow label={tr("skills.detail.bots")}>
           <span className="sk-plain">
             {d.bots.length > 0
