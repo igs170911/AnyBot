@@ -170,3 +170,59 @@ async fn the_agent_lends_its_helpers_copies_of_a_project_and_takes_their_changes
     assert!(!mine.1[0].exists() && !mine.1[1].exists());
     assert!(copies.lend(Path::new("/")).await.is_err(), "no repository");
 }
+
+#[tokio::test]
+async fn propose_refuses_while_a_bot_is_working_in_the_project() {
+    let (mut c, state, b, mut mine) = signed_in("repo_propose_busy").await;
+    let (one, _dir) = copy(&mut c, b, &mut mine).await;
+    // a local server that accepts the model request and holds it open so the turn stays Running
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let hold = tokio::spawn(async move {
+        if let Ok((_sock, _)) = listener.accept().await {
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        }
+    });
+    let p = c
+        .post(
+            "/api/providers",
+            json!({
+                "name": "slow",
+                "protocol": "openai",
+                "base_url": format!("http://{addr}"),
+                "api_key": "k"
+            }),
+        )
+        .await;
+    assert_eq!(p.status, StatusCode::OK, "{}", p.json);
+    let pid = p.json["id"].as_i64().unwrap();
+    c.send(
+        Method::PUT,
+        &format!("/api/bots/{b}"),
+        Some(json!({ "provider_id": pid, "model": "m" })),
+        &[],
+    )
+    .await;
+    let r = c
+        .post(
+            &format!("/api/threads/{one}/messages"),
+            json!({ "text": "hi", "client_id": "busy-1" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    for _ in 0..100 {
+        if state.agent().state_of(one) != anybot_agent::ThreadState::Idle {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_ne!(state.agent().state_of(one), anybot_agent::ThreadState::Idle);
+    let url = format!("/api/threads/{one}/repo/pull");
+    let got = c.post(&url, json!({ "title": "wip" })).await;
+    state.agent().stop(one);
+    hold.abort();
+    assert_eq!(
+        (got.status, &got.json["code"]),
+        (StatusCode::CONFLICT, &json!("project_busy"))
+    );
+}
