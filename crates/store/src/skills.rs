@@ -3,8 +3,10 @@
 mod links;
 mod pending;
 mod pending_bots;
+mod stats;
 pub use links::SkillUse;
 pub use pending::{MarketRow, NewPending, Pending, SkillOrigin};
+pub use stats::SkillStats;
 #[cfg(test)]
 mod tests;
 

@@ -109,7 +109,7 @@ pub use send_words::{JUST_SENT, SEND_WORDS, cut_link_told, is_send_word};
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
     KEEP_DELETED_MS, MarketRow, NewPending, NewSkill, Pending, SkillFile, SkillOrigin, SkillRow,
-    SkillUse, SkillVersion, hash_of,
+    SkillStats, SkillUse, SkillVersion, hash_of,
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{
