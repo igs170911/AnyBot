@@ -70,6 +70,8 @@ export function Composer(props: {
 }) {
   useT();
   const { text, setText } = props;
+  const textRef = useRef(text);
+  textRef.current = text;
   const box = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const att = useAttachments(props.botId);
@@ -147,19 +149,28 @@ export function Composer(props: {
     if (aside !== null) {
       // files stay: a side question takes none along
       if (btwQuestion(typed) === "" || !props.onAside?.(aside)) return;
+      props.clearDraft();
     } else if (answers) {
+      const restore = () =>
+        setText((now) => [whole, now].filter(Boolean).join("\n"));
+      setText("");
+      textRef.current = "";
       props.onAnswer?.(whole).then((ok) => {
-        // never lose the words: they go back before whatever was typed since
-        if (!ok) setText((now) => [whole, now].filter(Boolean).join("\n"));
-      });
+        if (ok) {
+          if (textRef.current === "") props.clearDraft();
+        } else {
+          // never lose the words: they go back before whatever was typed since
+          restore();
+        }
+      }, restore);
     } else {
       props.onSend(whole, mode, att.files);
       att.clear();
+      props.clearDraft();
     }
     setReplying(null);
     setAt(null);
     setSlash(null);
-    props.clearDraft();
   };
 
   // The box follows its text; CSS stops it at 40% of the window height.

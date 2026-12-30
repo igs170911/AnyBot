@@ -14,19 +14,30 @@ const FAILED_EVERY_MS = 3000;
 export function useLiveView<S>(path: string | null) {
   const [state, setState] = useState<S | null>(null);
   const [frame, setFrame] = useState<LiveFrame | null>(null);
+  const [connected, setConnected] = useState(false);
   const socket = useRef<LiveSocket | null>(null);
   const toldAt = useRef(0);
   useEffect(() => {
     setState(null);
-    setFrame(null);
+    setFrame((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+    setConnected(false);
     if (!path) return;
     const s = openLiveSocket<S>(path, {
-      state: setState,
-      frame: (f) =>
+      state: (next) => {
+        setConnected(true);
+        setState(next);
+      },
+      frame: (f) => {
+        setConnected(true);
         setFrame((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return f;
-        }),
+        });
+      },
+      closed: () => setConnected(false),
       failed: (code) => {
         const now = Date.now();
         if (now - toldAt.current < FAILED_EVERY_MS) return;
@@ -38,6 +49,7 @@ export function useLiveView<S>(path: string | null) {
     return () => {
       s.close();
       socket.current = null;
+      setConnected(false);
       setFrame((old) => {
         if (old) URL.revokeObjectURL(old.url);
         return null;
@@ -48,5 +60,11 @@ export function useLiveView<S>(path: string | null) {
     (input: LiveInput) => socket.current?.send(input),
     [],
   );
-  return { state, frame, send, clearFrame: () => setFrame(null) };
+  const clearFrame = useCallback(() => {
+    setFrame((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, []);
+  return { state, frame, send, clearFrame, connected };
 }

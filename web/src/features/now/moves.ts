@@ -41,7 +41,14 @@ export const putBack = (item: NowThread) =>
     const words = had.trim() ? had : t("now.carryOn");
     // before the stop, whose event makes every window read the list again
     await api.saveDraft(id, words);
-    const { stopped, returned } = await api.stopThread(id);
+    let result: Awaited<ReturnType<typeof api.stopThread>>;
+    try {
+      result = await api.stopThread(id);
+    } catch (e) {
+      if (words !== had) await api.saveDraft(id, had).catch(() => {});
+      throw e;
+    }
+    const { stopped, returned } = result;
     // it ended by itself a moment before
     if (!stopped) await api.saveDraft(id, had);
     else if (returned.length > 0)

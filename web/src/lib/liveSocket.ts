@@ -64,6 +64,8 @@ export function openLiveSocket<S>(
     frame: (f: LiveFrame) => void;
     /** An input of the person did not go through: `code` is the server's error code. */
     failed?: (code: string) => void;
+    /** The line dropped and will be opened again. */
+    closed?: () => void;
   },
 ): LiveSocket {
   let ws: WebSocket | null = null;
@@ -84,14 +86,21 @@ export function openLiveSocket<S>(
       if (f) on.frame(f);
     };
     socket.onclose = () => {
-      if (!closed) timer = setTimeout(connect, RETRY_MS);
+      if (!closed) {
+        on.closed?.();
+        timer = setTimeout(connect, RETRY_MS);
+      }
     };
     ws = socket;
   };
   connect();
   return {
     send: (input) => {
-      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(input));
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(input));
+      } else if (!closed) {
+        on.failed?.("live_disconnected");
+      }
     },
     close: () => {
       closed = true;

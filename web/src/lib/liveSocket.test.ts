@@ -94,13 +94,35 @@ describe("the live socket", () => {
   it("opens_again_when_the_line_drops_but_not_after_it_was_closed", () => {
     stub();
     vi.useFakeTimers();
-    const live = openLiveSocket("/x", { state: vi.fn(), frame: vi.fn() });
+    const closed = vi.fn();
+    const live = openLiveSocket("/x", {
+      state: vi.fn(),
+      frame: vi.fn(),
+      closed,
+    });
     FakeSocket.all[0]?.onclose?.();
+    expect(closed).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1100);
     expect(FakeSocket.all).toHaveLength(2);
     live.close();
     FakeSocket.all[1]?.onclose?.();
+    expect(closed).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(5000);
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("reports_failed_when_sending_while_disconnected_instead_of_dropping_silently", () => {
+    stub();
+    const failed = vi.fn();
+    const live = openLiveSocket("/x", {
+      state: vi.fn(),
+      frame: vi.fn(),
+      failed,
+    });
+    const ws = FakeSocket.all[0] as FakeSocket;
+    ws.readyState = 3;
+    live.send({ type: "text", text: "hi" });
+    expect(ws.sent).toEqual([]);
+    expect(failed).toHaveBeenCalledWith("live_disconnected");
   });
 });

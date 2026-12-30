@@ -40,61 +40,21 @@ fn failed(text: &str) -> ToolReply {
 impl Turn<'_> {
     /// Answer one thing the agent asked for.
     pub(super) async fn serve_host(&mut self, call: HostCall) -> Result<Hosted> {
-        let room = self.room().await?;
         match call {
-            HostCall::Tool { name, args, reply } => {
-                if !room {
-                    let _ = reply.send(failed("The user stopped the turn."));
-                    return Ok(Hosted::Over);
-                }
-                self.step += 1;
-                let id = format!("acp-{}-{}", self.id, self.step);
-                let call = Call {
-                    id,
-                    name,
-                    args_json: args.to_string(),
-                };
-                let mut stuck = None;
-                let (hosted, answer) = match self.run_one(&call).await? {
-                    Ran::Result(mut text, is_error, picture, err_kind) => {
-                        let gave = Gave {
-                            text: &text,
-                            failed: is_error,
-                            kind: err_kind,
-                        };
-                        self.tracker
-                            .record_gave(&call.name, &call.args_json, gave, false);
-                        stuck = self.tracker.verdict();
-                        // going round in circles: told to change its way with the result, as the Bot's own model is
-                        if let Some(Stuck::Change(why)) = stuck {
-                            let said = self.tracker.change_hint(why);
-                            self.emit("loop.hint", json!({ "text": said })).await?;
-                            text = format!("{text}\n\n{said}");
-                        }
-                        let image = match picture {
-                            Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
-                            _ => None,
-                        };
-                        (
-                            Hosted::Go,
-                            ToolReply {
-                                text,
-                                is_error,
-                                image,
-                            },
-                        )
-                    }
-                    Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
-                };
-                let _ = reply.send(answer);
-                self.after_host_step(hosted, stuck).await
-            }
+            // finishing a step that already ran is not a new step, so it never triggers the limit card
             HostCall::Settled { id, ok, edit } => {
                 self.report_outcome(&format!("acp-{id}"), ok, edit).await?;
                 Ok(Hosted::Go)
             }
+            HostCall::Tool { name, args, reply } => {
+                if !self.room().await? {
+                    let _ = reply.send(failed("The user stopped the turn."));
+                    return Ok(Hosted::Over);
+                }
+                self.serve_tool(name, args, reply).await
+            }
             HostCall::Permission { ask, reply } => {
-                if !room {
+                if !self.room().await? {
                     let _ = reply.send(false);
                     return Ok(Hosted::Over);
                 }
@@ -105,7 +65,7 @@ impl Turn<'_> {
                 self.after_host_step(hosted, stuck).await
             }
             HostCall::Acted { ask, reply } => {
-                if !room {
+                if !self.room().await? {
                     let _ = reply.send(Acting::Stop);
                     return Ok(Hosted::Over);
                 }
@@ -120,6 +80,55 @@ impl Turn<'_> {
                 Ok(Hosted::Go)
             }
         }
+    }
+
+    async fn serve_tool(
+        &mut self,
+        name: String,
+        args: Value,
+        reply: tokio::sync::oneshot::Sender<ToolReply>,
+    ) -> Result<Hosted> {
+        self.step += 1;
+        let id = format!("acp-{}-{}", self.id, self.step);
+        let call = Call {
+            id,
+            name,
+            args_json: args.to_string(),
+        };
+        let mut stuck = None;
+        let (hosted, answer) = match self.run_one(&call).await? {
+            Ran::Result(mut text, is_error, picture, err_kind) => {
+                let gave = Gave {
+                    text: &text,
+                    failed: is_error,
+                    kind: err_kind,
+                };
+                self.tracker
+                    .record_gave(&call.name, &call.args_json, gave, false);
+                stuck = self.tracker.verdict();
+                // going round in circles: told to change its way with the result, as the Bot's own model is
+                if let Some(Stuck::Change(why)) = stuck {
+                    let said = self.tracker.change_hint(why);
+                    self.emit("loop.hint", json!({ "text": said })).await?;
+                    text = format!("{text}\n\n{said}");
+                }
+                let image = match picture {
+                    Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
+                    _ => None,
+                };
+                (
+                    Hosted::Go,
+                    ToolReply {
+                        text,
+                        is_error,
+                        image,
+                    },
+                )
+            }
+            Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
+        };
+        let _ = reply.send(answer);
+        self.after_host_step(hosted, stuck).await
     }
 
     /// Whether there is room for another step: the limit card is shown when

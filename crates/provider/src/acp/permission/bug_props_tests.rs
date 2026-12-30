@@ -1,6 +1,6 @@
 //! Property tests for the fixed permission-question bugs (#689).
 
-use super::{Calls, acted, is_internal, is_own_mcp};
+use super::{Calls, acted, inside, is_internal, is_own_mcp};
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -76,4 +76,53 @@ fn a_tool_search_made_unasked_is_internal_but_not_with_a_command() {
     assert!(!is_internal("a", &calls, "codex"));
     let _ = acted(&call("b", json!({ "command": "ls" })), &mut calls);
     assert!(!is_internal("b", &calls, "claude"));
+}
+
+#[cfg(unix)]
+proptest! {
+    #[test]
+    fn symlinks_pointing_outside_the_folder_are_never_inside(
+        link_name in "[a-z]{1,8}",
+        file_name in "[a-z]{1,8}\\.txt",
+        tool in prop_oneof![Just("read_file"), Just("edit_file")],
+        absolute in any::<bool>(),
+    ) {
+        use std::os::unix::fs::symlink;
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!("acp-perm-{}-{link_name}", std::process::id()));
+        let folder = root.join("own");
+        let outside = root.join("outside");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let target = outside.join(&file_name);
+        std::fs::write(&target, "secret").unwrap();
+        symlink(&outside, folder.join(&link_name)).unwrap();
+        symlink(outside.join("missing.txt"), folder.join("broken")).unwrap();
+
+        let rel = format!("{link_name}/{file_name}");
+        let arg = if absolute {
+            folder.join(&rel).display().to_string()
+        } else {
+            rel
+        };
+        let ask = |p: String| crate::acp::PermissionAsk {
+            id: "s".into(),
+            title: "t".into(),
+            tool: tool.into(),
+            args: json!({ "path": p }),
+            own: false,
+        };
+        let escaped = inside(&ask(arg), &folder);
+        let broken = inside(&ask("broken".into()), &folder);
+        let inner_dir = folder.join("sub");
+        std::fs::create_dir_all(&inner_dir).unwrap();
+        symlink(&inner_dir, folder.join("inner_link")).unwrap();
+        let internal = inside(&ask(format!("inner_link/{file_name}")), &folder);
+        let _ = std::fs::remove_dir_all(&root);
+        prop_assert!(!escaped, "symlink into outside must not be inside");
+        prop_assert!(!broken, "broken symlink to outside must not be inside");
+        prop_assert!(internal, "symlink staying inside folder remains inside");
+    }
 }

@@ -150,6 +150,35 @@ describe("the Bot waits for an answer", () => {
     await waitFor(() => expect(box().value).toBe("Friday"));
   });
 
+  it("does_not_clear_the_saved_draft_until_onAnswer_succeeds", async () => {
+    let finish!: (ok: boolean) => void;
+    const onAnswer = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const clearDraft = vi.fn();
+    render(<Host running onAnswer={onAnswer} clearDraft={clearDraft} />);
+    fireEvent.change(box(), { target: { value: "Friday" } });
+    fireEvent.click(answer() as HTMLElement);
+    expect(box().value).toBe("");
+    expect(clearDraft).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finish(false);
+    });
+    expect(clearDraft).not.toHaveBeenCalled();
+    expect(box().value).toBe("Friday");
+
+    fireEvent.click(answer() as HTMLElement);
+    expect(clearDraft).not.toHaveBeenCalled();
+    await act(async () => {
+      finish(true);
+    });
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+  });
+
   it("a_command_is_still_a_command", () => {
     const onAnswer = vi.fn(async () => true);
     const onSend = vi.fn();
