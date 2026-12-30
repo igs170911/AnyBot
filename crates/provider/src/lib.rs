@@ -23,7 +23,7 @@ pub mod husky;
 
 pub use acp::{
     Acp, AcpPool, Acting, AgentCommand, AgentSpec, DEFAULT_MODEL, Failure, FileEdit, HostCall,
-    HostLink, Level, PermissionAsk, Plan, PlanRow, Probe, ToolImage, ToolReply,
+    HostLink, Level, PermissionAsk, Plan, PlanRow, Probe, ToolImage, ToolReply, is_own_tool,
 };
 pub use anthropic::Anthropic;
 pub use embed::{EmbedApi, RemoteEmbed};

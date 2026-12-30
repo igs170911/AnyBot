@@ -12,6 +12,8 @@ use crate::screen::Screen;
 /// The longest a new browser window is waited for once a browser is in front.
 const SHOWS: Duration = Duration::from_secs(4);
 const LOOK_EVERY: Duration = Duration::from_millis(100);
+/// How long a new window has to come to the front by itself.
+const COMES_BY_ITSELF: Duration = Duration::from_millis(700);
 /// As many windows as a desktop's list holds: a longer one is cut, and a window missing in it is not a new one.
 const FULL_LIST: usize = 24;
 /// Closes the tab in front, in every browser.
@@ -64,20 +66,28 @@ pub(crate) async fn plan(s: &Screen, ctx: &ToolContext, keep: bool) -> Plan {
     }
 }
 
-/// The page was opened as `act` says: whether it is in a window that became this turn's own just now. A window is
+/// The page to keep was opened: its window is in front, also where the desktop leaves a new one behind.
+pub(crate) async fn show(s: &Screen, ctx: &ToolContext, plan: &Plan) {
+    let _ = new_window(s, ctx.bot_id, &plan.before).await;
+}
+
+/// The page was opened as `act` says: the window it is in, when that became this turn's own just now. A window is
 /// the Bot's only when it was not there before and holds nothing but the page.
-pub(crate) async fn claim(s: &Screen, ctx: &ToolContext, plan: Plan, act: &Act) -> bool {
+pub(crate) async fn claim(
+    s: &Screen,
+    ctx: &ToolContext,
+    plan: Plan,
+    act: &Act,
+) -> Option<WindowInfo> {
     if let Some(id) = plan.tab_of {
         s.pages().another_page(id);
-        return false;
+        return None;
     }
     let mut before = plan.before;
     // a browser that was not running may first bring back the tabs the person had, with the page as one more of them:
     // the page is then opened again, now that the browser runs
     for _ in 0..2 {
-        let Some(new) = new_window(s, &before).await else {
-            return false;
-        };
+        let new = new_window(s, ctx.bot_id, &before).await?;
         let running = before.iter().any(|w| w.app == new.app);
         let place = if running {
             Place::Alone
@@ -87,32 +97,53 @@ pub(crate) async fn claim(s: &Screen, ctx: &ToolContext, plan: Plan, act: &Act) 
         match place {
             Place::Alone => {
                 s.pages().add(ctx, new.id);
-                return true;
+                return Some(new);
             }
             Place::Among if press(s, CLOSE_TAB).await => {}
-            _ => return false,
+            _ => return None,
         }
         before = s.backend.windows().await;
-        if s.backend.act(act.clone()).await.is_err() {
-            return false;
-        }
+        s.backend.act(act.clone()).await.ok()?;
     }
-    false
+    None
 }
 
-/// The browser window in front that was not there `before`, once it shows.
-async fn new_window(s: &Screen, before: &[WindowInfo]) -> Option<WindowInfo> {
+/// Bring `window` to the front; the window as it is then, when it is there. By its number: a page that loads has
+/// another title every moment.
+pub(super) async fn bring(s: &Screen, bot: i64, window: &WindowInfo) -> Option<WindowInfo> {
+    let sent = raise(s, bot, window).await;
+    s.take_there(bot);
+    sent.ok()?;
+    let now = s.backend.windows().await;
+    now.into_iter().find(|w| w.id == window.id && w.active)
+}
+
+/// The browser window in front that was not there `before`, once it shows. One that shows without coming to the front
+/// (a desktop may leave a new window behind the one in use) is brought there: the next step would go to another.
+async fn new_window(s: &Screen, bot: i64, before: &[WindowInfo]) -> Option<WindowInfo> {
     if before.len() >= FULL_LIST {
         return None;
     }
     let end = Instant::now() + s.paced(50, SHOWS);
+    let mut behind: Option<Instant> = None;
     loop {
         let now = s.backend.windows().await;
-        let new = now
-            .iter()
-            .find(|w| w.active && is_browser(&w.app) && !before.iter().any(|b| b.id == w.id));
-        if new.is_some() || now.is_empty() || Instant::now() >= end {
-            return new.cloned();
+        let new = || {
+            let new = |w: &&WindowInfo| is_browser(&w.app) && !before.iter().any(|b| b.id == w.id);
+            now.iter().filter(new)
+        };
+        if let Some(front) = new().find(|w| w.active) {
+            return Some(front.clone());
+        }
+        let late = Instant::now() >= end;
+        if let [one] = new().collect::<Vec<_>>().as_slice() {
+            let since = *behind.get_or_insert_with(Instant::now);
+            if late || since.elapsed() >= s.paced(20, COMES_BY_ITSELF) {
+                return bring(s, bot, one).await;
+            }
+        }
+        if now.is_empty() || late {
+            return None;
         }
         tokio::time::sleep(LOOK_EVERY).await;
     }

@@ -453,7 +453,9 @@ impl Tool for Probe {
 async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
     let question = |tool: &str, args: Value| anybot_provider::PermissionAsk {
         id: format!("q-{tool}-{args}"),
-        title: format!("title of {tool}"),
+        title: args["title"]
+            .as_str()
+            .map_or_else(|| format!("title of {tool}"), str::to_owned),
         tool: tool.into(),
         args,
         own: false,

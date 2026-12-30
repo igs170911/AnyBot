@@ -78,17 +78,33 @@ pub(super) async fn open_app(
     // a page, or a browser with none asked for: in a window of the Bot's own (INV-screen-11)
     let page = pages::means_browser(&name) && (raw_file.is_none() || infer_app(raw_file).is_some());
     if !page {
-        return open_and_wait(s, &name, file, false).await.map(|(t, _)| t);
+        let file = Page {
+            file,
+            ..Page::default()
+        };
+        return open_and_wait(s, &name, file).await.map(|(t, _)| t);
     }
     let plan = pages::plan(s, ctx, keep).await;
-    let file = file.or_else(|| Some(BLANK.to_owned()));
-    let (said, act) = open_and_wait(s, &name, file, plan.new_window()).await?;
+    let bot = bot_name(ctx).await;
+    let page = Page {
+        file: file.or_else(|| Some(BLANK.to_owned())),
+        new_window: plan.new_window(),
+        // the browser's profile that is called as the Bot is
+        profile: bot.clone(),
+    };
+    let (said, act) = open_and_wait(s, &name, page).await?;
     if keep {
+        pages::show(s, ctx, &plan).await;
         return Ok(format!("{said}{}", page_words::KEPT));
     }
-    let own = pages::claim(s, ctx, plan, &act).await;
-    let note = if own { page_words::OWN_WINDOW } else { "" };
-    Ok(format!("{said}{note}"))
+    let Some(own) = pages::claim(s, ctx, plan, &act).await else {
+        return Ok(said);
+    };
+    let note = page_words::OWN_WINDOW;
+    // a browser with several profiles ends its windows' titles with the profile's name
+    let mine = bot.filter(|b| own.title.ends_with(&format!(" - {b}")));
+    let profile = mine.map(|b| page_words::own_profile(&b));
+    Ok(format!("{said}{}{note}", profile.unwrap_or_default()))
 }
 
 /// What was done, and that the window stays when it is to be kept.
@@ -97,18 +113,28 @@ fn told(done: &str, keep: bool) -> String {
     format!("{}{note}", words::done(done))
 }
 
-/// Have the program opened and wait for its window; what to say, and what was sent.
-async fn open_and_wait(
-    s: &Screen,
-    name: &str,
+/// What a program is opened with.
+#[derive(Default)]
+struct Page {
     file: Option<String>,
     new_window: bool,
-) -> Result<(String, Act), String> {
+    profile: Option<String>,
+}
+
+/// The name of the Bot that calls.
+async fn bot_name(ctx: &ToolContext) -> Option<String> {
+    let bot = ctx.db.get_bot(ctx.bot_id).await.ok()??;
+    Some(bot.name)
+}
+
+/// Have the program opened and wait for its window; what to say, and what was sent.
+async fn open_and_wait(s: &Screen, name: &str, page: Page) -> Result<(String, Act), String> {
     let before = s.front().await.ok();
     let act = Act::OpenApp {
         name: name.to_owned(),
-        file,
-        new_window,
+        file: page.file,
+        new_window: page.new_window,
+        profile: page.profile,
     };
     send(s, act.clone()).await?;
     let end = std::time::Instant::now() + OPEN_WAIT;

@@ -131,7 +131,12 @@ const OPERABLE: &[&str] = &[
 
 /// Whether `e` is something a person does something with (a button, a field, a link…), not only text or a holder.
 pub fn operable(e: &Element) -> bool {
-    let role = e.role.to_lowercase();
+    is_operable(&e.role)
+}
+
+/// The same for a role alone.
+pub(crate) fn is_operable(role: &str) -> bool {
+    let role = role.to_lowercase();
     OPERABLE.iter().any(|o| role.contains(o)) && role != "page tab list"
 }
 

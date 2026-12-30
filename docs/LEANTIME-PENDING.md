@@ -766,3 +766,14 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：同一台 Ubuntu（GNOME 50）另開一個看不見的獨立桌面，跑同一個測試兩次。修正開著：按「停止分享」3 次都擋下，每次約 18 毫秒，連線沒斷，旁邊照常能按；讓服務當掉 4 次（先看、先點各 2 次），每次都說「斷了」並在 0.5～0.6 秒內接回，沒有再跳允許視窗。修正關掉：按下去連線就斷；當掉後的點擊都回「成功」，沒有發現斷線。單元測試：<code>exactly_the_place_of_the_stop_sharing_button_is_it</code>、<code>a_portal_that_forgot_what_can_be_pressed_is_started_again_each_time_it_worked_in_between</code>。</p>
 <p><b>限制</b>：①獨立桌面沒有 systemd，重開服務那一步是用代替的程式做的。②遠端的手腳上也會擋，但網頁顯示的是一般的「沒辦法操作」。③當掉的那一刻，正在做的那一下要重做。</p>
 <p><b>沒驗證</b>：KDE、GNOME 46（Ubuntu 24.04）、<code>make check-all</code>。</p>
+
+## 待搬：修正：GNOME（Ubuntu）上 Bot 操作 Chrome 一直壞掉：切不到視窗、中文打不進去、進錯設定檔（12-30）
+
+<p><b>來源</b>：使用者 12-30：「他使用chrome 都會操作壞掉，幫我修一下，要很順利地切換以及轉換」。</p>
+<p><b>原因</b>：①GNOME 上螢幕驅動程式的「叫到前面」每次都失敗，視窗清單沒有位置和前後順序，編號還會因為關掉別的視窗而跑掉，所以切換、關閉從來沒成功過，也會點到別人的視窗。②驅動程式在 GNOME 用不了剪貼簿，鍵盤沒有的字（中文）被桌面默默丟掉，卻回「打了字」。③每個 Bot 要自己從頭像選單切到自己的設定檔，常常按錯。④連線後的第一下按鍵和點擊程式聽不到。⑤往下捲、放大看被當成「卡住」；外接 Agent 回報一次、真的做一次，被算成兩次，而且沒先提醒就直接跳卡片等人。</p>
+<p><b>改了</b>：<code>crates/screen/src/gnome.rs</code>（含 <code>gnome/</code>，新）、<code>native/gnome.rs</code>（新）、<code>portal/clip.rs</code>（新）、<code>profiles.rs</code>（新）、<code>native_act/launch.rs</code>（新，從 <code>native_act.rs</code> 拆出）、<code>native_paste.rs</code>、<code>portal.rs</code>、<code>portal/session.rs</code>、<code>atspi.rs</code>、<code>native.rs</code>、<code>pages/open.rs</code>、<code>pages/shut.rs</code>、<code>act/open.rs</code>、<code>prepared.rs</code>；<code>crates/agent/src/looping/stuck.rs</code>、<code>turn/host.rs</code>、<code>turn/batch.rs</code>；<code>crates/provider/src/acp/permission.rs</code>。INV-screen-13、14、15、INV-turn-9（新）。另外修掉三個只在 Mac 上出現的 clippy 警告（<code>sandbox</code> 兩個、<code>browser</code> 的測試一個）。</p>
+<p><b>決定</b>：①視窗清單改從無障礙的樹讀：程式自己說哪個視窗是作用中，GNOME 說每個視窗在哪、誰在上面，兩邊對起來；對不出來就說不知道，不猜。②叫到前面用 GNOME 自己的切換鍵（Alt+Shift+Esc），按到對的視窗為止。③剪貼簿跟遠端控制用同一個授權，所以舊的授權要重新同意一次；按「管理 › 機器 › 重試」就會再問。④設定檔用「名字剛好等於 Bot 的名字」找，找不到就照舊。⑤同樣的動作要得到同樣的結果才算重複；看到的東西一直不同時，做到上限的 10 倍才算。</p>
+<p><b>舊版對照</b>：這台沒有舊版，沒對照。</p>
+<p><b>驗證</b>：在使用者那台 Ubuntu（GNOME 50）另開一個看不見的獨立桌面，用真的驅動程式和 Chrome for Testing 158 跑。兩個 Bot 輪流做兩輪：開網頁 0.6～1.0 秒，都進到自己的設定檔，中文打進欄位，做完各自關掉自己的視窗（約 0.1 秒），使用者的那個視窗留著。最多五個視窗（含縮小的）都叫得到前面，10～250 毫秒。新連線的第一次打字：修之前 5 次全部沒進去，修之後 3 次都進去。卡住的四個新測試，換回舊的行為都失敗，現在都通過。</p>
+<p><b>限制</b>：①獨立桌面用的是 Chrome for Testing，不是使用者的 snap Chromium。②畫面縮放不是 100% 的桌面、GTK 的開檔視窗、貼進終端機，沒有在真的桌面試過。③KDE 照舊用驅動程式的清單。</p>
+<p><b>沒驗證</b>：使用者真的桌面、<code>make check-all</code>。</p>

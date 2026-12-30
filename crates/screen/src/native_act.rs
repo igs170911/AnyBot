@@ -4,8 +4,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
-
 use crate::backend::{Act, Error, NotReady, Result};
 use crate::ime::Next;
 use crate::input::{Button, Input};
@@ -46,7 +44,7 @@ fn pointer_after(act: &Act) -> Option<(i32, i32)> {
     }
 }
 
-async fn on_input<T: Send + 'static>(
+pub(crate) async fn on_input<T: Send + 'static>(
     input: &Arc<dyn Input>,
     f: impl FnOnce(&dyn Input) -> Result<T> + Send + 'static,
 ) -> Result<T> {
@@ -112,23 +110,6 @@ fn other_browsers(name: &str) -> Vec<&'static str> {
         }
     }
     alternatives
-}
-
-/// Tell the driver what `program` is to open: in a window of its own when that is asked of a browser.
-fn opening(args: &mut serde_json::Value, program: &str, file: Option<&str>, new_window: bool) {
-    let apart = new_window && is_browser(program);
-    let mut words: Vec<&str> = Vec::new();
-    if apart {
-        words.push("--new-window");
-    }
-    words.extend(file);
-    if !words.is_empty() {
-        args["additional_arguments"] = json!(words);
-    }
-    // a Mac hands arguments only to a program it starts: the second copy gives them to the one running, and ends
-    if apart && cfg!(target_os = "macos") {
-        args["creates_new_application_instance"] = json!(true);
-    }
 }
 
 impl Native {
@@ -284,11 +265,7 @@ impl Native {
                 })
                 .await
             }
-            Act::OpenApp {
-                name,
-                file,
-                new_window,
-            } => self.open_app(&name, file.as_deref(), new_window).await,
+            open @ Act::OpenApp { .. } => self.open_as(open).await,
         }
     }
 
@@ -300,22 +277,18 @@ impl Native {
         replace: bool,
     ) -> Result<()> {
         // into a named field the text may be pasted: the clipboard is filled before the field is clicked and
-        // selected (filling it can drop a selection made before); typed into whatever has the focus, it is not,
-        // as that may be a selection made by the step before (the address after ctrl+l)
-        let first_line = text.split('\n').next().unwrap_or(&text);
-        let restore = match &into {
-            Some(_) => self.fill_clipboard_line(&text, first_line).await,
-            None => None,
-        };
+        // selected (filling it can drop a selection made before); typed into whatever has the focus, only what there
+        // are no keys for is, as that may be a selection made by the step before (the address after ctrl+l)
+        let filled = self.fill_clipboard(input, &text, into.is_some()).await?;
         if let Err(e) = Self::focus_field(input, into, replace).await {
             // the person's clipboard comes back even when the field could not be reached
-            if let Some(Some(old)) = restore {
-                let _ = self.cua.call("clipboard_write", json!({"text": old})).await;
+            if let Some(filled) = filled {
+                self.put_back(input, filled).await;
             }
             return Err(e);
         }
-        if let Some(old) = restore {
-            return self.paste_lines_and_restore(input, &text, old).await;
+        if let Some(filled) = filled {
+            return self.paste_lines(input, &text, filled).await;
         }
         let ime = self.ime;
         on_input(input, move |i| {
@@ -355,91 +328,10 @@ impl Native {
         }
         Ok(())
     }
-
-    async fn open_app(&self, name: &str, file: Option<&str>, new_window: bool) -> Result<()> {
-        let name = if cfg!(target_os = "macos") {
-            mac_app_name(name)
-        } else {
-            name
-        };
-        let first = self.launch(name, file, new_window).await;
-        // a browser asked for by a name this computer does not have ("chromium" where Chrome is installed): the
-        // browser that is there, rather than failing the whole job
-        let Err(Error::Failed(why)) = &first else {
-            return first;
-        };
-        if !not_installed(why) {
-            return first;
-        }
-        let alternatives = other_browsers(name);
-        for other in &alternatives {
-            if self.launch(other, file, new_window).await.is_ok() {
-                return Ok(());
-            }
-        }
-        if !alternatives.is_empty() {
-            return first;
-        }
-        // a guessed name ("gnome-calculator", "計算機"): the program this computer has for it, or the ones to choose from
-        let apps = tokio::task::spawn_blocking(crate::apps::installed)
-            .await
-            .unwrap_or_default();
-        match crate::apps::find(name, &apps) {
-            crate::apps::Found::One(app) => self.launch_path(&app.launch, file, new_window).await,
-            crate::apps::Found::Many(names) => {
-                Err(Error::Failed(crate::words::apps_to_choose(name, &names)))
-            }
-            crate::apps::Found::Nothing(names) if !names.is_empty() => {
-                Err(Error::Failed(crate::words::no_such_app(name, &names)))
-            }
-            crate::apps::Found::Nothing(_) => first,
-        }
-    }
-
-    /// Start the program by the command its description gives (`nautilus --new-window`).
-    async fn launch_path(&self, launch: &str, file: Option<&str>, new_window: bool) -> Result<()> {
-        // a Mac's app is started by its name
-        if cfg!(target_os = "macos") {
-            return self.launch(launch, file, new_window).await;
-        }
-        let mut args = json!({"launch_path": launch});
-        opening(&mut args, launch, file, new_window);
-        self.start(args).await
-    }
-
-    async fn launch(&self, name: &str, file: Option<&str>, new_window: bool) -> Result<()> {
-        let mut args = json!({"name": name});
-        opening(&mut args, name, file, new_window);
-        self.start(args).await
-    }
-
-    /// Have the driver start a program, until it says so or another window is in front, whichever is first: a program
-    /// that hands over to the copy already running shows its page at once, while the driver waits eight seconds more
-    /// for a window of the one it started. The driver finishes on a conversation of its own.
-    async fn start(&self, args: serde_json::Value) -> Result<()> {
-        let before = self.front_app().await.ok();
-        let cua = self.cua.twin();
-        let mut started = tokio::spawn(async move { cua.call("launch_app", args).await });
-        loop {
-            tokio::select! {
-                done = &mut started => return match done {
-                    Ok(Ok(_)) => Ok(()),
-                    Ok(Err(Error::Failed(why))) if why.contains("could not be confirmed") => Ok(()),
-                    Ok(Err(e)) => Err(e),
-                    Err(e) => Err(Error::Failed(e.to_string())),
-                },
-                () = tokio::time::sleep(FRONT_EVERY) => {
-                    let now = self.front_app().await.ok();
-                    if before.is_some() && now.is_some() && now != before {
-                        return Ok(());
-                    }
-                }
-            }
-        }
-    }
 }
 
 mod driver;
+mod launch;
 
 #[cfg(test)]
 mod tests {

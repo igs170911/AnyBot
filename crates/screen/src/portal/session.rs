@@ -17,6 +17,7 @@ use ashpd::{PortalError, zbus::Error as BusError};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::clip::{self, Clip};
 use super::front::{self, Mended};
 use super::{Job, Op, Started, failed, gone, sharing};
 use crate::backend::{Error, NotReady, Result as Did};
@@ -30,7 +31,12 @@ struct Open {
     node: u32,
     /// Where the stream's monitor is on the desktop.
     corner: (i32, i32),
+    /// The clipboard, when the person allowed it.
+    clip: Option<Clip>,
 }
+
+/// The left shift key.
+const SHIFT_KEY: i32 = 0xffe1;
 
 static MENDED: LazyLock<Mended> = LazyLock::new(Mended::default);
 
@@ -65,6 +71,15 @@ fn read_token(path: Option<&Path>) -> Option<String> {
     (!t.is_empty()).then(|| t.to_owned())
 }
 
+/// Keep the desktop's token for the answer, so the user is not asked again. An answer that does not let us press
+/// anything (the screen was shared, its switch for control left off) is not kept, or the next try would get it again.
+pub(super) fn keep_answer(path: &Path, token: Option<&str>) {
+    let _ = match token {
+        Some(t) => std::fs::write(path, t),
+        None => std::fs::remove_file(path),
+    };
+}
+
 /// Ask for the keyboard and the pointer on one monitor; the stream gives the pointer its coordinates.
 async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
     let conn = connect().await?;
@@ -92,9 +107,11 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
     let sources = SelectSourcesOptions::default()
         .set_sources(ashpd::enumflags2::BitFlags::from(SourceType::Monitor))
         .set_multiple(false);
+    let mut clipboard = None;
     let started = async {
         remote.select_devices(&session, devices).await?.response()?;
         cast.select_sources(&session, sources).await?.response()?;
+        clipboard = clip::ask(&conn, &session).await;
         remote
             .start(&session, None, StartOptions::default())
             .await?
@@ -102,11 +119,11 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
     }
     .await
     .map_err(|e| reason(&e))?;
-    if let (Some(path), Some(t)) = (token, started.restore_token()) {
-        // without it the user is asked again next time; nothing else depends on it
-        let _ = std::fs::write(path, t);
+    let given = started.devices().contains(wanted);
+    if let Some(path) = token {
+        keep_answer(path, started.restore_token().filter(|_| given));
     }
-    if !started.devices().contains(wanted) {
+    if !given {
         return Err(NotReady::new("portal_declined"));
     }
     let stream = started
@@ -114,12 +131,16 @@ async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
         .first()
         .ok_or_else(|| NotReady::with("portal_failed", json!({"why": "no screen was shared"})))?;
     let node = stream.pipe_wire_node_id();
+    let allowed = started.is_clipboard_enabled();
     let ready = Started {
         size: stream.size(),
         node,
+        partly: clipboard.is_some() && !allowed,
     };
+    let clip = clipboard.filter(|_| allowed).map(|c| Clip::of(c, &conn));
     Ok((
         Open {
+            clip,
             bus: conn,
             remote,
             session,
@@ -213,6 +234,44 @@ async fn play(o: &Open, ops: &[Op]) -> Did<()> {
     Ok(())
 }
 
+/// Do one job and answer it; whether the session is over.
+async fn work(open: &Open, job: Job) -> bool {
+    match job {
+        Job::Play(ops, reply) => {
+            let did = play(open, &ops).await;
+            let over = matches!(did, Err(Error::Gone(_)));
+            let _ = reply.send(did);
+            return over;
+        }
+        Job::Copy(text, reply) => {
+            let did = match &open.clip {
+                Some(c) => c.write(&open.session, text).await,
+                None => Err(Error::NotReady(NotReady::new("no_clipboard"))),
+            };
+            let _ = reply.send(did);
+        }
+        Job::Copied(reply) => {
+            let text = match &open.clip {
+                Some(c) => c.read(&open.session).await,
+                None => None,
+            };
+            let _ = reply.send(Ok(text));
+        }
+    }
+    false
+}
+
+/// Have the desktop make the keyboard and the pointer now. It makes each with the first thing sent to it, and where the
+/// computer has no other the programs do not hear that first key or click: here it is one that does nothing.
+async fn wake(o: &Open) {
+    let keys = [Op::Key(SHIFT_KEY, true), Op::Key(SHIFT_KEY, false)];
+    let _ = play(o, &keys).await;
+    let still = o
+        .remote
+        .notify_pointer_motion(&o.session, 0.0, 0.0, Default::default());
+    let _ = still.await;
+}
+
 async fn serve(
     token: Option<PathBuf>,
     ready: &SyncSender<Result<Started, NotReady>>,
@@ -227,11 +286,9 @@ async fn serve(
     };
     // the caller gave up waiting for the answer: the session is closed again (the token is kept)
     if ready.send(Ok(started)).is_ok() {
-        while let Some((ops, reply)) = jobs.recv().await {
-            let did = play(&open, &ops).await;
-            let over = matches!(did, Err(Error::Gone(_)));
-            let _ = reply.send(did);
-            if over {
+        wake(&open).await;
+        while let Some(job) = jobs.recv().await {
+            if work(&open, job).await {
                 return;
             }
         }
@@ -297,6 +354,17 @@ mod tests {
     fn a_point_of_a_second_monitor_is_told_where_it_is_on_the_desktop() {
         assert_eq!(on_desktop((0, 0), (1080.9, 16.0)), (1080, 16));
         assert_eq!(on_desktop((1920, -40), (0.0, 50.2)), (1920, 10));
+    }
+
+    #[test]
+    fn an_answer_that_lets_us_press_nothing_is_not_kept() {
+        let dir = anybot_store::scratch::path("screen-tests", "portal-answer");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("token");
+        keep_answer(&file, Some("yes"));
+        assert_eq!(read_token(Some(&file)).as_deref(), Some("yes"));
+        keep_answer(&file, None);
+        assert_eq!(read_token(Some(&file)), None);
     }
 
     #[test]

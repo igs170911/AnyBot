@@ -74,11 +74,7 @@ impl Native {
                 let args = json!({"scope": "desktop", "key": "space", "modifiers": ["meta"]});
                 self.call_act("press_key", args).await
             }
-            Act::OpenApp {
-                name,
-                file,
-                new_window,
-            } => self.open_app(&name, file.as_deref(), new_window).await,
+            open @ Act::OpenApp { .. } => self.open_as(open).await,
         }
     }
 

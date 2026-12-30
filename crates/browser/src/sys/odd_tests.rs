@@ -9,7 +9,7 @@ use serde_json::json;
 use tokio::net::TcpListener;
 
 use super::tests::{bidi, bidi_on, rig, says, text, webdriver, webdriver_on};
-use super::{Driver, Kind, bidi::Bidi, classic::Classic};
+use super::{Driver, bidi::Bidi, classic::Classic};
 use crate::error::Error;
 
 /// A program in `dir` that writes its arguments to `dir/args` and stays.
@@ -89,11 +89,11 @@ async fn the_driver_of_safari_is_started_on_a_free_port_and_ended() {
 async fn safari_is_not_looked_for_away_from_a_mac() {
     let r = rig("no-safari", true, "", "system").await;
     let browser = r.browser.clone().with_system_kind(true);
-    let got = browser.system_start(Kind::Safari).await;
+    let got = browser.system_start(super::Kind::Safari).await;
     assert!(matches!(got, Err(Error::NoBrowser)));
     let (fox, safari) = (
-        browser.system_dir(Kind::Firefox),
-        browser.system_dir(Kind::Safari),
+        browser.system_dir(super::Kind::Firefox),
+        browser.system_dir(super::Kind::Safari),
     );
     assert!(fox != safari && fox.parent() == safari.parent());
 }

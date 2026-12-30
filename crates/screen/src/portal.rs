@@ -2,9 +2,10 @@
 //! RemoteDesktop session: the desktop asks the user once ("Allow"), and the
 //! pointer and keys are then sent as the desktop's own remote control.
 
+mod clip;
 mod front;
 #[cfg(test)]
-mod peer;
+pub(crate) mod peer;
 mod pictures;
 mod session;
 mod sharing;
@@ -21,7 +22,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::backend::{App, Error, NotReady, Result};
 use crate::frame::Frame;
-use crate::input::{Button, Input, NOTCH, Turn};
+use crate::input::{Button, Clipboard, Input, NOTCH, Turn};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
 use crate::shoot::{Raw, Shoot};
 
@@ -59,8 +60,18 @@ pub(crate) enum Op {
     Wait(u64),
 }
 
-/// One batch of steps and where to say how it went.
-type Job = (Vec<Op>, std::sync::mpsc::Sender<Result<()>>);
+/// Where to say how a job went.
+type Answer<T> = std::sync::mpsc::Sender<Result<T>>;
+
+/// What the session's thread is asked to do.
+pub(crate) enum Job {
+    /// One batch of steps.
+    Play(Vec<Op>, Answer<()>),
+    /// Put this text on the clipboard.
+    Copy(String, Answer<()>),
+    /// The clipboard's text, if there is any.
+    Copied(Answer<Option<String>>),
+}
 
 /// The stream the pointer is placed on, as the portal reported it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +80,8 @@ pub(crate) struct Started {
     pub size: Option<(i32, i32)>,
     /// Its PipeWire node.
     pub node: u32,
+    /// The desktop has a clipboard to give and the answer did not let us have it.
+    pub partly: bool,
 }
 
 /// A started RemoteDesktop session, spoken to on its own thread.
@@ -77,6 +90,8 @@ pub struct Portal {
     stream: Option<(i32, i32)>,
     screen: Mutex<(i32, i32)>,
     pictures: pictures::Pictures,
+    /// Where the answer is kept, when it lets us do only a part.
+    partly: Option<PathBuf>,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
@@ -94,6 +109,7 @@ fn gone(why: impl std::fmt::Display) -> Error {
 pub fn probe(token: Option<PathBuf>) -> std::result::Result<Portal, NotReady> {
     let (jobs, queue) = unbounded_channel();
     let (ready, answer) = std::sync::mpsc::sync_channel(1);
+    let kept = token.clone();
     std::thread::Builder::new()
         .name("portal-input".to_owned())
         .spawn(move || session::run(token, &ready, queue))
@@ -104,6 +120,7 @@ pub fn probe(token: Option<PathBuf>) -> std::result::Result<Portal, NotReady> {
             stream: started.size,
             screen: Mutex::new((0, 0)),
             pictures: pictures::Pictures::of(started.node),
+            partly: kept.filter(|_| started.partly),
         }),
         Ok(Err(why)) => Err(why),
         Err(RecvTimeoutError::Timeout) => Err(NotReady::new("portal_no_answer")),
@@ -220,12 +237,17 @@ impl Portal {
         Op::Move(x, y)
     }
 
-    /// Send the steps and wait until the portal has taken them all.
-    fn send(&self, ops: Vec<Op>) -> Result<()> {
+    /// Have the session's thread do `job` and wait for how it went.
+    fn ask<T>(&self, job: impl FnOnce(Answer<T>) -> Job) -> Result<T> {
         let (tx, rx) = std::sync::mpsc::channel();
         let ended = "the session has ended";
-        self.jobs.send((ops, tx)).map_err(|_| gone(ended))?;
+        self.jobs.send(job(tx)).map_err(|_| gone(ended))?;
         rx.recv().map_err(|_| gone(ended))?
+    }
+
+    /// Send the steps and wait until the portal has taken them all.
+    fn send(&self, ops: Vec<Op>) -> Result<()> {
+        self.ask(|answer| Job::Play(ops, answer))
     }
 
     /// What the live view is told when no picture came: that the session is over, when it is (INV-live-4).
@@ -272,9 +294,25 @@ impl Shoot for Portal {
     }
 }
 
+impl Clipboard for Portal {
+    fn read(&self) -> Result<Option<String>> {
+        self.ask(Job::Copied)
+    }
+
+    fn write(&self, text: &str) -> Result<()> {
+        self.ask(|answer| Job::Copy(text.to_owned(), answer))
+    }
+}
+
 impl Input for Portal {
     fn name(&self) -> &'static str {
         "portal"
+    }
+
+    fn ask_anew(&self) {
+        if let Some(token) = &self.partly {
+            session::keep_answer(token, None);
+        }
     }
 
     fn set_screen(&self, w: i32, h: i32) {
@@ -336,6 +374,16 @@ impl Input for Portal {
 
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         self.send(drag_ops(self.point(from), self.point(to)))
+    }
+
+    /// A letter the desktop's keyboard has no key for is dropped without a word.
+    fn has_keys_for(&self, text: &str) -> bool {
+        text.chars()
+            .all(|c| c.is_ascii_graphic() || matches!(c, ' ' | '\n' | '\t'))
+    }
+
+    fn clipboard(&self) -> Option<&dyn Clipboard> {
+        Some(self)
     }
 
     /// The portal does not tell where the pointer is.

@@ -359,8 +359,14 @@ impl Backend for Prepared {
         })
     }
 
+    fn ask_anew(&self) {
+        let open = self.open.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let _ = open.map(|b| b.ask_anew());
+    }
+
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
+            self.ask_anew();
             *self.state.lock().await = None;
             self.set_open(None);
             *self.seen.last.lock().unwrap_or_else(|e| e.into_inner()) = None;

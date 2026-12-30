@@ -134,15 +134,19 @@ fn path_of(known: &Known) -> Option<String> {
         .or_else(|| (!known.path.is_empty()).then(|| known.path.clone()))
 }
 
+/// Whether an agent's title of a call says it is of a tool of AnyBot's own MCP server.
+pub fn is_own_tool(title: &str) -> bool {
+    ["mcp.anybot.", "mcp__anybot__", "anybot: "]
+        .iter()
+        .any(|p| title.starts_with(p))
+}
+
 impl Known {
     /// Whether this is the agent calling a tool of AnyBot's own MCP server
     /// (named `anybot`): the real call is gated and recorded when it comes
     /// through MCP, so the agent's report of it must not count again.
     fn is_own_mcp(&self) -> bool {
-        let titled = ["mcp.anybot.", "mcp__anybot__", "anybot: "]
-            .iter()
-            .any(|p| self.title.starts_with(p))
-            || self.tool_name.starts_with("mcp__anybot__");
+        let titled = is_own_tool(&self.title) || self.tool_name.starts_with("mcp__anybot__");
         let named = ["server", "serverName", "server_name"]
             .iter()
             .any(|k| text(&self.raw, k) == Some("anybot"));

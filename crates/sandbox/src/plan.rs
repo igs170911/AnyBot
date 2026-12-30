@@ -88,6 +88,7 @@ pub fn plan(no_read: &[PathBuf], no_write: &[PathBuf], work: &Path) -> Vec<(Path
 
 /// The allowed list of the box: reading as in [`plan`]; writing only in `work` and `places`
 /// (those that are there), and of these not what may not be written.
+#[cfg(target_os = "linux")]
 pub fn boxed(
     no_read: &[PathBuf],
     no_write: &[PathBuf],

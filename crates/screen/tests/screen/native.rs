@@ -37,6 +37,8 @@ pub(crate) struct FakeInput {
     pub(crate) no_click: bool,
     /// The window this desktop closes when asked.
     pub(crate) closes: Option<i64>,
+    /// A keyboard with keys for ASCII only, that comes with this clipboard.
+    pub(crate) board: Option<crate::native_paste::Board>,
 }
 
 impl FakeInput {
@@ -71,7 +73,16 @@ impl Input for FakeInput {
     fn type_text(&self, text: &str) -> Result<()> {
         self.note(format!("type {text}"))
     }
+    fn has_keys_for(&self, text: &str) -> bool {
+        self.board.is_none() || text.is_ascii()
+    }
+    fn clipboard(&self) -> Option<&dyn anybot_screen::Clipboard> {
+        self.board.as_ref().map(|b| b as _)
+    }
     fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        if let Some(b) = self.board.as_ref().filter(|_| keysym == 0x76) {
+            return self.note(format!("paste {mods} {}", b.text()));
+        }
         self.note(format!("key {mods} {keysym:#x}"))
     }
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
@@ -389,6 +400,7 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
             name: "calculator".into(),
             file: None,
             new_window: false,
+            profile: None,
         })
         .await
         .is_ok()
@@ -397,6 +409,7 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
         name: "writer".into(),
         file: Some("/home/u/a.docx".into()),
         new_window: false,
+        profile: None,
     };
     assert!(n.act(with_file).await.is_ok());
     let l = log(&d);

@@ -133,6 +133,31 @@ async fn a_browser_opened_by_its_name_is_the_bots_too_and_a_later_turn_closes_wh
     assert_eq!(w.all(), ["mail"]);
 }
 
+// INV-screen-11: a desktop may leave a new window behind the one in use; the Bot goes on in its own all the same
+#[tokio::test]
+async fn a_window_that_opens_behind_is_brought_to_the_front() {
+    let w = world("pages-behind", &[]).await;
+    w.fake.person_opens("mail", true);
+    w.fake.opens_behind();
+    w.open(1, json!({"file": bots(1)})).await;
+    assert_eq!(w.fake.front_pages(), [bots(1)]);
+    assert_eq!(w.fake.pages(), [vec!["mail".to_owned()], vec![bots(1)]]);
+    w.end(1).await;
+    assert_eq!(w.all(), ["mail"]);
+}
+
+// INV-screen-15
+#[tokio::test]
+async fn a_page_is_opened_in_the_profile_that_is_called_as_the_bot_is() {
+    let w = world("pages-profile", &[]).await;
+    w.open(1, json!({"file": bots(1)})).await;
+    let asked = w.fake.acts().into_iter().find_map(|a| match a {
+        crate::Act::OpenApp { profile, .. } => Some(profile),
+        _ => None,
+    });
+    assert_eq!(asked, Some(Some("測試".to_owned())));
+}
+
 #[derive(Debug, Clone)]
 enum Step {
     Bot { keep: bool, by_name: bool },
@@ -151,12 +176,19 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
 }
 
 /// Do `steps`, and say what does not hold of the pages that are left.
-async fn run(steps: Vec<Step>, restores: usize, closes: bool) -> Result<(), String> {
+async fn run(
+    steps: Vec<Step>,
+    restores: usize,
+    (closes, behind): (bool, bool),
+) -> Result<(), String> {
     let had: Vec<String> = (0..restores).map(|n| format!("had {n}")).collect();
     let had: Vec<&str> = had.iter().map(String::as_str).collect();
     let w = world("pages-prop", &had).await;
     if closes {
         w.fake.closes_windows();
+    }
+    if behind {
+        w.fake.opens_behind();
     }
     let (mut turn, mut persons, mut kept) = (1, Vec::new(), Vec::new());
     for (n, step) in steps.into_iter().enumerate() {
@@ -219,9 +251,9 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: ProptestConfig::default().cases.min(32), ..ProptestConfig::default() })]
     // INV-screen-11
     #[test]
-    fn whatever_is_opened_only_the_bots_own_pages_close(steps in steps(), restores in 0usize..3, closes in any::<bool>()) {
+    fn whatever_is_opened_only_the_bots_own_pages_close(steps in steps(), restores in 0usize..3, desktop in any::<(bool, bool)>()) {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| TestCaseError::fail(e.to_string()))?;
-        let got = rt.block_on(run(steps, restores, closes));
+        let got = rt.block_on(run(steps, restores, desktop));
         prop_assert!(got.is_ok(), "{got:?}");
     }
 }
