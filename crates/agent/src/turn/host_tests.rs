@@ -19,6 +19,9 @@ mod blocked_tests;
 #[cfg(test)]
 mod work_tests;
 
+#[cfg(test)]
+mod limit_tests;
+
 use crate::Decision;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::{L, lp};
