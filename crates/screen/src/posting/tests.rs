@@ -54,6 +54,7 @@ fn a_page_with_elements_and_no_input_box_does_not_reuse_an_earlier_draft() {
             },
             app: "Google-chrome".to_owned(),
             states: Vec::new(),
+            whole: String::new(),
         }],
     };
     assert_eq!(words_in(&shot, Some("收到，謝謝".to_owned())), None);

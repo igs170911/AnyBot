@@ -121,7 +121,11 @@ pub fn mask(shot: &mut Shot) -> usize {
         }
         let code_word = own_word || beside;
         e.name = cover(&e.name, code_word);
-        e.value = cover(&e.value, code_word);
+        let covered_value = cover(&e.value, code_word);
+        if covered_value != e.value && e.whole.is_empty() {
+            e.whole = std::mem::take(&mut e.value);
+        }
+        e.value = covered_value;
         frame.fill(e.rect, [0, 0, 0, 255]);
         covered += 1;
     }

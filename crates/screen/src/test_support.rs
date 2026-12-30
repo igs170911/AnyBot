@@ -68,6 +68,7 @@ struct State {
     cursor: Option<(i32, i32)>,
     /// Elements a look does not reach (the end of a big page's tree), found only by looking for their name.
     deep: Vec<Element>,
+    copied: Option<String>,
     /// The open windows, when this screen lists them; bringing one to the front shows its program's scene.
     windows: Vec<WindowInfo>,
     browser: Option<browser::FakeBrowser>,
@@ -115,6 +116,7 @@ impl FakeScreen {
                 deaf: false,
                 cursor: None,
                 deep: Vec::new(),
+                copied: None,
                 windows: Vec::new(),
                 browser: None,
                 far: Vec::new(),
@@ -276,6 +278,7 @@ impl State {
                     .get(&e.key)
                     .cloned()
                     .unwrap_or_else(|| e.value.clone()),
+                whole: String::new(),
                 rect: rect(e.rect),
                 app: screen.program.clone(),
                 states: Vec::new(),
@@ -472,6 +475,9 @@ impl Backend for FakeScreen {
         })
     }
 
+    fn copied(&self) -> BoxFuture<'_, Option<String>> {
+        Box::pin(async { self.with(|s| s.copied.clone()) })
+    }
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
             self.with(|s| {

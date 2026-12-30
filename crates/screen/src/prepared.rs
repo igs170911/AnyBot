@@ -278,6 +278,10 @@ impl Backend for Prepared {
         })
     }
 
+    fn copied(&self) -> BoxFuture<'_, Option<String>> {
+        Box::pin(async move { self.get().await.ok()?.copied().await })
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         self.open()?.cursor()
     }

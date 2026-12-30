@@ -34,13 +34,65 @@ pub(crate) fn readable(role: &str) -> bool {
 const HEAD: usize = 160;
 const TAIL: usize = 400;
 
-/// `v` on one line, at most about [`HEAD`] + [`TAIL`] characters.
-pub(crate) fn shorten(v: &str) -> String {
-    let flat: String = v
-        .trim()
+/// What the desktop puts in a text for a thing in it that is not text: a paragraph, a link, a picture.
+pub(crate) const THING: char = '\u{fffc}';
+
+/// Which of a field's children, by their roles, are the `marks` things its text only marks ([`THING`]): all of them, or
+/// all but the plain pieces of the text itself. `None` when that cannot be told.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn things(roles: &[String], marks: usize) -> Option<Vec<usize>> {
+    let all: Vec<usize> = (0..roles.len()).collect();
+    if all.len() == marks {
+        return Some(all);
+    }
+    let own: Vec<usize> = all.into_iter().filter(|&i| roles[i] != "static").collect();
+    (own.len() == marks).then_some(own)
+}
+
+/// `text` with the words of the things it marks in their places; two things next to each other are two lines (a rich
+/// text's paragraphs). A thing that was not read keeps its mark.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn put_in(text: &str, words: &[String]) -> String {
+    let mut words = words.iter();
+    let (mut out, mut after_thing) = (String::new(), false);
+    for c in text.chars() {
+        if c != THING {
+            out.push(c);
+            after_thing = false;
+            continue;
+        }
+        if after_thing && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        match words.next() {
+            Some(w) => out.push_str(w),
+            None => out.push(c),
+        }
+        after_thing = true;
+    }
+    out
+}
+
+fn one_line(v: &str) -> String {
+    v.trim()
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
-        .collect();
+        .collect()
+}
+
+/// `e` holds `text`: told on one line and shortened, the text itself kept beside it.
+pub(crate) fn hold(e: &mut Element, text: &str) {
+    e.value = shorten(text);
+    e.whole = if e.value == one_line(text) {
+        String::new()
+    } else {
+        text.to_owned()
+    };
+}
+
+/// `v` on one line, at most about [`HEAD`] + [`TAIL`] characters.
+pub(crate) fn shorten(v: &str) -> String {
+    let flat = one_line(v);
     let n = flat.chars().count();
     if n <= HEAD + TAIL + 20 {
         return flat;
@@ -78,7 +130,7 @@ pub(crate) fn fill(elements: &mut [Element], fields: &[Field]) {
         if let Some(i) = pick {
             used[i] = true;
             if e.value.is_empty() && !fields[i].value.trim().is_empty() {
-                e.value = shorten(&fields[i].value);
+                hold(e, &fields[i].value);
             }
         }
     }

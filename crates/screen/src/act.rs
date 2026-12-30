@@ -80,6 +80,8 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
     );
     crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
     let what = hit.describe();
+    let el = hit.el.as_ref().map(|e| &e.el);
+    s.posting().whole.clicked(ctx.bot_id, el, double);
     if let Err(why) = send(
         s,
         Act::Click {
@@ -174,6 +176,8 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         // a one-line field's old text is replaced, as a person selects it first; `append` keeps it (OLD AnyBot)
         let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
             && args.get("append").and_then(Value::as_bool) != Some(true);
+        let into = hit.el.as_ref().map(|e| &e.el);
+        s.posting().whole.put(ctx.bot_id, &typed, into, replace);
         send(
             s,
             Act::Type {
@@ -196,6 +200,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Err(words::CAPTCHA_NO_TYPE.to_owned());
     }
     ask_front(s, ctx, &front).await?;
+    s.posting().whole.put(ctx.bot_id, &typed, None, false);
     send(
         s,
         Act::Type {
@@ -219,6 +224,15 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
     if crate::posting::send_key(&combo) {
         let seen = s.look(ctx).await?;
         crate::posting::before(s, ctx, &seen, true).await?;
+    }
+    if crate::posting::whole::paste_key(&combo) {
+        let pasted = s.backend.copied().await.unwrap_or_default();
+        s.posting().whole.put(ctx.bot_id, &pasted, None, false);
+    } else {
+        s.posting().whole.pressed(ctx.bot_id, &combo);
+    }
+    if crate::typed::submits(&combo) {
+        s.forget_typed();
     }
     // a key that may send is pressed once, whatever is asked
     let times = if crate::posting::send_key(&combo) {

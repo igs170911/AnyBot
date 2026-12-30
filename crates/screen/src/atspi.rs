@@ -20,9 +20,6 @@ const ROOT: &str = "/org/a11y/atspi/accessible/root";
 const MAX_NODES: usize = 4000;
 const AT_ONCE: usize = 48;
 const BUDGET: Duration = Duration::from_millis(1500);
-/// The most characters of a field read (a terminal or a document can hold a whole book).
-const MAX_CHARS: i32 = 4000;
-
 pub(crate) type Obj = (String, OwnedObjectPath);
 
 /// The states of a node that are asked for, by their number in the accessibility tree.
@@ -283,29 +280,6 @@ fn pick_top(names: &[&str], title: &str) -> Option<usize> {
         .or_else(|| (names.len() == 1).then_some(0))
 }
 
-/// What a field shows: its text, else its number (a slider, a spin button).
-pub(crate) async fn text_of(c: &Connection, o: &Obj) -> String {
-    let count = property(c, o, "org.a11y.atspi.Text", "CharacterCount")
-        .await
-        .and_then(|v| i32::try_from(v).ok());
-    if let Some(n) = count {
-        let text: Option<String> = call(
-            c,
-            o,
-            "org.a11y.atspi.Text",
-            "GetText",
-            &(0i32, n.min(MAX_CHARS)),
-        )
-        .await;
-        return text.unwrap_or_default();
-    }
-    property(c, o, "org.a11y.atspi.Value", "CurrentValue")
-        .await
-        .and_then(|v| f64::try_from(v).ok())
-        .map(|f| f.to_string())
-        .unwrap_or_default()
-}
-
 /// One node: its role, its children, and what it holds when it is a field.
 async fn visit(c: Connection, o: Obj) -> (String, Vec<Obj>, Option<Field>) {
     let role: String = call(&c, &o, ACCESSIBLE, "GetRoleName", &())
@@ -325,7 +299,7 @@ async fn visit(c: Connection, o: Obj) -> (String, Vec<Obj>, Option<Field>) {
         call(&c, &o, "org.a11y.atspi.Component", "GetExtents", &(1u32,))
             .await
             .unwrap_or_default();
-    let value = text_of(&c, &o).await;
+    let value = text::shown(&c, &o).await;
     let field = Field {
         role: role.clone(),
         name,
@@ -377,6 +351,9 @@ async fn walk(c: &Connection, pid: u32, title: &str) -> Vec<Field> {
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found.into_iter().map(|(_, f)| f).collect()
 }
+
+mod text;
+pub(crate) use text::shown as text_of;
 
 #[cfg(test)]
 mod tests {

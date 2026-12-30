@@ -133,10 +133,7 @@ pub async fn save(db: &Db, w: NoteWrite) -> Result<MemNote> {
         .await?)
 }
 
-/// Make the chunks, links and index of every note again from its latest version
-/// (FR-mem-9); how many notes.
-pub async fn rebuild(db: &Db) -> Result<usize> {
-    db.memory_clear_index().await?;
+async fn all_notes(db: &Db) -> Result<Vec<MemNote>> {
     let mut all = db.memory_list(anybot_store::MemFilter::default()).await?;
     all.extend(
         db.memory_list(anybot_store::MemFilter {
@@ -145,26 +142,59 @@ pub async fn rebuild(db: &Db) -> Result<usize> {
         })
         .await?,
     );
+    Ok(all)
+}
+
+/// Write the chunks and links of a note again; its text and versions stay as they are.
+async fn index_again(db: &Db, n: &MemNote, chunks: Vec<ChunkIn>, links: Vec<String>) -> Result<()> {
+    db.memory_save(MemSave {
+        note_id: Some(n.id),
+        title: None,
+        kind: None,
+        scope: None,
+        owner_bot: None,
+        pinned: None,
+        body: n.body.clone(),
+        made_by: n.by.clone(),
+        author: "user".into(),
+        from: None,
+        new_version: false,
+        chunks,
+        links,
+    })
+    .await?;
+    Ok(())
+}
+
+/// Make the chunks, links and index of every note again from its latest version
+/// (FR-mem-9); how many notes.
+pub async fn rebuild(db: &Db) -> Result<usize> {
+    db.memory_clear_index().await?;
+    let all = all_notes(db).await?;
     for n in &all {
         let (chunks, links) = build(&n.title, &n.body);
-        db.memory_save(MemSave {
-            note_id: Some(n.id),
-            title: None,
-            kind: None,
-            scope: None,
-            owner_bot: None,
-            pinned: None,
-            body: n.body.clone(),
-            made_by: n.by.clone(),
-            author: "user".into(),
-            from: None,
-            new_version: false,
-            chunks,
-            links,
-        })
-        .await?;
+        index_again(db, n, chunks, links).await?;
     }
     Ok(all.len())
+}
+
+/// Cut again the notes that an earlier version of AnyBot cut elsewhere (in the middle of a link, INV-mem-10); how many.
+pub async fn recut(db: &Db) -> Result<usize> {
+    let mut done = 0;
+    for n in all_notes(db).await? {
+        let (chunks, links) = build(&n.title, &n.body);
+        let now = db.memory_chunks(n.id).await?;
+        let same = now.len() == chunks.len()
+            && now
+                .iter()
+                .zip(&chunks)
+                .all(|(a, b)| (&a.body, &a.heading, a.stale) == (&b.body, &b.heading, b.stale));
+        if !same {
+            index_again(db, &n, chunks, links).await?;
+            done += 1;
+        }
+    }
+    Ok(done)
 }
 
 /// What to do to one chunk.

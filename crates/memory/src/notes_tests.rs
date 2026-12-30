@@ -109,3 +109,49 @@ async fn the_index_is_made_again_from_the_versions() {
     );
     assert!(db.memory_list(MemFilter::default()).await.unwrap().len() == 1);
 }
+
+// INV-mem-10
+#[tokio::test]
+async fn a_note_an_older_version_cut_inside_a_link_is_cut_again_and_stays_as_old_as_it_was() {
+    let db = db("notes-recut");
+    let whole = "https://s.shopee.tw/6AmGasI06z";
+    let body = format!("{}\n- 防踢被：{whole}\n- 童裝", "字".repeat(470));
+    let from = Origin {
+        seq: 7,
+        thread_id: Some(1),
+        bot_id: None,
+    };
+    let n = save(
+        &db,
+        NoteWrite {
+            from: Some(from),
+            ..write("產品", &body)
+        },
+    )
+    .await
+    .unwrap();
+    // as the old version left it: cut after 500 characters, wherever that is
+    let at = body.char_indices().nth(500).unwrap().0;
+    let old = |text: &str| ChunkIn {
+        heading: "產品".into(),
+        body: text.into(),
+        stale: false,
+        index: String::new(),
+    };
+    index_again(&db, &n, vec![old(&body[..at]), old(&body[at..])], vec![])
+        .await
+        .unwrap();
+    let cut = db.memory_chunks(n.id).await.unwrap();
+    assert!(cut.iter().all(|c| !c.body.contains(whole)), "{cut:?}");
+
+    assert_eq!(recut(&db).await.unwrap(), 1);
+    let now = db.memory_chunks(n.id).await.unwrap();
+    assert!(now.iter().any(|c| c.body.contains(whole)), "{now:?}");
+    let ids = now.iter().map(|c| c.id).collect();
+    let sources = db.memory_sources(ids).await.unwrap();
+    assert!(sources.iter().any(|s| s.message_seq == 7), "{sources:?}");
+    let after = db.memory_note(n.id).await.unwrap().unwrap();
+    assert_eq!((after.updated_ms, after.body), (n.updated_ms, body));
+    assert_eq!(db.memory_versions(n.id).await.unwrap().len(), 1);
+    assert_eq!(recut(&db).await.unwrap(), 0, "nothing more to do");
+}

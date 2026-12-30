@@ -169,6 +169,21 @@ impl Db {
         .await
     }
 
+    /// The links in the notes `bot` sees, each once: what a link it posts is compared with (INV-post-1).
+    pub async fn note_links(&self, bot: i64) -> Result<Vec<String>> {
+        let notes = self
+            .memory_list(MemFilter {
+                bot: Some(bot),
+                ..MemFilter::default()
+            })
+            .await?;
+        let all = notes
+            .iter()
+            .flat_map(|n| anybot_core::links::links(&n.body));
+        let once: std::collections::BTreeSet<&str> = all.collect();
+        Ok(once.into_iter().map(str::to_owned).collect())
+    }
+
     /// The notes put in every prompt of `bot`: pinned ones and the ones for
     /// all Bots (「關於你」), latest change first (FR-mem-17).
     pub async fn memory_always(&self, bot: i64) -> Result<Vec<MemNote>> {

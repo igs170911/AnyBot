@@ -14,6 +14,11 @@ impl FakeScreen {
         self.with(|s| s.windows = windows);
     }
 
+    /// `text` is on the clipboard.
+    pub fn set_copied(&self, text: &str) {
+        self.with(|s| s.copied = Some(text.to_owned()));
+    }
+
     /// Elements of a long page, each where it is before the wheel turns.
     pub fn set_far(&self, far: Vec<Element>) {
         self.with(|s| s.far = far);

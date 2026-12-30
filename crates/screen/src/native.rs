@@ -63,68 +63,6 @@ fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(why.to_string())
 }
 
-fn int(v: &Value, key: &str) -> i32 {
-    v.get(key)
-        .and_then(Value::as_f64)
-        .map_or(0, |f| f.round() as i32)
-}
-
-/// The elements a window state lists, in the screen's pixels (the driver already reports them there).
-pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<Element> {
-    let Some(list) = state.get("elements").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    let mut seen: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
-    let mut out = Vec::new();
-    for e in list {
-        let Some(f) = e.get("frame") else { continue };
-        let rect = Rect {
-            x: int(f, "x"),
-            y: int(f, "y"),
-            w: int(f, "w"),
-            h: int(f, "h"),
-        };
-        let on = rect.w > 0
-            && rect.h > 0
-            && rect.x < screen.0.max(1)
-            && rect.y < screen.1.max(1)
-            && rect.x + rect.w > 0
-            && rect.y + rect.h > 0;
-        // scrolled out of its page's sight: its place is where the browser's toolbar or another part of the page is
-        if !on
-            || windows::out_of_sight(e)
-            || e.get("enabled").and_then(Value::as_bool) == Some(false)
-        {
-            continue;
-        }
-        let text = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
-        let role = text("role").replace('_', " ");
-        let mut name = text("label");
-        if name.is_empty() {
-            name = text("description");
-        }
-        let mut states = Vec::new();
-        for flag in ["focused", "checked", "selected", "expanded"] {
-            if e.get(flag).and_then(Value::as_bool) == Some(true) {
-                states.push(flag.to_owned());
-            }
-        }
-        let base = format!("{app}|{role}|{name}");
-        let n = seen.entry(base.clone()).or_insert(0);
-        *n += 1;
-        out.push(Element {
-            key: format!("{base}|{n}"),
-            role,
-            name,
-            value: text("value"),
-            rect,
-            app: app.to_owned(),
-            states,
-        });
-    }
-    out
-}
-
 /// Whether the list says that this is the window in front (the driver's own does not say).
 fn is_active(window: &Value) -> bool {
     window.get("active").and_then(Value::as_bool) == Some(true)
@@ -408,6 +346,10 @@ impl Backend for Native {
         Box::pin(self.do_act(act))
     }
 
+    fn copied(&self) -> BoxFuture<'_, Option<String>> {
+        Box::pin(self.on_clipboard())
+    }
+
     fn wake(&self) {
         if let Some(s) = &self.shooter {
             s.wake();
@@ -487,9 +429,11 @@ impl Backend for Native {
 }
 
 mod decode;
+mod elements;
 mod gnome;
 mod live;
 pub(crate) use decode::decode_png;
+pub(crate) use elements::elements_of;
 mod read;
 mod visible;
 mod windows;

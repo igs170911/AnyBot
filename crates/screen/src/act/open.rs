@@ -68,6 +68,10 @@ pub(super) async fn open_app(
         text: String::new(),
     };
     s.ask(ctx, "operate", &f).await?;
+    match window {
+        Some(_) => s.posting().whole.clicked(ctx.bot_id, None, false),
+        None => s.posting().whole.clear(ctx.bot_id),
+    }
     let keep = args.get("keep").and_then(Value::as_bool) == Some(true);
     if let Some(w) = &window
         && super::switch::raise(s, ctx.bot_id, w).await?

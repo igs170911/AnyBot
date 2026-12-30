@@ -112,3 +112,75 @@ async fn real_own_desk_starts_runs_a_program_there_and_ends_it() {
             .exists()
     );
 }
+
+/// A box as Threads makes its own: a paragraph for each line, a link in one, an emoji drawn as a picture.
+const RICH: &str = "<title>Rich</title><div contenteditable role=textbox aria-multiline=true aria-label='Write a reply'>\
+<p dir=auto><span>first line</span></p><p dir=auto><span>warm: </span><a href='https://a.test'>https://s.shopee.tw/6AmGasI06z</a><span> nice</span></p>\
+<p dir=auto><span>https://s.shopee.tw/W7lvyhJg2</span></p></div>\
+<div contenteditable role=textbox aria-label='Empty box'><p><br></p></div>";
+
+/// The browser of this computer with a profile of its own in `profile`, on the desktop of `env`.
+fn browser(env: &[(String, String)], profile: &Path) -> Child {
+    let probe = anybot_tools::needs::Probe::here(true);
+    let exe = anybot_tools::needs::find_program("browser", &probe).unwrap();
+    let page: String = RICH.bytes().map(|b| format!("%{b:02X}")).collect();
+    let set = env.iter().filter(|(_, v)| !v.is_empty());
+    let mut c = Command::new(exe);
+    c.arg(format!("--user-data-dir={}", profile.display()))
+        .args([
+            "--no-first-run",
+            "--force-renderer-accessibility",
+            "--password-store=basic",
+        ])
+        .arg(format!("data:text/html,{page}"))
+        .envs(set.map(|(k, v)| (k, v)))
+        .env_remove("WAYLAND_DISPLAY")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    c.spawn().unwrap()
+}
+
+// INV-post-2: what a real browser tells of such a box; before, only a mark for each paragraph was read
+#[tokio::test]
+#[ignore = "opens a real browser on a desktop of its own (Xvfb)"]
+async fn real_a_browsers_reply_box_is_read_to_every_word_of_its_lines() {
+    let probe = anybot_tools::needs::Probe::here(true);
+    let xvfb = anybot_tools::needs::find_program("own_desktop", &probe).unwrap();
+    let dir = anybot_store::scratch::path("screen-tests", "desk-rich");
+    // a snap may only write in its own folder
+    let snap = std::env::home_dir().map(|h| h.join("snap/chromium/common"));
+    let kept = snap.filter(|s| s.is_dir()).unwrap_or_else(|| dir.clone());
+    let profile = kept.join(format!("anybot-test-{}", std::process::id()));
+    let started = tokio::task::spawn_blocking(move || start(&xvfb, None, &dir, None));
+    let (procs, _, _x, env) = started.await.unwrap().unwrap();
+    let bus = env.iter().find(|(k, _)| k == "DBUS_SESSION_BUS_ADDRESS");
+    let bus = bus.map(|(_, v)| v.as_str());
+    crate::atspi::switch_on(bus).await;
+    let mut chromium = browser(&env, &profile);
+    let tree = crate::atspi::bus(None, bus).await.unwrap();
+    let end = Instant::now() + Duration::from_secs(30);
+    let (mut told, mut empty) = (String::new(), None);
+    while told.is_empty() && Instant::now() < end {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let all = crate::atspi::fields(&tree, chromium.id(), "Rich").await;
+        let held = |name: &str| all.iter().find(|f| f.name == name).map(|f| f.value.clone());
+        told = held("Write a reply").unwrap_or_default();
+        empty = held("Empty box");
+    }
+    drop(procs);
+    let _ = (chromium.kill(), chromium.wait());
+    let _ = std::fs::remove_dir_all(&profile);
+    let lines: Vec<&str> = told
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let want = [
+        "first line",
+        "warm: https://s.shopee.tw/6AmGasI06z nice",
+        "https://s.shopee.tw/W7lvyhJg2",
+    ];
+    assert_eq!(lines, want, "{told:?}");
+    let empty = empty.expect("the empty box is not told");
+    assert_eq!(empty.trim(), "", "a box is not full of its own name");
+}

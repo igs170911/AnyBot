@@ -1,14 +1,22 @@
-//! A small MCP server (Streamable HTTP, JSON replies) bound to 127.0.0.1 for
+//! A small MCP server (Streamable HTTP) bound to 127.0.0.1 for
 //! one session, so the agent can call AnyBot's tools. Only `initialize`,
 //! `tools/list` and `tools/call` are needed; every call goes to the loop
 //! through the turn's [`HostLink`], which runs it through the gate.
+//!
+//! Replies are plain JSON; a call that takes long is answered as a stream
+//! that begins at once and says every now and then that it is still going
+//! (INV-acp-4): Claude Code gives up on a call whose answer has not begun
+//! after 60 seconds, and on one that says nothing for five minutes, while
+//! asking another Bot takes many minutes.
 //!
 //! Why not a crate: the subset is three methods over plain JSON, and a
 //! hand-written server avoids pulling in an HTTP server stack for it. The
 //! one-time bearer token keeps other programs on this computer out.
 
 use std::io;
+use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use rand_core::{OsRng, RngCore};
 use serde_json::{Value, json};
@@ -21,6 +29,19 @@ use crate::types::Tool;
 
 /// The protocol version answered when the client names none.
 const VERSION: &str = "2025-03-26";
+
+/// How long an answer is waited for before it is given as a stream, and how
+/// often the stream then says that the call is still going.
+#[derive(Clone, Copy)]
+struct Pace {
+    begin: Duration,
+    beat: Duration,
+}
+
+const PACE: Pace = Pace {
+    begin: Duration::from_secs(10),
+    beat: Duration::from_secs(15),
+};
 
 /// Largest request body taken, in bytes.
 const MAX_BODY: usize = 4 * 1024 * 1024;
@@ -59,6 +80,10 @@ fn token() -> String {
 impl McpServer {
     /// Listen on a random local port, listing `tools` from the start.
     pub(super) async fn start(tools: Vec<Tool>) -> io::Result<Self> {
+        Self::paced(tools, PACE).await
+    }
+
+    async fn paced(tools: Vec<Tool>, pace: Pace) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();
         let token = token();
@@ -66,7 +91,7 @@ impl McpServer {
         let (t, s) = (token.clone(), turn.clone());
         let task = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
-                tokio::spawn(connection(stream, t.clone(), s.clone()));
+                tokio::spawn(connection(stream, t.clone(), s.clone(), pace));
             }
         });
         Ok(Self {
@@ -112,6 +137,8 @@ struct Http {
     body: Vec<u8>,
     /// The client said `Connection: close`.
     close: bool,
+    /// The client takes an answer as a stream of events.
+    streams: bool,
 }
 
 async fn read_request(r: &mut BufReader<TcpStream>) -> Option<Http> {
@@ -120,7 +147,8 @@ async fn read_request(r: &mut BufReader<TcpStream>) -> Option<Http> {
     let mut parts = line.split_whitespace();
     let method = parts.next()?.to_owned();
     let path = parts.next()?.to_owned();
-    let (mut length, mut bearer, mut close) = (0usize, String::new(), false);
+    let (mut length, mut bearer) = (0usize, String::new());
+    let (mut close, mut streams) = (false, false);
     loop {
         let mut h = String::new();
         r.read_line(&mut h).await.ok().filter(|n| *n > 0)?;
@@ -137,6 +165,7 @@ async fn read_request(r: &mut BufReader<TcpStream>) -> Option<Http> {
                 .unwrap_or("")
                 .clone_into(&mut bearer),
             "connection" => close = value.eq_ignore_ascii_case("close"),
+            "accept" => streams = value.contains(EVENTS),
             _ => {}
         }
     }
@@ -151,7 +180,77 @@ async fn read_request(r: &mut BufReader<TcpStream>) -> Option<Http> {
         bearer,
         body,
         close,
+        streams,
     })
+}
+
+/// The type of an answer given as a stream.
+const EVENTS: &str = "text/event-stream";
+
+/// What says that a call is still going: progress to a client that asked for
+/// it (`progressToken`), else a comment that keeps the connection alive.
+fn still_going(token: Option<&Value>, n: u64) -> String {
+    match token {
+        Some(token) => {
+            let params = json!({ "progressToken": token, "progress": n });
+            let note =
+                json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": params });
+            format!("event: message\ndata: {note}\n\n")
+        }
+        None => ": still going\n\n".to_owned(),
+    }
+}
+
+/// Give the answer of `work` as a stream that begins now, and end the connection.
+async fn stream(
+    out: &mut TcpStream,
+    work: impl Future<Output = Option<Value>>,
+    token: Option<&Value>,
+    beat: Duration,
+) -> io::Result<()> {
+    let mut work = pin!(work);
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {EVENTS}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
+    );
+    let mut sent = out.write_all(head.as_bytes()).await;
+    let mut n = 0;
+    let answer = loop {
+        // a client that went away does not end the call: the loop decides that
+        tokio::select! {
+            answer = &mut work => break answer,
+            () = tokio::time::sleep(beat), if sent.is_ok() => {
+                n += 1;
+                sent = out.write_all(still_going(token, n).as_bytes()).await;
+            }
+        }
+    };
+    sent?;
+    if let Some(answer) = answer {
+        let last = format!("event: message\ndata: {answer}\n\n");
+        out.write_all(last.as_bytes()).await?;
+    }
+    out.shutdown().await
+}
+
+/// Answer one message: as JSON when that is quick, else as a stream. `false`: the connection is over.
+async fn answer(r: &mut BufReader<TcpStream>, req: &Http, turn: Turn, pace: Pace) -> bool {
+    let mut work = pin!(handle(&req.body, turn));
+    let done = if req.streams {
+        tokio::time::timeout(pace.begin, &mut work).await.ok()
+    } else {
+        Some((&mut work).await)
+    };
+    let sent = match done {
+        Some(Some(answer)) => respond(r, "200 OK", &answer.to_string()).await,
+        Some(None) => respond(r, "202 Accepted", "").await,
+        None => {
+            let msg: Value = serde_json::from_slice(&req.body).unwrap_or_default();
+            let token = msg.pointer("/params/_meta/progressToken");
+            let _ = stream(r.get_mut(), work, token, pace.beat).await;
+            return false;
+        }
+    };
+    sent.is_ok()
 }
 
 async fn respond(r: &mut BufReader<TcpStream>, status: &str, body: &str) -> io::Result<()> {
@@ -165,23 +264,25 @@ async fn respond(r: &mut BufReader<TcpStream>, status: &str, body: &str) -> io::
     out.flush().await
 }
 
-async fn connection(stream: TcpStream, token: String, turn: Shared) {
+async fn connection(stream: TcpStream, token: String, turn: Shared, pace: Pace) {
     let mut r = BufReader::new(stream);
     while let Some(req) = read_request(&mut r).await {
-        let sent = if req.bearer != token {
-            respond(&mut r, "401 Unauthorized", "{}").await
+        let refused = if req.bearer != token {
+            Some("401 Unauthorized")
         } else if req.path != "/mcp" {
-            respond(&mut r, "404 Not Found", "{}").await
+            Some("404 Not Found")
         } else if req.method != "POST" {
-            respond(&mut r, "405 Method Not Allowed", "{}").await
+            Some("405 Method Not Allowed")
+        } else {
+            None
+        };
+        let open = if let Some(status) = refused {
+            respond(&mut r, status, "{}").await.is_ok()
         } else {
             let current = turn.lock().unwrap_or_else(PoisonError::into_inner).clone();
-            match handle(&req.body, current).await {
-                Some(answer) => respond(&mut r, "200 OK", &answer.to_string()).await,
-                None => respond(&mut r, "202 Accepted", "").await,
-            }
+            answer(&mut r, &req, current, pace).await
         };
-        if sent.is_err() || req.close {
+        if !open || req.close {
             return;
         }
     }
@@ -259,24 +360,4 @@ async fn call(params: Value, turn: Turn) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tool_result_attaches_mcp_image_block_when_present() {
-        let plain = tool_result("ok", false, None);
-        assert_eq!(plain["content"].as_array().map(Vec::len), Some(1));
-        assert_eq!(plain["content"][0]["type"], "text");
-        assert_eq!(plain["isError"], false);
-
-        let img = ToolImage {
-            mime: "image/jpeg".to_owned(),
-            data: b"foo".to_vec(),
-        };
-        let with_img = tool_result("shot", false, Some(&img));
-        assert_eq!(with_img["content"].as_array().map(Vec::len), Some(2));
-        assert_eq!(with_img["content"][1]["type"], "image");
-        assert_eq!(with_img["content"][1]["mimeType"], "image/jpeg");
-        assert_eq!(with_img["content"][1]["data"], "Zm9v");
-    }
-}
+mod tests;

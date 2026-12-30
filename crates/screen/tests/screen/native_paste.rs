@@ -123,4 +123,28 @@ mod on_gnome {
         assert_eq!(did, Ok(()));
         assert_eq!(input.calls(), ["paste 5 你好"]);
     }
+    // INV-screen-14: 12-30, 27 of the 53 letters of an address typed key by key were taken by the screen reader, and
+    // a Return between two lines sends the first alone where Return sends
+    #[tokio::test]
+    async fn a_browser_gets_all_lines_in_one_paste_also_where_no_field_is_named() {
+        let browser = || App {
+            program: "Chromium".into(),
+            title: "Threads".into(),
+        };
+        for named in [false, true] {
+            let (did, input) = typed("one\n二\nthree", browser(), false, named).await;
+            assert_eq!(did, Ok(()));
+            let pasted: Vec<String> = input.calls();
+            assert_eq!(pasted.last().unwrap(), "paste 4 one\n二\nthree");
+            let (did, input) = typed("https://a.tw/b\n", browser(), false, named).await;
+            assert_eq!(did, Ok(()));
+            let calls = input.calls();
+            let last: Vec<&str> = calls.iter().rev().take(2).map(String::as_str).collect();
+            assert!(last[0].starts_with("key 0 0xff0d"), "{calls:?}");
+            assert_eq!(last[1], "paste 4 https://a.tw/b");
+        }
+        // the clipboard is not allowed: what the keyboard has keys for is still typed
+        let (did, input) = typed("abc", browser(), true, false).await;
+        assert_eq!((did, arrived(&input)), (Ok(()), "abc".to_owned()));
+    }
 }
