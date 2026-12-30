@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { workdirUrl } from "../../lib/activityApi";
+import { workdirHead, workdirUrl } from "../../lib/activityApi";
 import { KindIcon } from "../../ui/files/fileBits";
 import { FilePreview } from "../../ui/files/LazyFilePreview";
 import { guessType } from "../../ui/files/mime";
@@ -29,15 +29,10 @@ function EditedCard({
   const [size, setSize] = useState<number | null | undefined>(undefined);
   const [gone, setGone] = useState(false);
   const open = () =>
-    fetch(workdirUrl(bot, f.path, false, thread), {
-      method: "HEAD",
-      credentials: "same-origin",
-    })
-      .then((r) => {
-        setGone(!r.ok);
-        setSize(r.ok ? Number(r.headers.get("content-length") ?? 0) : null);
-      })
-      .catch(() => setSize(0));
+    workdirHead(bot, f.path, thread).then(({ ok, bytes }) => {
+      setGone(!ok);
+      setSize(bytes);
+    });
   return (
     <div
       className="fc"
