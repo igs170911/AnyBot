@@ -2,7 +2,7 @@
 //! switch that makes programs publish their trees at all (`org.a11y.Status.IsEnabled`, what a screen reader turns on),
 //! and the text a window's fields hold (the driver lists a field without it on Linux).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -10,6 +10,7 @@ use tokio::task::JoinSet;
 use zbus::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Type};
 
+use crate::backend::Rect;
 use crate::values::{Field, readable};
 
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
@@ -23,6 +24,58 @@ const BUDGET: Duration = Duration::from_millis(1500);
 const MAX_CHARS: i32 = 4000;
 
 pub(crate) type Obj = (String, OwnedObjectPath);
+
+/// The states of a node that are asked for, by their number in the accessibility tree.
+pub(crate) const ACTIVE: u32 = 1;
+pub(crate) const CHECKED: u32 = 4;
+pub(crate) const ENABLED: u32 = 8;
+pub(crate) const EXPANDED: u32 = 10;
+pub(crate) const FOCUSED: u32 = 12;
+pub(crate) const SELECTED: u32 = 23;
+pub(crate) const SENSITIVE: u32 = 24;
+pub(crate) const SHOWING: u32 = 25;
+pub(crate) const VISIBLE: u32 = 30;
+
+/// What a place is counted from: the screen (on Wayland the program's window), or the window.
+pub(crate) const SCREEN: u32 = 0;
+const WINDOW: u32 = 1;
+
+/// The states a node has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct States(u64);
+
+impl States {
+    pub(crate) fn has(self, state: u32) -> bool {
+        self.0 & (1 << state) != 0
+    }
+
+    /// The two halves the tree answers with, the low one first.
+    fn of(halves: &[u32]) -> Self {
+        let half = |i: usize| halves.get(i).copied().map_or(0, u64::from);
+        Self(half(0) | (half(1) << 32))
+    }
+}
+
+/// `ask` done for all of `list` at the same time; the answers in the order of the list, without the ones that broke.
+pub(crate) async fn each<T, R, F, A>(c: &Connection, list: Vec<T>, ask: A) -> Vec<R>
+where
+    T: Send + 'static,
+    R: Send + 'static,
+    F: Future<Output = R> + Send + 'static,
+    A: Fn(Connection, T) -> F,
+{
+    let mut running = JoinSet::new();
+    for (i, one) in list.into_iter().enumerate() {
+        let asked = ask(c.clone(), one);
+        running.spawn(async move { (i, asked.await) });
+    }
+    let mut out = Vec::new();
+    while let Some(done) = running.join_next().await {
+        out.extend(done.ok());
+    }
+    out.sort_by_key(|(i, _)| *i);
+    out.into_iter().map(|(_, r)| r).collect()
+}
 
 async fn call<B, R>(c: &Connection, o: &Obj, iface: &str, method: &str, body: &B) -> Option<R>
 where
@@ -121,36 +174,92 @@ pub(crate) async fn role(c: &Connection, o: &Obj) -> Option<u32> {
     call(c, o, ACCESSIBLE, "GetRole", &()).await
 }
 
+/// The name of a node's role; empty when it does not say.
+pub(crate) async fn role_name(c: &Connection, o: &Obj) -> String {
+    call(c, o, ACCESSIBLE, "GetRoleName", &())
+        .await
+        .unwrap_or_default()
+}
+
+/// A node's name and what is said about it, asked in one go.
+pub(crate) async fn words(c: &Connection, o: &Obj) -> (String, String) {
+    let all: Option<HashMap<String, OwnedValue>> = call(
+        c,
+        o,
+        "org.freedesktop.DBus.Properties",
+        "GetAll",
+        &(ACCESSIBLE,),
+    )
+    .await;
+    let mut all = all.unwrap_or_default();
+    let mut take = |k: &str| {
+        let v = all.remove(k).and_then(|v| String::try_from(v).ok());
+        v.unwrap_or_default()
+    };
+    (take("Name"), take("Description"))
+}
+
+pub(crate) async fn states(c: &Connection, o: &Obj) -> States {
+    let halves: Option<Vec<u32>> = call(c, o, ACCESSIBLE, "GetState", &()).await;
+    States::of(&halves.unwrap_or_default())
+}
+
+/// Where a node is, counted from `from` ([`SCREEN`]).
+pub(crate) async fn place(c: &Connection, o: &Obj, from: u32) -> Option<Rect> {
+    let got: Option<(i32, i32, i32, i32)> =
+        call(c, o, "org.a11y.atspi.Component", "GetExtents", &(from,)).await;
+    got.map(|(x, y, w, h)| Rect { x, y, w, h })
+}
+
+/// What to count the places of the program of `o` from: GTK 4 answers only when asked for the place in the window.
+pub(crate) async fn coords_of(c: &Connection, o: &Obj) -> u32 {
+    let Some(root) = obj(&o.0, ROOT) else {
+        return SCREEN;
+    };
+    let ask = async |name: &str| {
+        let v = property(c, &root, "org.a11y.atspi.Application", name).await?;
+        String::try_from(v).ok()
+    };
+    let (kit, version) = (ask("ToolkitName").await, ask("Version").await);
+    let four = version.is_some_and(|v| v.starts_with("4."));
+    if four && kit.is_some_and(|k| k.eq_ignore_ascii_case("gtk")) {
+        WINDOW
+    } else {
+        SCREEN
+    }
+}
+
+/// The process of the program `o` is of.
+pub(crate) async fn pid(c: &Connection, o: &Obj) -> Option<u32> {
+    let dbus = obj("org.freedesktop.DBus", "/org/freedesktop/DBus")?;
+    call(
+        c,
+        &dbus,
+        "org.freedesktop.DBus",
+        "GetConnectionUnixProcessID",
+        &(o.0.as_str(),),
+    )
+    .await
+}
+
 /// Whether `o` is over a point of the screen; one that is hidden is nowhere.
 pub(crate) async fn holds(c: &Connection, o: &Obj, (x, y): (i32, i32)) -> bool {
-    let place: Option<(i32, i32, i32, i32)> =
-        call(c, o, "org.a11y.atspi.Component", "GetExtents", &(0u32,)).await;
-    place.is_some_and(|(left, top, w, h)| {
+    place(c, o, SCREEN).await.is_some_and(|r| {
         let within = |at: i32, from: i32, size: i32| {
             (i64::from(from)..i64::from(from) + i64::from(size)).contains(&i64::from(at))
         };
-        within(x, left, w) && within(y, top, h)
+        within(x, r.x, r.w) && within(y, r.y, r.h)
     })
 }
 
 /// The top window of the program `pid` whose name is `title` (or holds it, or is held by it).
 async fn window_of(c: &Connection, pid: u32, title: &str) -> Option<Obj> {
-    let apps = children(c, &registry()?).await?;
-    let dbus = obj("org.freedesktop.DBus", "/org/freedesktop/DBus")?;
-    for (name, _) in apps {
-        let owner: Option<u32> = call(
-            c,
-            &dbus,
-            "org.freedesktop.DBus",
-            "GetConnectionUnixProcessID",
-            &(name.as_str(),),
-        )
-        .await;
-        if owner != Some(pid) {
+    for app in children(c, &registry()?).await? {
+        if self::pid(c, &app).await != Some(pid) {
             continue;
         }
         let mut named = Vec::new();
-        for t in children(c, &obj(&name, ROOT)?).await? {
+        for t in children(c, &obj(&app.0, ROOT)?).await? {
             named.push((self::name(c, &t).await.unwrap_or_default(), t));
         }
         let names: Vec<&str> = named.iter().map(|(n, _)| n.as_str()).collect();
@@ -175,7 +284,7 @@ fn pick_top(names: &[&str], title: &str) -> Option<usize> {
 }
 
 /// What a field shows: its text, else its number (a slider, a spin button).
-async fn text_of(c: &Connection, o: &Obj) -> String {
+pub(crate) async fn text_of(c: &Connection, o: &Obj) -> String {
     let count = property(c, o, "org.a11y.atspi.Text", "CharacterCount")
         .await
         .and_then(|v| i32::try_from(v).ok());
@@ -284,6 +393,13 @@ mod tests {
         assert_eq!(pick_top(&names, "something else"), None);
         assert_eq!(pick_top(&["whatever"], "something else"), Some(0));
         assert_eq!(pick_top(&[], "x"), None);
+    }
+
+    #[test]
+    fn the_states_are_read_from_both_halves() {
+        let s = States::of(&[1 << ACTIVE | 1 << VISIBLE, 1]);
+        assert!(s.has(ACTIVE) && s.has(VISIBLE) && s.has(32));
+        assert!(!s.has(SHOWING) && !States::of(&[]).has(ACTIVE));
     }
 
     #[test]

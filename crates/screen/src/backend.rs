@@ -175,6 +175,8 @@ pub enum Act {
         file: Option<String>,
         /// A browser opens it in a window of its own, not as a tab of the window that is there.
         new_window: bool,
+        /// The profile of the browser it goes into, by its name; the browser's own choice when it has none of that name.
+        profile: Option<String>,
     },
 }
 
@@ -297,6 +299,8 @@ pub trait Backend: Send + Sync {
     fn revive(&self) -> BoxFuture<'_, Status> {
         self.peek()
     }
+    /// The person asked for this to be set up again: an answer of theirs that let us do only a part is not kept.
+    fn ask_anew(&self) {}
     /// Check again whether it works, trying to get ready first (a download, a permission).
     fn recheck(&self) -> BoxFuture<'_, Status> {
         self.status()

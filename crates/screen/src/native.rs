@@ -50,6 +50,9 @@ pub struct Native {
     behind: Mutex<read::Behind>,
     /// A second driver conversation: the windows behind are read on it while the one in front is read on `cua`.
     side: Cua,
+    /// GNOME's windows, read by ourselves where the driver cannot tell them apart.
+    #[cfg(target_os = "linux")]
+    gnome: Option<crate::gnome::Gnome>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -122,6 +125,11 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
     out
 }
 
+/// Whether the list says that this is the window in front (the driver's own does not say).
+fn is_active(window: &Value) -> bool {
+    window.get("active").and_then(Value::as_bool) == Some(true)
+}
+
 /// Which window of the driver's list is the one in front.
 pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
     let list = windows.get("windows")?.as_array()?;
@@ -139,6 +147,7 @@ pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
         (
             wanted && title == front.title,
             wanted && title.contains(&front.title),
+            is_active(w),
             w.get("z_index").and_then(Value::as_i64).unwrap_or(-1),
         )
     };
@@ -166,6 +175,8 @@ impl Native {
             ime: None,
             a11y: tokio::sync::Mutex::default(),
             behind: Mutex::default(),
+            #[cfg(target_os = "linux")]
+            gnome: None,
         }
     }
 
@@ -244,6 +255,9 @@ impl Native {
     }
 
     pub(crate) async fn windows(&self) -> Result<Value> {
+        if let Some(own) = self.gnome_windows().await {
+            return Ok(own);
+        }
         Ok(self.cua.call("list_windows", json!({})).await?.data)
     }
 
@@ -253,13 +267,17 @@ impl Native {
         {
             return Ok(app);
         }
-        // the driver's list has no stacking order on some desktops: the last one on screen is the best guess
+        // the window that is said to be active; the driver's list has no stacking order on some desktops: there the
+        // last one on screen is the best guess
         let w = self.windows().await?;
         let list = w.get("windows").and_then(Value::as_array);
         let top = list.and_then(|l| {
             l.iter()
                 .filter(|w| w.get("is_on_screen").and_then(Value::as_bool) == Some(true))
-                .max_by_key(|w| w.get("z_index").and_then(Value::as_i64).unwrap_or(-1))
+                .max_by_key(|w| {
+                    let z = w.get("z_index").and_then(Value::as_i64).unwrap_or(-1);
+                    (is_active(w), z)
+                })
         });
         let text = |k: &str| {
             top.and_then(|t| t.get(k))
@@ -430,6 +448,10 @@ impl Backend for Native {
         Box::pin(async move { size.filter(|(w, h)| *w > 0 && *h > 0) })
     }
 
+    fn ask_anew(&self) {
+        let _ = self.input.as_ref().map(|i| i.ask_anew());
+    }
+
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             self.cua.close().await;
@@ -465,6 +487,7 @@ impl Backend for Native {
 }
 
 mod decode;
+mod gnome;
 mod live;
 pub(crate) use decode::decode_png;
 mod read;

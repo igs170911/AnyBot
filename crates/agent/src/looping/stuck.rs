@@ -12,6 +12,8 @@ pub(crate) struct Tracker {
     /// Each call as its name and arguments with sorted keys, and whether it
     /// only reads.
     calls: Vec<(String, bool)>,
+    /// What each of `calls` gave back (its hash): the same call with something new to show is getting on.
+    gave: Vec<u64>,
     errors: Vec<String>,
     /// Classified error kinds corresponding to `errors`.
     error_kinds: Vec<ToolErrorKind>,
@@ -33,6 +35,23 @@ pub(crate) enum Stuck {
     Change(&'static str),
     /// It changed nothing: the stuck card.
     Ask(&'static str),
+}
+
+/// What a call gave back.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Gave<'a> {
+    pub text: &'a str,
+    pub failed: bool,
+    pub kind: Option<ToolErrorKind>,
+}
+
+/// So many times the repeats that count as stuck, the same call is too much whatever it gives.
+const MANY: usize = 10;
+
+fn hash_of(text: &str) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(text, &mut h);
+    std::hash::Hasher::finish(&h)
 }
 
 fn first_line(s: &str) -> String {
@@ -68,6 +87,7 @@ impl Tracker {
         Self {
             n: n.max(2),
             calls: Vec::new(),
+            gave: Vec::new(),
             errors: Vec::new(),
             error_kinds: Vec::new(),
             any_errors: 0,
@@ -86,9 +106,14 @@ impl Tracker {
     pub(crate) fn repeats(&self, name: &str, args: &str) -> usize {
         let key = format!("{name}\u{0}{}", canonical(args));
         match self.calls.last() {
-            Some((last, _)) if *last == key => run(&self.calls),
+            Some((last, _)) if *last == key => self.same(),
             _ => 0,
         }
+    }
+
+    /// How many of the newest calls are the newest one again with nothing new to show for it.
+    fn same(&self) -> usize {
+        run(&self.calls).min(run(&self.gave))
     }
 
     /// Whether the call being written (`partial`: what is known of its arguments) may become the call the newest one
@@ -140,36 +165,39 @@ impl Tracker {
     /// One call and what came of it: `error` is the failure text, if it
     /// failed; `read` says the tool only reads (files, a search).
     pub(crate) fn record(&mut self, name: &str, args: &str, error: Option<&str>, read: bool) {
-        self.record_classified(name, args, error, None, read);
+        let gave = Gave {
+            text: error.unwrap_or(""),
+            failed: error.is_some(),
+            kind: None,
+        };
+        self.record_gave(name, args, gave, read);
     }
 
-    /// Like [`Self::record`], carrying an optional pre-classified [`ToolErrorKind`].
-    pub(crate) fn record_classified(
-        &mut self,
-        name: &str,
-        args: &str,
-        error: Option<&str>,
-        kind: Option<ToolErrorKind>,
-        read: bool,
-    ) {
+    /// Like [`Self::record`], with all the call gave back.
+    pub(crate) fn record_gave(&mut self, name: &str, args: &str, gave: Gave<'_>, read: bool) {
+        // a call that was refused for repeating was not made: it gave what the one before it did
+        let again = self
+            .refuses(name, args)
+            .then(|| self.gave.last().copied())
+            .flatten();
+        self.gave.push(again.unwrap_or_else(|| hash_of(gave.text)));
         self.calls
             .push((format!("{name}\u{0}{}", canonical(args)), read));
-        match error {
-            Some(e) => {
-                let k = kind.unwrap_or_else(|| classify("failed", e));
-                self.errors.push(format!("{name}: {}", first_line(e)));
-                self.error_kinds.push(k);
-                self.any_errors += 1;
-            }
-            None => {
-                self.errors.clear();
-                self.error_kinds.clear();
-                self.any_errors = 0;
-            }
+        if gave.failed {
+            let e = gave.text;
+            let k = gave.kind.unwrap_or_else(|| classify("failed", e));
+            self.errors.push(format!("{name}: {}", first_line(e)));
+            self.error_kinds.push(k);
+            self.any_errors += 1;
+        } else {
+            self.errors.clear();
+            self.error_kinds.clear();
+            self.any_errors = 0;
         }
-        let keep_calls = self.n.max(4);
+        let keep_calls = self.n.saturating_mul(MANY).max(4);
         if self.calls.len() > keep_calls {
             self.calls.remove(0);
+            self.gave.remove(0);
         }
         let keep_errors = self.n.saturating_add(1);
         if self.errors.len() > keep_errors {
@@ -178,13 +206,14 @@ impl Tracker {
         if self.error_kinds.len() > keep_errors {
             self.error_kinds.remove(0);
         }
-        if run(&self.calls) < 2 && !self.oscillating() && self.any_errors < 2 {
+        if self.same() < 2 && !self.oscillating() && self.any_errors < 2 {
             self.nudged = false;
             self.changed = false;
         }
     }
 
-    /// Whether the newest four calls alternate between the exact same two calls (A, B, A, B).
+    /// Whether the newest four calls alternate between the exact same two calls (A, B, A, B), each with nothing new to
+    /// show for it: a page scrolled and looked at closer, over and over, is being read.
     fn oscillating(&self) -> bool {
         let len = self.calls.len();
         if len < 4 {
@@ -196,14 +225,15 @@ impl Tracker {
             &self.calls[len - 2].0,
             &self.calls[len - 1].0,
         );
-        a1 == a2 && b1 == b2 && a2 != b2
+        let g = &self.gave[len - 4..];
+        a1 == a2 && b1 == b2 && a2 != b2 && g[0] == g[2] && g[1] == g[3]
     }
 
-    /// Why it counts as stuck, if it does: the same call `n` times in a row,
-    /// alternating between the same two calls, the same error `n` times in a row,
+    /// Why it counts as stuck, if it does: the same call `n` times in a row with the same to show for it
+    /// ([`MANY`] times as often whatever it gives), alternating between the same two calls, the same error `n` times in a row,
     /// or `n + 1` consecutive errors even when their messages differ.
     pub(crate) fn stuck(&self) -> Option<&'static str> {
-        if run(&self.calls) >= self.n {
+        if self.same() >= self.n || run(&self.calls) >= self.n.saturating_mul(MANY) {
             Some("stuck_same_call")
         } else if self.oscillating() {
             Some("stuck_oscillating")
@@ -227,7 +257,7 @@ impl Tracker {
         let at = if read { 2 } else { (self.n - 1).max(2) };
         let repeated_denied = self.error_kinds.last() == Some(&ToolErrorKind::PermissionDenied)
             && run(&self.error_kinds) >= 2;
-        let said = if run(&self.calls) >= at {
+        let said = if self.same() >= at {
             crate::words::NUDGE_SAME_CALL
         } else if repeated_denied {
             crate::words::NUDGE_PERMISSION_DENIED
@@ -243,6 +273,7 @@ impl Tracker {
     /// Forget what happened so far (after the user decided).
     pub(crate) fn reset(&mut self) {
         self.calls.clear();
+        self.gave.clear();
         self.errors.clear();
         self.error_kinds.clear();
         self.any_errors = 0;

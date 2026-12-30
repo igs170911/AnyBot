@@ -155,6 +155,7 @@ async fn a_browser_that_is_not_installed_is_replaced_by_the_first_one_that_is() 
         name: name.into(),
         file: Some("https://example.com".into()),
         new_window: false,
+        profile: None,
     };
     assert!(n.act(open("firefox")).await.is_ok());
     let launched = calls_of(&d, "launch_app");
@@ -183,6 +184,7 @@ async fn with_no_browser_at_all_the_failure_names_the_one_asked_for() {
         name: name.into(),
         file: None,
         new_window: false,
+        profile: None,
     };
     let r = n.act(open("chromium")).await;
     assert!(matches!(r, Err(Error::Failed(why)) if why.to_lowercase().contains("'chromium'")));

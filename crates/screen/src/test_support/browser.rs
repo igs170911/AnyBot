@@ -26,6 +26,8 @@ pub(super) struct FakeBrowser {
     /// The desktop closes windows itself, with no key.
     closes: bool,
     asking: bool,
+    /// A new window stays behind the one in front.
+    behind: bool,
 }
 
 impl FakeScreen {
@@ -48,7 +50,12 @@ impl FakeScreen {
 
     /// The person opens a page, in a window of its own or as a tab of the one in front.
     pub fn person_opens(&self, page: &str, new_window: bool) {
-        self.browser(|b| b.open(page, new_window));
+        self.browser(|b| {
+            // what the person opens comes to the front
+            let behind = std::mem::take(&mut b.behind);
+            b.open(page, new_window);
+            b.behind = behind;
+        });
     }
 
     /// `page` asks before it is left.
@@ -59,6 +66,11 @@ impl FakeScreen {
     /// The desktop can close a window without its keys.
     pub fn closes_windows(&self) {
         self.browser(|b| b.closes = true);
+    }
+
+    /// The desktop leaves a new window behind the one in front.
+    pub fn opens_behind(&self) {
+        self.browser(|b| b.behind = true);
     }
 
     /// Whether a page is asking if it may be left.
@@ -104,7 +116,9 @@ impl FakeBrowser {
                     at: tabs.len() - 1,
                     tabs,
                 });
-                self.front = Some(self.made);
+                if !self.behind || self.front.is_none() {
+                    self.front = Some(self.made);
+                }
             }
         }
     }
@@ -163,6 +177,7 @@ impl FakeBrowser {
                 name,
                 file,
                 new_window,
+                ..
             } if crate::pages::means_browser(name) => {
                 self.open(file.as_deref().unwrap_or("New Tab"), *new_window);
                 true

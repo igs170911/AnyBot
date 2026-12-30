@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 52ef2e8a66a9d594505ad170538dd5e3421abe6a306b13b2949bb0d4054a7fde # shrinks to steps = [Bot { keep: false, by_name: false }], restores = 0, closes = false
+cc b7d7c9870971586e34159c77a3482cc927f740068f3b84b30750463b91e0f3c0 # shrinks to steps = [Bot { keep: false, by_name: false }, Bot { keep: false, by_name: false }, Bot { keep: true, by_name: false }, Bot { keep: false, by_name: false }, Bot { keep: false, by_name: false }, Bot { keep: false, by_name: false }, Bot { keep: false, by_name: false }, Bot { keep: false, by_name: false }], restores = 0, desktop = (false, true)

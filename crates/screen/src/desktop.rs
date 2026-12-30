@@ -159,7 +159,14 @@ pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, 
     let (input, shooter, mut env) = platform_input(&home)?;
     env.extend(more);
     let scratch = home.join("shots");
-    Ok(Native::new(Cua::new(exe).with_env(env), input, scratch)
+    let native = Native::new(Cua::new(exe).with_env(env), input, scratch);
+    #[cfg(target_os = "linux")]
+    let native = if native.presser() == "portal" {
+        native.reading_gnome()
+    } else {
+        native
+    };
+    Ok(native
         .reading_fields()
         .minding_input_method()
         .with_shooter(shooter)

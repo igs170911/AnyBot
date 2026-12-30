@@ -18,6 +18,8 @@ mod desktop;
 mod fill;
 mod frame;
 mod gather;
+#[cfg(target_os = "linux")]
+mod gnome;
 #[cfg(test)]
 mod guard_tests;
 mod handover;
@@ -54,6 +56,7 @@ mod portal;
 mod post_words;
 mod posting;
 mod prepared;
+mod profiles;
 mod provision;
 mod redact;
 mod report;
@@ -92,7 +95,7 @@ pub use cua::{Cua, Out};
 pub use desks::{Desk, DeskOpener, Desks, IDLE as DESK_IDLE};
 pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
-pub use input::{Button, Input, NOTCH, Turn};
+pub use input::{Button, Clipboard, Input, NOTCH, Turn};
 pub use lookout::Lookout;
 pub use native::Native;
 pub use outcome::Outcome;

@@ -267,20 +267,26 @@ impl Native {
             json!({"pid": w.pid, "window_id": w.id, "tree_format": "elements",
                 "include_screenshot": false, "max_elements": most, "timeout_ms": ms})
         };
-        let Ok(mut state) = cua.call("get_window_state", walk(most, ms)).await else {
-            return Vec::new();
+        let own = self.gnome_elements(w.id, None).await;
+        let ours = own.is_some();
+        let mut state = match own {
+            Some(state) => state,
+            None => match cua.call("get_window_state", walk(most, ms)).await {
+                Ok(state) => state.data,
+                Err(_) => return Vec::new(),
+            },
         };
         if front
-            && cut_short(&state.data, w.rect)
+            && cut_short(&state, w.rect)
             && let Ok(whole) = cua
                 .call("get_window_state", walk(FIND_ELEMENTS, FIND_MS))
                 .await
         {
-            state = whole;
+            state = whole.data;
         }
         let offset = self.web_offset(w, app).await;
-        shift_web_content(&mut state.data, offset);
-        let list = elements_of(&state.data, app, screen);
+        shift_web_content(&mut state, offset);
+        let list = elements_of(&state, app, screen);
         let piled = piles(&list);
         let mut list = unpiled(list, &piled);
         lock(&self.behind).piled.insert(w.id, piled);
@@ -291,10 +297,8 @@ impl Native {
         clip(&mut list, showing(w.rect, screen));
         // a program whose fields the driver reads already (LibreOffice) is not walked a second time
         let fields = || list.iter().filter(|e| crate::values::readable(&e.role));
-        if fields().next().is_some() && fields().all(|e| e.value.is_empty()) {
-            let fields = self
-                .field_texts(w.pid, &frame_name(&state.data, &w.title))
-                .await;
+        if !ours && fields().next().is_some() && fields().all(|e| e.value.is_empty()) {
+            let fields = self.field_texts(w.pid, &frame_name(&state, &w.title)).await;
             crate::values::fill(&mut list, &fields);
         }
         list
@@ -348,13 +352,13 @@ impl Native {
         #[cfg(target_os = "linux")]
         self.ready_accessibility().await;
         let screen = (now.w as i32, now.h as i32);
-        let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
+        let Ok(listed) = self.windows().await else {
             return Vec::new();
         };
-        let Some(picked) = pick_window(&listed.data, front) else {
+        let Some(picked) = pick_window(&listed, front) else {
             return Vec::new();
         };
-        let mut order = stacking(windows_of(&listed.data), picked);
+        let mut order = stacking(windows_of(&listed), picked);
         if order.is_empty() {
             return Vec::new();
         }
@@ -396,11 +400,12 @@ impl Native {
         #[cfg(target_os = "linux")]
         self.ready_accessibility().await;
         let front = self.front_app().await.ok()?;
-        let listed = self.cua.call("list_windows", json!({})).await.ok()?;
-        let picked = pick_window(&listed.data, &front)?;
-        let top = stacking(windows_of(&listed.data), picked)
-            .into_iter()
-            .next()?;
+        let listed = self.windows().await.ok()?;
+        let picked = pick_window(&listed, &front)?;
+        let top = stacking(windows_of(&listed), picked).into_iter().next()?;
+        if let Some(state) = self.gnome_elements(top.id, Some(name)).await {
+            return Some((state, front.program, top));
+        }
         let args = json!({"pid": top.pid, "window_id": top.id, "tree_format": "elements",
             "include_screenshot": false, "query": name, "max_elements": FIND_ELEMENTS, "timeout_ms": FIND_MS});
         let mut state = self.cua.call("get_window_state", args).await.ok()?;
@@ -460,7 +465,7 @@ impl Native {
 #[derive(Default)]
 pub(crate) struct A11y {
     #[cfg(target_os = "linux")]
-    tried: bool,
+    pub(super) tried: bool,
     #[cfg(target_os = "linux")]
     bus: Option<zbus::Connection>,
 }

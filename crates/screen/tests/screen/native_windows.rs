@@ -159,6 +159,7 @@ async fn a_program_nobody_has_is_a_failure_that_names_it_and_nothing_else_is_sta
         name: name.into(),
         file: None,
         new_window: false,
+        profile: None,
     };
     let got = n.act(open).await;
     assert!(
@@ -192,6 +193,7 @@ async fn no_browser_at_all_is_the_first_failure_after_every_browser_was_tried() 
         name: "firefox".into(),
         file: None,
         new_window: false,
+        profile: None,
     };
     let got = n.act(open).await;
     assert!(
@@ -211,6 +213,7 @@ async fn started(name: &str, program: &str, new_window: bool) -> String {
         name: program.into(),
         file: Some("https://example.com/".into()),
         new_window,
+        profile: None,
     };
     assert_eq!(n.act(open).await, Ok(()));
     log(&d)

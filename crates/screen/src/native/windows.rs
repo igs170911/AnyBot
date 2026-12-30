@@ -85,8 +85,13 @@ impl Native {
 
     /// Bring the window to the front; a desktop that does not let that be done says `false`.
     pub(super) async fn raise_window(&self, pid: i64, id: i64) -> Result<bool> {
-        let args = json!({"pid": pid, "window_id": id});
-        let raised = self.cua.call("bring_to_front", args).await.is_ok();
+        let raised = match self.raise_on_gnome(id).await {
+            Some(up) => up,
+            None => {
+                let args = json!({"pid": pid, "window_id": id});
+                self.cua.call("bring_to_front", args).await.is_ok()
+            }
+        };
         if raised {
             // the compositor may take the pointer along: nothing is known of where it is
             *super::lock(&self.left_at) = None;

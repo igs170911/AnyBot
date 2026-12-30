@@ -19,4 +19,5 @@ pub fn cannot_run(program: &str, why: &str) -> String {
 pub fn rule(names: &str) -> String {
     format!("規則『{names}』")
 }
+#[cfg(target_os = "linux")]
 pub const NO_BOX: &str = "這台不能把指令關在專案裡";

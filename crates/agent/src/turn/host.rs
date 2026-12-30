@@ -5,7 +5,9 @@
 
 use std::time::Instant;
 
-use anybot_provider::{Acting, FileEdit, HostCall, Part, PermissionAsk, ToolImage, ToolReply};
+use anybot_provider::{
+    Acting, FileEdit, HostCall, Part, PermissionAsk, ToolImage, ToolReply, is_own_tool,
+};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -16,6 +18,7 @@ use super::exec::Ran;
 use super::machine::Phase;
 use super::{Call, Turn};
 use crate::error::Result;
+use crate::looping::{Gave, Stuck};
 use anybot_tools::{GateCall, Verdict};
 
 /// What serving one call of the agent leads to.
@@ -51,16 +54,23 @@ impl Turn<'_> {
                     name,
                     args_json: args.to_string(),
                 };
+                let mut stuck = None;
                 let (hosted, answer) = match self.run_one(&call).await? {
-                    Ran::Result(text, is_error, picture, err_kind) => {
-                        let error = is_error.then_some(text.as_str());
-                        self.tracker.record_classified(
-                            &call.name,
-                            &call.args_json,
-                            error,
-                            err_kind,
-                            false,
-                        );
+                    Ran::Result(mut text, is_error, picture, err_kind) => {
+                        let gave = Gave {
+                            text: &text,
+                            failed: is_error,
+                            kind: err_kind,
+                        };
+                        self.tracker
+                            .record_gave(&call.name, &call.args_json, gave, false);
+                        stuck = self.tracker.verdict();
+                        // going round in circles: told to change its way with the result, as the Bot's own model is
+                        if let Some(Stuck::Change(why)) = stuck {
+                            let said = self.tracker.change_hint(why);
+                            self.emit("loop.hint", json!({ "text": said })).await?;
+                            text = format!("{text}\n\n{said}");
+                        }
                         let image = match picture {
                             Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
                             _ => None,
@@ -77,7 +87,7 @@ impl Turn<'_> {
                     Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
                 };
                 let _ = reply.send(answer);
-                self.after_host_step(hosted).await
+                self.after_host_step(hosted, stuck).await
             }
             HostCall::Settled { id, ok, edit } => {
                 self.report_outcome(&format!("acp-{id}"), ok, edit).await?;
@@ -91,7 +101,8 @@ impl Turn<'_> {
                 self.step += 1;
                 let (allowed, hosted) = self.ask_gate(&ask).await?;
                 let _ = reply.send(allowed);
-                self.after_host_step(hosted).await
+                let stuck = self.stuck_by(&ask);
+                self.after_host_step(hosted, stuck).await
             }
             HostCall::Acted { ask, reply } => {
                 if !room {
@@ -102,7 +113,8 @@ impl Turn<'_> {
                 let allowed = self.acted_allowed(&ask).await?;
                 let _ = reply.send(if allowed { Acting::Go } else { Acting::Guard });
                 if allowed {
-                    return self.after_host_step(Hosted::Go).await;
+                    let stuck = self.stuck_by(&ask);
+                    return self.after_host_step(Hosted::Go, stuck).await;
                 }
                 // the agent is stopped and says why; its last words still come
                 Ok(Hosted::Go)
@@ -123,13 +135,28 @@ impl Turn<'_> {
         Ok(matches!(self.step_limit().await?, Phase::Prepare))
     }
 
-    /// After a step: the stuck check, unless the turn is over already.
-    async fn after_host_step(&mut self, hosted: Hosted) -> Result<Hosted> {
+    /// Count a step the agent does itself. Its report of a call of AnyBot's own tool is not one: that call is counted
+    /// when it comes, and counted twice, two of them in a row would look like going back and forth.
+    fn count_step(&mut self, call: &Call, ask: &PermissionAsk, error: Option<&str>) {
+        if !is_own_tool(&ask.title) {
+            self.tracker
+                .record(&call.name, &call.args_json, error, false);
+        }
+    }
+
+    /// What being stuck calls for after a step the agent does itself: there is no result of ours to tell it with.
+    fn stuck_by(&mut self, ask: &PermissionAsk) -> Option<Stuck> {
+        (!is_own_tool(&ask.title))
+            .then(|| self.tracker.verdict())
+            .flatten()
+    }
+
+    /// After a step: the card when the agent is stuck and was told already, unless the turn is over.
+    async fn after_host_step(&mut self, hosted: Hosted, stuck: Option<Stuck>) -> Result<Hosted> {
         if matches!(hosted, Hosted::Over) {
             return Ok(hosted);
         }
-        // an external agent is told nothing in between: its repeated call is refused, then the card (#564)
-        let Some(crate::looping::Stuck::Ask(why)) = self.tracker.verdict() else {
+        let Some(Stuck::Ask(why)) = stuck else {
             return Ok(Hosted::Go);
         };
         Ok(match self.stuck(why).await? {
@@ -181,6 +208,7 @@ impl Turn<'_> {
         };
         let (outcome, text) = match verdict {
             Some(Verdict::Allow(_)) => {
+                self.count_step(&call, ask, None);
                 self.allowed_to_run(call, began).await?;
                 return Ok((true, Hosted::Go));
             }
@@ -198,8 +226,7 @@ impl Turn<'_> {
                 ("denied", why)
             }
         };
-        self.tracker
-            .record(&call.name, &call.args_json, Some(text.as_str()), false);
+        self.count_step(&call, ask, Some(text.as_str()));
         let ran = self.finished(&call, outcome, &text, began).await?;
         let hosted = if matches!(ran, Ran::Stopped) {
             Hosted::Over
@@ -214,8 +241,6 @@ impl Turn<'_> {
     async fn allowed_to_run(&mut self, call: Call, began: Instant) -> Result<()> {
         self.emit_step("tool.started", json!({ "id": call.id }))
             .await?;
-        self.tracker
-            .record(&call.name, &call.args_json, None, false);
         self.awaiting.insert(call.id.clone(), (call, began));
         Ok(())
     }
@@ -297,11 +322,10 @@ impl Turn<'_> {
         let allowed = ask.own
             || gate.would_allow(&gc).await
             || (only_reads(&ask.tool) && !gate.would_block(&gc).await);
+        self.count_step(&call, ask, None);
         if allowed {
             self.allowed_to_run(call, began).await?;
         } else {
-            self.tracker
-                .record(&call.name, &call.args_json, None, false);
             let why = "the agent did this without asking, and the rules would not allow it unasked";
             self.replies.guarded = true;
             self.finished(&call, "denied", why, began).await?;

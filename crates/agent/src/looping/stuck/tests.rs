@@ -1,8 +1,74 @@
 //! Unit tests for stuck detection and structured error recovery hints.
 
 use anybot_core::tool_error::ToolErrorKind;
+use proptest::prelude::*;
 
-use super::{Stuck, Tracker};
+use super::{Gave, MANY, Stuck, Tracker};
+
+fn failed(text: &str, kind: ToolErrorKind) -> Gave<'_> {
+    Gave {
+        text,
+        failed: true,
+        kind: Some(kind),
+    }
+}
+
+fn gave(text: &str) -> Gave<'_> {
+    Gave {
+        text,
+        ..Gave::default()
+    }
+}
+
+// FR-loop-9 INV-turn-9
+#[test]
+fn reading_a_page_by_scrolling_and_looking_closer_is_not_going_round_in_circles() {
+    let (scroll, zoom) = (
+        r#"{"action":"scroll","amount":5}"#,
+        r#"{"action":"zoom","x":300,"y":100}"#,
+    );
+    let mut t = Tracker::new(3);
+    for i in 0..4 {
+        t.record_gave("computer", scroll, gave(&format!("new posts {i}")), false);
+        assert_eq!(t.verdict(), None);
+        t.record_gave("computer", zoom, gave(&format!("text {i}")), false);
+        assert_eq!(t.verdict(), None);
+    }
+    // the end of the page: the same is seen again and again
+    for _ in 0..2 {
+        t.record_gave("computer", scroll, gave("nothing changed"), false);
+        t.record_gave("computer", zoom, gave("the end"), false);
+    }
+    assert_eq!(t.verdict(), Some(Stuck::Change("stuck_oscillating")));
+}
+
+proptest! {
+    // INV-turn-9
+    #[test]
+    fn calls_that_each_show_something_new_are_never_stuck_and_the_same_ones_always_are(
+        calls in proptest::collection::vec(0u8..3, 4..24),
+        n in 2usize..6,
+    ) {
+        let mut t = Tracker::new(n);
+        for (i, c) in calls.iter().enumerate() {
+            t.record_gave("computer", &format!("{{\"n\":{c}}}"), gave(&format!("screen {i}")), false);
+            let longest = calls[..=i].iter().rev().take_while(|x| *x == c).count();
+            prop_assert!(t.stuck().is_none() || longest >= n * MANY);
+        }
+        let mut same = Tracker::new(n);
+        for _ in 0..n {
+            same.record_gave("computer", "{}", gave("the same"), false);
+        }
+        prop_assert_eq!(same.stuck(), Some("stuck_same_call"));
+        // what always looks new and is the same call all the time ends as well
+        let mut long = Tracker::new(n);
+        for i in 0..n * MANY {
+            prop_assert_eq!(long.stuck(), None);
+            long.record_gave("computer", "{}", gave(&format!("at {i}")), false);
+        }
+        prop_assert_eq!(long.stuck(), Some("stuck_same_call"));
+    }
+}
 
 // INV-early-3
 #[test]
@@ -141,29 +207,26 @@ fn oscillating_between_two_calls_triggers_change_before_asking() {
 #[test]
 fn repeated_permission_denials_nudge_early_and_stale_errors_guide_refresh() {
     let mut denied = Tracker::new(3);
-    denied.record_classified(
+    denied.record_gave(
         "edit_file",
         r#"{"path":"/etc/a"}"#,
-        Some("denied a"),
-        Some(ToolErrorKind::PermissionDenied),
+        failed("denied a", ToolErrorKind::PermissionDenied),
         false,
     );
-    denied.record_classified(
+    denied.record_gave(
         "edit_file",
         r#"{"path":"/etc/b"}"#,
-        Some("denied b"),
-        Some(ToolErrorKind::PermissionDenied),
+        failed("denied b", ToolErrorKind::PermissionDenied),
         false,
     );
     assert_eq!(denied.nudge(), Some(crate::words::NUDGE_PERMISSION_DENIED));
 
     let mut stale = Tracker::new(3);
     for i in 0..4 {
-        stale.record_classified(
+        stale.record_gave(
             "computer",
             &format!(r#"{{"id":{i}}}"#),
-            Some("畫面變了"),
-            Some(ToolErrorKind::StaleState),
+            failed("畫面變了", ToolErrorKind::StaleState),
             false,
         );
     }

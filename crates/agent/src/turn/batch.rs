@@ -19,6 +19,7 @@ use super::footprint::{Footprint, Hold, Resource, of};
 use super::machine::{End, Phase};
 use super::{Call, Turn};
 use crate::error::Result;
+use crate::looping::Gave;
 
 type Running<'a> = Pin<Box<dyn Future<Output = (usize, Result<Ran>)> + Send + 'a>>;
 
@@ -151,18 +152,17 @@ impl Turn<'_> {
             match ran {
                 Some(Ran::Result(content, is_error, picture, err_kind)) => {
                     pictures.extend(picture);
-                    let error = is_error.then_some(content.as_str());
+                    let gave = Gave {
+                        text: &content,
+                        failed: is_error,
+                        kind: err_kind,
+                    };
                     let read = self
                         .tools
                         .iter()
                         .any(|t| t.name() == call.name && t.kind() == Some("read"));
-                    self.tracker.record_classified(
-                        &call.name,
-                        &call.args_json,
-                        error,
-                        err_kind,
-                        read,
-                    );
+                    self.tracker
+                        .record_gave(&call.name, &call.args_json, gave, read);
                     results.push(Part::ToolResult {
                         id: call.id,
                         content,

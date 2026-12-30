@@ -451,3 +451,42 @@ async fn an_agent_repeating_the_same_call_is_stuck() {
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "stopped");
 }
+
+/// The agent's own report of a call of the shell of AnyBot's server.
+fn own_shell() -> Ask {
+    Ask::Permission("acp_other", json!({ "title": "anybot: shell" }))
+}
+
+// FR-loop-19 INV-turn-9
+#[tokio::test]
+async fn a_call_the_agent_reports_and_makes_is_counted_once() {
+    // it waits for a page and looks how far that is
+    let shell = Probe::counted("shell");
+    let pause = || Ask::Tool("shell", json!({ "command": "sleep 28; date" }));
+    let asks: Vec<Ask> = (0..4).flat_map(|_| [own_shell(), pause()]).collect();
+    let l = lp("host-once", vec![shell.clone()], None, agent_does(asks)).await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    assert_eq!(shell.count(), 4);
+    assert!(l.bodies("loop.paused").await.is_empty());
+    assert!(l.bodies("loop.hint").await.is_empty());
+}
+
+// FR-loop-19 INV-turn-9
+#[tokio::test]
+async fn an_agent_going_round_in_circles_is_told_before_the_person_is_asked() {
+    let look = Probe::ok("look");
+    let asks: Vec<Ask> = (0..3)
+        .map(|_| Ask::Tool("look", json!({ "n": 1 })))
+        .collect();
+    let l = lp("host-told", vec![look.clone()], None, agent_does(asks)).await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    assert!(l.bodies("loop.paused").await.is_empty());
+    let said = l.bodies("loop.hint").await;
+    assert_eq!(said.len(), 1, "told once: {said:?}");
+    let last = log(&l).last().cloned().unwrap_or_default();
+    assert!(last.contains(crate::words::STUCK_CHANGE), "{last}");
+}

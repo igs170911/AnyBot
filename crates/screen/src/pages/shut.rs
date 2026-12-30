@@ -2,9 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use crate::act::raise;
 use crate::backend::{Act, WindowInfo};
 use crate::screen::Screen;
+
+use super::open::bring;
 
 /// How long a window is given to close.
 const CLOSES: Duration = Duration::from_secs(2);
@@ -82,9 +83,7 @@ impl Screen {
         let Some(w) = self.window(id).await else {
             return false;
         };
-        let up = raise(self, bot, &w).await == Ok(true);
-        self.take_there(bot);
-        if !up || !self.window(id).await.is_some_and(|w| w.active) {
+        if bring(self, bot, &w).await.is_none() {
             return false;
         }
         let combo = combo.to_owned();

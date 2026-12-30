@@ -268,12 +268,14 @@ async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
             name: "calc".into(),
             file: Some("/x/y.ods".into()),
             new_window: false,
+            profile: None,
         },
         // a slow program is handed off; the driver could not confirm its window in time
         Act::OpenApp {
             name: "slow".into(),
             file: None,
             new_window: false,
+            profile: None,
         },
     ];
     for a in acts {
@@ -307,6 +309,7 @@ async fn on_a_mac_what_the_driver_refused_or_could_not_do_is_a_failure() {
             name: "bad".into(),
             file: None,
             new_window: false,
+            profile: None,
         })
         .await;
     assert!(matches!(bad, Err(Error::Failed(_))));

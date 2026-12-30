@@ -2,14 +2,14 @@
 
 use zbus::{Connection, Guid, connection::Builder};
 
-pub(super) struct Pair {
+pub(crate) struct Pair {
     /// The desktop's end: tests put what it serves on it.
     pub served: Connection,
     /// The end that asks.
     pub asks: Connection,
 }
 
-pub(super) async fn pair() -> Pair {
+pub(crate) async fn pair() -> Pair {
     let (a, b) = tokio::net::UnixStream::pair().unwrap();
     let guid = Guid::generate();
     let served = Builder::unix_stream(a).server(guid).unwrap().p2p().build();

@@ -43,6 +43,7 @@ pub use handshake::Probe;
 pub use host::{Acting, FileEdit, HostCall, HostLink, PermissionAsk, ToolImage, ToolReply};
 pub use level::Level;
 use live::Live;
+pub use permission::is_own_tool;
 pub use plan::{Plan, PlanRow};
 pub use pool::AcpPool;
 

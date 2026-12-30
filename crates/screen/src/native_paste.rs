@@ -1,7 +1,9 @@
 //! Typing by pasting: long text and text a keyboard has no keys for (Chinese, emoji) goes onto the clipboard and is
 //! pasted into the field named, the person's own clipboard text put back afterwards. A key per character takes about 20 ms on X11, and a
 //! character without a key is typed by lending a spare key to it, which some programs never see. Terminals paste with
-//! another key, so they are typed into a key at a time, as before.
+//! another key, so they are typed into a key at a time, as before. On GNOME the clipboard comes with our own input
+//! (the driver has none there), and what the keyboard has no key for is always pasted, or said not to be typed
+//! (INV-screen-14): the desktop drops such a key without a word.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,9 +11,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::backend::{Error, Result};
-use crate::input::Input;
+use crate::input::{Clipboard, Input};
 use crate::keys::parse_combo;
 use crate::native::Native;
+use crate::native_act::on_input;
 
 /// From how many characters typing is slower than pasting.
 const LONG: usize = 30;
@@ -38,13 +41,18 @@ const TERMINALS: &[&str] = &[
     "console",
 ];
 
+/// The key that pastes, and the one a terminal pastes with.
+const PASTE: &str = "ctrl+v";
+const TERMINAL_PASTE: &str = "ctrl+shift+v";
+
+fn is_terminal(program: &str) -> bool {
+    let p = program.to_ascii_lowercase();
+    TERMINALS.iter().any(|t| p.contains(t))
+}
+
 /// Whether `text`, typed into the program `program`, is pasted rather than typed key by key.
 pub(crate) fn pastes(text: &str, program: &str) -> bool {
-    let p = program.to_ascii_lowercase();
-    if TERMINALS.iter().any(|t| p.contains(t)) {
-        return false;
-    }
-    text.chars().count() >= LONG || !text.is_ascii()
+    !is_terminal(program) && (text.chars().count() >= LONG || !text.is_ascii())
 }
 
 /// The person's clipboard text in the driver's answer, if there is any.
@@ -55,89 +63,115 @@ fn text_of(read: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// What was on the clipboard before, to be put back, and the key that pastes in the program in front.
+pub(crate) struct Filled {
+    old: Option<String>,
+    key: &'static str,
+}
+
+fn parse(combo: &str) -> Result<crate::keys::Combo> {
+    parse_combo(combo).ok_or_else(|| Error::Failed(format!("unknown key: {combo}")))
+}
+
+/// Do `f` with the clipboard that comes with `input`, off the async threads; `None` when it comes with none.
+async fn with_own<T: Send + 'static>(
+    input: &Arc<dyn Input>,
+    f: impl FnOnce(&dyn Clipboard) -> Result<T> + Send + 'static,
+) -> Option<Result<T>> {
+    let i = input.clone();
+    tokio::task::spawn_blocking(move || i.clipboard().map(f))
+        .await
+        .unwrap_or_else(|e| Some(Err(Error::Failed(e.to_string()))))
+}
+
 impl Native {
-    /// When `full`, typed into the program in front, is to be pasted (see [`pastes`]): save the person's clipboard
-    /// text, put `first_line` on the clipboard (if non-empty) and return what to restore afterwards.
-    pub(crate) async fn fill_clipboard_line(
-        &self,
-        full: &str,
-        first_line: &str,
-    ) -> Option<Option<String>> {
-        if !cfg!(target_os = "linux") {
-            return None;
+    /// The clipboard's text, if there is any.
+    async fn copied(&self, input: &Arc<dyn Input>) -> Option<String> {
+        if let Some(own) = with_own(input, |c| c.read()).await {
+            return own.ok().flatten();
         }
-        let front = self
-            .front_app()
-            .await
-            .map(|a| a.program)
-            .unwrap_or_default();
-        if !pastes(full, &front) {
-            return None;
-        }
-        let before = self
-            .cua
-            .call("clipboard_read", json!({"include_text": true}))
-            .await
-            .ok()
-            .and_then(|r| text_of(&r.data));
-        if first_line.is_empty() {
-            return Some(before);
-        }
-        self.cua
-            .call("clipboard_write", json!({"text": first_line}))
-            .await
-            .ok()
-            .map(|_| before)
+        let args = json!({"include_text": true});
+        let read = self.cua.call("clipboard_read", args).await.ok()?;
+        text_of(&read.data)
     }
 
-    /// Paste `text` (splitting on `\n` so each line break still sends Return), then put `old` back.
-    pub(crate) async fn paste_lines_and_restore(
+    async fn copy(&self, input: &Arc<dyn Input>, text: &str) -> Result<()> {
+        let own = text.to_owned();
+        if let Some(done) = with_own(input, move |c| c.write(&own)).await {
+            return done;
+        }
+        let args = json!({"text": text});
+        self.cua.call("clipboard_write", args).await.map(|_| ())
+    }
+
+    /// When `text`, typed into the program in front, is to be pasted (see [`pastes`]; into no field named only what the
+    /// keyboard has no keys for): save the person's clipboard text and put the first line on the clipboard. An error
+    /// when it can be neither typed nor pasted.
+    pub(crate) async fn fill_clipboard(
         &self,
         input: &Arc<dyn Input>,
         text: &str,
-        old: Option<String>,
+        named: bool,
+    ) -> Result<Option<Filled>> {
+        if !cfg!(target_os = "linux") {
+            return Ok(None);
+        }
+        let front = self.front_app().await.map(|a| a.program);
+        let front = front.unwrap_or_default();
+        let must = !input.has_keys_for(text);
+        if !must && !(named && pastes(text, &front)) {
+            return Ok(None);
+        }
+        let old = self.copied(input).await;
+        let first = text.split('\n').next().unwrap_or(text);
+        if !first.is_empty()
+            && let Err(why) = self.copy(input, first).await
+        {
+            return if must { Err(why) } else { Ok(None) };
+        }
+        let key = if is_terminal(&front) {
+            TERMINAL_PASTE
+        } else {
+            PASTE
+        };
+        Ok(Some(Filled { old, key }))
+    }
+
+    /// Put the person's clipboard text back.
+    pub(crate) async fn put_back(&self, input: &Arc<dyn Input>, filled: Filled) {
+        if let Some(old) = filled.old {
+            let _ = self.copy(input, &old).await;
+        }
+    }
+
+    /// Paste `text` (splitting on `\n` so each line break still sends Return), then put the old text back.
+    pub(crate) async fn paste_lines(
+        &self,
+        input: &Arc<dyn Input>,
+        text: &str,
+        filled: Filled,
     ) -> Result<()> {
-        let paste =
-            parse_combo("ctrl+v").ok_or_else(|| Error::Failed("unknown key: ctrl+v".into()))?;
-        let enter =
-            parse_combo("Return").ok_or_else(|| Error::Failed("unknown key: Return".into()))?;
-        let mut lines = text.split('\n').peekable();
-        let mut first = true;
-        let mut result = Ok(());
-        while let Some(line) = lines.next() {
-            if !line.is_empty() {
-                if !first {
-                    let _ = self
-                        .cua
-                        .call("clipboard_write", json!({"text": line}))
-                        .await;
-                }
-                let i = input.clone();
-                result = tokio::task::spawn_blocking(move || i.key(paste.mods, paste.keysym))
-                    .await
-                    .map_err(|e| Error::Failed(e.to_string()))
-                    .and_then(|r| r);
-                if result.is_err() {
-                    break;
-                }
-                tokio::time::sleep(TAKE).await;
+        let done = self.paste_each(input, text, filled.key).await;
+        self.put_back(input, filled).await;
+        done
+    }
+
+    async fn paste_each(&self, input: &Arc<dyn Input>, text: &str, key: &str) -> Result<()> {
+        let (paste, enter) = (parse(key)?, parse("Return")?);
+        for (n, line) in text.split('\n').enumerate() {
+            if n > 0 {
+                on_input(input, move |i| i.key(enter.mods, enter.keysym)).await?;
             }
-            first = false;
-            if lines.peek().is_some() {
-                let i = input.clone();
-                result = tokio::task::spawn_blocking(move || i.key(enter.mods, enter.keysym))
-                    .await
-                    .map_err(|e| Error::Failed(e.to_string()))
-                    .and_then(|r| r);
-                if result.is_err() {
-                    break;
-                }
+            if line.is_empty() {
+                continue;
             }
+            if n > 0 {
+                self.copy(input, line).await?;
+            }
+            on_input(input, move |i| i.key(paste.mods, paste.keysym)).await?;
+            tokio::time::sleep(TAKE).await;
         }
-        if let Some(old) = old {
-            let _ = self.cua.call("clipboard_write", json!({"text": old})).await;
-        }
-        result
+        Ok(())
     }
 }
 

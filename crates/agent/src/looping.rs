@@ -18,6 +18,6 @@ pub(crate) use estimate::Estimator;
 pub(crate) use prefix::{may_be_same, starts_with_args};
 pub(crate) use settings::{LoopSettings, Tuning};
 pub(crate) use stuck::{
-    Analysis, Stuck, Tracker, analysis_in_turn, analysis_request, hint_for, parse_analysis,
+    Analysis, Gave, Stuck, Tracker, analysis_in_turn, analysis_request, hint_for, parse_analysis,
     written_analysis,
 };

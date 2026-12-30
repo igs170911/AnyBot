@@ -12,7 +12,7 @@ use crate::native_act::is_browser;
 
 mod open;
 mod shut;
-pub(crate) use open::{claim, plan};
+pub(crate) use open::{claim, plan, show};
 
 /// How many pages are opened in one window before another is started.
 const PAGES_EACH: u32 = 3;

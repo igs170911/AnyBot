@@ -45,6 +45,14 @@ impl Turn {
     }
 }
 
+/// The desktop's clipboard, where our own input reaches it and the driver does not.
+pub trait Clipboard: Send + Sync {
+    /// The text on it, if there is any.
+    fn read(&self) -> Result<Option<String>>;
+    /// Put `text` on it.
+    fn write(&self, text: &str) -> Result<()>;
+}
+
 /// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.
 /// Everything is in the screen's own pixels and blocks until sent.
 pub trait Input: Send + Sync {
@@ -56,6 +64,16 @@ pub trait Input: Send + Sync {
     fn click(&self, at: (i32, i32), button: Button, count: u8, mods: u32) -> Result<()>;
     /// Type text.
     fn type_text(&self, text: &str) -> Result<()>;
+    /// Whether every character of `text` can be typed; what cannot is pasted.
+    fn has_keys_for(&self, _text: &str) -> bool {
+        true
+    }
+    /// The clipboard of this desktop when it comes with the input; `None`: the driver has it.
+    fn clipboard(&self) -> Option<&dyn Clipboard> {
+        None
+    }
+    /// See [`crate::Backend::ask_anew`].
+    fn ask_anew(&self) {}
     /// Press one key with modifiers held.
     fn key(&self, mods: u32, keysym: u32) -> Result<()>;
     /// Turn the wheel at a point; negative lines is up.
