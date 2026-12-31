@@ -10,12 +10,14 @@ import { Page } from "../../../ui/Page";
 import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
+import { StatusPill } from "../../../ui/StatusPill";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
 import { deleteSkill } from "../../../ui/undoDelete";
 import { FilesSection } from "./FilesSection";
 import { MdSection } from "./MdSection";
+import { rateText } from "./quality";
 import { download } from "./SkillList";
 import { sourceLabel } from "./source";
 import { TrustSection } from "./TrustSection";
@@ -67,6 +69,14 @@ export function SkillDetailPage({ id }: { id: number }) {
       toast.failed(reasonOf(e));
     }
   };
+  const toggleSlash = async (visible: boolean) => {
+    try {
+      await api.setSkillSlash(id, visible);
+      await reload();
+    } catch (e) {
+      toast.failed(reasonOf(e));
+    }
+  };
   return (
     <Page
       kind="settings"
@@ -108,10 +118,47 @@ export function SkillDetailPage({ id }: { id: number }) {
             onChange={(on) => void toggle(on)}
           />
         </FieldRow>
+        <FieldRow label={tr("skills.detail.slash")}>
+          <span className="sk-caption">
+            {tr(
+              s.manual
+                ? "skills.detail.slashManualHint"
+                : "skills.detail.slashHint",
+            )}
+          </span>
+          <Toggle
+            label={tr("skills.detail.slashToggle", { name: s.name })}
+            on={s.manual ? true : (s.slash_visible ?? true)}
+            disabled={s.manual}
+            onChange={(v) => void toggleSlash(v)}
+          />
+        </FieldRow>
         <FieldRow label={tr("skills.detail.from")}>
           <Tag>{sourceLabel(s.source)}</Tag>
           <Tag>{tr("skills.list.version", { n: s.version })}</Tag>
         </FieldRow>
+        {s.stats ? (
+          <FieldRow label={tr("skills.quality.label")}>
+            <span className="sk-plain">
+              {rateText(s.stats) || tr("skills.quality.none")}
+            </span>
+            {s.stats.current_ok + s.stats.current_failed > 0 ? (
+              <span className="sk-caption">
+                {tr("skills.quality.current", {
+                  ok: s.stats.current_ok,
+                  failed: s.stats.current_failed,
+                })}
+              </span>
+            ) : null}
+            {s.stats.needs_attention ? (
+              <StatusPill status="wait">
+                {tr("skills.quality.needsAttention", {
+                  n: s.stats.fail_streak,
+                })}
+              </StatusPill>
+            ) : null}
+          </FieldRow>
+        ) : null}
         <FieldRow label={tr("skills.detail.bots")}>
           <span className="sk-plain">
             {d.bots.length > 0

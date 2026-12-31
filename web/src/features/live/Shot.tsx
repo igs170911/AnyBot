@@ -116,6 +116,8 @@ export function Shot({
     go({ type: "move", buttons: buttons.current, ...at(e) });
   // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling. A touchpad
   // tells it many times a frame: it is added up and told once a frame, so the page never runs behind the hand
+  const wheelCtx = useRef({ whole, size, at, go });
+  wheelCtx.current = { whole, size, at, go };
   useEffect(() => {
     const el = surface.current;
     if (!taken || !el) return;
@@ -124,15 +126,16 @@ export function Shot({
     const flush = () => {
       cancelAnimationFrame(frame);
       frame = 0;
-      if (turn) go(turn);
+      if (turn) wheelCtx.current.go(turn);
       turn = null;
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      const now = whole
-        ? { ...wheelTurn(e, size.h), mods: modsOf(e) }
-        : wheelPixels(e, size.h);
-      const next: Turn = { type: "wheel", ...at(e), ...now };
+      const ctx = wheelCtx.current;
+      const now = ctx.whole
+        ? { ...wheelTurn(e, ctx.size.h), mods: modsOf(e) }
+        : wheelPixels(e, ctx.size.h);
+      const next: Turn = { type: "wheel", ...ctx.at(e), ...now };
       // notches and pixels, or with and without Ctrl, are not one turn
       const same =
         turn?.fine === next.fine && `${turn?.mods}` === `${next.mods}`;
@@ -149,7 +152,7 @@ export function Shot({
       el.removeEventListener("wheel", wheel);
       flush();
     };
-  });
+  }, [taken]);
   const press = (e: React.MouseEvent) => {
     const pressed = BUTTONS[e.button];
     if (!pressed || (pressed.name === "middle" && !whole)) return;

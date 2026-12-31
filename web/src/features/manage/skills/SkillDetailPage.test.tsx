@@ -10,7 +10,7 @@ import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { SkillDetailPage } from "./SkillDetailPage";
-import { detail } from "./skills.testutil";
+import { detail, info } from "./skills.testutil";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -159,5 +159,78 @@ describe("SkillDetailPage", () => {
     fakeApi({ "GET /bots": { bots: [] } });
     render(<SkillDetailPage id={7} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  // INV-evo-3
+  it("shows_quality_summary_and_settled_use_outcomes", async () => {
+    routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "xlsx", {
+          stats: {
+            ok: 2,
+            failed: 3,
+            stopped: 1,
+            current_ok: 0,
+            current_failed: 3,
+            fail_streak: 3,
+            needs_attention: true,
+          },
+        }),
+        uses: [
+          {
+            bot_id: 1,
+            thread_id: 9,
+            used_ms: 3000,
+            version: 2,
+            outcome: "failed",
+          },
+        ],
+      }),
+    });
+    render(<SkillDetailPage id={7} />);
+    expect(
+      await screen.findByText(
+        t("skills.quality.rate", { pct: 40, ok: 2, total: 5 }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t("skills.quality.needsAttention", { n: 3 })),
+    ).toBeTruthy();
+    expect(screen.getByText(t("skills.outcome.failed"))).toBeTruthy();
+  });
+
+  // INV-evo-4
+  it("toggles_slash_visibility_and_locks_it_on_for_manual_skills", async () => {
+    const api = routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "xlsx", { source: "bot", slash_visible: false }),
+      }),
+      "PUT /skills/:id/slash": { id: 7, slash_visible: true },
+    });
+    render(<SkillDetailPage id={7} />);
+    const sw = await screen.findByRole("switch", {
+      name: t("skills.detail.slashToggle", { name: "xlsx" }),
+    });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(api.called("PUT /skills/:id/slash")).toHaveLength(1),
+    );
+    expect(api.called("PUT /skills/:id/slash")[0]?.body).toEqual({
+      visible: true,
+    });
+
+    cleanup();
+    routes({
+      "GET /skills/:id": detail({
+        skill: info(7, "plan", { manual: true, slash_visible: true }),
+      }),
+    });
+    render(<SkillDetailPage id={7} />);
+    const manualSw = await screen.findByRole("switch", {
+      name: t("skills.detail.slashToggle", { name: "plan" }),
+    });
+    expect((manualSw as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(t("skills.detail.slashManualHint"))).toBeTruthy();
   });
 });

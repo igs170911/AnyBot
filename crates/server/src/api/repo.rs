@@ -101,6 +101,8 @@ async fn propose(
     if title.is_empty() {
         return Err(ApiError::bad("repo_no_message"));
     }
+    // half of what a Bot is writing must not be pushed or opened as a pull request
+    quiet(&state, id).await?;
     let repo = repo(&state, id).await?;
     let done = repo.propose(&spare(id), title, b.body.trim()).await;
     done.map(Json).map_err(|e| refused(&e))

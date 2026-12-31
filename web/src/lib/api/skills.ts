@@ -31,6 +31,17 @@ export const skillsApi = {
     ),
 };
 
+/** Deterministic settled quality counts for one skill. */
+export type SkillStats = {
+  ok: number;
+  failed: number;
+  stopped: number;
+  current_ok: number;
+  current_failed: number;
+  fail_streak: number;
+  needs_attention: boolean;
+};
+
 /** One skill of the library, as the settings and the skills page list it. */
 export type SkillInfo = {
   id: number;
@@ -46,6 +57,9 @@ export type SkillInfo = {
   deleted_ms: number | null;
   /** `invoke: manual`: the Bot uses it only when you type `/name`. */
   manual: boolean;
+  /** Whether this skill appears in the chat `/` menu (false = background-only). */
+  slash_visible?: boolean;
+  stats?: SkillStats;
 };
 
 /** One file of a skill: its size, and whether it is a script. */
@@ -73,7 +87,13 @@ export type SkillDetail = {
   files: SkillFileInfo[];
   versions: SkillVersionInfo[];
   bots: SkillBot[];
-  uses: { bot_id: number; thread_id: number; used_ms: number }[];
+  uses: {
+    bot_id: number;
+    thread_id: number;
+    used_ms: number;
+    version?: number | null;
+    outcome?: string | null;
+  }[];
   /** Scripts that can be trusted and how many already are; null when unknown. */
   trust: { total: number; trusted: number } | null;
   /** The `allowed-tools` the SKILL.md lists. */
@@ -96,6 +116,12 @@ export const skillLibraryApi = {
     request<{ id: number; enabled: boolean }>("PUT", `/skills/${id}/enabled`, {
       enabled,
     }),
+  setSkillSlash: (id: number, visible: boolean) =>
+    request<{ id: number; slash_visible: boolean }>(
+      "PUT",
+      `/skills/${id}/slash`,
+      { visible },
+    ),
   botSkillTicks: (botId: number) =>
     request<{ ids: number[] }>("GET", `/bots/${botId}/skill-ticks`).then(
       (r) => r.ids,

@@ -62,6 +62,7 @@ export const skills = {
     uses: "Used {n} times",
     unused: "Never used",
     manual: "Only when you type /",
+    backgroundOnly: "Background only",
     scripts: "{n} scripts",
   },
   sources: {
@@ -79,6 +80,11 @@ export const skills = {
     loadFailed: "Could not load this skill",
     on: "On",
     onHint: "When off, no Bot uses it",
+    slash: "Show in / menu",
+    slashHint:
+      "When off, Bots still pick it automatically in the background without cluttering /",
+    slashManualHint: "This skill is invoked only via / and stays in the / menu",
+    slashToggle: "Show {name} in / menu",
     from: "Source",
     bots: "Bots that know it",
     noBots: "No Bot knows this skill",
@@ -186,7 +192,23 @@ export const skills = {
   learned: {
     line: 'Learned "{name}"',
     updated: 'Learned more about "{name}" (version {n})',
+    propose: 'Proposed an update for "{name}" (version {n})',
+    review: "Review",
+    reviewed: "Handled",
     undo: "Not this",
     undone: "Taken back",
+  },
+  quality: {
+    label: "Quality",
+    rate: "{pct}% ok ({ok}/{total})",
+    current: "Current version: {ok} ok, {failed} failed",
+    none: "No settled runs yet",
+    needsAttention: "{n} failed in a row",
+  },
+  outcome: {
+    ok: "OK",
+    failed: "Failed",
+    stopped: "Stopped",
+    pending: "Pending",
   },
 };

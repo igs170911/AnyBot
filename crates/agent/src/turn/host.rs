@@ -44,31 +44,21 @@ impl Turn<'_> {
         if !matches!(call, HostCall::Settled { .. }) {
             self.tracker.comes(Instant::now());
         }
-        let room = self.room().await?;
         match call {
-            HostCall::Tool { name, args, reply } => {
-                if !room {
-                    let _ = reply.send(failed("The user stopped the turn."));
-                    return Ok(Hosted::Over);
-                }
-                self.step += 1;
-                let id = format!("acp-{}-{}", self.id, self.step);
-                let call = Call {
-                    id,
-                    name,
-                    args_json: args.to_string(),
-                };
-                let (hosted, answer, stuck) = self.run_for_agent(&call).await?;
-                let _ = reply.send(answer);
-                self.tracker.answered(Instant::now());
-                self.after_host_step(hosted, stuck).await
-            }
+            // finishing a step that already ran is not a new step, so it never triggers the limit card
             HostCall::Settled { id, ok, edit } => {
                 self.report_outcome(&format!("acp-{id}"), ok, edit).await?;
                 Ok(Hosted::Go)
             }
+            HostCall::Tool { name, args, reply } => {
+                if !self.room().await? {
+                    let _ = reply.send(failed("The user stopped the turn."));
+                    return Ok(Hosted::Over);
+                }
+                self.serve_tool(name, args, reply).await
+            }
             HostCall::Permission { ask, reply } => {
-                if !room {
+                if !self.room().await? {
                     let _ = reply.send(false);
                     return Ok(Hosted::Over);
                 }
@@ -79,7 +69,7 @@ impl Turn<'_> {
                 self.after_host_step(hosted, stuck).await
             }
             HostCall::Acted { ask, reply } => {
-                if !room {
+                if !self.room().await? {
                     let _ = reply.send(Acting::Stop);
                     return Ok(Hosted::Over);
                 }
@@ -94,6 +84,25 @@ impl Turn<'_> {
                 Ok(Hosted::Go)
             }
         }
+    }
+
+    async fn serve_tool(
+        &mut self,
+        name: String,
+        args: Value,
+        reply: tokio::sync::oneshot::Sender<ToolReply>,
+    ) -> Result<Hosted> {
+        self.step += 1;
+        let id = format!("acp-{}-{}", self.id, self.step);
+        let call = Call {
+            id,
+            name,
+            args_json: args.to_string(),
+        };
+        let (hosted, answer, stuck) = self.run_for_agent(&call).await?;
+        let _ = reply.send(answer);
+        self.tracker.answered(Instant::now());
+        self.after_host_step(hosted, stuck).await
     }
 
     /// Run a call of one of AnyBot's own tools for the agent: its answer, and what being stuck calls for after it.

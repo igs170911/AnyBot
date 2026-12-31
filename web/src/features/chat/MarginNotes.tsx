@@ -10,10 +10,16 @@ import { RowActions } from "../../ui/RowActions";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { LearnedSkill } from "./LearnedSkill";
 import { RuleProposeStep } from "./RuleProposeStep";
+import { SkillProposeNote } from "./SkillProposeNote";
 
 /** The line for one note the tidying wrote. */
 export function noteLine(n: MarginNote): string {
-  if (n.action === "rule" || n.action === "skill") return n.text;
+  if (
+    n.action === "rule" ||
+    n.action === "skill" ||
+    n.action === "skill_propose"
+  )
+    return n.text;
   const key = {
     add: "memory.margin.added",
     append: "memory.margin.appended",
@@ -57,6 +63,9 @@ function Line({
   }
   if (note.action === "skill") {
     return <LearnedSkill note={note} />;
+  }
+  if (note.action === "skill_propose") {
+    return <SkillProposeNote note={note} />;
   }
   const undo = () =>
     undoNote(note).then(

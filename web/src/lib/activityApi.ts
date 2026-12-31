@@ -200,3 +200,23 @@ export function workdirUrl(
 ) {
   return `/api/workdir/file${queryString({ bot, thread, path, download: download ? 1 : undefined })}`;
 }
+
+/** Check whether a work-folder file exists and read its byte size (`null` when gone). */
+export async function workdirHead(
+  bot: number,
+  path: string,
+  thread?: number,
+): Promise<{ ok: boolean; bytes: number | null }> {
+  try {
+    const r = await fetch(workdirUrl(bot, path, false, thread), {
+      method: "HEAD",
+      credentials: "same-origin",
+    });
+    return {
+      ok: r.ok,
+      bytes: r.ok ? Number(r.headers.get("content-length") ?? 0) : null,
+    };
+  } catch {
+    return { ok: true, bytes: 0 };
+  }
+}

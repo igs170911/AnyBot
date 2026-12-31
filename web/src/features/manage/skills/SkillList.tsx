@@ -15,11 +15,13 @@ import { SearchField } from "../../../ui/SearchField";
 import { Section } from "../../../ui/Section";
 import { Select } from "../../../ui/Select";
 import { Skeleton } from "../../../ui/Skeleton";
+import { StatusPill } from "../../../ui/StatusPill";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
 import { deleteSkill } from "../../../ui/undoDelete";
 import { McpSection } from "./McpSection";
+import { rateText } from "./quality";
 import { sourceLabel } from "./source";
 
 /** Leave the page with the zip of a skill (the server answers as a download). */
@@ -147,11 +149,22 @@ export function SkillList() {
                 s.uses > 0
                   ? tr("skills.list.uses", { n: s.uses })
                   : tr("skills.list.unused"),
+                rateText(s.stats),
                 s.scripts > 0 && tr("skills.list.scripts", { n: s.scripts }),
               ]}
               status={
                 <>
+                  {s.stats?.needs_attention && (
+                    <StatusPill status="wait">
+                      {tr("skills.quality.needsAttention", {
+                        n: s.stats.fail_streak,
+                      })}
+                    </StatusPill>
+                  )}
                   {s.manual && <Tag>{tr("skills.list.manual")}</Tag>}
+                  {s.slash_visible === false && (
+                    <Tag>{tr("skills.list.backgroundOnly")}</Tag>
+                  )}
                   <Tag>{sourceLabel(s.source)}</Tag>
                 </>
               }

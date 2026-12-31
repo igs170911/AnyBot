@@ -21,8 +21,12 @@ pub struct Meta {
     pub allowed_tools: Vec<String>,
     /// Names of the arguments in order, for `$name`.
     pub arguments: Vec<String>,
-    /// `invoke: manual`: only used when the person types `/name`; the Bot never picks it by itself.
+    /// `invoke: manual` (or `disable-model-invocation: true`): only used when the person types
+    /// `/name`; the Bot never picks it by itself.
     pub manual: bool,
+    /// `invoke: background` (or `user-invocable: false`): intended for automatic Bot selection in
+    /// the background, hidden from the chat `/` menu by default.
+    pub background: bool,
 }
 
 /// The front matter and the text after it. Text without front matter has an
@@ -132,7 +136,19 @@ fn parse_head(head: &str) -> Meta {
             "argument-hint" => meta.argument_hint = value,
             "allowed-tools" => meta.allowed_tools = list_of(&value),
             "arguments" => meta.arguments = list_of(&value),
-            "invoke" => meta.manual = value.eq_ignore_ascii_case("manual"),
+            "invoke" => {
+                if value.eq_ignore_ascii_case("manual") {
+                    meta.manual = true;
+                } else if value.eq_ignore_ascii_case("background") {
+                    meta.background = true;
+                }
+            }
+            "disable-model-invocation" if value.eq_ignore_ascii_case("true") => {
+                meta.manual = true;
+            }
+            "user-invocable" if value.eq_ignore_ascii_case("false") => {
+                meta.background = true;
+            }
             _ => {}
         }
     }
@@ -189,13 +205,25 @@ allowed-tools:\n  - read_file\n  - shell\nsteps:\n  - a: b\n---\n# Body\n";
         assert_eq!(m.arguments, ["x", "y"]);
     }
 
+    // INV-evo-4
     #[test]
-    fn invoke_manual_is_read_and_anything_else_is_auto() {
+    fn invoke_manual_and_background_and_claude_frontmatter_flags_are_read() {
         let md = |v: &str| format!("---\nname: a\ndescription: d\n{v}---\n");
-        assert!(parse(&md("invoke: manual\n")).unwrap().manual);
+        let m = parse(&md("invoke: manual\n")).unwrap();
+        assert!((m.manual, m.background) == (true, false));
         assert!(parse(&md("invoke: \"Manual\"\n")).unwrap().manual);
-        assert!(!parse(&md("invoke: auto\n")).unwrap().manual);
-        assert!(!parse(&md("")).unwrap().manual);
+        assert!(
+            parse(&md("disable-model-invocation: true\n"))
+                .unwrap()
+                .manual
+        );
+        let bg = parse(&md("invoke: background\n")).unwrap();
+        assert!((bg.manual, bg.background) == (false, true));
+        assert!(parse(&md("user-invocable: false\n")).unwrap().background);
+        let def = parse(&md("invoke: auto\n")).unwrap();
+        assert!((def.manual, def.background) == (false, false));
+        let empty = parse(&md("")).unwrap();
+        assert!((empty.manual, empty.background) == (false, false));
     }
 
     // FR-skill-1

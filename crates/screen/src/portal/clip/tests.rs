@@ -90,3 +90,18 @@ async fn whoever_pastes_gets_our_text_until_another_program_copies_something() {
         .unwrap();
     until(|| ours.lock().unwrap().is_none()).await;
 }
+
+#[tokio::test]
+async fn a_failed_write_does_not_leave_stale_text_in_the_cache() {
+    let ours = Mutex::new(None);
+    let err = put(&ours, "never-copied".to_owned(), async {
+        Err(failed("portal refused"))
+    })
+    .await;
+    assert!(err.is_err());
+    assert_eq!(ours.lock().unwrap().as_deref(), None);
+
+    let ok = put(&ours, "copied".to_owned(), async { Ok(()) }).await;
+    assert!(ok.is_ok());
+    assert_eq!(ours.lock().unwrap().as_deref(), Some("copied"));
+}

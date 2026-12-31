@@ -227,6 +227,7 @@ export const err = {
   browser_url_denied: "沒開 {url}：權限設定擋下（{why}）",
   browser_url_rule: "沒開 {url}：權限設定擋下",
   input_timeout: "畫面太久沒回應，這個操作沒送到",
+  live_disconnected: "畫面正在重新連線，這個操作沒送到",
   service_gone: "這個服務已經不存在",
   kind_temporary: "服務暫時沒空，請稍後再試",
   kind_quota_exceeded: "額度用完了",

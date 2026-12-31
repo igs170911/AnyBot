@@ -64,10 +64,14 @@ impl Clip {
 
     /// Put `text` on the clipboard.
     pub(super) async fn write(&self, session: &Session<RemoteDesktop>, text: String) -> Result<()> {
-        *lock(&self.ours) = Some(text);
         let options = SetSelectionOptions::default().set_mime_types(TEXT);
-        let set = self.portal.set_selection(session, options).await;
-        set.map_err(failed)
+        put(&self.ours, text, async {
+            self.portal
+                .set_selection(session, options)
+                .await
+                .map_err(failed)
+        })
+        .await
     }
 
     /// The text on the clipboard, if there is any.
@@ -89,6 +93,19 @@ impl Clip {
 
 fn lock(m: &Mutex<Option<String>>) -> std::sync::MutexGuard<'_, Option<String>> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn put<F: std::future::Future<Output = Result<()>>>(
+    ours: &Mutex<Option<String>>,
+    text: String,
+    set: F,
+) -> Result<()> {
+    *lock(ours) = Some(text);
+    if let Err(e) = set.await {
+        *lock(ours) = None;
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Hand our text to every program that pastes it, until the session's connection is closed.

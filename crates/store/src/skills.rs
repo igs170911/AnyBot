@@ -3,8 +3,10 @@
 mod links;
 mod pending;
 mod pending_bots;
+mod stats;
 pub use links::SkillUse;
 pub use pending::{MarketRow, NewPending, Pending, SkillOrigin};
+pub use stats::SkillStats;
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +49,8 @@ pub struct SkillRow {
     pub created_ms: i64,
     /// When it was deleted; `None` while it is in the library.
     pub deleted_ms: Option<i64>,
+    /// Explicit user override for `/` menu visibility (`None` follows source/frontmatter default).
+    pub slash_visible: Option<bool>,
 }
 
 /// One file of a skill version.
@@ -113,7 +117,7 @@ pub fn hash_of(bytes: &[u8]) -> String {
 }
 
 const COLS: &str = "id, name, description, source, builtin_key, enabled, version, uses, \
-    last_thread_id, last_used_ms, scripts, created_ms, deleted_ms";
+    last_thread_id, last_used_ms, scripts, created_ms, deleted_ms, slash_visible";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<SkillRow> {
     Ok(SkillRow {
@@ -130,6 +134,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<SkillRow> {
         scripts: r.get(10)?,
         created_ms: r.get(11)?,
         deleted_ms: r.get(12)?,
+        slash_visible: r.get::<_, Option<i64>>(13)?.map(|v| v != 0),
     })
 }
 
@@ -307,6 +312,18 @@ impl Db {
             let n = c.execute(
                 "UPDATE skills SET enabled = ?2 WHERE id = ?1",
                 params![id, on],
+            )?;
+            Ok(n > 0)
+        })
+        .await
+    }
+
+    /// Explicitly show or hide a skill in the chat `/` menu. `false` when there is no such skill.
+    pub async fn skill_set_slash_visible(&self, id: i64, visible: bool) -> Result<bool> {
+        self.write(move |c| {
+            let n = c.execute(
+                "UPDATE skills SET slash_visible = ?2 WHERE id = ?1",
+                params![id, visible],
             )?;
             Ok(n > 0)
         })

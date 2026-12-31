@@ -2,7 +2,7 @@
 //! and how they ended, and whether it is a finished job worth looking back at (M4-29).
 
 use anybot_core::TaskAssessment;
-use anybot_core::evolution::{LearnEligibility, learn_eligibility};
+use anybot_core::evolution::{LearnEligibility, LearnSignals, evaluate_learning};
 use anybot_store::Event;
 use serde_json::Value;
 
@@ -21,6 +21,8 @@ pub const ACTING: &[&str] = &[
 
 /// How many acting steps that worked make a job worth looking back at.
 pub const MIN_STEPS: usize = anybot_core::limits::LEARN_MIN_STEPS;
+/// Minimum successful acting steps required to repair a skill after failure or correction.
+pub const REPAIR_MIN_STEPS: usize = anybot_core::limits::LEARN_REPAIR_MIN_STEPS;
 /// Longest piece of one message or tool text shown to the model, in characters.
 const PIECE: usize = 1500;
 /// Most of the conversation shown, in characters; the newest is kept.
@@ -71,6 +73,8 @@ pub struct Stretch {
     pub used: Vec<String>,
     /// The last turn used an acting tool.
     pub last_turn_acted: bool,
+    /// Number of user messages in this stretch (more than one implies follow-up/correction).
+    pub user_messages: usize,
 }
 
 fn body(e: &Event) -> Value {
@@ -99,6 +103,9 @@ pub fn read(events: &[Event]) -> Stretch {
             "chat.user" | "text.done" => {
                 let t = str_of(&b, "text").trim();
                 if !t.is_empty() {
+                    if e.data.kind == "chat.user" {
+                        s.user_messages += 1;
+                    }
                     let t = cut(t, PIECE);
                     s.talk.push(if e.data.kind == "chat.user" {
                         words::learn_user(&t)
@@ -156,17 +163,33 @@ impl Stretch {
             .count()
     }
 
-    /// Whether to look back now, later or never (INV-evo-2: five steps or more of real work,
-    /// a turn that finished and was not assessed unverified/partial/blocked/failed).
+    /// Whether this stretch recovered from a tool failure/denial or multi-turn user correction.
+    pub fn had_recovery(&self) -> bool {
+        self.user_messages >= 2
+            || self
+                .steps
+                .iter()
+                .any(|s| matches!(s.outcome.as_str(), "failed" | "denied"))
+    }
+
+    /// Whether this stretch qualifies as a targeted repair of an already-used skill.
+    pub fn is_repair(&self) -> bool {
+        !self.used.is_empty() && self.had_recovery()
+    }
+
+    /// Whether to look back now, later or never (INV-evo-2, INV-evo-3).
     pub fn verdict(&self) -> Verdict {
-        match learn_eligibility(
-            self.last_end.as_deref(),
-            self.last_assessment,
-            self.acted(),
-            MIN_STEPS,
-            self.saved,
-            self.last_turn_acted,
-        ) {
+        match evaluate_learning(&LearnSignals {
+            end_reason: self.last_end.as_deref(),
+            assessment: self.last_assessment,
+            acted: self.acted(),
+            min_steps: MIN_STEPS,
+            repair_min_steps: REPAIR_MIN_STEPS,
+            saved: self.saved,
+            last_turn_acted: self.last_turn_acted,
+            used_skill: !self.used.is_empty(),
+            had_recovery: self.had_recovery(),
+        }) {
             LearnEligibility::Learn => Verdict::Learn,
             LearnEligibility::Wait => Verdict::Wait,
             LearnEligibility::Drop => Verdict::Drop,
