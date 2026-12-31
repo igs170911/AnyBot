@@ -202,7 +202,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
             && args.get("append").and_then(Value::as_bool) != Some(true);
         let into = hit.el.as_ref().map(|e| &e.el);
-        s.posting().whole.put(ctx.bot_id, &typed, into, replace);
+        let draft = s.posting().whole.put(ctx.bot_id, &typed, into, replace);
         send(
             s,
             Act::Type {
@@ -213,7 +213,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         )
         .await?;
         s.note_click(ctx.bot_id, hit.at);
-        s.posting().draft(ctx.bot_id, &typed);
+        s.posting().draft(ctx.bot_id, &typed, draft);
         if let Some(field) = field {
             s.expect_typed(field, typed);
         }
@@ -229,7 +229,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         let seen = s.look(ctx).await?;
         crate::blind::refuse(s, ctx, &seen, way).await?;
     }
-    s.posting().whole.put(ctx.bot_id, &typed, None, false);
+    let draft = s.posting().whole.put(ctx.bot_id, &typed, None, false);
     send(
         s,
         Act::Type {
@@ -239,7 +239,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         },
     )
     .await?;
-    s.posting().draft(ctx.bot_id, &typed);
+    s.posting().draft(ctx.bot_id, &typed, draft);
     Ok(words::done(&words::typed_front(&front.program)))
 }
 

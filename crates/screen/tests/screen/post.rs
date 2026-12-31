@@ -12,9 +12,9 @@ use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
 use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::{Value, json};
 
-const URL: &str = "https://www.threads.net/@a/post/X1/?utm_source=x";
+pub(crate) const URL: &str = "https://www.threads.net/@a/post/X1/?utm_source=x";
 const KEY: &str = "threads.net/@a/post/X1";
-const WORDS: &str = "Nice post, thanks for sharing";
+pub(crate) const WORDS: &str = "Nice post, thanks for sharing";
 
 fn scene(url: &str) -> String {
     format!(
@@ -49,8 +49,8 @@ fn scene(url: &str) -> String {
     )
 }
 
-struct Rig {
-    fake: FakeScreen,
+pub(crate) struct Rig {
+    pub(crate) fake: FakeScreen,
     setup: Setup,
     tool: Arc<dyn Tool>,
 }
@@ -60,7 +60,11 @@ async fn rig(name: &str, start: &str) -> Rig {
 }
 
 async fn rig_at(name: &str, start: &str, address: &str) -> Rig {
-    let fake = FakeScreen::new(&scene(address));
+    rig_on(name, start, &scene(address)).await
+}
+
+pub(crate) async fn rig_on(name: &str, start: &str, scene: &str) -> Rig {
+    let fake = FakeScreen::new(scene);
     fake.show(start);
     let screen =
         Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO);
@@ -74,13 +78,13 @@ async fn rig_at(name: &str, start: &str, address: &str) -> Rig {
 }
 
 impl Rig {
-    async fn call(&self, args: Value) -> ToolOutput {
+    pub(crate) async fn call(&self, args: Value) -> ToolOutput {
         let (ctx, _stop) = self.setup.ctx("c1");
         self.tool.run(args, ctx).await
     }
 
     /// Look, type the words into the box, and press `then`.
-    async fn reply(&self, then: Value) -> ToolOutput {
+    pub(crate) async fn reply(&self, then: Value) -> ToolOutput {
         self.call(json!({"action": "screenshot"})).await;
         let typed = self
             .call(json!({"action": "type", "name": "Write a reply", "text": WORDS}))
@@ -89,7 +93,7 @@ impl Rig {
         self.call(then).await
     }
 
-    async fn posts(&self) -> Vec<anybot_store::BrowserPost> {
+    pub(crate) async fn posts(&self) -> Vec<anybot_store::BrowserPost> {
         let all = self.setup.db.browser_posts(PostFilter::default()).await;
         all.unwrap_or_default()
     }

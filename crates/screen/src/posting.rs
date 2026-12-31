@@ -58,8 +58,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Posting {
-    /// Remember the words `bot` typed, for a send that follows.
-    pub(crate) fn draft(&self, bot: i64, text: &str) {
+    /// Remember the words `bot` typed, for a send that follows, when they went `into_a_box`: what is typed to find
+    /// something is no draft ([`whole::Whole::put`] tells; INV-post-7).
+    pub(crate) fn draft(&self, bot: i64, text: &str, into_a_box: bool) {
+        if !into_a_box {
+            return;
+        }
         // words seen from now on may be these, in a box that is drawn as paragraphs
         lock(&self.unsure).remove(&bot);
         if !text.trim().is_empty() {
@@ -78,11 +82,10 @@ impl Posting {
     }
 }
 
-/// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).
-fn editable(e: &Element) -> bool {
+/// Whether `e` takes what a person types, whatever it is for.
+fn takes_text(e: &Element) -> bool {
     let role = e.role.to_lowercase();
-    let name = e.name.to_lowercase();
-    let field = role == "text"
+    role == "text"
         || [
             "entry",
             "text field",
@@ -94,11 +97,18 @@ fn editable(e: &Element) -> bool {
             "edit",
         ]
         .iter()
-        .any(|r| role.contains(r));
-    field
+        .any(|r| role.contains(r))
+}
+
+/// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).
+fn editable(e: &Element) -> bool {
+    let role = e.role.to_lowercase();
+    let name = e.name.trim().to_lowercase();
+    takes_text(e)
         && !role.contains("password")
         && !role.contains("search")
         && !words::ADDRESS_BAR.iter().any(|w| name.contains(w))
+        && !words::SEARCH_BOX.iter().any(|w| name.starts_with(w))
 }
 
 /// Whether a click on `hit` is on a send word.
@@ -253,7 +263,7 @@ fn kept_text(text: &str) -> String {
     text.chars().take(KEPT_CHARS).collect()
 }
 
-/// How many things that are not boxes show `want`.
+/// How many things nobody types into show `want`.
 fn shown_count(seen: &Seen, want: &str) -> usize {
     if want.is_empty() {
         return 0;
@@ -262,7 +272,7 @@ fn shown_count(seen: &Seen, want: &str) -> usize {
     seen.shot
         .elements
         .iter()
-        .filter(|e| !editable(e) && has(e))
+        .filter(|e| !takes_text(e) && has(e))
         .count()
 }
 

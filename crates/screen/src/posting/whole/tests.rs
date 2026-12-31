@@ -28,7 +28,9 @@ fn told(shown: &str, did: impl FnOnce(&Whole)) -> Option<String> {
 // INV-post-2: 12-27, only the last line of the comment reached the box
 #[test]
 fn a_box_with_only_the_last_line_or_half_a_link_is_not_whole() {
-    let typed = |w: &Whole| w.put(1, COMMENT, None, false);
+    let typed = |w: &Whole| {
+        w.put(1, COMMENT, None, false);
+    };
     assert_eq!(told(COMMENT, typed), None);
     let first = COMMENT.lines().next().unwrap();
     assert_eq!(
@@ -40,7 +42,9 @@ fn a_box_with_only_the_last_line_or_half_a_link_is_not_whole() {
     assert_eq!(told("", typed).as_deref(), Some(first));
     // what the box shows in its own way is whole: paragraphs, spaces, a mention's full name
     assert_eq!(told(&COMMENT.replace('\n', "\n\n "), typed), None);
-    let mention = |w: &Whole| w.put(1, "@ann 謝謝你的分享，我也想試試看這個", None, false);
+    let mention = |w: &Whole| {
+        w.put(1, "@ann 謝謝你的分享，我也想試試看這個", None, false);
+    };
     assert_eq!(
         told("@ann_lee.tw 謝謝你的分享，我也想試試看這個", mention),
         None
@@ -121,7 +125,9 @@ proptest! {
         code in "[A-Za-z0-9]{6,10}", from in any::<prop::sample::Index>(), some in 1usize..40,
     ) {
         let text = format!("{}\nhttps://s.shopee.tw/{code}", lines.join("\n"));
-        let typed = |w: &Whole| w.put(1, &text, Some(&reply()), true);
+        let typed = |w: &Whole| {
+            w.put(1, &text, Some(&reply()), true);
+        };
         prop_assert_eq!(told(&text, typed), None);
         let mut shown: Vec<char> = text.chars().collect();
         let from = from.index(shown.len());

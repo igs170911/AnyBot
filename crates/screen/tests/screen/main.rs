@@ -28,6 +28,7 @@ mod observe;
 mod peek;
 mod person;
 mod post;
+mod post_searched;
 mod provision;
 mod replace;
 mod revive;

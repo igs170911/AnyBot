@@ -40,6 +40,8 @@ struct Put {
     focus: Option<String>,
     /// The focus is in a search box or the address bar: what is typed there is no draft.
     elsewhere: bool,
+    /// That place is the page's find bar: once closed, the focus is back on the page.
+    finding: bool,
     /// The Bot was told that the box cannot be read.
     told: bool,
     /// The same while nothing can be read at all.
@@ -82,13 +84,15 @@ impl Whole {
             }
             p.focus = key.map(str::to_owned);
             p.elsewhere = el.is_some_and(|e| one_line(e) && !editable(e));
+            p.finding = false;
             p.unread.clicked(p.elsewhere);
         });
     }
 
     /// `text` is typed or pasted into `into`, or into whatever has the focus. Told before it is done: typing that is
-    /// stopped half way leaves half of it in the box.
-    pub(crate) fn put(&self, bot: i64, text: &str, into: Option<&Element>, replace: bool) {
+    /// stopped half way leaves half of it in the box. `false`: it goes to a search box or the address bar, it is no
+    /// draft (INV-post-7).
+    pub(crate) fn put(&self, bot: i64, text: &str, into: Option<&Element>, replace: bool) -> bool {
         if into.is_some() {
             self.clicked(bot, into, false);
         }
@@ -98,7 +102,7 @@ impl Whole {
                 if text.ends_with('\n') {
                     p.done();
                 }
-                return;
+                return false;
             }
             let field = p.focus.clone();
             if replace {
@@ -110,7 +114,8 @@ impl Whole {
                 field,
                 sure: true,
             });
-        });
+            true
+        })
     }
 
     /// `combo` was pressed: some keys take text out again or leave the page, others move somewhere else.
@@ -119,6 +124,7 @@ impl Whole {
         const DELETE: u32 = 0xffff;
         const F5: u32 = 0xffc2;
         const RETURN: u32 = 0xff0d;
+        const ESCAPE: u32 = 0xff1b;
         let Some(c) = parse_combo(combo) else { return };
         let ctrl = c.mods & (CTRL | SUPER) != 0;
         let letter = |all: &str| all.chars().any(|l| c.keysym == u32::from(l));
@@ -129,7 +135,16 @@ impl Whole {
             self.with(bot, Put::done);
         } else if ctrl && letter("ltnkfLTNKF") {
             self.clicked(bot, None, false);
-            self.with(bot, |p| p.elsewhere = true);
+            self.with(bot, |p| {
+                p.elsewhere = true;
+                p.finding = letter("fF");
+            });
+        } else if c.keysym == ESCAPE {
+            self.with(bot, |p| {
+                if std::mem::take(&mut p.finding) {
+                    p.elsewhere = false;
+                }
+            });
         } else if c.keysym == RETURN {
             self.with(bot, |p| {
                 if p.elsewhere {

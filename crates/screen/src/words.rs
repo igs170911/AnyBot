@@ -466,6 +466,8 @@ pub fn hand_said(text: &str) -> String {
 
 /// Words in the name of a browser's address bar, in the languages its screen reader speaks.
 pub const ADDRESS_BAR: &[&str] = &["address", "location", "url", "網址"];
+/// How the name of a box to find something with begins (a site's own, the browser's find bar).
+pub const SEARCH_BOX: &[&str] = &["search", "find", "搜尋", "尋找", "搜索", "查找"];
 pub const NO_VAULT: &str = "這裡沒有秘密庫，不能填秘密";
 pub const FILL_NEED_TARGET: &str =
     "填秘密要指定欄位：先 screenshot，再用 id（或 name）指定要填的欄位";
