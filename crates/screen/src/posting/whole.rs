@@ -196,11 +196,15 @@ fn site_added(line: &str, have: &str, own: &[String]) -> bool {
 
 /// The first line of `text` that is not whole in the box, whose text is `shown` and its letters `have`; `own` is every
 /// line the Bot put in. A site may put something in between (the full name of somebody mentioned), but not into a link.
+/// The lines come one after another: a letter that ends one is not also the first of the next.
 fn first_missing<'a>(text: &'a str, shown: &str, have: &str, own: &[String]) -> Option<&'a str> {
-    let whole = |line: &str| {
+    let mut rest = have;
+    let mut whole = |line: &str| {
         let want = plain(line);
         let linked = links_in(line).into_iter().all(|l| shown.contains(l));
-        linked && (have.contains(&want) || site_added(&want, have, own))
+        let after = rest.find(&want).and_then(|at| rest.get(at + want.len()..));
+        rest = after.unwrap_or(rest);
+        linked && (after.is_some() || site_added(&want, have, own))
     };
     text.lines().map(str::trim).find(|l| !whole(l))
 }
