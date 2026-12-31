@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::act::{aim, facts, int, send, text};
 use crate::backend::Act;
 use crate::input::Button;
+use crate::posting::whole::Way;
 use crate::screen::Screen;
 use crate::words;
 
@@ -33,6 +34,8 @@ pub(crate) async fn long_press(
 ) -> Result<String, String> {
     let (seen, hit, _) = aim(s, ctx, args, false).await?;
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+    // let go, it is a click
+    crate::blind::refuse(s, ctx, &seen, Way::Press).await?;
     s.note_click(ctx.bot_id, hit.at);
     let ms = int(args, "ms").unwrap_or(HOLD.0).clamp(HOLD.1, HOLD.2);
     let button = Button::named(text(args, "button"));

@@ -1,5 +1,7 @@
 //! Unit tests for stuck detection and structured error recovery hints.
 
+use std::time::{Duration, Instant};
+
 use anybot_core::tool_error::ToolErrorKind;
 use proptest::prelude::*;
 
@@ -42,7 +44,72 @@ fn reading_a_page_by_scrolling_and_looking_closer_is_not_going_round_in_circles(
     assert_eq!(t.verdict(), Some(Stuck::Change("stuck_oscillating")));
 }
 
+/// The external agent writes `fail.len()` calls in one message, each other than the one before: what is said after each.
+fn message(t: &mut Tracker, now: &mut Instant, fail: &[bool]) -> Vec<Option<Stuck>> {
+    // it thinks before it writes them
+    *now += Duration::from_millis(700);
+    let one = |(i, failed): (usize, &bool)| {
+        *now += Duration::from_millis(40);
+        t.comes(*now);
+        let text = format!("{i} at {now:?}");
+        let gave = Gave {
+            text: &text,
+            failed: *failed,
+            kind: None,
+        };
+        t.record_gave("computer", &format!(r#"{{"n":"{text}"}}"#), gave, false);
+        let said = t.verdict();
+        *now += Duration::from_millis(300);
+        t.answered(*now);
+        said
+    };
+    fail.iter().enumerate().map(one).collect()
+}
+
+// INV-turn-11: 12-31, `key` was written with a wrong parameter in the first of five calls sent at once; the fifth
+// failed 0.1 seconds after the reminder, and the run stopped to ask the person, who was not there
+#[test]
+fn calls_written_together_that_fail_together_are_one_failure() {
+    let (mut t, mut now) = (Tracker::new(3), Instant::now());
+    assert_eq!(message(&mut t, &mut now, &[true; 5]), [None; 5]);
+    // it reads what went wrong and does it right
+    assert_eq!(message(&mut t, &mut now, &[false, false]), [None; 2]);
+    // the same mistake message after message is stuck: told first, and the person asked after that
+    let mut said = Vec::new();
+    for _ in 0..5 {
+        said.extend(message(&mut t, &mut now, &[true, true]));
+    }
+    let why = "stuck_consecutive_errors";
+    let first = said.iter().flatten().next();
+    assert_eq!(first, Some(&Stuck::Change(why)));
+    assert_eq!(said.iter().position(Option::is_some), Some(6));
+    assert_eq!(said[7], None, "the call after it was written already");
+    assert_eq!(said[8], Some(Stuck::Ask(why)));
+}
+
 proptest! {
+    // INV-turn-11
+    #[test]
+    fn the_person_is_asked_only_after_the_agent_read_that_it_is_to_change(
+        messages in proptest::collection::vec(proptest::collection::vec(prop::bool::weighted(0.85), 1..7), 1..14),
+        n in 2usize..5,
+    ) {
+        let (mut t, mut now) = (Tracker::new(n), Instant::now());
+        // whether it was told in an earlier message, and how many messages failed since the last call that worked
+        let (mut told, mut failing) = (false, 0);
+        for fail in &messages {
+            let said = message(&mut t, &mut now, fail);
+            let asked = said.iter().any(|s| matches!(s, Some(Stuck::Ask(_))));
+            prop_assert!(!asked || told, "asked in the message it was told in");
+            told |= said.iter().any(|s| matches!(s, Some(Stuck::Change(_))));
+            failing = if fail.iter().all(|f| *f) { failing + 1 } else { 0 };
+            prop_assert!(failing < n + 2 || asked, "{failing} messages failed and nobody was asked");
+            if asked {
+                break;
+            }
+        }
+    }
+
     // INV-turn-9
     #[test]
     fn calls_that_each_show_something_new_are_never_stuck_and_the_same_ones_always_are(

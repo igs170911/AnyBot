@@ -4,8 +4,20 @@
 
 /// How many times one turn is told to go on (a model that keeps stopping is let stop then).
 pub(super) const MAX_GO_ON: u32 = anybot_core::limits::TURN_MAX_GO_ON;
-/// Answers longer than this are a report, not a sentence about the next step.
+/// Answers longer than this are a report, not a sentence about the next step; of those only the last paragraph is read
+/// ([`leaves_off`]).
 const SHORT: usize = 240;
+/// [`crate::goal_words::LEADS_ON`] in English (lower case).
+const LEADS_ON_EN: &[&str] = &[
+    "next is ",
+    "next i",
+    "next, i",
+    "next up",
+    "now i'll",
+    "i'll wait",
+    "i'll continue",
+    "i'll keep",
+];
 /// Answers longer than this are a full report, not a short "I'll tell you when it's done" hand-off.
 const DEFERRED_SHORT: usize = 400;
 
@@ -103,6 +115,24 @@ pub(super) fn deferred_promise(said: &str) -> bool {
     .any(sentence_promises_later)
 }
 
+/// Whether a long answer ends with what the Bot does next instead of a result (INV-turn-10). An external Agent's
+/// answer is all it said on the way, thousands of characters after half an hour, so its length does not make it a report.
+fn leaves_off(said: &str) -> bool {
+    use crate::goal_words::{LEADS_ON, TO_PERSON};
+    let last = crate::goal::bail::last_paragraph(said);
+    if last.len() == said.len() || last.chars().count() > SHORT || last.contains("```") {
+        return false;
+    }
+    let start = last.trim_start_matches(['-', '*', '#', '>', ' ']);
+    let lower = start.to_lowercase();
+    let english = LEADS_ON_EN.iter().any(|w| lower.starts_with(w))
+        && !lower
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| matches!(w, "you" | "your" | "if"));
+    (english || LEADS_ON.iter().any(|w| start.starts_with(w)))
+        && !TO_PERSON.iter().any(|w| start.contains(w))
+}
+
 /// The hint that sends the model on, when its answer `said` is not the end of the work.
 /// `has_auto_job` is true when a non-interactive background command is still running and will auto-wake the Bot on exit.
 pub(super) fn unfinished(notes: Option<&str>, said: &str, has_auto_job: bool) -> Option<String> {
@@ -115,8 +145,11 @@ pub(super) fn unfinished(notes: Option<&str>, said: &str, has_auto_job: bool) ->
     }
     let said = said.trim();
     let asks = said.ends_with('\u{ff1f}') || said.ends_with('?');
-    let next =
-        said.chars().count() <= SHORT && crate::words::NEXT_STEP.iter().any(|w| said.contains(w));
+    let next = if said.chars().count() <= SHORT {
+        crate::words::NEXT_STEP.iter().any(|w| said.contains(w))
+    } else {
+        leaves_off(said)
+    };
     (next && !asks).then(|| crate::words::GO_ON_NEXT.to_owned())
 }
 

@@ -92,6 +92,28 @@ fn what_was_meant_for_something_else_or_taken_out_again_is_not_missed() {
 }
 
 proptest! {
+    // INV-post-5: 12-31, the link went into the middle of the line before it, and nothing in the box was missing
+    #[test]
+    fn a_line_that_went_into_another_one_is_not_whole(
+        line in "[\u{4e00}-\u{4e40}]{2,40}", first in "[\u{4e41}-\u{4e80}]{1,12}",
+        code in "[A-Za-z0-9]{6,10}", at in any::<prop::sample::Index>(), named in any::<bool>(),
+    ) {
+        let link = format!("https://s.shopee.tw/{code}");
+        let typed = |w: &Whole| {
+            let into = reply();
+            w.put(1, &first, Some(&into), true);
+            for more in [&line, &link] {
+                w.pressed(1, "shift+Return");
+                w.put(1, more, named.then_some(&into), false);
+            }
+        };
+        prop_assert_eq!(told(&format!("{first}\n{line}\n{link}"), typed), None);
+        let letters: Vec<char> = line.chars().collect();
+        let (a, b) = letters.split_at(1 + at.index(letters.len() - 1));
+        let (a, b): (String, String) = (a.iter().collect(), b.iter().collect());
+        prop_assert_eq!(told(&format!("{first}\n{a}{link}{b}"), typed), Some(line.clone()));
+    }
+
     // INV-post-2: whatever part is lost, from one letter up, wherever it is
     #[test]
     fn any_lost_part_is_found_and_the_whole_text_is_not_refused(

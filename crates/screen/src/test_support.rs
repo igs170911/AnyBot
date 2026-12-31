@@ -64,6 +64,8 @@ struct State {
     looks: u32,
     /// Typed text never reaches a field (a field the keys do not get into).
     deaf: bool,
+    /// What reads the elements of windows is not there.
+    unreadable: bool,
     /// Where the pointer is, when this screen can tell.
     cursor: Option<(i32, i32)>,
     /// Elements a look does not reach (the end of a big page's tree), found only by looking for their name.
@@ -114,6 +116,7 @@ impl FakeScreen {
                 broken: None,
                 looks: 0,
                 deaf: false,
+                unreadable: false,
                 cursor: None,
                 deep: Vec::new(),
                 copied: None,
@@ -206,19 +209,6 @@ impl FakeScreen {
     /// Make every look fail with `why`; `None` mends it.
     pub fn break_with(&self, why: Option<&str>) {
         self.with(|s| s.broken = why.map(str::to_owned));
-    }
-
-    /// Replace a scene's elements' names, for a test that needs a particular text on the screen.
-    pub fn rename(&self, key: &str, name: &str) {
-        self.with(|s| {
-            for screen in s.scene.screens.values_mut() {
-                for e in &mut screen.elements {
-                    if e.key == key {
-                        name.clone_into(&mut e.name);
-                    }
-                }
-            }
-        });
     }
 }
 
@@ -415,6 +405,10 @@ impl Backend for FakeScreen {
 
     fn status(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move { self.with(|s| s.status.clone()) })
+    }
+
+    fn unreadable(&self) -> BoxFuture<'_, bool> {
+        Box::pin(async { self.with(|s| s.unreadable) })
     }
 
     fn shot(&self) -> BoxFuture<'_, Result<Shot>> {

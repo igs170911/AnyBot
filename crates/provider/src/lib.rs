@@ -9,6 +9,7 @@ mod http;
 mod lines;
 mod locality;
 mod openai;
+mod opencode;
 mod retry;
 mod service;
 mod timeouts;

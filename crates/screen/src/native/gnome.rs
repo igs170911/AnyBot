@@ -41,7 +41,7 @@ impl Native {
         let list = gnome.list(&bus).await;
         if list.is_none() {
             // the bus may be of a login that is over: the next look finds it anew
-            self.a11y.lock().await.tried = false;
+            self.a11y.lock().await.tried = None;
         }
         list
     }

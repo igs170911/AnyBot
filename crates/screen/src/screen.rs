@@ -63,6 +63,10 @@ struct Shared {
     given: Mutex<HashMap<i64, Arc<Frame>>>,
     /// The windows each Bot worked in, by program ([`given`]).
     worked: Mutex<HashMap<i64, given::Worked>>,
+    /// The Bots whose last action failed (INV-post-4).
+    failures: crate::careful::Failures,
+    /// The turn each Bot was last told in that no window can be read here.
+    told_unreadable: Mutex<HashMap<i64, i64>>,
     /// The action each Bot last sent that changed nothing on the screen (M6-polish.3b).
     idle: Mutex<HashMap<i64, crate::idle::Idle>>,
 }

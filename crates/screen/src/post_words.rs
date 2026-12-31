@@ -69,6 +69,39 @@ pub fn stale_spot(x: i64, y: i64) -> String {
 /// The box cannot be read, so whether all the Bot's words are in it is not known: told once before a send.
 pub const BOX_UNREAD: &str = "還沒有送出：讀不到輸入框裡的字，不能替你確認是不是完整。先 screenshot，一行一行看你打的字和連結是不是都在框裡；都在，再送一次就會送出；少了字，按 ctrl+a 全選，整段重打。";
 
+/// Nothing was read of the window in front, though other windows on the screen told their elements.
+pub const FRONT_UNREAD: &str = "最前面的視窗沒有讀到元件，只能看圖用座標。";
+
+/// Which of the pictures of a window nothing can be read of this is.
+pub fn picture_number(n: u32) -> String {
+    format!("這是第 {n} 種畫面（號碼一樣，就是畫面幾乎沒變）。")
+}
+
+/// The desktop's accessibility service is not there: said once a turn, before what the look gave.
+pub const NO_ACCESSIBILITY: &str = "注意：這台桌面的無障礙服務連不上，所以每個視窗的元件和字都讀不到，不是這個視窗沒有元件。看畫面、捲動照常用截圖做；要打字送出的工作先停，跟使用者說「無障礙服務連不上，請把這台電腦的桌面登出再登入」。";
+
+/// Something that may send words in a browser nothing can be read of: not done. `missing`: because the desktop's
+/// accessibility service is not there.
+pub fn unread_send(missing: bool) -> String {
+    let (why, then) = if missing {
+        (
+            "這台桌面的無障礙服務連不上，每個視窗的字都讀不到",
+            "跟使用者說「無障礙服務連不上，請把這台電腦的桌面登出再登入」",
+        )
+    } else {
+        (
+            "這個瀏覽器視窗裡的字讀不到",
+            "先 screenshot 再看一次（可能還沒準備好）；還是讀不到，就跟使用者說「這個瀏覽器要整個關掉再開，AnyBot 才讀得到裡面的字」",
+        )
+    };
+    format!(
+        "沒有做：{why}，不能確認打的字完不完整，這一下又可能把它送出去。這一篇先不要送。{then}。要打網址，先按 ctrl+l 再打；要離開這一頁也是這樣。要清掉打的字，按 ctrl+a 再按 Delete，之後就可以點別的。"
+    )
+}
+
+/// The action before this one failed: nothing is typed or entered until the Bot looked.
+pub const AFTER_FAILURE: &str = "沒有做：你上一個動作沒有成功，現在打字或按 Enter 會進到你沒想到的地方，甚至直接送出去。先 screenshot 看現在的畫面，再決定下一步。";
+
 /// The box does not hold all the Bot put into it.
 pub fn not_whole(line: &str) -> String {
     format!(
@@ -99,5 +132,9 @@ mod tests {
         assert!(stale_number(2, "送出", None).contains("已經不見了"));
         assert!(stale_number(2, "送出", Some("取消")).contains("取消"));
         assert!(stale_spot(3, 4).contains("(3, 4)"));
+        assert!(picture_number(7).contains(" 7 "));
+        assert!(
+            unread_send(true).contains("無障礙服務") && !unread_send(false).contains("無障礙服務")
+        );
     }
 }

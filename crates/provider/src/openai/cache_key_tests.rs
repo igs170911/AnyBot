@@ -97,3 +97,17 @@ async fn service_refusing_prompt_cache_key_is_retried_without_it_and_remembered(
     collect(c.chat(&other)).await;
     assert_eq!(sent_body(&fake, 3)["prompt_cache_key"], "anybot-s-99");
 }
+
+// INV-provider-4
+#[test]
+fn a_chat_with_opencode_goes_out_with_its_conversation() {
+    let mut req = Request::ask("deepseek-v4.1-flash", "嗨");
+    req.session = Some("2".into());
+    let c = client("https://opencode.ai/inference/go/openai/v1");
+    let of_chat = c.in_conversation(&req, &Value::Null);
+    let rb = of_chat.with_auth(of_chat.http.post("https://opencode.ai/"));
+    assert_eq!(
+        rb.build().unwrap().headers()["x-opencode-session"],
+        "anybot-s-2"
+    );
+}

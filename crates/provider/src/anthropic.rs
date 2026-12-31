@@ -37,6 +37,8 @@ pub struct Anthropic {
     http: reqwest::Client,
     timeouts: Timeouts,
     backoff: Backoff,
+    /// The conversation of the chat being made, for a service that has to be told ([`crate::opencode`]).
+    conversation: Option<String>,
 }
 
 impl std::fmt::Debug for Anthropic {
@@ -67,14 +69,25 @@ impl Anthropic {
             http,
             timeouts,
             backoff,
+            conversation: None,
         })
     }
 
     fn with_headers(&self, rb: RequestBuilder) -> RequestBuilder {
         let rb = rb.header("anthropic-version", VERSION);
+        let rb = crate::opencode::told(rb, &self.base, self.conversation.as_deref());
         match &self.key {
             Some(k) => rb.header("x-api-key", k),
             None => rb,
+        }
+    }
+
+    /// This client for the chat `req`, whose body is `body`.
+    fn in_conversation(&self, req: &Request, body: &Value) -> Self {
+        let session = req.session.as_deref();
+        Self {
+            conversation: crate::opencode::conversation(&self.base, session, &body.to_string()),
+            ..self.clone()
         }
     }
 
@@ -82,8 +95,8 @@ impl Anthropic {
     /// the receiver cancels the call. The last event is `Done` or `Error`.
     pub fn chat(&self, req: &Request) -> mpsc::Receiver<Event> {
         let (tx, rx) = mpsc::channel(64);
-        let this = self.clone();
         let body = request::body(req);
+        let this = self.in_conversation(req, &body);
         tokio::spawn(async move { this.run(body, tx).await });
         rx
     }

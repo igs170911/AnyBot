@@ -28,7 +28,7 @@ const BAIL_EN: &[&str] = &[
 ];
 
 /// The last paragraph with words in it (paragraphs are split by an empty line).
-fn last_paragraph(text: &str) -> &str {
+pub(crate) fn last_paragraph(text: &str) -> &str {
     text.split("\n\n")
         .map(str::trim)
         .filter(|p| !p.is_empty())

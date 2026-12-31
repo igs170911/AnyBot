@@ -308,6 +308,11 @@ pub trait Backend: Send + Sync {
     fn find(&self, _name: &str) -> BoxFuture<'_, Vec<Element>> {
         Box::pin(async { Vec::new() })
     }
+    /// Whether what tells the elements of windows (the desktop's accessibility service) is not there, so that nothing
+    /// can be read of any window, whatever it shows.
+    fn unreadable(&self) -> BoxFuture<'_, bool> {
+        Box::pin(async { false })
+    }
     /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     fn peek(&self) -> BoxFuture<'_, Status> {
         self.status()
@@ -419,6 +424,7 @@ mod tests {
         assert_eq!(b.raise(&WindowInfo::default()).await, Ok(false));
         assert_eq!(b.close(&WindowInfo::default()).await, Ok(false));
         assert!(b.find("Send").await.is_empty());
+        assert!(!b.unreadable().await);
         assert!(b.beyond("Send").await.is_empty());
     }
 }

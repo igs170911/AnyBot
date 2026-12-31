@@ -346,6 +346,10 @@ impl Backend for Native {
         Box::pin(self.do_act(act))
     }
 
+    fn unreadable(&self) -> BoxFuture<'_, bool> {
+        Box::pin(self.accessibility_missing())
+    }
+
     fn copied(&self) -> BoxFuture<'_, Option<String>> {
         Box::pin(self.on_clipboard())
     }

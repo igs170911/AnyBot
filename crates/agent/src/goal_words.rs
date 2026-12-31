@@ -119,6 +119,21 @@ pub const BAIL_WAIT: [&str; 2] = ["等你", "等您"];
 /// The 「再」 of 「等你…再…」.
 pub const BAIL_THEN: char = '再';
 
+/// How the last paragraph of a long answer begins when it only says what the Bot itself does next.
+pub const LEADS_ON: [&str; 9] = [
+    "接下來",
+    "下一步",
+    "下一則",
+    "下一篇",
+    "接著",
+    "我接著",
+    "我會繼續",
+    "我繼續",
+    "現在去",
+];
+/// What makes such a paragraph something said to the person (an offer, advice, a question), not the Bot's own next step.
+pub const TO_PERSON: [&str; 8] = ["你", "您", "可以", "建議", "如果", "要不要", "?", "？"];
+
 /// The turn promised to report back when a long task finishes, but no auto-waking background job is running.
 pub const GO_ON_DEFERRED_NO_JOB: &str = "【繼續】你說完成後再回報使用者，但目前沒有會在任務結束時自動喚醒你的背景指令（互動終端機或遠端背景 & 都不會自動喚醒，現在結束就會斷掉）。請改用會隨任務結束的一般 shell 指令（例如 ssh 主機 '指令'，逾時轉背景後結束會自動喚醒），或現在用 terminal（帶 wait）／wait 持續確認直到完成再交付結果。";
 

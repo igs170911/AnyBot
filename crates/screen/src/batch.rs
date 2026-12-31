@@ -88,7 +88,8 @@ impl Source {
             Self::Live(items) => {
                 let item = items.next().await?;
                 let whole = serde_json::json!({ "action": "batch", "steps": [item] });
-                Some(crate::tool::fit(whole).map(|mut v| v["steps"][0].take()))
+                let whole = crate::tool::fit(whole).map(crate::act::keys_named_as_text);
+                Some(whole.map(|mut v| v["steps"][0].take()))
             }
         }
     }

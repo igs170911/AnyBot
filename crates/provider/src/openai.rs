@@ -37,6 +37,8 @@ pub struct OpenAi {
     http: reqwest::Client,
     timeouts: Timeouts,
     backoff: Backoff,
+    /// The conversation of the chat being made, for a service that has to be told ([`crate::opencode`]).
+    conversation: Option<String>,
 }
 
 fn role(r: Role) -> &'static str {
@@ -72,7 +74,7 @@ fn remember_in(store: &std::sync::Mutex<Vec<String>>, base: &str, model: &str) {
 }
 
 /// Stable ASCII routing key for OpenAI prompt caching (≤ 64 chars).
-fn cache_key(session: &str) -> Option<String> {
+pub(crate) fn cache_key(session: &str) -> Option<String> {
     let s = session.trim();
     if s.is_empty() {
         return None;
@@ -238,13 +240,24 @@ impl OpenAi {
             http,
             timeouts,
             backoff,
+            conversation: None,
         })
     }
 
     fn with_auth(&self, rb: RequestBuilder) -> RequestBuilder {
+        let rb = crate::opencode::told(rb, &self.base, self.conversation.as_deref());
         match &self.key {
             Some(k) => rb.bearer_auth(k),
             None => rb,
+        }
+    }
+
+    /// This client for the chat `req`, whose body is `body`.
+    fn in_conversation(&self, req: &Request, body: &Value) -> Self {
+        let session = req.session.as_deref();
+        Self {
+            conversation: crate::opencode::conversation(&self.base, session, &body.to_string()),
+            ..self.clone()
         }
     }
 
@@ -252,8 +265,8 @@ impl OpenAi {
     /// the receiver cancels the call. The last event is `Done` or `Error`.
     pub fn chat(&self, req: &Request) -> mpsc::Receiver<Event> {
         let (tx, rx) = mpsc::channel(64);
-        let this = self.clone();
         let mut body = chat_body(req);
+        let this = self.in_conversation(req, &body);
         if let Some(map) = body.as_object_mut() {
             if refused_in(&NO_REASONING, &self.base, &req.model) {
                 map.remove("reasoning_effort");

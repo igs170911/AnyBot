@@ -71,6 +71,8 @@ pub(crate) enum Job {
     Copy(String, Answer<()>),
     /// The clipboard's text, if there is any.
     Copied(Answer<Option<String>>),
+    /// How often our text has been taken from the clipboard.
+    Taken(Answer<Option<u64>>),
 }
 
 /// The stream the pointer is placed on, as the portal reported it.
@@ -301,6 +303,10 @@ impl Clipboard for Portal {
 
     fn write(&self, text: &str) -> Result<()> {
         self.ask(|answer| Job::Copy(text.to_owned(), answer))
+    }
+
+    fn taken(&self) -> Option<u64> {
+        self.ask(Job::Taken).ok().flatten()
     }
 }
 

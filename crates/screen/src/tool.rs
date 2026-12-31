@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::act::{step, text};
 use crate::batch;
+use crate::careful::Careful;
 use crate::frame::smaller;
 use crate::report::{elements_in, report, save_png};
 use crate::screen::Screen;
@@ -141,7 +142,9 @@ const NOTES: &[Note] = &[
 async fn screenshot(s: &Screen, ctx: &ToolContext, shown: bool) -> Result<ToolOutput, String> {
     s.ask_look(ctx).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(s, ctx, &seen, &[], false, s.backend.cursor(), shown).await)
+    let sent = crate::posting::seen_later(s, ctx, &seen).await;
+    let lines: Vec<String> = sent.into_iter().collect();
+    Ok(report(s, ctx, &seen, &lines, false, s.backend.cursor(), shown).await)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -196,8 +199,11 @@ pub(crate) fn names_a_number(args: &Value) -> bool {
 
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     s.clock_begin();
-    let out = dispatch_timed(s, args, ctx).await;
+    let mut out = dispatch_timed(s, args, ctx).await;
     s.clock_end();
+    if let Ok(out) = &mut out {
+        crate::blind::tell_once(s, ctx, out).await;
+    }
     out
 }
 
@@ -271,6 +277,7 @@ impl Tool for ComputerTool {
         Box::pin(self.screen.end_turn(thread, turn))
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        let args = crate::act::keys_named_as_text(args);
         Box::pin(async move {
             match dispatch(&self.screen, &args, &ctx).await {
                 Ok(out) => out,
@@ -286,6 +293,13 @@ impl Screen {
         let tool: Arc<dyn Tool> = Arc::new(ComputerTool {
             screen: self.clone(),
         });
-        anybot_tools::guarded(vec![tool], check)
+        let careful = |tool| -> Arc<dyn Tool> {
+            Arc::new(Careful {
+                tool,
+                screen: self.clone(),
+            })
+        };
+        let tools = anybot_tools::guarded(vec![tool], check);
+        tools.into_iter().map(careful).collect()
     }
 }

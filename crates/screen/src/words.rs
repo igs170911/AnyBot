@@ -177,11 +177,8 @@ pub fn not_ready(n: &NotReady) -> String {
             .unwrap_or("")
             .to_owned()
     };
-    match n.code.as_str() {
-        "own_window" => return OWN_WINDOW.to_owned(),
-        "stops_sharing" => return STOPS_SHARING.to_owned(),
-        "no_clipboard" => return crate::page_words::NO_CLIPBOARD.to_owned(),
-        _ => {}
+    if let Some(why) = crate::page_words::not_done(&n.code) {
+        return why.to_owned();
     }
     let why = match n.code.as_str() {
         "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),

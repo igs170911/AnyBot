@@ -15,6 +15,9 @@ use crate::keys::{ALT, CTRL, SUPER, parse_combo};
 use crate::post_words as pw;
 use crate::values::THING;
 
+mod unread;
+pub(crate) use unread::Way;
+
 /// So many letters in a row of a line that is not whole say that it was meant for this box.
 const RUN: usize = 12;
 /// A box with fewer letters than this says nothing about what was meant for it.
@@ -39,6 +42,18 @@ struct Put {
     elsewhere: bool,
     /// The Bot was told that the box cannot be read.
     told: bool,
+    /// The same while nothing can be read at all.
+    unread: unread::Unread,
+}
+
+impl Put {
+    /// Nothing is awaited in a box any more; that no words are left where they cannot be seen is told apart.
+    fn done(&mut self) {
+        *self = Self {
+            unread: self.unread,
+            ..Self::default()
+        };
+    }
 }
 
 /// What each Bot put into the boxes in front of it.
@@ -67,6 +82,7 @@ impl Whole {
             }
             p.focus = key.map(str::to_owned);
             p.elsewhere = el.is_some_and(|e| one_line(e) && !editable(e));
+            p.unread.clicked(p.elsewhere);
         });
     }
 
@@ -77,9 +93,10 @@ impl Whole {
             self.clicked(bot, into, false);
         }
         self.with(bot, |p| {
+            p.unread.put(text);
             if p.elsewhere {
                 if text.ends_with('\n') {
-                    *p = Put::default();
+                    p.done();
                 }
                 return;
             }
@@ -109,17 +126,23 @@ impl Whole {
             || c.mods & ALT != 0
             || (ctrl && letter("axzwrAXZWR"))
         {
-            self.clear(bot);
+            self.with(bot, Put::done);
         } else if ctrl && letter("ltnkfLTNKF") {
             self.clicked(bot, None, false);
             self.with(bot, |p| p.elsewhere = true);
         } else if c.keysym == RETURN {
             self.with(bot, |p| {
                 if p.elsewhere {
-                    *p = Put::default();
+                    p.done();
                 }
             });
         }
+        self.with(bot, |p| p.unread.pressed(c));
+    }
+
+    /// Whether `way` may send words of `bot` that nobody can read back (INV-post-3).
+    pub(crate) fn may_send(&self, bot: i64, way: Way) -> bool {
+        self.with(bot, |p| p.unread.may_send(way))
     }
 }
 
@@ -143,14 +166,26 @@ fn in_order(part: &str, all: &str) -> bool {
     part.chars().all(|c| all.any(|a| a == c))
 }
 
-/// The first line of `text` that is not whole in the box, whose text is `shown` and its letters `have`. A site may put
-/// something in between (the full name of somebody mentioned), but not into a link.
-fn first_missing<'a>(text: &'a str, shown: &str, have: &str) -> Option<&'a str> {
+/// Whether `line` comes in `have` with only something of the site's own in between: what the Bot put in itself (`own`,
+/// every line of it) is no part of another line, it went into the middle of it (INV-post-5).
+fn site_added(line: &str, have: &str, own: &[String]) -> bool {
+    let others = own.iter().filter(|o| !line.contains(o.as_str()));
+    let between = others.fold(vec![have], |parts, o| {
+        parts
+            .into_iter()
+            .flat_map(|p| p.split(o.as_str()))
+            .collect()
+    });
+    line.chars().count() >= RUN && between.iter().any(|part| in_order(line, part))
+}
+
+/// The first line of `text` that is not whole in the box, whose text is `shown` and its letters `have`; `own` is every
+/// line the Bot put in. A site may put something in between (the full name of somebody mentioned), but not into a link.
+fn first_missing<'a>(text: &'a str, shown: &str, have: &str, own: &[String]) -> Option<&'a str> {
     let whole = |line: &str| {
         let want = plain(line);
-        let site_added = || want.chars().count() >= RUN && in_order(&want, have);
         let linked = links_in(line).into_iter().all(|l| shown.contains(l));
-        linked && (have.contains(&want) || site_added())
+        linked && (have.contains(&want) || site_added(&want, have, own))
     };
     text.lines().map(str::trim).find(|l| !whole(l))
 }
@@ -175,13 +210,15 @@ fn partly(text: &str, have: &str, whole: &[String]) -> bool {
 /// The line of what the Bot put in that the box `field`, showing `shown`, does not hold whole.
 fn lacking(shown: &str, field: Option<&str>, pieces: &[Piece]) -> Option<String> {
     let have = plain(shown);
+    let lines = pieces.iter().flat_map(|p| p.text.lines()).map(plain);
+    let own: Vec<String> = lines.filter(|l| !l.is_empty()).collect();
     let whole: Vec<String> = pieces
         .iter()
-        .filter(|p| first_missing(&p.text, shown, &have).is_none())
+        .filter(|p| first_missing(&p.text, shown, &have, &own).is_none())
         .map(|p| plain(&p.text))
         .collect();
     pieces.iter().find_map(|p| {
-        let line = first_missing(&p.text, shown, &have)?;
+        let line = first_missing(&p.text, shown, &have, &own)?;
         let meant = p.sure || (field.is_some() && p.field.as_deref() == field);
         (meant || partly(&p.text, &have, &whole)).then(|| line.to_owned())
     })

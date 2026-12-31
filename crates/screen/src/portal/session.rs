@@ -257,6 +257,9 @@ async fn work(open: &Open, job: Job) -> bool {
             };
             let _ = reply.send(Ok(text));
         }
+        Job::Taken(reply) => {
+            let _ = reply.send(Ok(open.clip.as_ref().map(Clip::taken)));
+        }
     }
     false
 }

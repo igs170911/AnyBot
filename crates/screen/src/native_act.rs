@@ -18,6 +18,17 @@ const LOOK_AGAIN: Duration = Duration::from_millis(120);
 const SETTLE_AGAIN: Duration = Duration::from_millis(400);
 /// How often the window in front is looked at while a program starts.
 const FRONT_EVERY: Duration = Duration::from_millis(100);
+/// The keys that select all of a field, and that take the caret behind the last word of it.
+const SELECT_ALL: &str = if cfg!(target_os = "macos") {
+    "cmd+a"
+} else {
+    "ctrl+a"
+};
+const TO_THE_END: &str = if cfg!(target_os = "macos") {
+    "cmd+Down"
+} else {
+    "ctrl+End"
+};
 /// Most action timings kept in memory when nobody drains them.
 const MAX_PRESSED: usize = 256;
 
@@ -303,29 +314,27 @@ impl Native {
         .await
     }
 
-    /// Click the field `into` (when named) and select its text when it is to be `replace`d.
+    /// Click the field `into` (when named) and select its text when it is to be `replace`d; else what is typed goes after
+    /// it: the click put the caret in the middle of the text (INV-screen-17).
     async fn focus_field(
         input: &Arc<dyn Input>,
         into: Option<crate::backend::Element>,
         replace: bool,
     ) -> Result<()> {
+        let after = !replace && into.as_ref().is_some_and(crate::act::has_caret);
         if let Some(el) = into {
             let at = el.rect.center();
             on_input(input, move |i| i.click(at, Button::Left, 1, 0)).await?;
             tokio::time::sleep(Duration::from_millis(120)).await;
         }
-        if replace {
-            // select all: cmd on a Mac, ctrl elsewhere
-            let all = if cfg!(target_os = "macos") {
-                "cmd+a"
-            } else {
-                "ctrl+a"
-            };
-            let all =
-                parse_combo(all).ok_or_else(|| Error::Failed(format!("unknown key: {all}")))?;
-            on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
-            tokio::time::sleep(Duration::from_millis(40)).await;
-        }
+        let combo = match (replace, after) {
+            (true, _) => SELECT_ALL,
+            (false, true) => TO_THE_END,
+            (false, false) => return Ok(()),
+        };
+        let c = parse_combo(combo).ok_or_else(|| Error::Failed(format!("unknown key: {combo}")))?;
+        on_input(input, move |i| i.key(c.mods, c.keysym)).await?;
+        tokio::time::sleep(Duration::from_millis(40)).await;
         Ok(())
     }
 }

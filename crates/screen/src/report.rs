@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::frame::shown_small;
 use crate::marks::{Focus, marked};
+use crate::post_words as pw;
 use crate::screen::{Screen, Seen};
 use crate::table::{MAX_ELEMENTS, listed, shown_rect};
 use crate::words;
@@ -74,15 +75,23 @@ const MAX_CHANGES: usize = 12;
 
 /// The numbered elements, in the pixels of the picture the model gets.
 pub(crate) fn element_lines(seen: &Seen) -> String {
+    let which = seen.delta.picture.map(pw::picture_number);
     if seen.view.0.is_empty() {
-        return words::NO_ELEMENTS.to_owned();
+        return format!("{}{}", words::NO_ELEMENTS, which.unwrap_or_default());
     }
-    lines_of(seen, |_| true)
+    let list = lines_of(seen, |_| true);
+    match which {
+        Some(which) => format!("{list}\n{}{which}", pw::FRONT_UNREAD),
+        None => list,
+    }
 }
 
 /// The elements whose middle is inside the region `(x, y, w, h)` of the picture (what a zoom shows), as words for a
 /// model that cannot see the enlarged picture.
 pub(crate) fn elements_in(seen: &Seen, (x, y, w, h): (i64, i64, i64, i64)) -> String {
+    if seen.view.0.is_empty() {
+        return element_lines(seen);
+    }
     let inside = |c: (i32, i32)| {
         let (cx, cy) = (i64::from(c.0), i64::from(c.1));
         cx >= x && cx < x + w && cy >= y && cy < y + h

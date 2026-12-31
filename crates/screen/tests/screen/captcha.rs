@@ -37,6 +37,7 @@ async fn a_picture_code_is_covered_told_to_be_handed_over_and_never_typed_by_the
             {"action": "click", "name": "送出"}
         ]}),
     ] {
+        w.shot().await;
         let out = w.call(args).await;
         assert!(
             out.is_error && out.text.contains("hand_over_computer"),

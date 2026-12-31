@@ -113,8 +113,8 @@ async fn keys_and_typing_without_a_field_go_only_to_the_program_that_was_in_fron
     // the user switches to another window
     w.fake.show("files");
     for args in [
-        json!({"action": "key", "key": "ctrl+s"}),
         json!({"action": "type", "text": "x"}),
+        json!({"action": "key", "key": "ctrl+s"}),
     ] {
         let out = w.call(args).await;
         assert!(out.is_error, "{}", out.text);
@@ -376,6 +376,7 @@ async fn anybots_own_page_in_a_browser_is_not_clicked_or_typed_into() {
     let look = w.shot().await;
     let save = num(&look.text, "Save");
     let click = w.call(json!({"action": "click", "id": save})).await;
+    w.shot().await;
     let keys = w.call(json!({"action": "key", "key": "Return"})).await;
     for out in [click, keys] {
         assert!(

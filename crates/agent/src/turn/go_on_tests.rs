@@ -27,6 +27,49 @@ mod unit {
         assert!(unfinished(None, &long, false).is_none());
     }
 
+    /// What an external Agent said on the way, before the last paragraph.
+    fn on_the_way(last: &str) -> String {
+        format!(
+            "{}\n\n**目前進度：已送出第 6 則，共 10 則目標。**\n\n{last}",
+            "這個關鍵字只有推銷貼，沒有適合的人。我接著搜「氣色 不好」。".repeat(12)
+        )
+    }
+
+    // INV-turn-10: 12-29 to 12-31, four patrols stopped with an hour or more left; these are their last words
+    #[test]
+    fn a_long_run_that_ends_with_what_it_does_next_is_sent_on() {
+        for last in [
+            "接下來等到約 10:56，再繼續找第 7 則。要找的是有人在問電熱毯、保養品、魚油或益生菌的貼文。",
+            "下一則最早 22:27 可送，我接著掃其他說法（新生兒用品、副食品求助、童裝等）。",
+            "下一步會等到 18:28 之後再送下一則，接著掃剩下的產品線，不夠的日常互動再補。收到「下一個排程到了」就在安全點停下，關掉視窗再回報。",
+            "Next is the 洗地機 line. After that: 家事分工, 睡不好 and 露營電源. I'll wait at least until 17:33 before the next send.",
+        ] {
+            let hint = unfinished(None, &on_the_way(last), false);
+            assert_eq!(hint.as_deref(), Some(crate::words::GO_ON_NEXT), "{last}");
+        }
+    }
+
+    // INV-turn-10: a report, an offer, a question or replies to choose from are the end, however they name what comes next
+    #[test]
+    fn a_long_answer_that_reports_or_leaves_it_to_the_person_is_the_end() {
+        for last in [
+            "日誌在 log_1231.txt，已記到收工那一行。",
+            "改了設定，接著跑測試，全部通過。",
+            "要不要再補掃那幾個沒掃的關鍵字？我可以接著做到 18:00 前。",
+            "接下來你可以打開首頁看看。",
+            "下一步建議先備份。",
+            "接下來要掃哪一條線？",
+            "下一場排程 22:00 會自己開始。",
+            "Next, if you like, I can add the tests.",
+            "```next\n說「繼續找」我就接著掃療程、保健\n```",
+        ] {
+            assert!(
+                unfinished(None, &on_the_way(last), false).is_none(),
+                "{last}"
+            );
+        }
+    }
+
     #[test]
     fn deferred_report_promise_is_blocked_without_an_auto_wake_job_and_allowed_with_one() {
         for promise in [
@@ -91,6 +134,29 @@ mod in_a_loop {
                 .unwrap()
                 .contains("【繼續】")
         );
+    }
+
+    // INV-turn-10
+    #[tokio::test]
+    async fn a_long_narration_that_ends_with_the_next_step_is_sent_on_and_finishes() {
+        let rule = |r: &Request| {
+            if all_text(r, Role::User).contains("【繼續】") {
+                return Reply::text("10 則都送出了，報告如下。");
+            }
+            match results_in(r) {
+                0 => Reply::calls(&[("c1", "act", json!({}))]),
+                _ => Reply::text(&format!(
+                    "{}\n\n接下來等到約 10:56，再繼續找第 7 則。",
+                    "這個關鍵字沒有適合的人，換下一個。".repeat(30)
+                )),
+            }
+        };
+        let l = lp("go-on-long", vec![Probe::ok("act")], None, rule).await;
+        l.say("c1", "海巡 10 則").await;
+        l.wait("turn.ended", 1).await;
+        assert_eq!(l.gw.steps().len(), 3, "the look, the stop, the finish");
+        let done = l.bodies("text.done").await;
+        assert!(done[0]["text"].as_str().unwrap().contains("10 則都送出了"));
     }
 
     // a model that promises "I'll tell you when it finishes" without an auto-wake job is nudged to keep working

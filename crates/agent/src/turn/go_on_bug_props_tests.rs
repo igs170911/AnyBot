@@ -59,4 +59,21 @@ proptest! {
         prop_assert_eq!(got.as_deref(), Some(crate::goal_words::GO_ON_DEFERRED_NO_JOB));
         prop_assert!(unfinished(None, &said, true).is_none());
     }
+
+    // INV-turn-10
+    #[test]
+    fn however_long_the_way_was_its_last_paragraph_decides(
+        way in prop::collection::vec("[a-z，。]{40,80}", 6..12),
+        lead in prop_oneof![Just("接下來"), Just("下一則"), Just("我接著"), Just("**下一步")],
+        rest in "[a-z ，]{0,40}",
+        to_person in prop_oneof![Just("你看看"), Just("可以嗎"), Just("？")],
+    ) {
+        let way = way.join("\n\n");
+        let on = format!("{way}\n\n{lead}{rest}。");
+        prop_assert!(unfinished(None, &on, false).is_some());
+        let over = format!("{way}\n\n{lead}{rest}{to_person}。");
+        prop_assert!(unfinished(None, &over, false).is_none());
+        let done = format!("{on}\n\n{rest}。");
+        prop_assert!(unfinished(None, &done, false).is_none());
+    }
 }

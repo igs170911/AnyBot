@@ -1,5 +1,7 @@
 //! The scene most tests use.
 
+use super::FakeScreen;
+
 /// A scene with a calculator, a files window, a shop, a card page, a page asking for a picture code and a window of
 /// AnyBot itself.
 pub const DEMO: &str = r#"{
@@ -40,3 +42,23 @@ pub const DEMO: &str = r#"{
     ]}
   }
 }"#;
+
+impl FakeScreen {
+    /// Replace a scene's elements' names, for a test that needs a particular text on the screen.
+    pub fn rename(&self, key: &str, name: &str) {
+        self.with(|s| {
+            for screen in s.scene.screens.values_mut() {
+                for e in &mut screen.elements {
+                    if e.key == key {
+                        name.clone_into(&mut e.name);
+                    }
+                }
+            }
+        });
+    }
+
+    /// What reads the elements of windows is gone (the desktop's accessibility service), or there again.
+    pub fn set_unreadable(&self, gone: bool) {
+        self.with(|s| s.unreadable = gone);
+    }
+}

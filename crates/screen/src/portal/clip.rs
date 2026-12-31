@@ -4,6 +4,7 @@
 
 use std::io::Read;
 use std::pin::{Pin, pin};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -27,6 +28,8 @@ pub(super) struct Clip {
     portal: Clipboard,
     /// What this session last put on the clipboard; `None` once another program has put something there.
     ours: Arc<Mutex<Option<String>>>,
+    /// How often it was handed over.
+    taken: Arc<AtomicU64>,
 }
 
 async fn next<S: Stream>(stream: &mut Pin<&mut S>) -> Option<S::Item> {
@@ -44,9 +47,19 @@ impl Clip {
     /// The clipboard the person allowed: from now on what is put there is given to whoever pastes.
     pub(super) fn of(portal: Clipboard, bus: &Connection) -> Self {
         let ours = Arc::<Mutex<Option<String>>>::default();
-        tokio::spawn(give(bus.clone(), ours.clone()));
+        let taken = Arc::<AtomicU64>::default();
+        tokio::spawn(give(bus.clone(), ours.clone(), taken.clone()));
         tokio::spawn(watch(bus.clone(), ours.clone()));
-        Self { portal, ours }
+        Self {
+            portal,
+            ours,
+            taken,
+        }
+    }
+
+    /// How often our text was handed over to a program that asked for it.
+    pub(super) fn taken(&self) -> u64 {
+        self.taken.load(Ordering::Acquire)
     }
 
     /// Put `text` on the clipboard.
@@ -79,7 +92,7 @@ fn lock(m: &Mutex<Option<String>>) -> std::sync::MutexGuard<'_, Option<String>> 
 }
 
 /// Hand our text to every program that pastes it, until the session's connection is closed.
-async fn give(bus: Connection, ours: Arc<Mutex<Option<String>>>) {
+async fn give(bus: Connection, ours: Arc<Mutex<Option<String>>>, taken: Arc<AtomicU64>) {
     let Ok(portal) = Clipboard::with_connection(bus).await else {
         return;
     };
@@ -98,6 +111,9 @@ async fn give(bus: Connection, ours: Arc<Mutex<Option<String>>>) {
         };
         let done = tokio::time::timeout(HANDS_OVER, gave).await;
         let done = done.ok().flatten().is_some();
+        if done {
+            taken.fetch_add(1, Ordering::Release);
+        }
         let _ = portal.selection_write_done(&session, serial, done).await;
     }
 }
