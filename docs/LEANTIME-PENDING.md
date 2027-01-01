@@ -777,3 +777,12 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 <p><b>驗證</b>：在使用者那台 Ubuntu（GNOME 50）另開一個看不見的獨立桌面，用真的驅動程式和 Chrome for Testing 158 跑。兩個 Bot 輪流做兩輪：開網頁 0.6～1.0 秒，都進到自己的設定檔，中文打進欄位，做完各自關掉自己的視窗（約 0.1 秒），使用者的那個視窗留著。最多五個視窗（含縮小的）都叫得到前面，10～250 毫秒。新連線的第一次打字：修之前 5 次全部沒進去，修之後 3 次都進去。卡住的四個新測試，換回舊的行為都失敗，現在都通過。</p>
 <p><b>限制</b>：①獨立桌面用的是 Chrome for Testing，不是使用者的 snap Chromium。②畫面縮放不是 100% 的桌面、GTK 的開檔視窗、貼進終端機，沒有在真的桌面試過。③KDE 照舊用驅動程式的清單。</p>
 <p><b>沒驗證</b>：使用者真的桌面、<code>make check-all</code>。</p>
+
+## 待搬：Bot 的回答預設只講結論（2027-01-02）
+
+<p><b>來源</b>：使用者：「我覺得廢話太多，可以讓他就是講結論精簡一點嗎」。</p>
+<p><b>改了</b>：<code>crates/agent/src/words.rs</code>（<code>WORK_RULES</code> 最後一條）、<code>crates/agent/src/prompt.rs</code>（<code>RENDER_NOTE</code> 開頭）、<code>prompt/tests.rs</code>、<code>docs/UI.md</code>。</p>
+<p><b>決定</b>：①拿掉「預設圖形化為主、圖文穿插、忌純文字牆」和「圖文並茂展開重點與實例」，這兩句就是叫 Bot 寫長的；取代 12-24 的要求。②圖表的能力都留著，比文字好懂才畫；要報告或詳解才分節。③證據和「沒驗證」照舊要寫。④每個 Bot 都套用，不加設定。</p>
+<p><b>舊版對照</b>：沒有對照舊版。</p>
+<p><b>驗證</b>：新測試 <code>every_prompt_asks_for_the_conclusion_and_little_else</code> 改字句前失敗、改後通過；固定提示詞 6099 → 6097（上限 6100，沒調高）。</p>
+<p><b>沒驗證</b>：真模型的回答實際短多少（這個環境沒有 husky），要跑 <code>cargo test -p anybot-agent eval_render_note -- --ignored --nocapture</code> 看 mean chars；<code>make check-all</code>。</p>
