@@ -200,8 +200,13 @@ test("chat_polish_states", async ({ browser }) => {
     // default: time lines, the unread line (opening scrolls to it), a reaction
     const page = await open(ctx, s.bot, s.thread);
     await expect(page.locator(".stamp")).toHaveCount(2);
+    // on January 1 yesterday is in another year: the line says the year instead of the weekday
+    const now = new Date();
+    const lastYear = now.getMonth() === 0 && now.getDate() === 1;
     await expect(page.locator(".stamp").first()).toContainText(
-      /\d+月\d+日週. [上下]午\d+:\d\d/,
+      lastYear
+        ? /\d+年12月31日 [上下]午\d+:\d\d/
+        : /\d+月\d+日週. [上下]午\d+:\d\d/,
     );
     await expect(page.locator(".unread-line")).toHaveText("以下為未讀");
     await expect(page.locator(".react.mine")).toHaveText("👍1");
