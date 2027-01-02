@@ -267,10 +267,9 @@ async fn relay_new_events(
         let update = match ev.data.kind.as_str() {
             "gate.asked" => {
                 *waiting = true;
-                let tool = body.get("tool").and_then(Value::as_str).unwrap_or("tool");
                 let mut detail = link.clone();
                 detail["waiting"] = json!("approval");
-                Some((crate::words::ask_waiting_approval(bot_name, tool), detail))
+                Some((crate::words::ask_waiting_approval(bot_name), detail))
             }
             "loop.paused" => {
                 *waiting = true;

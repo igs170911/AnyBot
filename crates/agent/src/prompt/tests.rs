@@ -68,7 +68,7 @@ fn prompt_has_instructions_and_history() {
         // one sentence is enough (#561): work on to the end, own tools first, say what each look shows, show proof
         "一路做到完成",
         "要繼續嗎",
-        "螢幕操作（computer）放最後",
+        "螢幕操作(computer)放最後",
         "上一步成不成功",
         "附上證據",
         // only four things are handed to the person (#562)
@@ -84,7 +84,7 @@ fn prompt_has_instructions_and_history() {
         "不提工具、函式、參數的名字",
         // every web task, logins included, is done in the Bot's own browser by numbers;
         // the first login is handed to the person in that tab (#696)
-        "網頁上的事（查資料、登入、註冊、下單、發文、填表）有 browser 就用它",
+        "網頁上的事(查資料、登入、註冊、下單、發文、填表)有 browser 就用它",
         "沒有就在使用者桌面的瀏覽器做",
         "不要看截圖猜座標",
         "where 寫 browser",
@@ -202,6 +202,24 @@ fn every_prompt_asks_for_the_conclusion_and_little_else() {
     for gone in ["圖形化為主", "忌純文字牆", "圖文並茂"] {
         assert!(!system.contains(gone), "{gone} is back in:\n{system}");
     }
+}
+
+#[test]
+fn every_prompt_asks_for_plain_words_a_person_outside_the_trade_understands() {
+    let m = build_messages(
+        "",
+        &[stored(1, "chat.user", &json!({ "text": "訂好了嗎" }))],
+    );
+    let system = texts(&m[0]).join("\n");
+    // one rule about the words of an answer: plain, no words of the trade, nothing of the inside
+    assert!(
+        system.contains("回答說白話,不用術語,不提工具、函式、參數的名字"),
+        "{system}"
+    );
+    // said once, and with the rules every Bot gets, not with the note a project replaces
+    assert_eq!(system.matches("說白話").count(), 1);
+    assert!(crate::words::WORK_RULES.contains("說白話"));
+    assert!(!super::RENDER_NOTE.contains("白話"));
 }
 
 // FR-wf-22: a message typed beside the canvas says which workflow 「這個」 is

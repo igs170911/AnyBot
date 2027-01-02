@@ -1,10 +1,11 @@
 //! Tests for structured delegation handoff and live blocking-card relay (INV-ask-2).
 
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anybot_provider::Request;
-use anybot_store::{Event, NewEvent};
-use anybot_tools::ToolOutput;
+use anybot_store::{Db, Event, NewEvent};
+use anybot_tools::{BoxFuture, Gate, GateCall, Permit, ToolOutput, Verdict};
 use serde_json::{Value, json};
 
 use super::handoff::{is_incomplete_assessment, summarize};
@@ -230,4 +231,83 @@ async fn sub_bot_pause_resolved_relays_resumed_and_completes() {
     assert_eq!(done[0]["outcome"], "done");
     assert_eq!(done[0]["text"], "乙做完了");
     assert_eq!(done[0]["detail"]["delegation_status"], "completed");
+}
+
+/// A gate that puts a card up for `ping` the way the real one does (`gate.asked`,
+/// then `gate.decided` once the test lets it go), and lets the rest run at once.
+struct Cards {
+    db: OnceLock<Db>,
+    go: tokio::sync::Notify,
+}
+
+impl Cards {
+    async fn write(&self, kind: &str, call: &GateCall) {
+        let body = json!({ "id": call.call_id, "tool": call.tool });
+        let mut e = NewEvent::new(kind, "bot", body.to_string());
+        e.thread_id = Some(call.thread_id);
+        e.turn_id = Some(call.turn_id);
+        if let Some(db) = self.db.get() {
+            db.append(e).await.unwrap();
+        }
+    }
+}
+
+impl Gate for Cards {
+    fn check<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async move {
+            if call.tool == "ping" {
+                self.write("gate.asked", call).await;
+                self.go.notified().await;
+                self.write("gate.decided", call).await;
+            }
+            Verdict::Allow(Permit::unchecked())
+        })
+    }
+}
+
+// INV-ask-2: a card of the Bot that was asked is passed on at once. The line is for
+// a person: they open the other conversation and read there what it wants to do; the
+// program's name for the tool tells them nothing (docs/UI.md: tools are called by what they do).
+#[tokio::test]
+async fn the_line_shown_while_the_asked_bot_waits_for_approval_names_no_tool() {
+    let probe = Probe::new("ping", |_| ToolOutput::ok("pong"));
+    let rule = |r: &Request| {
+        if sys(r).contains("你是測試") {
+            return if results_in(r) == 0 {
+                asking("乙", "跑一步")
+            } else {
+                Reply::text("主 Bot 收尾")
+            };
+        }
+        if results_in(r) == 0 {
+            Reply::calls(&[("p1", "ping", json!({}))])
+        } else {
+            Reply::text("乙做完了")
+        }
+    };
+    let gate = Arc::new(Cards {
+        db: OnceLock::new(),
+        go: tokio::sync::Notify::new(),
+    });
+    let l = lp("ask-approval-line", vec![probe], Some(gate.clone()), rule).await;
+    gate.db.set(l.db.clone()).unwrap();
+    add_bot(&l, "乙").await;
+
+    l.say("c1", "叫乙跑").await;
+    let line = loop {
+        let progress = l.bodies("tool.progress").await;
+        let waiting = progress
+            .iter()
+            .find(|p| p["detail"]["waiting"] == "approval");
+        if let Some(text) = waiting.and_then(|p| p["text"].as_str()) {
+            break text.to_owned();
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    };
+    gate.go.notify_one();
+    l.wait("turn.ended", 1).await;
+
+    assert!(line.contains("「乙」") && line.contains("核准"), "{line}");
+    assert!(!line.contains("ping"), "{line}");
+    assert_eq!(l.bodies("tool.finished").await[0]["text"], "乙做完了");
 }

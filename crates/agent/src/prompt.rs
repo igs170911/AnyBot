@@ -13,6 +13,12 @@ pub(crate) use figures::shrink as shrunk;
 #[cfg(test)]
 mod figures_tests;
 #[cfg(test)]
+mod plain_eval_cases_tests;
+#[cfg(test)]
+mod plain_eval_judge_tests;
+#[cfg(test)]
+mod plain_eval_tests;
+#[cfg(test)]
 mod prefix_tests;
 mod recalled;
 #[cfg(test)]

@@ -96,6 +96,12 @@ async fn it_answers_from_the_conversation_the_notes_and_what_was_asked_before() 
         "{}",
         said[0]
     );
+    // a side answer has no WORK_RULES, so its own rules ask for plain words
+    assert!(
+        said[0].contains("說白話，不用術語，不提工具、函式、參數的名字"),
+        "{}",
+        said[0]
+    );
     for part in [
         "把首頁改成藍色",
         "首頁改好了",
