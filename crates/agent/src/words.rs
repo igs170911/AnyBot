@@ -414,8 +414,9 @@ fn append_ask_context(lines: &mut Vec<String>, failed_tools: &[String], partial:
         lines.push(format!("對方目前回覆摘錄：{excerpt}"));
     }
 }
-pub fn ask_waiting_approval(name: &str, tool: &str) -> String {
-    format!("「{name}」正在等待權限核准（{tool}），請點開其對話處理。")
+/// Shown to the person as it is; what the Bot wants is on the card there, so no tool name here.
+pub fn ask_waiting_approval(name: &str) -> String {
+    format!("「{name}」正在等你核准，請點開它的對話處理。")
 }
 pub fn ask_waiting_pause(name: &str, kind: &str) -> String {
     let why = if kind == "limit" {
