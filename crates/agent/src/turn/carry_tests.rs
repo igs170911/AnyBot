@@ -220,6 +220,12 @@ async fn voice_chat_keeps_memory_but_omits_tools_skills_and_render_note() {
         .unwrap_or_default();
     assert!(sys.contains("〔關於你〕名字叫小明"), "{sys}");
     assert!(sys.contains(crate::words::VOICE_NOTE), "{sys}");
+    // spoken answers have no WORK_RULES, so the note itself asks for plain words
+    assert!(
+        sys.contains("說白話，不用術語，不提工具、函式、參數的名字"),
+        "{sys}"
+    );
+    assert!(!sys.contains("【做事的規則】"), "{sys}");
     assert!(!sys.contains("deploy service"), "{sys}");
     assert!(!sys.contains(crate::prompt::RENDER_NOTE), "{sys}");
     let user_msg = all_text(&steps[0], Role::User);

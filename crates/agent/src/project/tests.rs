@@ -68,9 +68,13 @@ async fn a_turn_in_a_project_works_there_and_reads_its_instructions() {
     assert_eq!(inside.matches("tabs, never spaces").count(), 1, "{inside}");
     assert!(inside.contains("run make test") && inside.contains("edit_file"));
     assert!(!inside.contains("ab-grid"), "no drawing in a project");
+    // the words of the trade are the matter here: the rule about plain words gives way to them
+    assert!(inside.contains("說白話,不用術語"), "{inside}");
+    assert!(inside.contains("術語和程式裡的名稱照用"), "{inside}");
     // a plain conversation of the same Bot has none of it
     let (plain, _) = seen.iter().find(|s| s.0.contains("ab-grid")).unwrap();
     assert!(!plain.contains("tabs, never spaces"));
+    assert!(plain.contains("說白話,不用術語") && !plain.contains("照用"));
 }
 
 #[tokio::test]
