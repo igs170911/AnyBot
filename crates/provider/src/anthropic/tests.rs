@@ -337,3 +337,17 @@ async fn anthropic_streams_thinking_signature() {
         signature: "abc".into()
     }));
 }
+
+// INV-provider-4
+#[test]
+fn a_chat_with_opencode_goes_out_with_its_conversation() {
+    let mut req = Request::ask("claude-haiku-5-5", "嗨");
+    req.session = Some("2".into());
+    let c = client("https://opencode.ai/inference/go/anthropic", None);
+    let of_chat = c.in_conversation(&req, &Value::Null);
+    let rb = of_chat.with_headers(of_chat.http.post("https://opencode.ai/"));
+    assert_eq!(
+        rb.build().unwrap().headers()["x-opencode-session"],
+        "anybot-s-2"
+    );
+}

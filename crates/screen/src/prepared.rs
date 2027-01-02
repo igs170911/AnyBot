@@ -282,6 +282,16 @@ impl Backend for Prepared {
         Box::pin(async move { self.get().await.ok()?.copied().await })
     }
 
+    fn unreadable(&self) -> BoxFuture<'_, bool> {
+        let open = self.open();
+        Box::pin(async move {
+            match open {
+                Some(b) => b.unreadable().await,
+                None => false,
+            }
+        })
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         self.open()?.cursor()
     }

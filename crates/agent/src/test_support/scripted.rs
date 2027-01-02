@@ -31,6 +31,8 @@ pub struct Reply {
 /// One thing an external agent asks of the loop.
 #[derive(Clone)]
 pub enum Ask {
+    /// Think for so many milliseconds: what comes after is another message.
+    Think(u64),
     /// A tool over MCP.
     Tool(&'static str, Value),
     /// A permission question: the tool name and its arguments.
@@ -474,23 +476,25 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
             q.own = true;
             format!("acted:{:?}", link.acted(q).await)
         }
-        Ask::Settled(tool, args, ok) => {
-            let q = question(tool, args);
-            let id = q.id.clone();
-            let allowed = link.permission(q).await;
-            if allowed {
-                link.settled(id, ok, None).await;
-            }
-            format!("permission:{allowed}")
-        }
-        Ask::Edited(args, ok, edit) => {
-            let q = question("edit_file", args);
-            let id = q.id.clone();
-            let allowed = link.permission(q).await;
-            if allowed {
-                link.settled(id, ok, Some(edit)).await;
-            }
-            format!("permission:{allowed}")
+        Ask::Settled(tool, args, ok) => settled(link, question(tool, args), ok, None).await,
+        Ask::Edited(args, ok, e) => settled(link, question("edit_file", args), ok, Some(e)).await,
+        Ask::Think(ms) => {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            "thought".into()
         }
     }
+}
+
+/// Ask whether it may act, and tell how it came out when it may.
+async fn settled(
+    link: &anybot_provider::HostLink,
+    q: anybot_provider::PermissionAsk,
+    ok: bool,
+    edit: Option<anybot_provider::FileEdit>,
+) -> String {
+    let (id, allowed) = (q.id.clone(), link.permission(q).await);
+    if allowed {
+        link.settled(id, ok, edit).await;
+    }
+    format!("permission:{allowed}")
 }

@@ -46,6 +46,8 @@ pub(crate) struct Pending {
 #[derive(Default)]
 pub(crate) struct Posting {
     sending: Mutex<HashMap<i64, Pending>>,
+    /// The last send the screen did not show, until its words are seen or something else is typed (INV-post-6).
+    unsure: Mutex<HashMap<i64, Pending>>,
     drafts: Mutex<HashMap<i64, String>>,
     /// What was put into the boxes: only the whole of it is sent.
     pub(crate) whole: whole::Whole,
@@ -56,8 +58,14 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Posting {
-    /// Remember the words `bot` typed, for a send that follows.
-    pub(crate) fn draft(&self, bot: i64, text: &str) {
+    /// Remember the words `bot` typed, for a send that follows, when they went `into_a_box`: what is typed to find
+    /// something is no draft ([`whole::Whole::put`] tells; INV-post-7).
+    pub(crate) fn draft(&self, bot: i64, text: &str, into_a_box: bool) {
+        if !into_a_box {
+            return;
+        }
+        // words seen from now on may be these, in a box that is drawn as paragraphs
+        lock(&self.unsure).remove(&bot);
         if !text.trim().is_empty() {
             lock(&self.drafts).insert(bot, text.to_owned());
         }
@@ -74,11 +82,10 @@ impl Posting {
     }
 }
 
-/// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).
-fn editable(e: &Element) -> bool {
+/// Whether `e` takes what a person types, whatever it is for.
+fn takes_text(e: &Element) -> bool {
     let role = e.role.to_lowercase();
-    let name = e.name.to_lowercase();
-    let field = role == "text"
+    role == "text"
         || [
             "entry",
             "text field",
@@ -90,11 +97,18 @@ fn editable(e: &Element) -> bool {
             "edit",
         ]
         .iter()
-        .any(|r| role.contains(r));
-    field
+        .any(|r| role.contains(r))
+}
+
+/// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).
+fn editable(e: &Element) -> bool {
+    let role = e.role.to_lowercase();
+    let name = e.name.trim().to_lowercase();
+    takes_text(e)
         && !role.contains("password")
         && !role.contains("search")
         && !words::ADDRESS_BAR.iter().any(|w| name.contains(w))
+        && !words::SEARCH_BOX.iter().any(|w| name.starts_with(w))
 }
 
 /// Whether a click on `hit` is on a send word.
@@ -249,7 +263,7 @@ fn kept_text(text: &str) -> String {
     text.chars().take(KEPT_CHARS).collect()
 }
 
-/// How many things that are not boxes show `want`.
+/// How many things nobody types into show `want`.
 fn shown_count(seen: &Seen, want: &str) -> usize {
     if want.is_empty() {
         return 0;
@@ -258,7 +272,7 @@ fn shown_count(seen: &Seen, want: &str) -> usize {
     seen.shot
         .elements
         .iter()
-        .filter(|e| !editable(e) && has(e))
+        .filter(|e| !takes_text(e) && has(e))
         .count()
 }
 
@@ -322,11 +336,34 @@ async fn record(ctx: &ToolContext, p: &Pending) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Write the confirmed send `p` in the log, and say so.
+async fn confirmed(s: &Screen, ctx: &ToolContext, p: &Pending) -> String {
+    lock(&s.posting().drafts).remove(&ctx.bot_id);
+    match record(ctx, p).await {
+        Ok(()) if !p.by_title && !anybot_store::names_an_article(&p.key) => pw::sent_here(&p.key),
+        Ok(()) => pw::sent_ok(&p.key, if p.by_title { pw::TITLE_ONLY } else { "" }),
+        Err(e) => pw::log_failed(&e),
+    }
+}
+
+/// The send that could not be confirmed when it was made, when `seen` shows its words on its page now (a long thread
+/// shows a new reply only further down).
+pub(crate) async fn seen_later(s: &Screen, ctx: &ToolContext, seen: &Seen) -> Option<String> {
+    let p = lock(&s.posting().unsure).get(&ctx.bot_id).cloned()?;
+    let there = post_key(&address(&seen.shot)) == p.key;
+    if !there || judge(seen, &p) != Verdict::Sent {
+        return None;
+    }
+    lock(&s.posting().unsure).remove(&ctx.bot_id);
+    Some(confirmed(s, ctx, &p).await)
+}
+
 /// After the action: when it was a send, read the screen again (for the time the screen's pace allows), write a
 /// confirmed send in the log, and say what happened. Returns the newest look and the line to add to the result.
 pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (Seen, Option<String>) {
-    let Some(p) = lock(&s.posting().sending).remove(&ctx.bot_id) else {
-        return (seen, None);
+    let Some(mut p) = lock(&s.posting().sending).remove(&ctx.bot_id) else {
+        let line = seen_later(s, ctx, &seen).await;
+        return (seen, line);
     };
     if p.key.is_empty() {
         s.posting().whole.clear(ctx.bot_id);
@@ -349,17 +386,14 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
     }
     let line = match verdict {
         Verdict::Left => pw::NOT_SENT.to_owned(),
-        Verdict::Nothing => pw::UNCONFIRMED.to_owned(),
-        Verdict::Sent => {
-            lock(&s.posting().drafts).remove(&ctx.bot_id);
-            match record(ctx, &p).await {
-                Ok(()) if !p.by_title && !anybot_store::names_an_article(&p.key) => {
-                    pw::sent_here(&p.key)
-                }
-                Ok(()) => pw::sent_ok(&p.key, if p.by_title { pw::TITLE_ONLY } else { "" }),
-                Err(e) => pw::log_failed(&e),
-            }
+        Verdict::Nothing => {
+            // the box is gone and the words it drew with it: seen again, they are the post
+            p.already_shown = p.already_shown.min(shown_count(&seen, &excerpt(&p.text)));
+            p.field = None;
+            lock(&s.posting().unsure).insert(ctx.bot_id, p);
+            pw::UNCONFIRMED.to_owned()
         }
+        Verdict::Sent => confirmed(s, ctx, &p).await,
     };
     (seen, Some(line))
 }

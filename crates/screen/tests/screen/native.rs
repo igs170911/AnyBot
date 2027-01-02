@@ -49,7 +49,12 @@ impl FakeInput {
             .push(s);
         Ok(())
     }
+    /// Note what the program has pasted since.
+    fn pasted(&self) {
+        let _ = (self.board.iter().filter_map(|b| b.pasted())).try_for_each(|t| self.note(t));
+    }
     pub(crate) fn calls(&self) -> Vec<String> {
+        self.pasted();
         self.calls
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -80,8 +85,9 @@ impl Input for FakeInput {
         self.board.as_ref().map(|b| b as _)
     }
     fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        self.pasted();
         if let Some(b) = self.board.as_ref().filter(|_| keysym == 0x76) {
-            return self.note(format!("paste {mods} {}", b.text()));
+            return b.paste(mods);
         }
         self.note(format!("key {mods} {keysym:#x}"))
     }

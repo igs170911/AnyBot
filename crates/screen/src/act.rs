@@ -12,7 +12,8 @@ use crate::clock::Phase;
 
 use self::reach::Reach;
 pub(crate) use self::switch::raise;
-pub(crate) use self::target::{Hit, aim, facts, has_target, one_line, unchanged};
+pub(crate) use self::target::{Hit, aim, facts, has_caret, has_target, one_line, unchanged};
+use crate::posting::whole::Way;
 use crate::screen::{Facts, Screen, Seen, said};
 use crate::words;
 
@@ -78,6 +79,7 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
         text(args, "button") == Some("right"),
         args.get("double").and_then(Value::as_bool) == Some(true),
     );
+    crate::blind::refuse(s, ctx, &seen, Way::Press).await?;
     crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
     let what = hit.describe();
     let el = hit.el.as_ref().map(|e| &e.el);
@@ -117,6 +119,26 @@ fn field_named_as_drop(args: &Value) -> Option<Value> {
         }
     }
     moved.then_some(out)
+}
+
+/// `key`'s keys written as `text`, as `type` has them (`{"action": "key", "text": "ctrl+l"}`: 12-30 it was refused, and
+/// the address typed next went into a reply box and was posted; 12-31 it stopped a run): the call it means. So for the
+/// steps of a batch.
+pub(crate) fn keys_named_as_text(mut args: Value) -> Value {
+    if let Some(steps) = args.get_mut("steps").and_then(Value::as_array_mut) {
+        for one in steps {
+            *one = keys_named_as_text(one.take());
+        }
+    }
+    let of_key = text(&args, "action") == Some("key") && text(&args, "key").is_none();
+    let keys = text(&args, "text").filter(|t| of_key && crate::keys::parse_combo(t).is_some());
+    if let Some(keys) = keys.map(|k| Value::from(k.trim()))
+        && let Some(map) = args.as_object_mut()
+    {
+        map.remove("text");
+        map.insert("key".to_owned(), keys);
+    }
+    args
 }
 
 /// Whether a transient popup (such as a browser Autofill dropdown or popup menu) covers `hit.at`,
@@ -161,6 +183,9 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
             return Err(words::CAPTCHA_NO_TYPE.to_owned());
         }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+        if let Some(way) = Way::of_text(&typed) {
+            crate::blind::refuse(s, ctx, &seen, way).await?;
+        }
         if popup_covering(&seen, &hit) {
             let _ = send(
                 s,
@@ -177,7 +202,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
             && args.get("append").and_then(Value::as_bool) != Some(true);
         let into = hit.el.as_ref().map(|e| &e.el);
-        s.posting().whole.put(ctx.bot_id, &typed, into, replace);
+        let draft = s.posting().whole.put(ctx.bot_id, &typed, into, replace);
         send(
             s,
             Act::Type {
@@ -188,7 +213,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         )
         .await?;
         s.note_click(ctx.bot_id, hit.at);
-        s.posting().draft(ctx.bot_id, &typed);
+        s.posting().draft(ctx.bot_id, &typed, draft);
         if let Some(field) = field {
             s.expect_typed(field, typed);
         }
@@ -200,7 +225,11 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Err(words::CAPTCHA_NO_TYPE.to_owned());
     }
     ask_front(s, ctx, &front).await?;
-    s.posting().whole.put(ctx.bot_id, &typed, None, false);
+    if let Some(way) = Way::of_text(&typed) {
+        let seen = s.look(ctx).await?;
+        crate::blind::refuse(s, ctx, &seen, way).await?;
+    }
+    let draft = s.posting().whole.put(ctx.bot_id, &typed, None, false);
     send(
         s,
         Act::Type {
@@ -210,7 +239,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         },
     )
     .await?;
-    s.posting().draft(ctx.bot_id, &typed);
+    s.posting().draft(ctx.bot_id, &typed, draft);
     Ok(words::done(&words::typed_front(&front.program)))
 }
 
@@ -221,13 +250,20 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
     }
     let front = in_front(s, ctx).await?;
     ask_front(s, ctx, &front).await?;
-    if crate::posting::send_key(&combo) {
+    let sends = crate::posting::send_key(&combo);
+    let way = Way::of_key(&combo).filter(|w| s.posting().whole.may_send(ctx.bot_id, *w));
+    if sends || way.is_some() {
         let seen = s.look(ctx).await?;
-        crate::posting::before(s, ctx, &seen, true).await?;
+        if let Some(way) = way {
+            crate::blind::refuse(s, ctx, &seen, way).await?;
+        }
+        crate::posting::before(s, ctx, &seen, sends).await?;
     }
     if crate::posting::whole::paste_key(&combo) {
+        // a line end that is pasted enters nothing
         let pasted = s.backend.copied().await.unwrap_or_default();
-        s.posting().whole.put(ctx.bot_id, &pasted, None, false);
+        let pasted = pasted.trim_end_matches(['\n', '\r']);
+        s.posting().whole.put(ctx.bot_id, pasted, None, false);
     } else {
         s.posting().whole.pressed(ctx.bot_id, &combo);
     }
@@ -235,7 +271,7 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
         s.forget_typed();
     }
     // a key that may send is pressed once, whatever is asked
-    let times = if crate::posting::send_key(&combo) {
+    let times = if sends {
         1
     } else {
         int(args, "amount").unwrap_or(1).clamp(1, MAX_SCROLL)
@@ -372,9 +408,10 @@ pub(crate) async fn step(
     action: &str,
     args: &Value,
 ) -> Result<String, String> {
+    s.failures().check(ctx.bot_id, action, args)?;
     s.repeat_refused(ctx.bot_id, args).await?;
     let _lap = s.lap(Phase::Look);
-    match action {
+    let done = match action {
         "click" => click(s, ctx, args).await,
         "type" => type_text(s, ctx, args).await,
         "key" => key(s, ctx, args).await,
@@ -385,7 +422,11 @@ pub(crate) async fn step(
         "open_app" => open::open_app(s, ctx, args).await,
         "menu" => crate::menu::run(s, ctx, args).await,
         _ => Err(words::NO_ACTION.to_owned()),
+    };
+    if done.is_ok() {
+        s.failures().mend(ctx.bot_id);
     }
+    done
 }
 
 mod open;

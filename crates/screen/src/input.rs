@@ -51,6 +51,10 @@ pub trait Clipboard: Send + Sync {
     fn read(&self) -> Result<Option<String>>;
     /// Put `text` on it.
     fn write(&self, text: &str) -> Result<()>;
+    /// How often our text has been taken from it so far; `None` where the desktop does not tell.
+    fn taken(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.

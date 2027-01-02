@@ -212,7 +212,7 @@ async fn posting_pending_is_cleared_when_send_fails() {
     fake.show("code");
     let fail_screen =
         Screen::new(Arc::new(FailAct(fake)), Arc::new(AllowAll)).with_settle(Duration::ZERO);
-    fail_screen.posting().draft(ctx.bot_id, "hello reply");
+    fail_screen.posting().draft(ctx.bot_id, "hello reply", true);
     let _ = fail_screen.look(&ctx).await.expect("look");
     let res = crate::act::step(
         &fail_screen,

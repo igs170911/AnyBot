@@ -63,7 +63,8 @@ async fn whoever_pastes_gets_our_text_until_another_program_copies_something() {
     let (reads, done) = (desk.reads.clone(), desk.done.clone());
     pair.served.object_server().at(AT, desk).await.unwrap();
     let ours = Arc::new(Mutex::new(Some("你好🙂".to_owned())));
-    tokio::spawn(give(pair.asks.clone(), ours.clone()));
+    let taken = Arc::new(AtomicU64::new(0));
+    tokio::spawn(give(pair.asks.clone(), ours.clone(), taken.clone()));
     tokio::spawn(watch(pair.asks.clone(), ours.clone()));
     tokio::time::sleep(Duration::from_millis(100)).await;
     let to = SignalEmitter::new(&pair.served, AT).unwrap();
@@ -73,6 +74,7 @@ async fn whoever_pastes_gets_our_text_until_another_program_copies_something() {
         .unwrap();
     until(|| !done.lock().unwrap().is_empty()).await;
     assert_eq!(*done.lock().unwrap(), [(7, true)]);
+    assert_eq!(taken.load(Ordering::Acquire), 1);
     let mut got = String::new();
     let mut from = reads.lock().unwrap().take().unwrap();
     from.read_to_string(&mut got).unwrap();

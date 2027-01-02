@@ -279,6 +279,13 @@ pub(crate) fn one_line(e: &crate::backend::Element) -> bool {
     field && !whole
 }
 
+/// Whether `e` holds words with a caret among them: a click on it puts the caret where the click lands, which is in the
+/// middle of what it holds. Not a document or a terminal, where the end is somewhere else or nowhere.
+pub(crate) fn has_caret(e: &crate::backend::Element) -> bool {
+    let role = e.role.to_lowercase();
+    one_line(e) || role.contains("text area") || role.contains("textarea")
+}
+
 pub(crate) fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }

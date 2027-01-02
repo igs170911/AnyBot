@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use crate::backend::{App, Element, Rect, Shot};
+use crate::blind::{Pictures, unread};
 
 /// At most this many elements are numbered (FR-scr-1).
 pub const MAX_ELEMENTS: usize = 150;
@@ -57,8 +58,10 @@ impl View {
 pub struct Delta {
     /// There was no last look.
     pub first: bool,
-    /// Not one pixel and not one element differs.
+    /// Not one pixel and not one element differs (of a window nothing can be read of: it is the picture it was).
     pub same: bool,
+    /// Nothing could be read of the window in front: the number of the picture it is (INV-screen-16).
+    pub picture: Option<u32>,
     /// The program in front before and now, when it changed.
     pub front: Option<(String, String)>,
     pub added: Vec<String>,
@@ -74,6 +77,8 @@ pub struct Table {
     last: View,
     front: App,
     print: u64,
+    pictures: Pictures,
+    picture: Option<u32>,
     seen: bool,
 }
 
@@ -219,8 +224,15 @@ impl Table {
             keys.insert(e.key.clone(), n);
             now.push(Numbered { n, el: e.clone() });
         }
+        let picture = if unread(shot) {
+            Some(self.pictures.number(&shot.frame))
+        } else {
+            self.pictures.forget();
+            None
+        };
         let mut d = Delta {
             first: !self.seen,
+            picture,
             ..Delta::default()
         };
         if self.seen && self.front.program != shot.front.program {
@@ -256,7 +268,9 @@ impl Table {
             .filter(|o| listed(&o.el))
             .map(|o| shown(o.n, &o.el))
             .collect();
-        d.same = self.seen && self.print == print && d.front.is_none() && !moved;
+        let still = self.print == print || (picture.is_some() && self.picture == picture);
+        d.same = self.seen && still && d.front.is_none() && !moved;
+        self.picture = picture;
         self.keys = keys;
         self.last = View(now);
         self.front = shot.front.clone();

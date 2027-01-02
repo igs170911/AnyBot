@@ -40,6 +40,10 @@ fn failed(text: &str) -> ToolReply {
 impl Turn<'_> {
     /// Answer one thing the agent asked for.
     pub(super) async fn serve_host(&mut self, call: HostCall) -> Result<Hosted> {
+        // a report of how a call came out is no call
+        if !matches!(call, HostCall::Settled { .. }) {
+            self.tracker.comes(Instant::now());
+        }
         match call {
             // finishing a step that already ran is not a new step, so it never triggers the limit card
             HostCall::Settled { id, ok, edit } => {
@@ -95,40 +99,41 @@ impl Turn<'_> {
             name,
             args_json: args.to_string(),
         };
-        let mut stuck = None;
-        let (hosted, answer) = match self.run_one(&call).await? {
-            Ran::Result(mut text, is_error, picture, err_kind) => {
-                let gave = Gave {
-                    text: &text,
-                    failed: is_error,
-                    kind: err_kind,
-                };
-                self.tracker
-                    .record_gave(&call.name, &call.args_json, gave, false);
-                stuck = self.tracker.verdict();
-                // going round in circles: told to change its way with the result, as the Bot's own model is
-                if let Some(Stuck::Change(why)) = stuck {
-                    let said = self.tracker.change_hint(why);
-                    self.emit("loop.hint", json!({ "text": said })).await?;
-                    text = format!("{text}\n\n{said}");
-                }
-                let image = match picture {
-                    Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
-                    _ => None,
-                };
-                (
-                    Hosted::Go,
-                    ToolReply {
-                        text,
-                        is_error,
-                        image,
-                    },
-                )
-            }
-            Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
-        };
+        let (hosted, answer, stuck) = self.run_for_agent(&call).await?;
         let _ = reply.send(answer);
+        self.tracker.answered(Instant::now());
         self.after_host_step(hosted, stuck).await
+    }
+
+    /// Run a call of one of AnyBot's own tools for the agent: its answer, and what being stuck calls for after it.
+    async fn run_for_agent(&mut self, call: &Call) -> Result<(Hosted, ToolReply, Option<Stuck>)> {
+        let Ran::Result(mut text, is_error, picture, kind) = self.run_one(call).await? else {
+            return Ok((Hosted::Over, failed("The user stopped the turn."), None));
+        };
+        let gave = Gave {
+            text: &text,
+            failed: is_error,
+            kind,
+        };
+        self.tracker
+            .record_gave(&call.name, &call.args_json, gave, false);
+        let stuck = self.tracker.verdict();
+        // going round in circles: told to change its way with the result, as the Bot's own model is
+        if let Some(Stuck::Change(why)) = stuck {
+            let said = self.tracker.change_hint(why);
+            self.emit("loop.hint", json!({ "text": said })).await?;
+            text = format!("{text}\n\n{said}");
+        }
+        let image = match picture {
+            Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
+            _ => None,
+        };
+        let answer = ToolReply {
+            text,
+            is_error,
+            image,
+        };
+        Ok((Hosted::Go, answer, stuck))
     }
 
     /// Whether there is room for another step: the limit card is shown when

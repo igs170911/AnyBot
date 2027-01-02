@@ -243,7 +243,9 @@ async fn a_look_switches_the_accessibility_tree_on_before_any_field_is_read() {
     let _ = native
         .elements(&front, &Frame::new(4, 4, [0, 0, 0, 255]))
         .await;
-    assert!(native.a11y.lock().await.tried);
+    assert!(native.a11y.lock().await.tried.is_some());
+    // INV-post-3: looked for and not there, which is told as the reason nothing can be read
+    assert!(native.accessibility_missing().await);
 }
 
 proptest::proptest! {

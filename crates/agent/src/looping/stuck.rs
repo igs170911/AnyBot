@@ -1,9 +1,13 @@
 //! Telling when the Bot is going round in circles (FR-loop-9), and what to
 //! ask the model when it is.
 
+use std::time::Instant;
+
 use anybot_core::tool_error::{ToolErrorKind, classify};
 use anybot_provider::{Message, Request, Role, Thinking, Tool};
 use serde_json::Value;
+
+mod message;
 
 /// Remembers the latest calls and errors.
 #[derive(Debug)]
@@ -25,6 +29,8 @@ pub(crate) struct Tracker {
     changed: bool,
     /// This turn already went on with a method of its own instead of asking the person.
     helped: bool,
+    /// The calls an external agent wrote together.
+    message: message::Message,
 }
 
 /// What being stuck calls for (#564, after the old AnyBot): the Bot changes its way first, and
@@ -94,7 +100,18 @@ impl Tracker {
             nudged: false,
             changed: false,
             helped: false,
+            message: message::Message::default(),
         }
+    }
+
+    /// An external agent's call comes in at `now`.
+    pub(crate) fn comes(&mut self, now: Instant) {
+        self.message.comes(now);
+    }
+
+    /// The external agent has the answer to its call, at `now`.
+    pub(crate) fn answered(&mut self, now: Instant) {
+        self.message.answered(now);
     }
 
     /// Whether the Bot may go on with its own idea: only the first time in a turn that this is asked.
@@ -136,13 +153,15 @@ impl Tracker {
         self.repeats(name, args) >= self.n
     }
 
-    /// What being stuck calls for now, if it is stuck: a change of way the first time, the person after that.
+    /// What being stuck calls for now, if it is stuck: a change of way the first time, the person after that, once the
+    /// model has read that it is to change (INV-turn-11).
     pub(crate) fn verdict(&mut self) -> Option<Stuck> {
         let why = self.stuck()?;
         if self.changed {
-            return Some(Stuck::Ask(why));
+            return self.message.has_read().then_some(Stuck::Ask(why));
         }
         self.changed = true;
+        self.message.tells();
         Some(Stuck::Change(why))
     }
 
@@ -184,11 +203,14 @@ impl Tracker {
         self.calls
             .push((format!("{name}\u{0}{}", canonical(args)), read));
         if gave.failed {
-            let e = gave.text;
-            let k = gave.kind.unwrap_or_else(|| classify("failed", e));
-            self.errors.push(format!("{name}: {}", first_line(e)));
-            self.error_kinds.push(k);
-            self.any_errors += 1;
+            // one mistake takes the calls written together with it along
+            if self.message.fails() {
+                let e = gave.text;
+                let k = gave.kind.unwrap_or_else(|| classify("failed", e));
+                self.errors.push(format!("{name}: {}", first_line(e)));
+                self.error_kinds.push(k);
+                self.any_errors += 1;
+            }
         } else {
             self.errors.clear();
             self.error_kinds.clear();

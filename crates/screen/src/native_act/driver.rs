@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::backend::{Act, Element, Error, Result};
 use crate::input::{Button, NOTCH};
 use crate::native::Native;
+use crate::native_act::{SELECT_ALL, TO_THE_END};
 
 impl Native {
     async fn call_act(&self, tool: &str, args: Value) -> Result<()> {
@@ -14,6 +15,15 @@ impl Native {
             return Err(Error::Failed(format!("the driver refused {tool}")));
         }
         Ok(())
+    }
+
+    async fn act_driver_key(&self, combo: &str) -> Result<()> {
+        let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
+        let Some((key, mods)) = parts.split_last() else {
+            return Err(Error::Failed(format!("unknown key: {combo}")));
+        };
+        let args = json!({"scope": "desktop", "key": key, "modifiers": mods});
+        self.call_act("press_key", args).await
     }
 
     /// Windows: the driver does it all, in the screen's pixels.
@@ -36,14 +46,7 @@ impl Native {
                 into,
                 replace,
             } => self.type_driver(&text, into.as_ref(), replace).await,
-            Act::Key { combo } => {
-                let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
-                let Some((key, mods)) = parts.split_last() else {
-                    return Err(Error::Failed(format!("unknown key: {combo}")));
-                };
-                let args = json!({"scope": "desktop", "key": key, "modifiers": mods});
-                self.call_act("press_key", args).await
-            }
+            Act::Key { combo } => self.act_driver_key(&combo).await,
             Act::Scroll { at, lines } => self.scroll_driver(at, (0, lines)).await,
             Act::ScrollHorizontal { at, lines } => self.scroll_driver(at, (lines, 0)).await,
             Act::Drag { from, to } => {
@@ -78,30 +81,24 @@ impl Native {
         }
     }
 
-    /// Type `text`, in the field `into` when there is one, instead of what is there when `replace`.
+    /// Type `text`, in the field `into` when there is one: instead of what is there when `replace`, else after it
+    /// (INV-screen-17).
     async fn type_driver(&self, text: &str, into: Option<&Element>, replace: bool) -> Result<()> {
-        if replace {
-            // the field is clicked by the typing below; its text is selected first so the typing replaces it
-            if let Some(e) = into {
-                let (x, y) = e.rect.center();
+        let after = !replace && into.is_some_and(crate::act::has_caret);
+        let at = into.map(|e| e.rect.center());
+        if replace || after {
+            // the field is clicked first, and its text selected or the caret taken to its end
+            if let Some((x, y)) = at {
                 let click =
                     json!({"scope": "desktop", "x": x, "y": y, "button": "left", "count": 1});
                 self.call_act("click", click).await?;
             }
-            let held = if cfg!(target_os = "macos") {
-                "cmd"
-            } else {
-                "ctrl"
-            };
-            let all = json!({"scope": "desktop", "key": "a", "modifiers": [held]});
-            self.call_act("press_key", all).await?;
+            let combo = if replace { SELECT_ALL } else { TO_THE_END }.to_owned();
+            self.act_driver_key(&combo).await?;
         }
-        let (x, y) = into.map_or((None, None), |e| {
-            let c = e.rect.center();
-            (Some(c.0), Some(c.1))
-        });
         let mut args = json!({"scope": "desktop", "text": text});
-        if let (Some(x), Some(y)) = (x, y) {
+        // given a point the driver clicks it, which takes the caret away from the end again
+        if let Some((x, y)) = at.filter(|_| !after) {
             args["x"] = json!(x);
             args["y"] = json!(y);
         }

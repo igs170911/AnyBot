@@ -12,9 +12,9 @@ use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
 use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::{Value, json};
 
-const URL: &str = "https://www.threads.net/@a/post/X1/?utm_source=x";
+pub(crate) const URL: &str = "https://www.threads.net/@a/post/X1/?utm_source=x";
 const KEY: &str = "threads.net/@a/post/X1";
-const WORDS: &str = "Nice post, thanks for sharing";
+pub(crate) const WORDS: &str = "Nice post, thanks for sharing";
 
 fn scene(url: &str) -> String {
     format!(
@@ -35,6 +35,12 @@ fn scene(url: &str) -> String {
     {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{url}"}},
     {{"key":"gap","role":"label","name":"Loading","rect":[100,100,500,40]}}
   ]}},
+  "drawn": {{ "program": "Google-chrome", "title": "Threads", "elements": [
+    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{url}"}},
+    {{"key":"box","role":"text field","name":"Write a reply","rect":[100,100,500,80]}},
+    {{"key":"drew","role":"paragraph","name":"{WORDS}","rect":[110,110,300,20]}},
+    {{"key":"quiet","role":"button","name":"回覆","rect":[220,200,100,40],"goto":"blank"}}
+  ]}},
   "notes": {{ "program": "Gedit", "title": "Notes", "elements": [
     {{"key":"pad","role":"text field","name":"Text","rect":[100,100,500,80]}},
     {{"key":"send","role":"button","name":"送出","rect":[100,200,100,40]}}
@@ -43,8 +49,8 @@ fn scene(url: &str) -> String {
     )
 }
 
-struct Rig {
-    fake: FakeScreen,
+pub(crate) struct Rig {
+    pub(crate) fake: FakeScreen,
     setup: Setup,
     tool: Arc<dyn Tool>,
 }
@@ -54,7 +60,11 @@ async fn rig(name: &str, start: &str) -> Rig {
 }
 
 async fn rig_at(name: &str, start: &str, address: &str) -> Rig {
-    let fake = FakeScreen::new(&scene(address));
+    rig_on(name, start, &scene(address)).await
+}
+
+pub(crate) async fn rig_on(name: &str, start: &str, scene: &str) -> Rig {
+    let fake = FakeScreen::new(scene);
     fake.show(start);
     let screen =
         Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO);
@@ -68,13 +78,13 @@ async fn rig_at(name: &str, start: &str, address: &str) -> Rig {
 }
 
 impl Rig {
-    async fn call(&self, args: Value) -> ToolOutput {
+    pub(crate) async fn call(&self, args: Value) -> ToolOutput {
         let (ctx, _stop) = self.setup.ctx("c1");
         self.tool.run(args, ctx).await
     }
 
     /// Look, type the words into the box, and press `then`.
-    async fn reply(&self, then: Value) -> ToolOutput {
+    pub(crate) async fn reply(&self, then: Value) -> ToolOutput {
         self.call(json!({"action": "screenshot"})).await;
         let typed = self
             .call(json!({"action": "type", "name": "Write a reply", "text": WORDS}))
@@ -83,7 +93,7 @@ impl Rig {
         self.call(then).await
     }
 
-    async fn posts(&self) -> Vec<anybot_store::BrowserPost> {
+    pub(crate) async fn posts(&self) -> Vec<anybot_store::BrowserPost> {
         let all = self.setup.db.browser_posts(PostFilter::default()).await;
         all.unwrap_or_default()
     }
@@ -207,6 +217,53 @@ async fn a_send_the_screen_does_not_show_is_not_written_down_and_is_told_to_chec
     assert!(r.posts().await.is_empty());
 }
 
+// INV-post-6: 12-31, in a thread with many replies the new one was further down; it was never written down
+#[tokio::test]
+async fn a_send_that_is_seen_only_later_is_written_down_then_and_once() {
+    let ways = [
+        json!({"action": "scroll", "direction": "down", "amount": 3}),
+        json!({"action": "screenshot"}),
+        json!({"action": "wait", "text": WORDS, "timeout": 1}),
+    ];
+    for start in ["compose", "drawn"] {
+        for way in &ways {
+            let r = rig("post-later", start).await;
+            let out = r.reply(json!({"action": "click", "name": "回覆"})).await;
+            assert!(out.text.contains("還沒確認送出"), "{}", out.text);
+            let out = r.call(way.clone()).await;
+            assert!(!out.text.contains("已確認送出"), "{}", out.text);
+            assert!(r.posts().await.is_empty());
+            r.fake.show("posted");
+            let out = r.call(way.clone()).await;
+            assert!(out.text.contains("已確認送出"), "{start}: {}", out.text);
+            let out = r.call(way.clone()).await;
+            assert!(!out.text.contains("已確認送出"), "{}", out.text);
+            let posts = r.posts().await;
+            assert_eq!(posts.len(), 1);
+            assert_eq!(
+                (posts[0].post_url.as_str(), posts[0].text.as_str()),
+                (KEY, WORDS)
+            );
+        }
+    }
+}
+
+// INV-post-6: words typed again are not the post, wherever they are drawn
+#[tokio::test]
+async fn words_typed_again_after_an_unsure_send_are_not_taken_for_the_post() {
+    let r = rig("post-later-again", "compose").await;
+    r.reply(json!({"action": "click", "name": "回覆"})).await;
+    r.fake.show("compose");
+    r.call(json!({"action": "type", "name": "Write a reply", "text": WORDS}))
+        .await;
+    r.fake.show("drawn");
+    let out = r
+        .call(json!({"action": "scroll", "direction": "down", "amount": 3}))
+        .await;
+    assert!(!out.text.contains("已確認送出"), "{}", out.text);
+    assert!(r.posts().await.is_empty());
+}
+
 // FR-br-16
 #[tokio::test]
 async fn buttons_that_are_not_sends_and_empty_boxes_are_left_alone() {
@@ -311,6 +368,7 @@ async fn a_link_cut_short_is_not_sent_and_the_whole_one_is_told() {
         json!({"action": "click", "name": "發佈"}),
         json!({"action": "key", "key": "ctrl+Enter"}),
     ] {
+        r.call(json!({"action": "screenshot"})).await;
         let acts = r.fake.acts().len();
         let out = r.call(send).await;
         assert!(out.is_error && out.text.contains(LINK), "{}", out.text);

@@ -6,11 +6,11 @@
 //! (INV-screen-14): the desktop drops such a key without a word.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::backend::{Element, Error, Result};
+use crate::backend::{Element, Error, NotReady, Result};
 use crate::input::{Clipboard, Input};
 use crate::keys::parse_combo;
 use crate::native::Native;
@@ -21,6 +21,16 @@ const LONG: usize = 30;
 /// How long a program is given to take the pasted text from the clipboard before the old text goes back (the
 /// program asks the clipboard's owner for it after the key, not with it).
 const TAKE: Duration = Duration::from_millis(300);
+/// How much longer a busy program is waited for where the desktop tells when it took the text (12-31: a page still
+/// loading came for an address after the old text was back, and got the comment another Bot had left there).
+const TAKES_AT_MOST: Duration = Duration::from_secs(4);
+/// How long the desktop itself is given to read what was put on the clipboard (it keeps a copy), so that this is not
+/// taken for the program's reading.
+const OWN_COPY: Duration = Duration::from_millis(200);
+/// How often it is looked whether the text was taken.
+const LOOK: Duration = Duration::from_millis(20);
+/// The code of [`NotReady`] when it was not.
+const NOT_TAKEN: &str = "not_taken";
 
 /// Programs that paste with another key (ctrl+shift+v) or not at all.
 const TERMINALS: &[&str] = &[
@@ -126,7 +136,11 @@ impl Native {
 
     async fn copy(&self, input: &Arc<dyn Input>, text: &str) -> Result<()> {
         let own = text.to_owned();
+        let before = self.taken(input).await;
         if let Some(done) = with_own(input, move |c| c.write(&own)).await {
+            if let (Ok(()), Some(before)) = (&done, before) {
+                self.until_taken(input, before, OWN_COPY).await;
+            }
             return done;
         }
         let args = json!({"text": text});
@@ -175,7 +189,42 @@ impl Native {
         }
     }
 
-    /// Paste `text` (see [`parts`]), then put the old text back.
+    /// How often our text was taken from the clipboard, where the desktop tells.
+    async fn taken(&self, input: &Arc<dyn Input>) -> Option<u64> {
+        with_own(input, |c| Ok(c.taken())).await?.ok().flatten()
+    }
+
+    /// Wait until the text was taken more than `before` times, `most` at the longest; whether it was.
+    async fn until_taken(&self, input: &Arc<dyn Input>, before: u64, most: Duration) -> bool {
+        let start = Instant::now();
+        while self.taken(input).await == Some(before) {
+            if start.elapsed() >= most {
+                return false;
+            }
+            tokio::time::sleep(LOOK).await;
+        }
+        true
+    }
+
+    /// Press the key that pastes and wait until the program has the text: nothing else may be pressed and nothing else
+    /// put on the clipboard before that (INV-screen-14).
+    async fn paste(&self, input: &Arc<dyn Input>, key: &crate::keys::Combo) -> Result<()> {
+        let (mods, keysym) = (key.mods, key.keysym);
+        let before = self.taken(input).await;
+        on_input(input, move |i| i.key(mods, keysym)).await?;
+        tokio::time::sleep(TAKE).await;
+        let Some(before) = before else {
+            return Ok(());
+        };
+        if self.until_taken(input, before, TAKES_AT_MOST).await {
+            Ok(())
+        } else {
+            Err(Error::NotReady(NotReady::new(NOT_TAKEN)))
+        }
+    }
+
+    /// Paste `text` (see [`parts`]), then put the old text back; not when the program has not come for ours: it may
+    /// still do, and must not get another text then.
     pub(crate) async fn paste_lines(
         &self,
         input: &Arc<dyn Input>,
@@ -184,7 +233,9 @@ impl Native {
     ) -> Result<()> {
         let parts = parts(text, filled.at_once);
         let done = self.paste_each(input, &parts, filled.key).await;
-        self.put_back(input, filled).await;
+        if !matches!(&done, Err(Error::NotReady(why)) if why.code == NOT_TAKEN) {
+            self.put_back(input, filled).await;
+        }
         done
     }
 
@@ -200,8 +251,7 @@ impl Native {
             if n > 0 {
                 self.copy(input, line).await?;
             }
-            on_input(input, move |i| i.key(paste.mods, paste.keysym)).await?;
-            tokio::time::sleep(TAKE).await;
+            self.paste(input, &paste).await?;
         }
         Ok(())
     }

@@ -98,6 +98,16 @@ impl Screen {
             .unwrap_or_default()
     }
 
+    /// The Bots whose last action failed.
+    pub(crate) fn failures(&self) -> &crate::careful::Failures {
+        &self.shared.failures
+    }
+
+    /// Whether `bot` was not yet told in `turn` that no window can be read here; from now on it was.
+    pub(crate) fn first_told(&self, bot: i64, turn: i64) -> bool {
+        lock(&self.shared.told_unreadable).insert(bot, turn) != Some(turn)
+    }
+
     /// The program that was in front when this Bot last looked.
     pub(crate) fn last_front(&self, bot: i64) -> Option<App> {
         lock(&self.shared.tables)

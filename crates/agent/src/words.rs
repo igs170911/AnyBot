@@ -236,7 +236,7 @@ pub fn go_on_open(items: &[&str]) -> String {
 }
 
 /// The turn stopped after only saying what it will do next (#561).
-pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但沒有去做就停了。現在直接呼叫工具去做；做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、他沒叫你做又收不回）才交給他。";
+pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但沒有去做就停了。現在直接呼叫工具去做，要等到某個時間就用工具等到那時再接著做；做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、他沒叫你做又收不回）才交給他。";
 
 /// Added when an idle Bot is woken up by a finished background job.
 pub const JOB_WAKE_FOLLOWUP: &str = "背景指令已經結束，請檢查結果（需要的話讀檔、把檔案傳給使用者或處理失敗原因）並直接回報使用者。";
