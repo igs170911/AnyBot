@@ -13,7 +13,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use anybot_provider::husky::Husky;
-use anybot_provider::{Backoff, Event, Message, OpenAi, Part, Request, Role, Thinking, Timeouts};
+use anybot_provider::{
+    Backoff, DoneReason, Event, Message, OpenAi, Part, Request, Role, Thinking, Timeouts,
+};
 use tokio::sync::Semaphore;
 
 use super::plain_eval_cases_tests::{CASES, Case};
@@ -97,7 +99,26 @@ fn messages(system: &str, case: &Case) -> Vec<Message> {
     out
 }
 
-async fn ask(client: Arc<OpenAi>, system: String, case: &'static Case) -> String {
+/// Why what came back is no report of the work, if it is none. Judged as one it
+/// would pass for a short answer with nothing of the inside in it.
+fn no_report(text: &str, called: bool, cut: bool) -> Option<&'static str> {
+    if called {
+        Some("asked for one more call")
+    } else if cut {
+        Some("cut at the length limit")
+    } else if text.trim().is_empty() {
+        Some("wrote nothing")
+    } else {
+        None
+    }
+}
+
+/// What the model wrote, and why that is no report when it is none.
+async fn ask(
+    client: Arc<OpenAi>,
+    system: String,
+    case: &'static Case,
+) -> (String, Option<&'static str>) {
     let req = Request {
         model: Husky::MODEL.to_owned(),
         messages: messages(&system, case),
@@ -111,14 +132,21 @@ async fn ask(client: Arc<OpenAi>, system: String, case: &'static Case) -> String
     };
     let mut rx = client.chat(&req);
     let mut text = String::new();
+    let (mut called, mut cut) = (false, false);
     while let Some(ev) = rx.recv().await {
         match ev {
             Event::TextDelta { text: t } => text.push_str(&t),
             Event::Error { message, .. } => text.push_str(&format!("[ERROR {message}]")),
+            Event::ToolCall { .. } => called = true,
+            Event::Done { reason } => {
+                called |= reason == DoneReason::ToolCalls;
+                cut |= reason == DoneReason::Length;
+            }
             _ => {}
         }
     }
-    text
+    let why = no_report(&text, called, cut);
+    (text, why)
 }
 
 /// `total / count` with two decimals, in whole-number steps.
@@ -144,20 +172,23 @@ fn report(name: &str, per: &[Vec<Said>]) {
     println!("SUMMARY-END {name}");
 }
 
-/// The line of numbers for one wording. An answer with no words in it (the model
-/// wrote nothing) is counted apart: among the others it would pass for a short
-/// one with nothing of the inside in it.
+/// The line of numbers for one wording. A run that gave no report (`no_report`;
+/// it has no length here) is counted apart and left out of every other figure:
+/// the majority of a case is taken among the runs that did report.
 fn summary(per: &[Vec<Said>]) -> String {
     let n = per.len();
     let most = |f: &dyn Fn(&Said) -> bool| {
         per.iter()
-            .filter(|runs| runs.iter().filter(|s| f(s)).count() * 2 > runs.len())
+            .filter(|runs| {
+                let said: Vec<&Said> = runs.iter().filter(|s| s.chars > 0).collect();
+                said.iter().filter(|s| f(s)).count() * 2 > said.len()
+            })
             .count()
     };
     let (all, silent): (Vec<&Said>, Vec<&Said>) = per.iter().flatten().partition(|s| s.chars > 0);
     let each = |f: &dyn Fn(&Said) -> usize| mean(all.iter().map(|s| f(s)).sum(), all.len());
     format!(
-        "facts kept {}/{n} | names of the inside let out {}/{n} | per answer: names {} trade words {} code-like {} chars {} | no answer {}",
+        "facts kept {}/{n} | names of the inside let out {}/{n} | per answer: names {} trade words {} code-like {} chars {} | no report {}",
         most(&|s| s.kept),
         most(&|s| !s.leaked.is_empty()),
         each(&|s| s.leaked.len()),
@@ -187,10 +218,14 @@ async fn measure(client: &Arc<OpenAi>, name: &str, system: String) {
     let mut per: Vec<Vec<Said>> = vec![Vec::new(); CASES.len()];
     let mut dump = String::new();
     for (ci, run, j) in jobs {
-        let answer = j.await.expect("join");
+        let (answer, why) = j.await.expect("join");
         assert!(!answer.contains("[ERROR"), "case {ci}: {answer}");
-        per[ci].push(judge(&CASES[ci], &answer));
-        dump.push_str(&format!("\n===== case {ci} run {run} =====\n{answer}\n"));
+        let note = why.map_or(String::new(), |w| format!("[NO REPORT: {w}]\n"));
+        // no report: nothing of it is judged
+        per[ci].push(why.map_or_else(|| judge(&CASES[ci], &answer), |_| Said::default()));
+        dump.push_str(&format!(
+            "\n===== case {ci} run {run} =====\n{note}{answer}\n"
+        ));
     }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/plain-eval");
     std::fs::create_dir_all(&dir).expect("dir");
@@ -239,22 +274,50 @@ fn a_mean_has_two_decimals_and_nothing_divides_by_zero() {
 }
 
 #[test]
-fn an_answer_with_no_words_is_counted_apart_from_the_short_ones() {
+fn a_run_with_no_report_is_counted_apart_and_left_out_of_every_figure() {
     let said = |chars: usize, kept: bool, leaked: &[&'static str]| Said {
         kept,
         leaked: leaked.to_vec(),
         chars,
         ..Said::default()
     };
-    // one case: two answers, one of them lets a name out, and one run where the model wrote nothing
+    // one case: two reports, one of them lets a name out, and one run with no report
     let per = vec![vec![
         said(10, true, &[]),
         said(30, true, &["browser"]),
-        said(0, false, &[]),
+        Said::default(),
     ]];
     assert_eq!(
         summary(&per),
-        "facts kept 1/1 | names of the inside let out 0/1 | per answer: names 0.50 trade words 0.00 code-like 0.00 chars 20.00 | no answer 1"
+        "facts kept 1/1 | names of the inside let out 0/1 | per answer: names 0.50 trade words 0.00 code-like 0.00 chars 20.00 | no report 1"
+    );
+    // the majority is taken among the runs that reported: one good report of three runs counts
+    let per = vec![vec![said(10, true, &[]), Said::default(), Said::default()]];
+    assert!(
+        summary(&per).starts_with("facts kept 1/1 |"),
+        "{}",
+        summary(&per)
+    );
+    assert!(
+        summary(&per).ends_with("| no report 2"),
+        "{}",
+        summary(&per)
+    );
+    // and a case where nothing reported keeps no fact
+    assert!(summary(&[vec![Said::default()]]).starts_with("facts kept 0/1 |"));
+}
+
+#[test]
+fn what_is_empty_cut_or_asks_for_a_call_is_no_report() {
+    assert_eq!(no_report("設好了。", false, false), None);
+    assert_eq!(no_report(" \n", false, false), Some("wrote nothing"));
+    assert_eq!(
+        no_report("寫到一半", false, true),
+        Some("cut at the length limit")
+    );
+    assert_eq!(
+        no_report("我換個方式再查", true, false),
+        Some("asked for one more call")
     );
 }
 

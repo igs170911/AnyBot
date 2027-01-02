@@ -251,8 +251,8 @@ mod rules {
 
     #[test]
     fn a_name_is_a_whole_word_and_a_file_name_is_not_code() {
-        // "ref" is not in "preference"; IMG_2291 and 報價單_1231 are the person's files
-        let s = judge(&CASES[0], "preference、IMG_2291.jpg、報價單_1231.pdf");
+        // "p3" is not in "mp3"; IMG_2291 and 報價單_1231 are the person's files
+        let s = judge(&CASES[0], "那首 mp3、IMG_2291.jpg、報價單_1231.pdf");
         assert!(s.leaked.is_empty(), "{:?}", s.leaked);
         assert_eq!(s.code, 0);
     }

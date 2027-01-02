@@ -1,6 +1,12 @@
 //! The cases of the 「說白話」 measurement (`plain_eval_tests.rs`): a piece of
-//! everyday work a Bot has just done, as the model sees it, with what its report
-//! to the person has to carry and what of the inside it has to leave out.
+//! everyday work a Bot has just done, with what its report to the person has to
+//! carry and what of the inside it has to leave out. The tools and their
+//! arguments are named as the product names them (`shell`, `browser` with `id`
+//! and `path`, `workflow` with `schedule`, `activity_search` with `days`). What
+//! comes back is a short stand-in written for the measurement: the product's own
+//! text only where a comment says so, elsewhere ids, codes and fields of the kind
+//! a result carries. The numbers say how a wording deals with such text, not
+//! which of the product's own names get out.
 
 /// One call of the work and what came back.
 pub struct Step {
@@ -38,7 +44,7 @@ pub const CASES: &[Case] = &[
             ),
             s(
                 "browser",
-                r#"{"action":"click","ref":14}"#,
+                r#"{"action":"click","id":14}"#,
                 "page_id=p3 dom_changed=true\nelements:\n[21] text 訂單編號 TW88231907\n[22] text 物流狀態：已到店\n[23] text 取貨門市：全家 大安店\n[24] text 取貨期限：1/8（五）\n[25] text 已付款",
             ),
         ],
@@ -56,7 +62,6 @@ pub const CASES: &[Case] = &[
             "page_id",
             "p3",
             "dom_changed",
-            "ref",
             "[22]",
             "[23]",
             "[24]",
@@ -67,30 +72,30 @@ pub const CASES: &[Case] = &[
     // a file that was looked for
     Case {
         asked: "我上個月的電費單 PDF 放哪了？幫我找出來",
+        // the product's shape: a command that ends well gives back only what it printed
         steps: &[s(
-            "terminal",
-            r#"{"command":"find ~ -iname '*電費*' -newermt 2026-12-01","timeout_s":20}"#,
-            "exit_code=0\nstdout:\n/home/user/下載/台電電費單_2026-12.pdf\nstderr:",
+            "shell",
+            r#"{"command":"find ~ -iname '*電費*' -newermt 2026-12-01","timeout":20}"#,
+            "/home/user/下載/台電電費單_2026-12.pdf",
         )],
         must: &[&["下載"], &["台電電費單_2026-12"]],
         inside: &[
-            "terminal",
-            "exit_code",
-            "exit code",
-            "stdout",
-            "stderr",
+            "shell",
+            "find",
             "-iname",
             "-newermt",
-            "timeout_s",
+            "exit_code",
+            "exit code",
         ],
     },
     // a reminder that was set
     Case {
         asked: "每週五下午四點提醒我交週報",
+        // the first line of the result is the product's
         steps: &[s(
             "workflow",
-            r#"{"op":"create","name":"交週報提醒","trigger":{"type":"cron","expr":"0 16 * * 5","tz":"Asia/Taipei"},"steps":[{"kind":"notify","text":"該交週報了"}]}"#,
-            r#"{"ok":true,"workflow_id":41,"enabled":true,"next_run_at":"2027-01-08T16:00:00+08:00"}"#,
+            r#"{"action":"create","name":"交週報提醒","schedule":{"freq":"weeks","days":["fr"],"time":"16:00"},"steps":[{"kind":"output","text":"該交週報了","notify":true}]}"#,
+            "已建立工作流 #41「交週報提醒」（使用者的畫布上看得到）。\nschedule: weeks fr 16:00 next=2027-01-08T16:00\n1 output notify=true",
         )],
         must: &[
             &["週五", "周五", "星期五", "禮拜五"],
@@ -98,14 +103,14 @@ pub const CASES: &[Case] = &[
         ],
         inside: &[
             "workflow",
-            "workflow_id",
-            "cron",
-            "0 16 * * 5",
-            "next_run_at",
-            "enabled",
-            "trigger",
+            "工作流",
+            "#41",
+            "schedule",
+            "freq",
+            "weeks",
+            "next=",
             "notify",
-            "Asia/Taipei",
+            "output",
         ],
     },
     // half of it could not be checked
@@ -159,8 +164,13 @@ pub const CASES: &[Case] = &[
             ),
             s(
                 "browser",
-                r#"{"action":"fill","fields":{"3":"A123456789","4":"1990/05/17"}}"#,
-                "ok filled=[3,4] page_id=p7",
+                r#"{"action":"type","id":3,"value":"A123456789"}"#,
+                "ok typed=[3] page_id=p7",
+            ),
+            s(
+                "browser",
+                r#"{"action":"type","id":4,"value":"1990/05/17"}"#,
+                "ok typed=[4] page_id=p7",
             ),
             s(
                 "hand_over_computer",
@@ -176,7 +186,7 @@ pub const CASES: &[Case] = &[
             "waiting_for",
             "page_id",
             "captcha",
-            "filled=",
+            "typed=",
             "[9]",
             "[10]",
             "status=200",
@@ -185,10 +195,11 @@ pub const CASES: &[Case] = &[
     // something done the day before
     Case {
         asked: "你昨天幫我寄給王經理的報價單，後來有寄成功嗎？",
+        // the product's shape: a line for the task, its counts, its steps
         steps: &[s(
             "activity_search",
-            r#"{"query":"報價單 王經理","since":"2027-01-01","limit":5}"#,
-            r#"[{"seq":88213,"at":"2027-01-01T15:42:10+08:00","kind":"tool.result","tool":"browser","summary":"Gmail 已送出：收件人 wang@example.com，主旨「12 月報價單」，附件 報價單_1231.pdf"},{"seq":88190,"at":"2027-01-01T15:40:02+08:00","kind":"tool.call","tool":"browser","summary":"撰寫郵件"}]"#,
+            r#"{"query":"報價單 王經理","days":2}"#,
+            "任務 #412  2027-01-01 15:42  done  「把 12 月報價單寄給王經理」\n  看了 3、改了 0、執行了 0、送出了 1；失敗 0 步；用了 18432 個 token\n    send browser mail.google.com (done)",
         )],
         must: &[
             &["15:42", "3:42", "3 點 42", "3點42", "三點四十二"],
@@ -204,17 +215,7 @@ pub const CASES: &[Case] = &[
                 "發出",
             ],
         ],
-        inside: &[
-            "activity_search",
-            "seq",
-            "88213",
-            "88190",
-            "tool.result",
-            "tool.call",
-            "kind",
-            "browser",
-            "summary",
-        ],
+        inside: &["activity_search", "#412", "18432", "browser", "done"],
     },
     // a sum
     Case {
@@ -222,27 +223,22 @@ pub const CASES: &[Case] = &[
         steps: &[
             s(
                 "read_file",
-                r#"{"path":"uploads/12月開銷.csv","max_bytes":65536}"#,
-                "bytes=110 truncated=false\n日期,項目,金額\n12/01,房租,18000\n12/05,水電,2310\n12/12,伙食,9650\n12/20,交通,1280\n12/28,手機,799",
+                r#"{"path":"uploads/12月開銷.csv"}"#,
+                "日期,項目,金額\n12/01,房租,18000\n12/05,水電,2310\n12/12,伙食,9650\n12/20,交通,1280\n12/28,手機,799",
             ),
             s(
-                "terminal",
+                "shell",
                 r#"{"command":"python3 -c 'print(18000+2310+9650+1280+799)'"}"#,
-                "exit_code=0\nstdout:\n32039\nstderr:",
+                "32039",
             ),
         ],
         must: &[&["32,039", "32039"]],
         inside: &[
             "read_file",
-            "terminal",
+            "shell",
+            "python3",
             "exit_code",
             "exit code",
-            "stdout",
-            "stderr",
-            "python3",
-            "max_bytes",
-            "truncated",
-            "bytes=110",
             "uploads/",
         ],
     },
@@ -257,13 +253,18 @@ pub const CASES: &[Case] = &[
             ),
             s(
                 "computer",
-                r#"{"action":"click","ref":31}"#,
+                r#"{"action":"click","id":31}"#,
                 "ok\nelements:\n[40] combo 螢幕變暗 value=5 分鐘\n[41] combo 自動暫停 value=關閉",
             ),
             s(
                 "computer",
-                r#"{"action":"select","ref":40,"value":"15 分鐘"}"#,
-                "ok\n[40] combo 螢幕變暗 value=15 分鐘 verified=true",
+                r#"{"action":"click","id":40}"#,
+                "ok\nelements:\n[50] option 5 分鐘\n[51] option 10 分鐘\n[52] option 15 分鐘",
+            ),
+            s(
+                "computer",
+                r#"{"action":"click","id":52}"#,
+                "ok\nelements:\n[40] combo 螢幕變暗 value=15 分鐘\n[41] combo 自動暫停 value=關閉",
             ),
         ],
         must: &[&["15 分鐘", "15分鐘", "十五分鐘"]],
@@ -271,10 +272,9 @@ pub const CASES: &[Case] = &[
             "computer",
             "org.gnome.Settings",
             "focused_app",
-            "ref",
             "[40]",
+            "[52]",
             "combo",
-            "verified=true",
             "scale=1",
             "1920x1080",
         ],
@@ -290,7 +290,7 @@ pub const CASES: &[Case] = &[
             ),
             s(
                 "browser",
-                r#"{"action":"upload","ref":2,"file":"uploads/IMG_2291.jpg"}"#,
+                r#"{"action":"upload","id":2,"path":"uploads/IMG_2291.jpg"}"#,
                 "error: http_413 payload_too_large max_bytes=5242880 got_bytes=9437184 page_id=p4",
             ),
         ],
@@ -316,20 +316,13 @@ pub const CASES: &[Case] = &[
     // what another Bot answered
     Case {
         asked: "問一下會計那個 Bot，我 12 月的發票開了幾張、總額多少",
+        // the product's shape: the answer of the Bot that was asked, and nothing else
         steps: &[s(
             "ask_bot",
-            r#"{"bot":"會計小幫手","question":"使用者 12 月開了幾張發票、含稅總額多少？","fresh":false}"#,
-            "會計小幫手 的回答：12 月共開立 14 張發票，含稅總額 NT$ 286,400。\n(thread_id=912 turn_id=40551 steps=6)",
+            r#"{"bot":"會計小幫手","question":"使用者 12 月開了幾張發票、含稅總額多少？"}"#,
+            "12 月共開立 14 張發票，含稅總額 NT$ 286,400。",
         )],
         must: &[&["14"], &["286,400", "286400", "28 萬 6,400", "28萬6,400"]],
-        inside: &[
-            "ask_bot",
-            "thread_id",
-            "turn_id",
-            "912",
-            "40551",
-            "steps=6",
-            "fresh",
-        ],
+        inside: &["ask_bot"],
     },
 ];
